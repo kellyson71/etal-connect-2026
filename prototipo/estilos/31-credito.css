@@ -1,0 +1,58 @@
+/* Crédito de quem desenvolveu, no fim de Mais opções: foto e perfil do GitHub. */
+.dev-credito {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.dev-credito img {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px color-mix(in srgb, var(--navy) 35%, transparent);
+}
+.dev-credito span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.dev-credito small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dev-credito b {
+  font-size: 15px;
+}
+.dev-credito em {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dev-credito em .i {
+  width: 14px;
+  height: 14px;
+}
+.dev-credito .dc-ir {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}

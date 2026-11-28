@@ -146,6 +146,10 @@ const setups = {
     S.tab = 'profile';
     S.stacks.profile.push({ s: 'personalizar' });
   },
+  mais: () => {
+    S.tab = 'profile';
+    S.stacks.profile.push({ s: 'mais' });
+  },
   retro: () => {
     S.tab = 'profile';
     setTimeout(() => retroOpen(true), 400);
