@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.17.0 (2026-11-28)
+
+- Mais opções termina com o crédito de quem desenvolveu: foto e perfil do GitHub (kellyson71), que abre o GitHub. A foto fica guardada no app e aparece sem internet.
+
 ## 0.16.0 (2026-11-28)
 
 Competições de 2026
