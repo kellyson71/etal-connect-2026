@@ -2,6 +2,13 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.16.0 (2026-11-28)
+
+Competições de 2026
+- Atividades com desenho próprio (campo `icon` da programação): Capture the Flag, desafio de programação, jogos digitais, apresentação cultural, NADIC e rodas de conversa, na agenda, na atividade e nos cartões.
+- Capture the Flag e desafio de programação ganham uma capa ilustrada no topo da atividade (o desenho num hexágono e um terminal de enfeite). O desafio leva o selo "Detalhes em breve", também na agenda.
+- Capture the Flag: como funciona (flags no formato `flag{…}`, pontos no placar) e a aula para quem nunca jogou. Desafio de programação: duas rodadas, formato e regras em breve.
+
 ## 0.15.0 (2026-11-28)
 
 Salas e instrutores

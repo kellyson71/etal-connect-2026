@@ -103,6 +103,18 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   users:
     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+  /* Atividades com desenho próprio (campo "icon" na programação): bandeira com o prompt do terminal (Capture the
+     Flag), chaves com um raio (desafio de programação), controle (jogos), nota (apresentação cultural) e o hexágono do
+     ETAL com código (NADIC). */
+  ctf: '<path d="M5 21V3.5"/><path d="M5 4.500h12.500L15 8l2.500 3.500H5"/><path d="m11 15.500 2.500 2.250L11 20M15.500 20H19"/>',
+  desafio:
+    '<path d="M8 3.500c-2 0-2.500 1-2.500 3V9c0 1.500-.8 2.500-2 3 1.200.5 2 1.500 2 3v2.500c0 2 .5 3 2.500 3M16 3.500c2 0 2.500 1 2.500 3V9c0 1.500.8 2.500 2 3-1.200.5-2 1.500-2 3v2.500c0 2-.5 3-2.500 3"/><path d="m13 7-3 5h4l-3 5"/>',
+  gamepad:
+    '<path d="M7 7.500h10a4.500 4.500 0 0 1 4.400 5.400l-.7 3.600a2.600 2.600 0 0 1-4.500 1.200L14.500 16h-5l-1.700 1.700a2.600 2.600 0 0 1-4.500-1.200l-.7-3.600A4.500 4.500 0 0 1 7 7.500Z"/><path d="M8 10.500v3.500M6.250 12.250h3.500M15.500 11.250v.01M17.500 13.250v.01"/>',
+  musica:
+    '<path d="M9 17.500V5.500l10.500-2.200v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="17" cy="15.300" r="2.500"/><path d="M9 9.300l10.500-2.200"/>',
+  nadic:
+    '<path d="M12 2.500 20.200 7.250v9.500L12 21.500l-8.200-4.750v-9.500Z"/><path d="m9.500 10-2 2 2 2M14.500 10l2 2-2 2"/>',
 };
 const ic = (n, c = 'i') =>
   `<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -171,6 +183,20 @@ const TIPOS = {
 };
 const TIPOS_G = new Set(['pal', 'mesa', 'mini', 'camp']);
 const tipoDe = (x) => TIPOS[x.type] || { k: 'out', g: 'out', icon: 'cal', formato: '' };
+/* O desenho da própria atividade (campo "icon" da programação), quando existe; senão, o do tipo. */
+const iconeDe = (x) => (x.icon && ICONS[x.icon] ? x.icon : tipoDe(x).icon);
+/* Competições com identidade própria: o topo da atividade vira um cartão ilustrado, com um terminal de mentira. */
+const TEMAS = {
+  ctf: {
+    rot: 'Segurança',
+    tela: ['<i>$</i> nc ctf.etal 2026', 'conectado ao placar', '<em>flag{</em>…<em>}</em>'],
+  },
+  desafio: {
+    rot: 'Programação',
+    tela: ['<i>$</i> ./desafio', 'enunciado: em breve', '<em>while</em> (!resolvido) tentar();'],
+  },
+};
+const temaDe = (x) => TEMAS[x.icon] || null;
 /* Minicurso e oficina têm vaga limitada e a inscrição é feita no SUAP: no app não se salvam. No SUAP a inscrição é por
    atividade (minicurso, palestra, mesa...), feita antes do evento; o servidor acha a pessoa nas listas de inscritos e
    manda essas atividades em S.inscricoes. Sem servidor, os minicursos da agenda de exemplo contam como inscritos. */
@@ -796,7 +822,7 @@ function taughtActivity(person) {
 function taughtActivityCard(person) {
   const activity = taughtActivity(person);
   if (!activity) return '';
-  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(tipoDe(activity).icon)}${esc(activity.type)} no ETAL</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
+  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ETAL</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
 }
 function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true } = {}) {
   const priv = !own && c.publish === false;
@@ -2371,11 +2397,12 @@ Screens.agenda = () => {
       ? ''
       : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
   const hexa = (s) =>
-    `<span class="ses-hex" role="img" aria-label="${s.type}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18.5 16-9.25v18.5L0 18.5-16 9.25v-18.5Z"/></svg>${ic(tipoDe(s).icon)}</span>`;
+    `<span class="ses-hex" role="img" aria-label="${s.type}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18.5 16-9.25v18.5L0 18.5-16 9.25v-18.5Z"/></svg>${ic(iconeDe(s))}</span>`;
   const selo = (s) => {
     /* minicurso: inscrito no SUAP, ou as vagas preenchidas (discreto) */
     if (inscrito(s)) return `<span class="ses-selo inscrito">${ic('check')}Inscrito</span>`;
     if (comInscricao(s)) return vagasLinha(s);
+    if (s.emBreve) return '<span class="ses-selo breve">Detalhes em breve</span>';
     /* "agora" já aparece na linha do tempo */ if (!s.seats) return '';
     const n = s.seats - s.taken;
     return n <= 0
@@ -2573,6 +2600,13 @@ const mountThumb = (x) => (page) => {
   setTimeout(draw, reduce ? 30 : 460);
 };
 
+/* Capa das competições com identidade própria (TEMAS): o desenho grande num hexágono, a área e um terminal de enfeite. */
+const capaTema = (s) => {
+  const tm = temaDe(s);
+  if (!tm) return '';
+  return `<div class="capa-tema capa-${s.icon} st" ${st(2)}><span class="ct-hex" aria-hidden="true">${ic(s.icon)}</span><span class="ct-tx"><small>${tm.rot}</small>${s.emBreve ? '<b>Detalhes em breve</b>' : ''}<code class="ct-tela" aria-hidden="true">${tm.tela.map((l) => `<span>${l}</span>`).join('')}</code></span></div>`;
+};
+
 /* O que a pessoa ministra (cada um ministra uma atividade): a foto escolhida para ela e os dados completos. */
 function taughtShow(x) {
   const d = dayOf(x.day);
@@ -2580,7 +2614,7 @@ function taughtShow(x) {
   const vagas = x.seats && contagemReal(x) ? Math.max(0, x.seats - (x.taken || 0)) : null;
   return `<h2 class="h st" ${st(1)}>Ministrando no ETAL</h2>
       <article class="mc-show st" ${st(2)}>
-        <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(x.speakerPhoto)}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(tipoDe(x).icon)}${esc(x.type)}</span></div>
+        <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(x.speakerPhoto)}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
         <div class="mc-body"><h3>${esc(x.title)}</h3>
           <ul class="mc-meta"><li>${ic('cal')}${d.long} · ${x.time} às ${x.end}</li><li>${ic('pin')}${esc(whereOf(x))}</li>${vagas !== null ? `<li>${ic('users')}${vagas} de ${x.seats} vagas</li>` : x.seats ? `<li>${ic('users')}${x.seats} vagas</li>` : ''}</ul>
           <p class="mc-desc">${esc(x.description)}</p>
@@ -2726,15 +2760,18 @@ Screens.activity = ({ id }) => {
   const extra =
     t.g === 'mini'
       ? `${s.learn?.length ? `<section class="st" ${st(7)}><h2 class="h">O que você vai fazer</h2><ol class="passos-aula">${s.learn.map((l) => `<li>${l}</li>`).join('')}</ol></section>` : ''}${leva.length ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'Leve para a sala')}</h2><ul>${leva.map((l) => `<li>${l.charAt(0).toUpperCase() + l.slice(1)}</li>`).join('')}</ul></section>` : ''}`
-      : t.g === 'pal' || t.g === 'mesa'
-        ? `<section class="block st" ${st(7)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>`
-        : '';
+      : t.g === 'camp' && s.learn?.length
+        ? `<section class="st" ${st(7)}><h2 class="h">Como funciona</h2><ol class="passos-aula">${s.learn.map((l) => `<li>${l}</li>`).join('')}</ol></section>`
+        : t.g === 'pal' || t.g === 'mesa'
+          ? `<section class="block st" ${st(7)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>`
+          : '';
   return {
     mount: mountThumb(s),
     html: `${header('', { right: comInscricao(s) || inscrito(s) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
       <div class="pad stack detail detalhe-v2">
-        <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(t.icon)}${s.type}</span>
+        <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(iconeDe(s))}${s.type}</span>
         <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
+        ${capaTema(s)}
         ${API && pendenteDe(id) ? `<p class="leitura-pendente st" ${st(1)}>${ic('qr')}<span><b>Leitura guardada, ainda sem valer.</b> O app envia a presença quando a internet voltar.</span></p>` : ''}
         ${t.g === 'mesa' ? '' : quem}
         ${blocos}
