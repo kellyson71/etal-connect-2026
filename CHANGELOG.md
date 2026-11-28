@@ -2,6 +2,12 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.15.0 (2026-11-28)
+
+Salas e instrutores
+- Planta sem números de sala: os de antes eram demonstrativos e não batiam com as portas. Cada sala aparece como "Sala sem número" (ou "Lab sem número") e continua no mapa, na busca e nos seletores do painel. No painel, Planta ao vivo → a sala → Número na porta numera qualquer sala, e o número vale na planta, nas atividades e no 3D. Números conferidos no local podem ficar fixos em `NUMEROS` (`scripts/planta/build-principal-plan.py`).
+- Fotos dos 13 instrutores dos minicursos de 2026 (as do site do evento, em 400 px), em `speakerPhoto` na programação. Em produção, a programação já carregada recebe as fotos com `python -m app.importar programacao seed/programacao-2026.json`.
+
 ## 0.14.0 (2026-11-28)
 
 Competição de jogos do ETAL 2026
