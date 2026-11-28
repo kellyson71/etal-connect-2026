@@ -191,11 +191,17 @@
       "end": "10:00",
       "title": "Capture the Flag",
       "short": "Capture the Flag",
-      "description": "Desafio de segurança: encontre as flags escondidas. Intervalo das 8h30 às 8h50.",
-      "learn": [],
+      "description": "Competição de segurança no formato clássico: cada desafio esconde uma flag, um código no formato flag{…}, e quem acha e envia ganha os pontos dela. Vence quem somar mais. Começa com uma aula para quem nunca jogou um CTF. Intervalo das 8h30 às 8h50.",
+      "learn": [
+        "Na aula, o que é uma flag e onde ela costuma se esconder",
+        "Cada desafio esconde uma flag no formato flag{…}",
+        "Achou a flag, enviou: os pontos entram no placar",
+        "Vence quem somar mais pontos até o fim"
+      ],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "ctf"
     },
     {
       "id": "desafio-de-programacao-1",
@@ -206,11 +212,13 @@
       "end": "10:00",
       "title": "Desafio de programação 1",
       "short": "Desafio de programação",
-      "description": "Primeira rodada do desafio de programação. Intervalo das 8h30 às 8h50.",
+      "description": "Competição de programação em duas rodadas, uma de manhã e outra à tarde. Formato, regras e premiação: em breve. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "desafio",
+      "emBreve": true
     },
     {
       "id": "apresentacao-cultural-1",
@@ -225,7 +233,8 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "musica"
     },
     {
       "id": "abertura",
@@ -392,7 +401,8 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "gamepad"
     },
     {
       "id": "desafio-de-programacao-2",
@@ -403,11 +413,13 @@
       "end": "15:30",
       "title": "Desafio de programação 2",
       "short": "Desafio de programação 2",
-      "description": "Segunda rodada do desafio de programação. Intervalo das 14h30 às 14h50.",
+      "description": "Segunda rodada do desafio de programação. Formato, regras e premiação: em breve. Intervalo das 14h30 às 14h50.",
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "desafio",
+      "emBreve": true
     },
     {
       "id": "nadic",
@@ -422,7 +434,8 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "nadic"
     },
     {
       "id": "mesa-redonda-1",
@@ -490,7 +503,8 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "users"
     },
     {
       "id": "jogos-digitais-finais",
@@ -505,7 +519,8 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "gamepad"
     },
     {
       "id": "apresentacao-cultural-2",
@@ -520,7 +535,8 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "room": "Local a confirmar",
+      "icon": "musica"
     },
     {
       "id": "encerramento",

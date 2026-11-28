@@ -1,0 +1,114 @@
+/* Competições com identidade própria (Capture the Flag e desafio de programação): capa ilustrada no topo da
+   atividade, com o desenho num hexágono e um terminal de enfeite; selo "Detalhes em breve" na agenda. */
+.capa-tema {
+  --ct-a: #3ddc84;
+  --ct-b: #0f1a3a;
+  --ct-c: #1f3268;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 18px 18px 16px;
+  border-radius: 22px;
+  color: #e9eefc;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ct-a) 22%, transparent), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 18px),
+    linear-gradient(135deg, var(--ct-b), var(--ct-c));
+  overflow: hidden;
+  box-shadow: 0 10px 28px -16px var(--ct-b);
+}
+.capa-desafio {
+  --ct-a: #ffc857;
+  --ct-b: #1b2350;
+  --ct-c: #2c4785;
+}
+.ct-hex {
+  flex: none;
+  width: 68px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  color: var(--ct-b);
+  background: var(--ct-a);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.ct-hex .i {
+  width: 34px;
+  height: 34px;
+  stroke-width: 2.1;
+}
+.ct-tx {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ct-tx small {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ct-a);
+}
+.ct-tx b {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--ct-b);
+  background: var(--ct-a);
+}
+.ct-tela {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font:
+    600 12px/1.45 ui-monospace,
+    'JetBrains Mono',
+    'SFMono-Regular',
+    Menlo,
+    monospace;
+  color: rgba(233, 238, 252, 0.78);
+  white-space: nowrap;
+}
+.ct-tela span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-tela i,
+.ct-tela em {
+  font-style: normal;
+  color: var(--ct-a);
+}
+/* o cursor piscando na última linha */
+.ct-tela span:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: var(--ct-a);
+  animation: ctCursor 1.1s steps(1) infinite;
+}
+@keyframes ctCursor {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-tela span:last-child::after {
+    animation: none;
+  }
+}
+
+.ses-selo.breve {
+  background: color-mix(in srgb, #ffc857 30%, transparent);
+  color: #7a4d00;
+}
+[data-theme='dark'] .ses-selo.breve {
+  color: #ffd98a;
+}
