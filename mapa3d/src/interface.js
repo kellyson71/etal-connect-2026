@@ -285,7 +285,7 @@ export function iniciarInterface(ctx) {
     ...Object.entries(PONTOS).map(([id, P]) => ({ kind: 'ponto', id, title: P.nome, sub: P.onde })),
     ...PLAN.floors.flatMap((f, level) =>
       f.zones
-        .filter((z) => !z.closed && (z.roomNumber || z.kind === 'restroom'))
+        .filter((z) => !z.closed && (z.numeravel || z.kind === 'restroom'))
         .map((z) => ({
           kind: 'room',
           level,
@@ -977,7 +977,7 @@ export function iniciarInterface(ctx) {
     );
     if (hits.length) {
       const { zone: z, level } = hits[0].object.userData;
-      if (!z.roomNumber && z.kind !== 'restroom') return;
+      if (!z.numeravel && z.kind !== 'restroom') return;
       if (z.closed) {
         aviso('Interditado.');
         return;
@@ -1101,8 +1101,10 @@ export function iniciarInterface(ctx) {
     syncRooms: (rooms) => {
       for (const f of PLAN.floors)
         for (const z of f.zones) {
-          const n = rooms?.[`${f.level}:${z.id}`];
-          if (n) z.roomNumber = String(n);
+          if (!rooms || !z.numeravel) continue;
+          if (z.label0 === undefined) z.label0 = z.label;
+          z.roomNumber = String(rooms[`${f.level}:${z.id}`] || '');
+          if (!z.name) z.label = z.roomNumber ? (z.kind === 'laboratory' ? 'Lab ' : 'Sala ') + z.roomNumber : z.label0;
         }
       principal.syncRooms();
       interior.syncRooms();

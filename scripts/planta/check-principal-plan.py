@@ -94,5 +94,5 @@ for name, (x, y) in plan['entrances'].items():
     near = any(inside(x + dx, y + dy, c) for c in corr0 for dx in (-8, 0, 8) for dy in (-8, 0, 8))
     if not near and name != 'principal':
         errs.append(f'Térreo: entrada {name} longe dos corredores')
-print('\n'.join(errs) if errs else 'Planta ok: ' + '; '.join(f"{f['label']} {sum(1 for z in f['zones'] if z.get('roomNumber'))} ambientes numerados" for f in plan['floors']))
+print('\n'.join(errs) if errs else 'Planta ok: ' + '; '.join(f"{f['label']} {sum(1 for z in f['zones'] if z.get('roomNumber'))} de {sum(1 for z in f['zones'] if z.get('numeravel'))} salas numeradas" for f in plan['floors']))
 raise SystemExit(1 if errs else 0)

@@ -35,14 +35,14 @@ function orgWrite(fn) {
 function applyRoomNumbers(rooms) {
   P.floors.forEach((f) =>
     f.zones.forEach((z) => {
-      if (!z.roomNumber) return;
-      if (z.num0 === undefined) z.num0 = z.roomNumber;
+      if (!z.numeravel) return;
+      if (z.num0 === undefined) [z.num0, z.label0] = [z.roomNumber, z.label];
       const v = (rooms[`${f.level}:${z.id}`] || '').trim();
       const n = v || z.num0;
       z.orgNumber = !!v && v !== z.num0;
       if (n === z.roomNumber) return;
       z.roomNumber = n;
-      if (!z.name) z.label = zoneName(z);
+      if (!z.name) z.label = n ? zoneName(z) : z.label0;
       const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
       f.svg = f.svg.replace(re, `$1${esc(n)}<`);
       f.svgDark = f.svgDark.replace(re, `$1${esc(n)}<`);
@@ -51,7 +51,7 @@ function applyRoomNumbers(rooms) {
   D.sessions.forEach((x) => {
     if (x.floor === undefined) return;
     const z = zoneOf(x.floor, x.zone);
-    if (z && z.roomNumber) x.room = zoneName(z);
+    if (z && z.numeravel) x.room = zoneName(z);
   });
   window.Campus3D?.syncRooms?.();
 }

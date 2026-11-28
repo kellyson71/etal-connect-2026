@@ -176,9 +176,10 @@
       "Recursos Humanos"
      ],
      "icon": "pessoas",
-     "roomNumber": "001",
+     "roomNumber": "",
      "useLabel": "Recursos Humanos",
      "description": "Recursos Humanos",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -249,9 +250,10 @@
       "Comunicação Social e Eventos"
      ],
      "icon": "setor",
-     "roomNumber": "004",
+     "roomNumber": "",
      "useLabel": "Comunicação Social e Eventos",
      "description": "Comunicação Social e Eventos",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -268,9 +270,10 @@
       "Extensão e Pesquisa"
      ],
      "icon": "setor",
-     "roomNumber": "005",
+     "roomNumber": "",
      "useLabel": "Extensão e Pesquisa",
      "description": "Extensão e Pesquisa",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -287,9 +290,10 @@
       "Departamento Acadêmico"
      ],
      "icon": "doc",
-     "roomNumber": "006",
+     "roomNumber": "",
      "useLabel": "Departamento Acadêmico",
      "description": "Departamento Acadêmico",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -306,9 +310,10 @@
       "Ensino e Assuntos Estudantis"
      ],
      "icon": "pessoas",
-     "roomNumber": "007",
+     "roomNumber": "",
      "useLabel": "Ensino e Assuntos Estudantis",
      "description": "Ensino e Assuntos Estudantis",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -326,9 +331,10 @@
      ],
      "icon": "doc",
      "info": "Matrícula, declarações e documentos.",
-     "roomNumber": "003",
+     "roomNumber": "",
      "useLabel": "Secretaria Acadêmica",
      "description": "Secretaria Acadêmica",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -345,9 +351,10 @@
       "Direção-Geral"
      ],
      "icon": "setor",
-     "roomNumber": "008",
+     "roomNumber": "",
      "useLabel": "Direção-Geral",
      "description": "Direção-Geral",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -381,9 +388,10 @@
       "Chefia de Gabinete"
      ],
      "icon": "setor",
-     "roomNumber": "009",
+     "roomNumber": "",
      "useLabel": "Chefia de Gabinete",
      "description": "Chefia de Gabinete",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -400,9 +408,10 @@
       "Sala de estar"
      ],
      "icon": "copa",
-     "roomNumber": "010",
+     "roomNumber": "",
      "useLabel": "Sala de estar",
      "description": "Sala de estar",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -419,9 +428,10 @@
       "Sala de estudos dos servidores"
      ],
      "icon": "livro",
-     "roomNumber": "011",
+     "roomNumber": "",
      "useLabel": "Sala de estudos dos servidores",
      "description": "Sala de estudos dos servidores",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -438,9 +448,10 @@
       "Sala dos servidores"
      ],
      "icon": "pessoas",
-     "roomNumber": "012",
+     "roomNumber": "",
      "useLabel": "Sala dos servidores",
      "description": "Sala dos servidores",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -457,9 +468,10 @@
       "Coordenações de cursos e Pedagogia"
      ],
      "icon": "pessoas",
-     "roomNumber": "014",
+     "roomNumber": "",
      "useLabel": "Coordenações de cursos e Pedagogia",
      "description": "Coordenações de cursos e Pedagogia",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -476,9 +488,10 @@
       "Registro Acadêmico e Seleção Discente"
      ],
      "icon": "doc",
-     "roomNumber": "015",
+     "roomNumber": "",
      "useLabel": "Registro Acadêmico e Seleção Discente",
      "description": "Registro Acadêmico e Seleção Discente",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -514,9 +527,10 @@
       "Sala de TI"
      ],
      "icon": "pc",
-     "roomNumber": "016",
+     "roomNumber": "",
      "useLabel": "Sala de TI",
      "description": "Sala de TI",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -533,9 +547,10 @@
       "Manutenção, Serviços Gerais e Transporte"
      ],
      "icon": "caixa",
-     "roomNumber": "017",
+     "roomNumber": "",
      "useLabel": "Manutenção, Serviços Gerais e Transporte",
      "description": "Manutenção, Serviços Gerais e Transporte",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -552,9 +567,10 @@
       "Copa"
      ],
      "icon": "copa",
-     "roomNumber": "018",
+     "roomNumber": "",
      "useLabel": "Copa",
      "description": "Copa",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -571,9 +587,10 @@
       "Coordenação de TI"
      ],
      "icon": "pc",
-     "roomNumber": "019",
+     "roomNumber": "",
      "useLabel": "Coordenação de TI",
      "description": "Coordenação de TI",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -590,12 +607,11 @@
       "Serviço Social"
      ],
      "icon": "pessoas",
-     "roomNumber": "13",
+     "roomNumber": "",
      "useLabel": "Serviço Social",
      "description": "Serviço Social",
-     "confirmed": true,
-     "source": "Notícia do IFRN, 13/03/2019: atendimento da Coordenação de Atividades Estudantis “na sala 13, no pavimento térreo do Bloco I”. Na planta de 2012 o serviço social fica aqui; a correspondência é provável.",
-     "url": "https://portal.ifrn.edu.br/campus/paudosferros/noticias/coordenacao-de-atividades-estudantis-convoca-candidatos-a-bolsas-para-entrevistas/"
+     "numeravel": true,
+     "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
      "id": "sala-projetos",
@@ -614,9 +630,10 @@
       "Sala de Projetos"
      ],
      "icon": "setor",
-     "roomNumber": "020",
+     "roomNumber": "",
      "useLabel": "Sala de Projetos",
      "description": "Sala de Projetos",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -633,9 +650,10 @@
       "Protocolo"
      ],
      "icon": "doc",
-     "roomNumber": "021",
+     "roomNumber": "",
      "useLabel": "Protocolo",
      "description": "Protocolo",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -652,9 +670,10 @@
       "Manutenção de Informática"
      ],
      "icon": "pc",
-     "roomNumber": "022",
+     "roomNumber": "",
      "useLabel": "Manutenção de Informática",
      "description": "Manutenção de Informática",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -672,9 +691,10 @@
      ],
      "icon": "pessoas",
      "info": "Acessibilidade e apoio a pessoas com necessidades específicas.",
-     "roomNumber": "023",
+     "roomNumber": "",
      "useLabel": "NAPNE",
      "description": "NAPNE",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -691,9 +711,10 @@
       "Almoxarifado"
      ],
      "icon": "caixa",
-     "roomNumber": "024",
+     "roomNumber": "",
      "useLabel": "Almoxarifado",
      "description": "Almoxarifado",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -711,9 +732,10 @@
      ],
      "icon": "pc",
      "info": "Computadores para estudo.",
-     "roomNumber": "025",
+     "roomNumber": "",
      "useLabel": "Sala de Estudos de Informática",
      "description": "Sala de Estudos de Informática",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -730,9 +752,10 @@
       "Gráfica"
      ],
      "icon": "doc",
-     "roomNumber": "026",
+     "roomNumber": "",
      "useLabel": "Gráfica",
      "description": "Gráfica",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -752,9 +775,10 @@
       "Diretoria de Administração"
      ],
      "icon": "setor",
-     "roomNumber": "027",
+     "roomNumber": "",
      "useLabel": "Diretoria de Administração",
      "description": "Diretoria de Administração",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -1186,66 +1210,70 @@
     {
      "id": "sala-norte-0",
      "kind": "classroom",
-     "label": "Sala 101",
+     "label": "Sala sem número",
      "x": 235,
      "y": 24,
      "w": 142,
      "h": 89,
      "lines": [
-      "Sala 101"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "101",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "sala-norte-0"
+     "description": "sala-norte-0",
+     "numeravel": true
     },
     {
      "id": "sala-norte-1",
      "kind": "classroom",
-     "label": "Sala 102",
+     "label": "Sala sem número",
      "x": 377,
      "y": 24,
      "w": 143,
      "h": 89,
      "lines": [
-      "Sala 102"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "102",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "sala-norte-1"
+     "description": "sala-norte-1",
+     "numeravel": true
     },
     {
      "id": "sala-norte-2",
      "kind": "classroom",
-     "label": "Sala 103",
+     "label": "Sala sem número",
      "x": 520,
      "y": 24,
      "w": 142,
      "h": 89,
      "lines": [
-      "Sala 103"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "103",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "sala-norte-2"
+     "description": "sala-norte-2",
+     "numeravel": true
     },
     {
      "id": "sala-oeste-norte",
      "kind": "classroom",
-     "label": "Sala 104",
+     "label": "Sala sem número",
      "x": 235,
      "y": 150,
      "w": 106,
      "h": 88,
      "lines": [
-      "Sala 104"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "104",
+     "roomNumber": "",
      "useLabel": "Sala",
      "description": "sala-oeste-norte",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1263,9 +1291,10 @@
      ],
      "icon": "caixa",
      "info": "Era a sala do Grêmio.",
-     "roomNumber": "115",
+     "roomNumber": "",
      "useLabel": "Antiga sala do Grêmio",
      "description": "Antiga sala do Grêmio",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1288,51 +1317,54 @@
     {
      "id": "sala-oeste-sul",
      "kind": "classroom",
-     "label": "Sala 105",
+     "label": "Sala sem número",
      "x": 235,
      "y": 327,
      "w": 106,
      "h": 90,
      "lines": [
-      "Sala 105"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "105",
+     "roomNumber": "",
      "useLabel": "Sala",
      "description": "sala-oeste-sul",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
      "id": "sala-interna-norte-0",
      "kind": "classroom",
-     "label": "Sala 106",
+     "label": "Sala sem número",
      "x": 377,
      "y": 150,
      "w": 143,
      "h": 88,
      "lines": [
-      "Sala 106"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "106",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "sala-interna-norte-0"
+     "description": "sala-interna-norte-0",
+     "numeravel": true
     },
     {
      "id": "sala-interna-norte-1",
      "kind": "classroom",
-     "label": "Sala 107",
+     "label": "Sala sem número",
      "x": 520,
      "y": 150,
      "w": 142,
      "h": 88,
      "lines": [
-      "Sala 107"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "107",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "sala-interna-norte-1"
+     "description": "sala-interna-norte-1",
+     "numeravel": true
     },
     {
      "id": "vao-patio",
@@ -1356,18 +1388,19 @@
     {
      "id": "sala-interna-sul-0",
      "kind": "classroom",
-     "label": "Sala 108",
+     "label": "Sala sem número",
      "x": 377,
      "y": 327,
      "w": 143,
      "h": 90,
      "lines": [
-      "Sala 108"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "108",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "sala-interna-sul-0"
+     "description": "sala-interna-sul-0",
+     "numeravel": true
     },
     {
      "id": "sala-nadic",
@@ -1384,9 +1417,10 @@
      ],
      "icon": "pc",
      "info": "Dos bolsistas do NADIC, que fizeram este app.",
-     "roomNumber": "109",
+     "roomNumber": "",
      "useLabel": "Sala dos bolsistas do NADIC",
      "description": "Sala dos bolsistas do NADIC",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1406,74 +1440,79 @@
       "Grêmio Estudantil"
      ],
      "icon": "pessoas",
-     "roomNumber": "110",
+     "roomNumber": "",
      "useLabel": "Grêmio Estudantil",
      "description": "Grêmio Estudantil",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
      "id": "salas-sul-0",
      "kind": "classroom",
-     "label": "Sala 111",
+     "label": "Sala sem número",
      "x": 235,
      "y": 454,
      "w": 142,
      "h": 88,
      "lines": [
-      "Sala 111"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "111",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "salas-sul-0"
+     "description": "salas-sul-0",
+     "numeravel": true
     },
     {
      "id": "salas-sul-1",
      "kind": "classroom",
-     "label": "Sala 112",
+     "label": "Sala sem número",
      "x": 377,
      "y": 454,
      "w": 143,
      "h": 88,
      "lines": [
-      "Sala 112"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "112",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "salas-sul-1"
+     "description": "salas-sul-1",
+     "numeravel": true
     },
     {
      "id": "salas-sul-2",
      "kind": "classroom",
-     "label": "Sala 113",
+     "label": "Sala sem número",
      "x": 520,
      "y": 454,
      "w": 142,
      "h": 88,
      "lines": [
-      "Sala 113"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "113",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "salas-sul-2"
+     "description": "salas-sul-2",
+     "numeravel": true
     },
     {
      "id": "salas-sul-3",
      "kind": "classroom",
-     "label": "Sala 114",
+     "label": "Sala sem número",
      "x": 662,
      "y": 454,
      "w": 116,
      "h": 88,
      "lines": [
-      "Sala 114"
+      "Sala sem número"
      ],
      "icon": "aula",
-     "roomNumber": "114",
+     "roomNumber": "",
      "useLabel": "Sala",
-     "description": "salas-sul-3"
+     "description": "salas-sul-3",
+     "numeravel": true
     },
     {
      "id": "wc-leste",
@@ -1706,9 +1745,10 @@
       "Laboratório de Manutenção de Computadores"
      ],
      "icon": "pc",
-     "roomNumber": "201",
+     "roomNumber": "",
      "useLabel": "Laboratório de Manutenção de Computadores",
      "description": "Laboratório de Manutenção de Computadores",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1726,42 +1766,45 @@
      ],
      "icon": "lab",
      "info": "Talvez de química.",
-     "roomNumber": "202",
+     "roomNumber": "",
      "useLabel": "Laboratório de Química (a confirmar)",
      "description": "Laboratório de Química (a confirmar)",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
      "id": "lab-norte-3",
      "kind": "laboratory",
-     "label": "Lab 203",
+     "label": "Lab sem número",
      "x": 520,
      "y": 24,
      "w": 142,
      "h": 89,
      "lines": [
-      "Lab 203"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "203",
+     "roomNumber": "",
      "useLabel": "Laboratório",
-     "description": "lab-norte-3"
+     "description": "lab-norte-3",
+     "numeravel": true
     },
     {
      "id": "lab-oeste-norte",
      "kind": "laboratory",
-     "label": "Lab 204",
+     "label": "Lab sem número",
      "x": 235,
      "y": 150,
      "w": 106,
      "h": 88,
      "lines": [
-      "Lab 204"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "204",
+     "roomNumber": "",
      "useLabel": "Laboratório",
-     "description": "lab-oeste-norte"
+     "description": "lab-oeste-norte",
+     "numeravel": true
     },
     {
      "id": "escada",
@@ -1783,18 +1826,19 @@
     {
      "id": "lab-oeste-sul",
      "kind": "laboratory",
-     "label": "Lab 205",
+     "label": "Lab sem número",
      "x": 235,
      "y": 327,
      "w": 106,
      "h": 90,
      "lines": [
-      "Lab 205"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "205",
+     "roomNumber": "",
      "useLabel": "Laboratório",
-     "description": "lab-oeste-sul"
+     "description": "lab-oeste-sul",
+     "numeravel": true
     },
     {
      "id": "professores",
@@ -1810,9 +1854,10 @@
       "Sala dos professores"
      ],
      "icon": "pessoas",
-     "roomNumber": "206",
+     "roomNumber": "",
      "useLabel": "Sala dos professores",
      "description": "Sala dos professores",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1829,9 +1874,10 @@
       "Sala de reunião"
      ],
      "icon": "atos",
-     "roomNumber": "207",
+     "roomNumber": "",
      "useLabel": "Sala de reunião",
      "description": "Sala de reunião",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1848,9 +1894,10 @@
       "Coordenação de ADS"
      ],
      "icon": "pessoas",
-     "roomNumber": "208",
+     "roomNumber": "",
      "useLabel": "Coordenação de ADS",
      "description": "Coordenação de ADS",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1875,34 +1922,36 @@
     {
      "id": "labs-norte",
      "kind": "laboratory",
-     "label": "Lab 209",
+     "label": "Lab sem número",
      "x": 378,
      "y": 327,
      "w": 143,
      "h": 90,
      "lines": [
-      "Lab 209"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "209",
+     "roomNumber": "",
      "useLabel": "Laboratório",
-     "description": "labs-norte"
+     "description": "labs-norte",
+     "numeravel": true
     },
     {
      "id": "labs-norte-2",
      "kind": "laboratory",
-     "label": "Lab 210",
+     "label": "Lab sem número",
      "x": 521,
      "y": 327,
      "w": 143,
      "h": 90,
      "lines": [
-      "Lab 210"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "210",
+     "roomNumber": "",
      "useLabel": "Laboratório",
-     "description": "labs-norte-2"
+     "description": "labs-norte-2",
+     "numeravel": true
     },
     {
      "id": "coord-labs",
@@ -1921,9 +1970,10 @@
       "Coordenação de Laboratórios e Ferramental"
      ],
      "icon": "pessoas",
-     "roomNumber": "211",
+     "roomNumber": "",
      "useLabel": "Coordenação de Laboratórios e Ferramental",
      "description": "Coordenação de Laboratórios e Ferramental",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {
@@ -1940,42 +1990,45 @@
       "Sala de estudo e descanso de ADS"
      ],
      "icon": "livro",
-     "roomNumber": "212",
+     "roomNumber": "",
      "useLabel": "Sala de estudo e descanso de ADS",
      "description": "Sala de estudo e descanso de ADS",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
      "id": "lab-sul-1",
      "kind": "laboratory",
-     "label": "Lab 213",
+     "label": "Lab sem número",
      "x": 378,
      "y": 454,
      "w": 143,
      "h": 88,
      "lines": [
-      "Lab 213"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "213",
+     "roomNumber": "",
      "useLabel": "Laboratório",
-     "description": "lab-sul-1"
+     "description": "lab-sul-1",
+     "numeravel": true
     },
     {
      "id": "lab-sul-2",
      "kind": "laboratory",
-     "label": "Lab 214",
+     "label": "Lab sem número",
      "x": 521,
      "y": 454,
      "w": 179,
      "h": 88,
      "lines": [
-      "Lab 214"
+      "Lab sem número"
      ],
      "icon": "lab",
-     "roomNumber": "214",
+     "roomNumber": "",
      "useLabel": "Laboratório",
      "description": "lab-sul-2",
+     "numeravel": true,
      "source": "Uso atual, de memória (nov/2026)."
     },
     {
@@ -1992,9 +2045,10 @@
       "Loja"
      ],
      "icon": "loja",
-     "roomNumber": "215",
+     "roomNumber": "",
      "useLabel": "Loja",
      "description": "Loja",
+     "numeravel": true,
      "source": "Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN)."
     },
     {

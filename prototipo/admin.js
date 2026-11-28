@@ -57,16 +57,18 @@
   const isPast = (x) => x.day < D.now.day || (x.day === D.now.day && toMin(x.end) <= nowMin());
   const roomName = (z) =>
     z.name ||
-    (z.kind === 'laboratory'
-      ? `Lab ${z.roomNumber}`
-      : z.kind === 'staff'
-        ? `Sala dos professores ${z.roomNumber}`
-        : `Sala ${z.roomNumber}`);
+    (!z.roomNumber
+      ? z.label
+      : z.kind === 'laboratory'
+        ? `Lab ${z.roomNumber}`
+        : z.kind === 'staff'
+          ? `Sala dos professores ${z.roomNumber}`
+          : `Sala ${z.roomNumber}`);
   const roomsAll = () =>
     P.floors.flatMap((f) =>
-      f.zones.filter((z) => z.roomNumber).map((z) => ({ floor: f.level, zone: z.id, name: roomName(z) })),
+      f.zones.filter((z) => z.numeravel).map((z) => ({ floor: f.level, zone: z.id, name: roomName(z) })),
     );
-  const editavel = (z) => z.w && (z.roomNumber || ['auditorium', 'reception', 'lounge'].includes(z.kind));
+  const editavel = (z) => z.w && (z.numeravel || ['auditorium', 'reception', 'lounge'].includes(z.kind));
   const placesAll = () =>
     P.floors.flatMap((f) => f.zones.filter(editavel).map((z) => ({ floor: f.level, zone: z.id, name: roomName(z) })));
   const where = (x) => (x.floor === undefined ? x.room : `${x.room} · ${floorLabel(x.floor)}`);
@@ -110,13 +112,14 @@
   function applyRooms() {
     P.floors.forEach((f) =>
       f.zones.forEach((z) => {
-        if (!z.roomNumber) return;
-        if (z.num0 === undefined) z.num0 = z.roomNumber;
+        if (!z.numeravel) return;
+        if (z.num0 === undefined) [z.num0, z.label0] = [z.roomNumber, z.label];
         const v = (ORG.rooms[`${f.level}:${z.id}`] || '').trim();
         const n = v || z.num0;
         z.orgNumber = !!v && v !== z.num0;
         if (n === z.roomNumber) return;
         z.roomNumber = n;
+        if (!z.name) z.label = n ? roomName(z) : z.label0;
         const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
         f.svg = f.svg.replace(re, `$1${esc(n)}<`);
         f.svgDark = f.svgDark.replace(re, `$1${esc(n)}<`);
@@ -125,7 +128,7 @@
     D.sessions.forEach((x) => {
       if (x.floor === undefined) return;
       const z = P.floors[x.floor].zones.find((q) => q.id === x.zone);
-      if (z && z.roomNumber) x.room = roomName(z);
+      if (z && z.numeravel) x.room = roomName(z);
     });
   }
   applyMoves();
@@ -1190,7 +1193,7 @@
                     lounge: 'Área de descanso',
                   };
                   return `<h3>${esc(zname)}</h3><p>${f.label} · ${esc(zr.name && zr.roomNumber ? zr.name : KIND[zr.kind] || zr.kind)}</p>
-            ${zr.roomNumber ? `<label class="fld rp-num">Número na porta<span class="rp-num-in"><input class="num-in" data-room-num="${k}" value="${esc(zr.roomNumber)}" maxlength="12" aria-label="Número de ${esc(zname)}">${ORG.rooms[k] ? `<button class="btn ghost sm" type="button" data-act="roomreset" data-k="${k}">Restaurar</button>` : ''}</span><small>${zr.orgNumber ? 'Definido pela organização' : zr.confirmed ? 'Confirmado' : 'A confirmar · digite e saia do campo para salvar'}</small></label>` : ''}
+            ${zr.numeravel ? `<label class="fld rp-num">Número na porta<span class="rp-num-in"><input class="num-in" data-room-num="${k}" value="${esc(zr.roomNumber)}" maxlength="12" aria-label="Número de ${esc(zname)}">${ORG.rooms[k] ? `<button class="btn ghost sm" type="button" data-act="roomreset" data-k="${k}">Apagar</button>` : ''}</span><small>${zr.orgNumber ? 'Definido pela organização' : zr.roomNumber ? 'Conferido no local' : 'Sem número · digite e saia do campo para salvar'}</small></label>` : ''}
             <div class="rp-h"><b>Atividades aqui</b><button class="btn primary sm" type="button" data-act="ativ" data-sala="${state.floor}|${zr.id}">${ic('plus')}Cadastrar</button></div>
             ${sel.length ? `<ul>${sel.map((x) => `<li><b>${esc(x.short)}</b>${dayOf(x.day).week} ${x.day} · ${x.time} às ${x.end} · ${statusOf(x)}${x.seats && x.day === D.now.day ? `<div class="mt"><small>Inscritos</small>${meter(x)}${isNow(x) ? `<small>${present(x)} em sala agora</small>` : ''}</div>` : ''}<div class="mt rp-acts"><button class="btn soft sm" data-act="ativ" data-id="${x.id}" type="button">${ic('edit')}Editar</button>${!isPast(x) ? `<button class="btn soft sm" data-act="move" data-id="${x.id}" type="button">${ic('route')}Trocar sala</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="rp-vazio">Nenhuma atividade nesta sala.</p>'}`;
                 })()
