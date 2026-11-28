@@ -5,11 +5,11 @@
 const roomsAll = () =>
   P.floors.flatMap((f) =>
     f.zones
-      .filter((z) => z.roomNumber)
+      .filter((z) => z.numeravel)
       .map((z) => ({
         floor: f.level,
         zone: z.id,
-        name: z.kind === 'laboratory' ? `Lab ${z.roomNumber}` : `Sala ${z.roomNumber}`,
+        name: !z.roomNumber ? zoneName(z) : z.kind === 'laboratory' ? `Lab ${z.roomNumber}` : `Sala ${z.roomNumber}`,
       })),
   );
 /* ---- Organização: por matrícula (D.organizadores + os acrescentados no painel, em etal-org.organizadores) ---- */

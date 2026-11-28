@@ -10,7 +10,7 @@ e a entrada principal é o hall a sudeste. O contorno bate com o levantamento do
 (campus-limpo.js, marcação 0); WORLD leva a planta para os metros do mapa (ajuste por mínimos quadrados,
 erro de cerca de 1 m).
 
-Uso dos ambientes: o de 2012. Números: só os confirmados por fonte (KNOWN); os demais são demonstrativos.
+Uso dos ambientes: o de 2012. Números: só os conferidos no local (NUMEROS); as demais salas ficam sem número.
 """
 import json
 import math
@@ -42,13 +42,6 @@ CURVE_WALL = [(67, 332), (68, 380), (72, 392), (78, 416), (86, 440), (100, 452),
 # Anexo: pela porta de vidro da fachada norte, no fim da circulação da esquerda (não há corredor colado no auditório).
 ENTRANCES = {'principal': [891, 612], 'auditorio': [212, 484], 'anexo': [359.5, 26]}
 
-# Ambientes com número de fonte oficial e nomes conhecidos.
-KNOWN = {
- (0, 'servico-social'): dict(number='13',
-   source='Notícia do IFRN, 13/03/2019: atendimento da Coordenação de Atividades Estudantis “na sala 13, no pavimento térreo do Bloco I”. '
-          'Na planta de 2012 o serviço social fica aqui; a correspondência é provável.',
-   url='https://portal.ifrn.edu.br/campus/paudosferros/noticias/coordenacao-de-atividades-estudantis-convoca-candidatos-a-bolsas-para-entrevistas/'),
-}
 SRC_2012 = 'Uso conforme a planta de 2012 (dissertação de Larissa Leiros de Souza, UFRN).'
 USER_SAID = {(0, 'rh'), (0, 'descanso-norte'), (0, 'descanso-corredor'), (0, 'secretaria-academica'), (0, 'sala-ti'), (0, 'napne'), (1, 'sala-oeste-norte'), (1, 'sala-oeste-sul'), (1, 'antigo-gremio'), (1, 'gremio'), (1, 'sala-nadic'), (2, 'sala-ads'), (2, 'lab-sul-2'), (2, 'lab-manutencao'), (2, 'lab-quimica'), (2, 'professores'), (2, 'sala-reuniao'), (2, 'coord-ads')}
 
@@ -333,45 +326,25 @@ for f in floors:
         if info:
             z['info'] = info
 
-# Números já usados no dia a dia para se referir às salas: ficam fixos mesmo quando o uso muda.
-STABLE = {0: {'rh': '001', 'secretaria-academica': '003', 'comunicacao': '004', 'extensao-pesquisa': '005',
-              'dep-academico': '006', 'assuntos-estudantis': '007', 'diretor': '008', 'gabinete': '009', 'estar': '010',
-              'estudos-servidores': '011', 'sala-servidores': '012', 'coordenacoes': '014', 'registro-academico': '015', 'sala-ti': '016',
-              'manutencao': '017', 'copa': '018', 'coord-ti': '019', 'sala-projetos': '020', 'protocolo': '021', 'manut-informatica': '022',
-              'napne': '023', 'almoxarifado': '024', 'sala-estudos-informatica': '025', 'grafica': '026', 'dir-adm': '027'},
-          1: {'sala-norte-0': '101', 'sala-norte-1': '102', 'sala-norte-2': '103', 'sala-oeste-norte': '104', 'sala-oeste-sul': '105',
-              'sala-interna-norte-0': '106', 'sala-interna-norte-1': '107', 'sala-interna-sul-0': '108', 'sala-nadic': '109', 'gremio': '110',
-              'salas-sul-0': '111', 'salas-sul-1': '112', 'salas-sul-2': '113', 'salas-sul-3': '114'}}
-# Números: confirmados e fixos ficam; os demais são demonstrativos (001…, 101…, 201…), pulando os já usados no andar.
+# Número na porta de cada sala, conferido no local: {(andar, id): '56'}. Sala fora daqui sai sem número na planta, e
+# a organização pode numerar pelo painel (vale na planta, nas atividades e no 3D).
+NUMEROS = {}
 NUMBERED = ('classroom', 'laboratory', 'staff', 'office')
 KINDS = {'classroom': 'Sala', 'laboratory': 'Laboratório', 'staff': 'Apoio', 'office': 'Setor'}
 for f in floors:
-    taken = {int(v['number']) for (lv, _), v in KNOWN.items() if lv == f.level} | {int(v) - f.level * 100 for v in STABLE.get(f.level, {}).values()}
-    n = 0
     for z in f.zones:
         z['roomNumber'] = ''
         z['useLabel'] = z.get('name') or KINDS.get(z['kind'], z['label'])
         z['description'] = z.get('name') or z['label']
-        k = KNOWN.get((f.level, z['id']))
         if z['kind'] in NUMBERED:
-            if k:
-                z['roomNumber'] = k['number']; z['confirmed'] = True; z['source'] = k['source']; z['url'] = k['url']
-            elif z['id'] in STABLE.get(f.level, {}):
-                z['roomNumber'] = STABLE[f.level][z['id']]
-                if (f.level, z['id']) in USER_SAID:
-                    z['source'] = 'Uso atual, de memória (nov/2026).'
-                elif z.get('name'):
-                    z['source'] = SRC_2012
-            else:
-                n += 1
-                while n in taken:
-                    n += 1
-                z['roomNumber'] = f'{f.level * 100 + n:03d}'
-                if (f.level, z['id']) in USER_SAID:
-                    z['source'] = 'Uso atual, de memória (nov/2026).'
-                elif z.get('name'):
-                    z['source'] = SRC_2012
-            z['label'] = z.get('name') or ('Lab ' if z['kind'] == 'laboratory' else 'Sala ') + z['roomNumber']
+            z['numeravel'] = True
+            z['roomNumber'] = NUMEROS.get((f.level, z['id']), '')
+            if (f.level, z['id']) in USER_SAID:
+                z['source'] = 'Uso atual, de memória (nov/2026).'
+            elif z.get('name'):
+                z['source'] = SRC_2012
+            tipo = 'Lab' if z['kind'] == 'laboratory' else 'Sala'
+            z['label'] = z.get('name') or (f"{tipo} {z['roomNumber']}" if z['roomNumber'] else f'{tipo} sem número')
             z['lines'] = [z['label']]
         elif z.get('name'):
             z['description'] = z['name']

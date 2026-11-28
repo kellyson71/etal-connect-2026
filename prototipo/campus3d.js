@@ -553,7 +553,7 @@
   };
   const roomName = (z) =>
     z.name ||
-    (z.kind === 'laboratory'
+    (z.kind === 'laboratory' && z.roomNumber
       ? `Lab ${z.roomNumber}`
       : z.kind === 'staff'
         ? 'Professores'
