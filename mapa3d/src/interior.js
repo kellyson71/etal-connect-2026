@@ -122,8 +122,8 @@ export function criarInterior() {
             : z.kind === 'reception'
               ? 'RECEPÇÃO'
               : '');
-      if (texto) {
-        const r = rotulo(texto, z.roomNumber ? curto(z) : '', Math.min(z.kind === 'auditorium' ? 9 : 4.6, larg - 0.5));
+      if (texto || z.numeravel) {
+        const r = rotulo(texto, z.numeravel ? curto(z) : '', Math.min(z.kind === 'auditorium' ? 9 : 4.6, larg - 0.5));
         r.position.set(c[0], h + 0.08, c[1]);
         r.userData.zone = z;
         floor.add(r);
@@ -357,10 +357,10 @@ export function criarInterior() {
   function syncRooms() {
     labels.forEach((r) => {
       const z = r.userData.zone;
-      if (!z || !z.roomNumber || z.roomNumber === r.userData.texto) return;
-      r.userData.texto = z.roomNumber;
+      if (!z || !z.numeravel || (z.roomNumber || '') === r.userData.texto) return;
+      r.userData.texto = z.roomNumber || '';
       r.material.map.dispose();
-      r.material.map = escrita(z.roomNumber, '#1f2f57', r.userData.sub);
+      r.material.map = escrita(r.userData.texto, '#1f2f57', r.userData.sub);
       r.userData.escuro = r.material.map;
       r.userData.claro = null;
     });

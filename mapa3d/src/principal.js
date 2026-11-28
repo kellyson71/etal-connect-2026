@@ -806,7 +806,7 @@ export function construirPrincipal(M) {
         ys = pw.map((q) => q[1]);
       const lw = Math.min(6.4, Math.max(...xs) - Math.min(...xs) - 0.8),
         lh = lw / 2.6;
-      if (zona.roomNumber || zona.word)
+      if (zona.numeravel || zona.roomNumber || zona.word)
         rotulos.push({
           zona,
           k,
@@ -908,10 +908,10 @@ export function construirPrincipal(M) {
         gDet[k].add(m);
       }
     }
-    /* 1º andar: armários dos alunos, cinzas, encostados na parede da sala 108 (de frente para a 112). Dois têm
-       adesivos desenhados na porta. */
+    /* 1º andar: armários dos alunos, cinzas, encostados na parede da sala interna do lado sul (de frente para as salas
+       da fachada sul). Dois têm adesivos desenhados na porta. */
     if (k === 1) {
-      const s108 = f.zones.find((q) => q.roomNumber === '108');
+      const s108 = f.zones.find((q) => q.id === 'sala-interna-sul-0');
       const d = s108 && f.doors.find((o) => o.zoneId === s108.id && o.axis === 'h');
       if (d) {
         const dir = inPoly(d.x, d.y + 4, zonePoly(s108)) ? -1 : 1; // do lado da sala para o corredor

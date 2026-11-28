@@ -3488,7 +3488,7 @@ function blocoSheet() {
   const acts = D.sessions.filter((x) => x.floor === lvl && x.zone === z.id);
   const walkable = !['stairs', 'ramp', 'courtyard'].includes(z.kind);
   return `<div class="sheet-card campus-sheet detail"><i class="grab"></i>
-      <div class="sh-top">${z.icon && window.Campus3D?.useIcons?.[z.icon] ? `<span class="sh-ic" aria-hidden="true"><svg viewBox="-12 -12 24 24"><path d="${window.Campus3D.useIcons[z.icon]}"/></svg></span>` : ''}<div><strong>${zoneName(z)}</strong><small>${z.name ? `Sala ${z.roomNumber} · ` : z.roomNumber && z.kind !== 'classroom' ? `${z.useLabel} · ` : ''}${floorOf(lvl).label}</small></div><button class="iconbtn sm" data-act="zoneclose" aria-label="Fechar">${ic('x')}</button></div>
+      <div class="sh-top">${z.icon && window.Campus3D?.useIcons?.[z.icon] ? `<span class="sh-ic" aria-hidden="true"><svg viewBox="-12 -12 24 24"><path d="${window.Campus3D.useIcons[z.icon]}"/></svg></span>` : ''}<div><strong>${zoneName(z)}</strong><small>${z.name && z.roomNumber ? `Sala ${z.roomNumber} · ` : z.roomNumber && z.kind !== 'classroom' ? `${z.useLabel} · ` : ''}${floorOf(lvl).label}</small></div><button class="iconbtn sm" data-act="zoneclose" aria-label="Fechar">${ic('x')}</button></div>
       ${z.info ? `<p class="sh-text">${esc(z.info)}</p>` : ''}
 
       ${acts.length && !S.mapRoute ? `<ul class="sh-acts">${acts.map((x) => `<li data-go="activity" data-id="${x.id}"><span><b>${x.short}</b><small>${dayOf(x.day).week} ${x.day} · ${x.time}</small></span>${ic('chev')}</li>`).join('')}</ul>` : ''}
@@ -3886,11 +3886,11 @@ Screens.profile = () => ({
 const roomsAll = () =>
   P.floors.flatMap((f) =>
     f.zones
-      .filter((z) => z.roomNumber)
+      .filter((z) => z.numeravel)
       .map((z) => ({
         floor: f.level,
         zone: z.id,
-        name: z.kind === 'laboratory' ? `Lab ${z.roomNumber}` : `Sala ${z.roomNumber}`,
+        name: !z.roomNumber ? zoneName(z) : z.kind === 'laboratory' ? `Lab ${z.roomNumber}` : `Sala ${z.roomNumber}`,
       })),
   );
 /* ---- Organização: por matrícula (D.organizadores + os acrescentados no painel, em etal-org.organizadores) ---- */
@@ -7834,14 +7834,14 @@ function orgWrite(fn) {
 function applyRoomNumbers(rooms) {
   P.floors.forEach((f) =>
     f.zones.forEach((z) => {
-      if (!z.roomNumber) return;
-      if (z.num0 === undefined) z.num0 = z.roomNumber;
+      if (!z.numeravel) return;
+      if (z.num0 === undefined) [z.num0, z.label0] = [z.roomNumber, z.label];
       const v = (rooms[`${f.level}:${z.id}`] || '').trim();
       const n = v || z.num0;
       z.orgNumber = !!v && v !== z.num0;
       if (n === z.roomNumber) return;
       z.roomNumber = n;
-      if (!z.name) z.label = zoneName(z);
+      if (!z.name) z.label = n ? zoneName(z) : z.label0;
       const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
       f.svg = f.svg.replace(re, `$1${esc(n)}<`);
       f.svgDark = f.svgDark.replace(re, `$1${esc(n)}<`);
@@ -7850,7 +7850,7 @@ function applyRoomNumbers(rooms) {
   D.sessions.forEach((x) => {
     if (x.floor === undefined) return;
     const z = zoneOf(x.floor, x.zone);
-    if (z && z.roomNumber) x.room = zoneName(z);
+    if (z && z.numeravel) x.room = zoneName(z);
   });
   window.Campus3D?.syncRooms?.();
 }
