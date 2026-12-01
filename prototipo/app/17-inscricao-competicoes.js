@@ -76,13 +76,13 @@ function inscGuardarLocal() {
   }
 }
 
-/* "Equipe Os Recursivos · 3 pessoas", "ADS · Noturno"... */
+/* "Equipe Os Recursivos · 3 pessoas", "ADS · Noturno", "Individual"... */
 function inscResumo(i) {
   const d = i.data || {};
   if (d.modalidade === 'equipe')
     return `Equipe ${esc(d.equipe)} · ${1 + (d.integrantes || []).length} pessoas${i.role === 'integrante' ? `, inscrita por ${esc(i.by)}` : ''}`;
   if (d.modalidade === 'individual') return 'Individual';
-  return [d.curso, d.turno].filter(Boolean).map(esc).join(' · ');
+  return [d.curso, d.turno].filter(Boolean).map(esc).join(' · ') || 'Individual';
 }
 const inscLinks = (i) =>
   (i.links || [])
@@ -289,7 +289,11 @@ document.addEventListener('submit', async (e) => {
   if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
   S.saved.add(atividade);
   if (!API) inscGuardarLocal();
-  medir(antes ? 'inscricao_alterada' : 'inscricao_feita', { competicao: grupo, atividade, modalidade: modalidade || 'individual' });
+  medir(antes ? 'inscricao_alterada' : 'inscricao_feita', {
+    competicao: grupo,
+    atividade,
+    modalidade: modalidade || 'individual',
+  });
   buzz?.([20, 40, 20]);
   toast(antes ? 'Inscrição atualizada' : 'Inscrição feita');
   ACOES.back();

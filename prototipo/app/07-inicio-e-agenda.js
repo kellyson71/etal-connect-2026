@@ -200,8 +200,10 @@ Screens.agenda = () => {
           .join('')}</span>`
       : spAv(s);
   };
+  /* minicurso em sala comum (sem computadores): quem vai leva o próprio notebook */
+  const leveNotebook = `<span class="ses-selo notebook">${ic('laptop')}Leve notebook</span>`;
   const card = (s, quem) =>
-    `<li class="ses tp-${tipoDe(s).k} ${S.saved.has(s.id) || s.speakerId === String(D.person.id) ? 'mine' : ''}" ${goOf(s)}>${hexa(s)}<div class="ses-tx"><h4>${s.title}</h4><p class="ses-meta">${rosto(s)}${quem ? `<span class="ses-quem">${quem}</span>` : ''}<span class="ses-onde">${s.room}</span></p>${selo(s)}</div>${bm(s)}</li>`;
+    `<li class="ses tp-${tipoDe(s).k} ${S.saved.has(s.id) || s.speakerId === String(D.person.id) ? 'mine' : ''}" ${goOf(s)}>${hexa(s)}<div class="ses-tx"><h4>${s.title}</h4><p class="ses-meta">${rosto(s)}${quem ? `<span class="ses-quem">${quem}</span>` : ''}<span class="ses-onde">${s.room}</span></p>${s.notebook ? `<span class="ses-selos">${selo(s)}${leveNotebook}</span>` : selo(s)}</div>${bm(s)}</li>`;
   /* selo curto do campeonato: só o que importa para decidir (vagas, ao vivo, fim) */
   const chipCurto = (stt) => {
     const [k, l] = window.TOUR.status(stt);
