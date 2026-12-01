@@ -829,3 +829,14 @@
 .detalhe-v2 .roda ul {
   margin: 0;
 }
+
+/* minicurso em sala sem computadores: selo "Leve notebook" ao lado do de vagas */
+.ses-selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ses-selo.notebook {
+  background: var(--ink, #14231a);
+  color: var(--bg, #fff);
+}
