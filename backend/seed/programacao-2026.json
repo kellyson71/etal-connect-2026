@@ -131,7 +131,8 @@
       "description": "Minicurso com Hian Sebasthian Queiroz Silva. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [],
-      "requirements": "",
+      "requirements": "Notebook com carregador (a sala não tem computadores)",
+      "notebook": true,
       "speaker": "Hian Sebasthian Queiroz Silva",
       "speakerPhoto": "assets/speakers/hian-sebasthian.jpg",
       "speakerShort": "Hian Silva",
@@ -173,7 +174,8 @@
       "description": "Minicurso com Klaywin Ryan Aquino Dias. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [],
-      "requirements": "",
+      "requirements": "Notebook com carregador (a sala não tem computadores)",
+      "notebook": true,
       "speaker": "Klaywin Ryan Aquino Dias",
       "speakerPhoto": "assets/speakers/klaywin-ryan.jpg",
       "speakerShort": "Klaywin Dias",
@@ -240,9 +242,9 @@
       "end": "10:00",
       "title": "Competição de Programação · manhã",
       "short": "Programação (manhã)",
-      "description": "Competição de programação na plataforma HackerRank: 2 horas para resolver desafios de níveis diferentes, com avaliação automática dos códigos. Vale participar sozinho ou em equipe de até 3 pessoas. Cada participante leva o próprio notebook. Os resultados saem aqui no app em até 2 horas depois do fim, e a premiação é na sexta à tarde. A inscrição é feita aqui no app. Intervalo das 8h30 às 8h50.",
+      "description": "Competição de programação na plataforma HackerRank: 2 horas para resolver desafios de níveis diferentes, com avaliação automática dos códigos. A participação é individual e cada participante leva o próprio notebook. Aberta a estudantes e ao público externo. Os resultados saem aqui no app em até 2 horas depois do fim, e a premiação é na sexta à tarde. A inscrição é feita aqui no app. Intervalo das 8h30 às 8h50.",
       "learn": [
-        "Individual ou em equipe de até 3 pessoas; cada pessoa entra em uma inscrição só",
+        "Individual: cada pessoa resolve os desafios sozinha, sem ajuda de ninguém, e faz uma inscrição só",
         "Os desafios ficam no HackerRank: cada problema vale pontos e só conta quando passa em todos os casos de teste",
         "Errar uma submissão não tira pontos; empate se desfaz pelo número de problemas resolvidos e depois pelo tempo",
         "Sem IDE (VS Code, IntelliJ, PyCharm...), sem internet e sem IA; compilador online só com aprovação de um monitor",
@@ -258,14 +260,10 @@
         "Conta no HackerRank com o seu nome completo"
       ],
       "requirementsTitle": "Leve",
+      "notebook": true,
       "inscricao": {
         "grupo": "competicao-de-programacao",
-        "campos": [
-          "modalidade",
-          "equipe",
-          "integrantes",
-          "contato"
-        ],
+        "campos": ["contato"],
         "regulamento": "assets/regulamentos/competicao-de-programacao.pdf",
         "links": [
           {
@@ -273,8 +271,8 @@
             "url": "https://www.hackerrank.com/programacao-competitiva-etal-2026-matutino-1796038206"
           }
         ],
-        "depois": "Crie sua conta no HackerRank com o seu nome completo, igual ao da inscrição (apelidos desclassificam), e entre no link da competição. Na equipe, cada integrante faz o mesmo.",
-        "chamada": "HackerRank, até 3 pessoas"
+        "depois": "Crie sua conta no HackerRank com o seu nome completo, igual ao da inscrição (apelidos desclassificam), e entre no link da competição.",
+        "chamada": "HackerRank, individual"
       }
     },
     {
@@ -309,7 +307,7 @@
       "speaker": "Gustavo Leitão",
       "speakerShort": "Gustavo Leitão",
       "initials": "GL",
-      "role": "Palestrante",
+      "role": "Professor do Instituto Metrópole Digital (IMD/UFRN)",
       "room": "Local a confirmar",
       "speakerPhoto": "assets/speakers/gustavo-leitao.jpg"
     },
@@ -325,7 +323,8 @@
       "description": "Minicurso com Heitor Queiroga Duarte. Intervalo das 14h30 às 14h50.",
       "learn": [],
       "materials": [],
-      "requirements": "",
+      "requirements": "Notebook com carregador (a sala não tem computadores)",
+      "notebook": true,
       "speaker": "Heitor Queiroga Duarte",
       "speakerPhoto": "assets/speakers/heitor-queiroga.jpg",
       "speakerShort": "Heitor Duarte",
@@ -471,9 +470,9 @@
       "end": "15:30",
       "title": "Competição de Programação · tarde",
       "short": "Programação (tarde)",
-      "description": "Competição de programação na plataforma HackerRank: 2 horas para resolver desafios de níveis diferentes, com avaliação automática dos códigos. Vale participar sozinho ou em equipe de até 3 pessoas. Cada participante leva o próprio notebook. Os resultados saem aqui no app em até 2 horas depois do fim, e a premiação é na sexta à tarde. A inscrição é feita aqui no app. Intervalo das 14h30 às 14h50.",
+      "description": "Competição de programação na plataforma HackerRank: 2 horas para resolver desafios de níveis diferentes, com avaliação automática dos códigos. A participação é individual e cada participante leva o próprio notebook. Aberta a estudantes e ao público externo. Os resultados saem aqui no app em até 2 horas depois do fim, e a premiação é na sexta à tarde. A inscrição é feita aqui no app. Intervalo das 14h30 às 14h50.",
       "learn": [
-        "Individual ou em equipe de até 3 pessoas; cada pessoa entra em uma inscrição só",
+        "Individual: cada pessoa resolve os desafios sozinha, sem ajuda de ninguém, e faz uma inscrição só",
         "Os desafios ficam no HackerRank: cada problema vale pontos e só conta quando passa em todos os casos de teste",
         "Errar uma submissão não tira pontos; empate se desfaz pelo número de problemas resolvidos e depois pelo tempo",
         "Sem IDE (VS Code, IntelliJ, PyCharm...), sem internet e sem IA; compilador online só com aprovação de um monitor",
@@ -489,14 +488,10 @@
         "Conta no HackerRank com o seu nome completo"
       ],
       "requirementsTitle": "Leve",
+      "notebook": true,
       "inscricao": {
         "grupo": "competicao-de-programacao",
-        "campos": [
-          "modalidade",
-          "equipe",
-          "integrantes",
-          "contato"
-        ],
+        "campos": ["contato"],
         "regulamento": "assets/regulamentos/competicao-de-programacao.pdf",
         "links": [
           {
@@ -504,8 +499,8 @@
             "url": "https://www.hackerrank.com/programacao-competitiva-etal-2026-vespertino"
           }
         ],
-        "depois": "Crie sua conta no HackerRank com o seu nome completo, igual ao da inscrição (apelidos desclassificam), e entre no link da competição. Na equipe, cada integrante faz o mesmo.",
-        "chamada": "HackerRank, até 3 pessoas"
+        "depois": "Crie sua conta no HackerRank com o seu nome completo, igual ao da inscrição (apelidos desclassificam), e entre no link da competição.",
+        "chamada": "HackerRank, individual"
       }
     },
     {

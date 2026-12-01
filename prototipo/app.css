@@ -11215,6 +11215,17 @@ html.passeio-cheio .statusbar {
   margin: 0;
 }
 
+/* minicurso em sala sem computadores: selo "Leve notebook" ao lado do de vagas */
+.ses-selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ses-selo.notebook {
+  background: var(--ink, #14231a);
+  color: var(--bg, #fff);
+}
+
 /* ===== estilos/22-qr-por-tipo-e-campeonato.css ===== */
 /* estilos/22-qr-por-tipo-e-campeonato.css · leitura por tipo, convite para instalar e campeonato (terceira versão).
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque
