@@ -28,6 +28,7 @@ A lista exata de métodos e caminhos está na tabela gerada do OpenAPI, nas refe
 | Participantes por categoria | GET /api/org/participantes | Cada pessoa com saved, present, left, rated e o resumo do perfil |
 | Números do público | GET /api/org/dados | Contagens de NADIC, linguagens, interesses, cursos, presenças e publicações |
 | Ranking das avaliações | GET /api/org/avaliacoes | Média, distribuição, comentários rápidos e abertos, sem nomes |
+| Nome e número de uma sala | PUT /api/org/salas/{andar:zona} com {numero, nome} | Campo vazio volta ao da planta; GET /api/programacao traz `rooms` (números) e `roomNames` (nomes); o painel tem a tela "Nomes e números das salas" |
 | Link de planilha | GET /api/org/planilha e POST /api/org/planilha/novo | Endereço para =IMPORTDATA no Google Sheets; gerar um novo invalida o anterior |
 | Inscrever-se numa competição | PUT /api/eu/inscricoes/{atividade_id} com {curso, turno, modalidade, equipe, integrantes, contato, aceite} | A inscrição, com os links que só quem se inscreveu vê (HackerRank); a atividade entra na agenda. 404 sem `inscricao` na atividade; 409 depois do início, com inscrição em outra equipe ou com integrante já inscrito; 422 sem aceite ou campo exigido |
 | Vagas das competições | `vagas` em `inscricao` na programação (conta os integrantes das equipes) e `inscricao.ocupadas` em GET /api/programacao | Sem `vagas`, não há limite; lotado, a inscrição responde 409 "Vagas esgotadas neste horário." |

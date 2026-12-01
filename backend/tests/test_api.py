@@ -92,6 +92,16 @@ def test_org_aviso_troca_sala_e_exportacao(app_cliente):
     assert app_cliente.get('/api/avisos').json()[0]['title'] == 'Mudança de sala'
     assert app_cliente.put('/api/org/salas', json={'0:secretaria-academica': '003'}).json() == {'0:secretaria-academica': '003'}
     assert app_cliente.get('/api/programacao').json()['rooms'] == {'0:secretaria-academica': '003'}
+    # nome e número de uma sala de uma vez; campo vazio volta ao da planta
+    assert app_cliente.put('/api/org/salas/1:sala-norte-0', json={'numero': '104', 'nome': 'Sala de jogos'}).status_code == 200
+    prog = app_cliente.get('/api/programacao').json()
+    assert prog['rooms']['1:sala-norte-0'] == '104' and prog['roomNames'] == {'1:sala-norte-0': 'Sala de jogos'}
+    app_cliente.put('/api/org/salas/1:sala-norte-0', json={'numero': '', 'nome': 'Sala de jogos'})
+    prog = app_cliente.get('/api/programacao').json()
+    assert '1:sala-norte-0' not in prog['rooms'] and prog['roomNames'] == {'1:sala-norte-0': 'Sala de jogos'}
+    app_cliente.put('/api/org/salas/1:sala-norte-0', json={})
+    assert app_cliente.get('/api/programacao').json()['roomNames'] == {}
+    assert app_cliente.put('/api/org/salas/nada', json={'numero': '1'}).status_code == 422
     app_cliente.post('/api/presenca', json={'qr': token_qr(aid)})
     csv = app_cliente.get('/api/org/presencas.csv').text
     assert 'org1' in csv and aid in csv

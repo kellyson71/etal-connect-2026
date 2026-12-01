@@ -2,6 +2,11 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.19.0 (2026-12-01)
+
+- Painel: tela "Nomes e números das salas". Zoom na planta (roda do mouse, pinça ou botões), arrastar para mover, clique na sala e uma janela pede o nome e o número; Enter salva e o app de todo mundo atualiza na hora.
+- A organização pode dar nome a qualquer sala da planta, além do número. Campo vazio volta ao da planta.
+
 ## 0.18.1 (2026-12-01)
 
 - Competição de programação individual, como no regulamento 1.2: o formulário pede só o turno e um contato. O regulamento novo está no app.

@@ -108,29 +108,37 @@
       const x = D.sessions.find((s) => s.id === id);
       if (x) Object.assign(x, m);
     });
-  /* Numeração das salas definida pela organização (ORG.rooms, chave "andar:zona"). Igual à do app. */
+  /* Números e nomes das salas definidos pela organização (ORG.rooms e ORG.roomNames, chave "andar:zona"). Igual ao app. */
   function applyRooms() {
+    const rooms = ORG.rooms || {};
+    const names = ORG.roomNames || {};
     P.floors.forEach((f) =>
       f.zones.forEach((z) => {
-        if (!z.numeravel) return;
-        if (z.num0 === undefined) [z.num0, z.label0] = [z.roomNumber, z.label];
-        const v = (ORG.rooms[`${f.level}:${z.id}`] || '').trim();
-        const n = v || z.num0;
-        z.orgNumber = !!v && v !== z.num0;
-        if (n === z.roomNumber) return;
-        z.roomNumber = n;
-        if (!z.name) z.label = n ? roomName(z) : z.label0;
-        const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
-        f.svg = f.svg.replace(re, `$1${esc(n)}<`);
-        f.svgDark = f.svgDark.replace(re, `$1${esc(n)}<`);
+        const k = `${f.level}:${z.id}`;
+        if (z.name0 === undefined) [z.name0, z.label0, z.num0] = [z.name || '', z.label, z.roomNumber];
+        const nome = (names[k] || '').trim();
+        const n = (z.numeravel && (rooms[k] || '').trim()) || z.num0;
+        z.orgNumber = !!z.numeravel && n !== z.num0;
+        if (nome === (z.orgName ? z.name : '') && n === z.roomNumber) return;
+        z.orgName = !!nome;
+        z.name = nome || z.name0 || undefined;
+        if (n !== z.roomNumber) {
+          z.roomNumber = n;
+          const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
+          f.svg = f.svg.replace(re, `$1${esc(n || '')}<`);
+          f.svgDark = f.svgDark.replace(re, `$1${esc(n || '')}<`);
+        }
+        z.label = z.name || (z.roomNumber ? roomName(z) : z.label0);
       }),
     );
     D.sessions.forEach((x) => {
       if (x.floor === undefined) return;
       const z = P.floors[x.floor].zones.find((q) => q.id === x.zone);
-      if (z && z.numeravel) x.room = roomName(z);
+      if (z && (z.numeravel || z.orgName || z.name0 !== (z.name || ''))) x.room = roomName(z);
     });
   }
+  /* nome que a sala tem sem a mudança da organização ("Sala 104", "Auditório"...) */
+  const nomePadrao = (z) => roomName({ ...z, name: z.name0 || undefined, roomNumber: z.num0 });
   applyMoves();
   applyRooms();
   window.addEventListener('storage', (e) => {
@@ -758,6 +766,7 @@
   const SECTIONS = [
     ['visao', 'Visão geral', 'home'],
     ['planta', 'Planta ao vivo', 'map'],
+    ['salas', 'Nomes e números das salas', 'edit'],
     ['programacao', 'Programação', 'cal'],
     ['participantes', 'Participantes', 'users'],
     ['dados', 'Dados do público', 'chart'],
@@ -1151,6 +1160,31 @@
           <section class="card"><h2>Últimos avisos <small><button class="btn ghost" data-act="compose" type="button">Enviar aviso</button></small></h2>${feed(4)}</section>
         </div>`;
     },
+    /* Tela simples para dar nome e número às salas: zoom na planta, clique na sala, digita e salva. */
+    salas() {
+      const f = P.floors[state.floor];
+      const vb = salasVB();
+      const num = f.zones.filter((z) => z.numeravel);
+      const nomes = f.zones
+        .filter((z) => z.w && z.orgName)
+        .map(
+          (z) =>
+            `<text class="sl-nome" x="${z.x + z.w / 2}" y="${z.y + z.h - 7}" text-anchor="middle">${esc(z.name.length > 22 ? `${z.name.slice(0, 21).trim()}…` : z.name)}</text>`,
+        )
+        .join('');
+      const alvos = f.zones
+        .filter(editavel)
+        .map(
+          (z) =>
+            `<rect class="sl-alvo" tabindex="0" role="button" data-act="sala-editar" data-k="${f.level}:${z.id}" aria-label="Editar ${esc(roomName(z))}" x="${z.x + 2}" y="${z.y + 2}" width="${z.w - 4}" height="${z.h - 4}" rx="7"><title>${esc(roomName(z))}</title></rect>`,
+        )
+        .join('');
+      return `<section class="card salas"><div class="toolbar"><div class="seg" role="group" aria-label="Andar">${P.floors.map((q) => `<button type="button" data-act="floor" data-v="${q.level}" aria-pressed="${q.level === state.floor}">${q.label}</button>`).join('')}</div>
+          <span class="count">${num.filter((z) => z.roomNumber).length} de ${num.length} com número</span>
+          <span class="sl-zoom" role="group" aria-label="Zoom"><button class="btn ghost sm" type="button" data-act="sl-zoom" data-v="out" aria-label="Diminuir zoom">−</button><button class="btn ghost sm" type="button" data-act="sl-zoom" data-v="in" aria-label="Aumentar zoom">+</button><button class="btn ghost sm" type="button" data-act="sl-zoom" data-v="0">Andar todo</button></span></div>
+        <p class="sl-dica">Dê zoom (roda do mouse, pinça ou +) e clique na sala para mudar o nome e o número. Arraste para mover a planta.</p>
+        <div class="plan sl-planta"><svg viewBox="${vb.join(' ')}" role="img" aria-label="Planta do ${f.label}">${P.defs}${f.svg}${nomes}${alvos}</svg></div></section>`;
+    },
     planta() {
       const f = P.floors[state.floor];
       const today = D.sessions.filter((x) => x.day === D.now.day && x.floor === state.floor);
@@ -1481,6 +1515,99 @@
     render();
     toast('Aviso enviado');
   }
+  /* ---------- nomes e números das salas: zoom e janela de edição ---------- */
+  const salasBase = () => (P.viewBox || '0 0 900 430').split(/[\s,]+/).map(Number);
+  const salasVB = () => (state.slVB && state.slVB[state.floor]) || salasBase();
+  function salasZoom(fator, cx, cy) {
+    const svg = $('.sl-planta svg');
+    if (!svg) return;
+    const [, , bw, bh] = salasBase();
+    const [x, y, w] = salasVB();
+    const r = svg.getBoundingClientRect();
+    const fx = cx === undefined ? 0.5 : (cx - r.left) / r.width;
+    const fy = cy === undefined ? 0.5 : (cy - r.top) / r.height;
+    const nw = fator === 0 ? bw : Math.min(bw, Math.max(bw / 8, w * fator));
+    const nh = (nw * bh) / bw;
+    const px = x + fx * w;
+    const py = y + fy * ((w * bh) / bw);
+    salasMover([px - fx * nw, py - fy * nh, nw, nh]);
+  }
+  function salasMover([x, y, w, h]) {
+    const [bx, by, bw, bh] = salasBase();
+    const vb = [Math.min(Math.max(x, bx), bx + bw - w), Math.min(Math.max(y, by), by + bh - h), w, h];
+    state.slVB = { ...(state.slVB || {}), [state.floor]: vb };
+    $('.sl-planta svg')?.setAttribute('viewBox', vb.join(' '));
+  }
+  /* arrastar move, dois dedos dão zoom; um arrasto não conta como clique na sala */
+  const toques = new Map();
+  let arrasto = null;
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.target.closest('.sl-planta')) return;
+      e.preventDefault();
+      salasZoom(e.deltaY > 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY);
+    },
+    { passive: false },
+  );
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.sl-planta')) return;
+    toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    arrasto = { x: e.clientX, y: e.clientY, vb: salasVB(), moveu: false, dist: 0 };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!arrasto || !toques.has(e.pointerId)) return;
+    const svg = $('.sl-planta svg');
+    if (!svg) return;
+    toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (toques.size === 2) {
+      const [p1, p2] = [...toques.values()];
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (arrasto.dist && d) salasZoom(arrasto.dist / d, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+      arrasto.dist = d;
+      arrasto.moveu = true;
+      return;
+    }
+    const dx = e.clientX - arrasto.x;
+    const dy = e.clientY - arrasto.y;
+    if (!arrasto.moveu && Math.hypot(dx, dy) < 5) return;
+    arrasto.moveu = true;
+    const r = svg.getBoundingClientRect();
+    const [x, y, w, h] = arrasto.vb;
+    salasMover([x - (dx * w) / r.width, y - (dy * h) / r.height, w, h]);
+  });
+  const soltar = (e) => {
+    toques.delete(e.pointerId);
+    if (arrasto && toques.size === 0) setTimeout(() => (arrasto = null), 0);
+  };
+  document.addEventListener('pointerup', soltar);
+  document.addEventListener('pointercancel', soltar);
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (arrasto?.moveu && e.target.closest('.sl-planta')) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+  function salaDialog(k) {
+    const [fl, id] = k.split(':');
+    const z = P.floors[+fl].zones.find((q) => q.id === id);
+    if (!z) return;
+    const dlg = $('#dlg');
+    dlg.className = 'sl-dlg';
+    const padrao = nomePadrao(z);
+    dlg.innerHTML = `<form method="dialog" data-form="sala" data-k="${k}"><h2>${esc(roomName(z))}</h2><p>${esc(floorLabel(+fl))}</p>
+      <label class="fld">Nome da sala<input name="nome" maxlength="60" autocomplete="off" value="${esc(z.orgName ? z.name : '')}" placeholder="${esc(padrao)}"><small>Vazio: fica “${esc(padrao)}”.</small></label>
+      ${z.numeravel ? `<label class="fld mt">Número na porta<input name="numero" maxlength="12" autocomplete="off" inputmode="text" value="${esc(z.roomNumber || '')}" placeholder="Ex.: 104"><small>${z.num0 ? `Na planta: ${esc(z.num0)}.` : 'A planta ainda não tem o número.'}</small></label>` : ''}
+      <div class="acts"><button class="btn soft" value="cancel" type="button" data-act="close">Cancelar</button><button class="btn primary" type="submit">${ic('check')}Salvar</button></div></form>`;
+    dlg.showModal();
+    const campo = $('[name=nome]', dlg);
+    campo.focus();
+    campo.select();
+  }
   function moveDialog(id) {
     const x = D.sessions.find((s) => s.id === id);
     const dlg = $('#dlg');
@@ -1749,6 +1876,14 @@
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const a = el.dataset.act;
+    if (a === 'sala-editar') {
+      salaDialog(el.dataset.k);
+      return;
+    }
+    if (a === 'sl-zoom') {
+      salasZoom(el.dataset.v === 'in' ? 1 / 1.4 : el.dataset.v === 'out' ? 1.4 : 0);
+      return;
+    }
     if (a === 'social-mod-filter') {
       socialModFilter = el.dataset.filter;
       render();
@@ -1945,6 +2080,39 @@
   });
   document.addEventListener('submit', (e) => {
     const f = e.target;
+    if (f.dataset.form === 'sala') {
+      e.preventDefault();
+      const k = f.dataset.k;
+      const z = P.floors[+k.split(':')[0]].zones.find((q) => q.id === k.split(':')[1]);
+      const d = new FormData(f);
+      const nome = String(d.get('nome') || '').trim();
+      const v = String(d.get('numero') ?? '').trim();
+      const numero = z.numeravel && v && v !== z.num0 ? v : '';
+      $('#dlg').close();
+      if (API) {
+        API.put(`/api/org/salas/${encodeURIComponent(k)}`, { nome, numero })
+          .then((rooms) => {
+            ORG.rooms = rooms;
+            ORG.roomNames = { ...(ORG.roomNames || {}), [k]: nome };
+            if (!nome) delete ORG.roomNames[k];
+            applyRooms();
+            render();
+            toast(`Salvo: ${nome || nomePadrao(z)}${z.numeravel && v ? ` · ${v}` : ''}`);
+          })
+          .catch((x) => toast(x.message));
+        return;
+      }
+      ORG.roomNames = { ...(ORG.roomNames || {}) };
+      if (nome) ORG.roomNames[k] = nome;
+      else delete ORG.roomNames[k];
+      if (numero) ORG.rooms[k] = numero;
+      else delete ORG.rooms[k];
+      save();
+      applyRooms();
+      render();
+      toast('Salvo neste navegador');
+      return;
+    }
     if (f.dataset.form === 'papel') {
       e.preventDefault();
       const d = new FormData(f);
@@ -2208,6 +2376,7 @@
         relogio();
       }
       ORG.rooms = prog.rooms || {};
+      ORG.roomNames = prog.roomNames || {};
       applyRooms();
       try {
         Object.assign(PRES, await API.get('/api/lotacao'));
@@ -2237,6 +2406,7 @@
       aviso: () => sync(),
       sala: () => sync(),
       numeros: () => sync(),
+      nomes: () => sync(),
       atividade: () => sync(),
       lotacao: (m) => {
         if (!m || !m.activity) {
