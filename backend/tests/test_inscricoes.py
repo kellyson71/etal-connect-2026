@@ -20,6 +20,21 @@ def cliente(app_cliente, monkeypatch):
     return app_cliente
 
 
+def com_equipes(*ids):
+    """A programação de 2026 é individual; as equipes continuam disponíveis para atividades que pedirem."""
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from app.db import SessionLocal
+    from app.modelos import Atividade
+
+    with SessionLocal() as db:
+        for i in ids:
+            a = db.get(Atividade, i)
+            a.extra['inscricao']['campos'] = ['modalidade', 'equipe', 'integrantes', 'contato']
+            flag_modified(a, 'extra')
+        db.commit()
+
+
 def test_links_ficam_fora_da_programacao_publica(cliente):
     s = {x['id']: x for x in cliente.get('/api/programacao').json()['sessions']}
     assert s[MANHA]['inscricao']['grupo'] == 'competicao-de-programacao'
@@ -41,7 +56,18 @@ def test_inscricao_no_ctf(cliente):
     assert CTF not in cliente.get('/api/eu').json()['saved']
 
 
+def test_programacao_e_individual(cliente):
+    entrar(cliente, 'Rui Teste', matricula='2026030')
+    r = cliente.put(f'/api/eu/inscricoes/{MANHA}', json={'modalidade': 'equipe', 'equipe': 'X', 'contato': 'rui@exemplo.com', 'aceite': True,
+                                                      'integrantes': [{'nome': 'Sol Teste', 'matricula': '2026031'}]})
+    assert r.status_code == 200 and r.json()['data'] == {'contato': 'rui@exemplo.com'}  # equipe é ignorada
+    assert r.json()['links'][0]['url'].startswith('https://www.hackerrank.com/')
+    entrar(cliente, 'Sol Teste', matricula='2026031')
+    assert cliente.get('/api/eu/inscricoes').json()['inscricoes'] == []
+
+
 def test_programacao_um_turno_e_equipe(cliente):
+    com_equipes(MANHA, TARDE)
     entrar(cliente, 'Caio Teste', matricula='2026002')
     equipe = {'modalidade': 'equipe', 'equipe': 'Os Recursivos', 'integrantes': [{'nome': 'Duda Teste', 'matricula': '2026003'}],
               'contato': '84 99999-0000', 'aceite': True}
@@ -106,6 +132,7 @@ def test_vagas_contam_integrantes(cliente):
     from app.db import SessionLocal
     from app.modelos import Atividade
 
+    com_equipes(MANHA)
     with SessionLocal() as db:
         a = db.get(Atividade, MANHA)
         a.extra['inscricao']['vagas'] = 3

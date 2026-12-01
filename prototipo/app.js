@@ -2454,8 +2454,10 @@ Screens.agenda = () => {
           .join('')}</span>`
       : spAv(s);
   };
+  /* minicurso em sala comum (sem computadores): quem vai leva o próprio notebook */
+  const leveNotebook = `<span class="ses-selo notebook">${ic('laptop')}Leve notebook</span>`;
   const card = (s, quem) =>
-    `<li class="ses tp-${tipoDe(s).k} ${S.saved.has(s.id) || s.speakerId === String(D.person.id) ? 'mine' : ''}" ${goOf(s)}>${hexa(s)}<div class="ses-tx"><h4>${s.title}</h4><p class="ses-meta">${rosto(s)}${quem ? `<span class="ses-quem">${quem}</span>` : ''}<span class="ses-onde">${s.room}</span></p>${selo(s)}</div>${bm(s)}</li>`;
+    `<li class="ses tp-${tipoDe(s).k} ${S.saved.has(s.id) || s.speakerId === String(D.person.id) ? 'mine' : ''}" ${goOf(s)}>${hexa(s)}<div class="ses-tx"><h4>${s.title}</h4><p class="ses-meta">${rosto(s)}${quem ? `<span class="ses-quem">${quem}</span>` : ''}<span class="ses-onde">${s.room}</span></p>${s.notebook ? `<span class="ses-selos">${selo(s)}${leveNotebook}</span>` : selo(s)}</div>${bm(s)}</li>`;
   /* selo curto do campeonato: só o que importa para decidir (vagas, ao vivo, fim) */
   const chipCurto = (stt) => {
     const [k, l] = window.TOUR.status(stt);
@@ -2765,8 +2767,8 @@ Screens.activity = ({ id }) => {
         ? ''
         : `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${vagasRestam === 0 ? 'Vagas esgotadas' : 'Inscrição pelo SUAP'}</b><small>${vagasRestam === 0 ? 'Confira no SUAP se abriu alguma vaga.' : 'Vagas limitadas: a inscrição é feita no SUAP, pelo botão abaixo. Cada pessoa se inscreve em um minicurso só.'}</small></span></div>`;
   const lugar = semMapa(s)
-    ? `<div class="lugar sem-mapa st" ${st(4)}><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>Ainda sem marcação no mapa</small></span></div>`
-    : `<button class="lugar st" ${st(4)} ${mapAct(s)} aria-label="Ver ${s.room} no mapa"><canvas class="thumb3d"></canvas><span class="lg-tx"><b>${s.room}</b><small>${Number.isInteger(s.floor) ? floorOf(s.floor).label : ''}</small></span><span class="lg-ir">${ic('route')}Como chegar</span></button>`;
+    ? `<div class="lugar sem-mapa st" ${st(4)}><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : 'Ainda sem marcação no mapa'}</small></span></div>`
+    : `<button class="lugar st" ${st(4)} ${mapAct(s)} aria-label="Ver ${s.room} no mapa"><canvas class="thumb3d"></canvas><span class="lg-tx"><b>${s.room}</b><small>${s.notebook ? 'Leve seu próprio notebook' : Number.isInteger(s.floor) ? floorOf(s.floor).label : ''}</small></span><span class="lg-ir">${ic('route')}Como chegar</span></button>`;
   const lembrar = `<button class="remindrow st ${lembrete ? 'on' : ''}" ${st(5)} data-act="remind" data-id="${id}" aria-pressed="${lembrete}">${ic('alarm')}<span>${lembrete ? `Lembrete às ${hhmm(toMin(s.time) - LEAD)}` : `Lembrar ${LEAD} min antes`}</span><i class="switch"></i></button>`;
   const fonte = '';
   const sobre = s.description
@@ -5127,13 +5129,13 @@ function inscGuardarLocal() {
   }
 }
 
-/* "Equipe Os Recursivos · 3 pessoas", "ADS · Noturno"... */
+/* "Equipe Os Recursivos · 3 pessoas", "ADS · Noturno", "Individual"... */
 function inscResumo(i) {
   const d = i.data || {};
   if (d.modalidade === 'equipe')
     return `Equipe ${esc(d.equipe)} · ${1 + (d.integrantes || []).length} pessoas${i.role === 'integrante' ? `, inscrita por ${esc(i.by)}` : ''}`;
   if (d.modalidade === 'individual') return 'Individual';
-  return [d.curso, d.turno].filter(Boolean).map(esc).join(' · ');
+  return [d.curso, d.turno].filter(Boolean).map(esc).join(' · ') || 'Individual';
 }
 const inscLinks = (i) =>
   (i.links || [])
@@ -5340,7 +5342,11 @@ document.addEventListener('submit', async (e) => {
   if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
   S.saved.add(atividade);
   if (!API) inscGuardarLocal();
-  medir(antes ? 'inscricao_alterada' : 'inscricao_feita', { competicao: grupo, atividade, modalidade: modalidade || 'individual' });
+  medir(antes ? 'inscricao_alterada' : 'inscricao_feita', {
+    competicao: grupo,
+    atividade,
+    modalidade: modalidade || 'individual',
+  });
   buzz?.([20, 40, 20]);
   toast(antes ? 'Inscrição atualizada' : 'Inscrição feita');
   ACOES.back();
