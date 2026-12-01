@@ -2,6 +2,19 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.18.0 (2026-12-01)
+
+Inscrição nas competições pelo app
+- INITIUM CTF e Competição de Programação têm inscrição no próprio app: nome e matrícula vêm do login; o CTF pede curso e turno; a programação pede o turno (matutino ou vespertino), se é individual ou em equipe de até 3 e um contato. Cada pessoa entra em uma inscrição só e pode mudar ou cancelar até a atividade começar.
+- Quem é posto numa equipe pela matrícula vê a inscrição no próprio app. O link da competição no HackerRank só aparece depois da inscrição, no turno escolhido.
+- Regulamentos dos dois em PDF, regras resumidas na atividade e aceite antes de confirmar.
+- Vagas opcionais por atividade (contam os integrantes das equipes): o app mostra as que restam e bloqueia quando lota.
+- Seção "Competições" no início, com as inscrições abertas em que a pessoa ainda não entrou.
+- Link do site do evento (`?inscrever=`) abre o formulário direto depois do login; `?abrir=` abre a atividade.
+- Painel: listas de inscritos em CSV e importação das respostas de um formulário de fora (Google Forms), que viram inscrições no app.
+- Programação: palestra de abertura com título, descrição e Gustavo Leitão; NADIC 5 Anos com Aluisio Igor.
+- Google Analytics opcional (`ETAL_GA_ID`), medindo visitas e inscrições sem dados pessoais.
+
 ## 0.17.0 (2026-11-28)
 
 - Mais opções termina com o crédito de quem desenvolveu: foto e perfil do GitHub (kellyson71), que abre o GitHub. A foto fica guardada no app e aparece sem internet.
