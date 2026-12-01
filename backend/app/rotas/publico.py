@@ -40,7 +40,8 @@ def _json_com_etag(request: Request, dados) -> Response:
 def programacao(request: Request, db: Session = Depends(sessao)):
     inscritos = Counter(dict(db.execute(select(Agenda.atividade_id, func.count()).group_by(Agenda.atividade_id)).all()))
     ativs = db.scalars(select(Atividade).order_by(Atividade.data, Atividade.inicio)).all()
-    salas = {n.chave: n.numero for n in db.scalars(select(NumeroSala))}
+    numeros = list(db.scalars(select(NumeroSala)))
+    salas = {n.chave: n.numero for n in numeros if n.numero}
     sessoes = [formatos.atividade(a, inscritos[a.id]) for a in ativs]
     # minicursos: vagas de verdade, da página de inscrição do evento no SUAP (quando ela responde)
     lidas = suap_inscricoes.atividades()
@@ -60,7 +61,7 @@ def programacao(request: Request, db: Session = Depends(sessao)):
         for s in sessoes:
             if isinstance(s.get('inscricao'), dict):
                 s['inscricao'] = {**s['inscricao'], 'ocupadas': cont[s['id']]}
-    return _json_com_etag(request, {'sessions': sessoes, 'rooms': salas})
+    return _json_com_etag(request, {'sessions': sessoes, 'rooms': salas, 'roomNames': {n.chave: n.nome for n in numeros if n.nome}})
 
 
 @rota.get('/avisos')

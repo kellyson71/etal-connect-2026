@@ -656,7 +656,7 @@ async function apiStart() {
     D.sessions.length = 0;
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
     prog.sessions.forEach((x) => D.sessions.push({ ...(extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
-    applyRoomNumbers(prog.rooms || {});
+    applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
     if (cal) {
       D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
@@ -705,6 +705,10 @@ async function apiStart() {
     },
     numeros: (rooms) => {
       applyRoomNumbers(rooms);
+      if (S.auth) rerender();
+    },
+    nomes: (names) => {
+      applyRoomNumbers(undefined, names);
       if (S.auth) rerender();
     },
     atividade: (a) => {
