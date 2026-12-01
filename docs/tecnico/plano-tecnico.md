@@ -172,6 +172,7 @@ O cliente fica em `prototipo/api.js`. Com a API ligada:
 - **Crachá:** “Entrar com o SUAP” vai para `/api/auth/suap`, e a senha fica no SUAP. O visitante recebe o link por e-mail; em desenvolvimento, sem SMTP, o link aparece na tela.
 - **Agenda:** salvar e tirar gravam no servidor.
 - **QR lido fora do app:** a câmera do celular abre `/q/<token>`, que redireciona para `/?qr=` e registra a presença ao abrir (depois da entrada, se for preciso).
+- **Links do site do evento:** `/?inscrever=<atividade>` abre direto o formulário de inscrição da competição e `/?abrir=<atividade>` abre a atividade, os dois depois da entrada (o pedido fica guardado durante a ida ao SUAP). Ao confirmar ou voltar, a pessoa segue no início.
 - **Ao vivo:** `EventSource('/api/ao-vivo')` traz avisos, trocas de sala e numeração.
 - **Painel (`admin.html`):** só a organização entra. Avisos, trocas de sala e numeração vão para a API e chegam a todos na hora.
 

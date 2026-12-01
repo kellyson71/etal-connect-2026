@@ -1024,6 +1024,7 @@
     `<tr><td>${rotulo}</td><td class="${alerta ? 'sis-alerta' : ''}"><b>${valor}</b></td></tr>`;
   /* Plano B (docs/contingencia.md): listas em papel para imprimir e o lançamento delas depois. */
   let papelResultado = '';
+  let inscImportResultado = '';
   const Views = {
     contingencia() {
       const API = window.ETAL_API;
@@ -1049,6 +1050,20 @@
               <button class="btn primary" type="submit">${ic('check')}Lançar</button>
             </form>
             <div class="cont-res" aria-live="polite">${papelResultado}</div>
+          </section>
+          <section class="card"><h2>Inscrições nas competições</h2>
+            <p>CTF e Competição de Programação: a inscrição é feita no app. As listas saem aqui, com curso, turno, equipe e contato.</p>
+            <div class="cont-acoes">${link('/api/org/inscricoes.csv?atividade=capture-the-flag', `${ic('download')}Inscritos no CTF (CSV)`)}${link('/api/org/inscricoes.csv', `${ic('download')}Todas as competições (CSV)`)}</div>
+            <h2 class="mt">Trazer inscritos de um formulário</h2>
+            <form data-form="insc-importar" class="cont-form">
+              <label class="fld">Competição<select name="atividade">${D.sessions
+                .filter((x) => x.inscricao)
+                .map((x) => `<option value="${esc(x.id)}">${esc(x.short)}</option>`)
+                .join('')}</select></label>
+              <label class="fld">Respostas do Google Forms (CSV)<input type="file" name="arquivo" accept=".csv,text/csv" required><small>No formulário: Respostas → ⋮ → Baixar respostas (.csv). Quem ainda não entrou no app acha a inscrição no primeiro login, pela matrícula; quem já se inscreveu no app fica como está.</small></label>
+              <button class="btn primary" type="submit">${ic('check')}Trazer para o app</button>
+            </form>
+            <div class="cont-res" aria-live="polite">${inscImportResultado}</div>
           </section>
         </div>`;
     },
@@ -1943,6 +1958,23 @@
           const nomes = (l) => l.map(esc).join(', ');
           papelResultado = `<p><b>${r.lancadas.length} lançada(s).</b>${r.lancadas.length ? ` ${nomes(r.lancadas)}` : ''}</p>${r.ja_tinham.length ? `<p>${r.ja_tinham.length} já tinha(m): ${nomes(r.ja_tinham)}</p>` : ''}${r.nao_encontradas.length ? `<p class="sis-alerta"><b>Sem cadastro no app (${r.nao_encontradas.length}):</b> ${nomes(r.nao_encontradas)}. Confira se a matrícula está certa; quem nunca entrou no app precisa entrar uma vez (ou entrar como convidado) para ser lançado.</p>` : ''}`;
           toast(`Lista lançada: ${r.lancadas.length} presença(s)`);
+          render();
+        })
+        .catch((x) => toast(x.message))
+        .finally(() => (botao.disabled = false));
+      return;
+    }
+    if (f.dataset.form === 'insc-importar') {
+      e.preventDefault();
+      const d = new FormData(f);
+      const arquivo = d.get('arquivo');
+      if (!arquivo || !arquivo.size) return;
+      const botao = f.querySelector('button[type="submit"]');
+      botao.disabled = true;
+      window.ETAL_API.enviar(`/api/org/inscricoes/${encodeURIComponent(d.get('atividade'))}/importar`, arquivo)
+        .then((r) => {
+          inscImportResultado = `<p><b>${r.inscricoes} inscrição(ões) trazida(s) para o app.</b> ${r.pessoas} pessoa(s) ainda não tinham entrado no app e já ficam com a inscrição esperando.</p>`;
+          toast(`${r.inscricoes} inscrição(ões) trazida(s)`);
           render();
         })
         .catch((x) => toast(x.message))

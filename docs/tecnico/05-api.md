@@ -8,8 +8,8 @@ Aplicação em backend/app/main.py. Documentação interativa em /api/docs; cont
 |---|---|---|
 | Público | /api/saude, /programacao, /avisos, /lotacao, /ao-vivo | Sem sessão |
 | Entrada | /api/auth/suap, /suap/retorno, /suap/senha, /visitante, /link, /sair | Sem sessão prévia |
-| Participante | /api/eu, /api/eu/agenda/{id}, /api/eu/cartao, /api/eu/avaliacoes/{id}, /api/presenca, /api/pessoas | Sessão válida |
-| Organização | /api/org/avisos, /atividades/{id}/sala, /salas, /participantes, /dados, /avaliacoes, /planilha, /credenciar/{id}, /resumo, CSV e QRs | Papel organizacao |
+| Participante | /api/eu, /api/eu/agenda/{id}, /api/eu/cartao, /api/eu/avaliacoes/{id}, /api/eu/inscricoes, /api/presenca, /api/pessoas | Sessão válida |
+| Organização | /api/org/avisos, /atividades/{id}/sala, /salas, /participantes, /dados, /avaliacoes, /inscricoes, /planilha, /credenciar/{id}, /resumo, CSV e QRs | Papel organizacao |
 | Planilha | /api/planilha/{chave}.csv | Sem sessão: a chave do endereço é a proteção |
 | Homologação | /api/auth/dev e /api/homologacao/qrs | Só com ETAL_LOGIN_DEV ligado; código opcional configurado |
 
@@ -29,6 +29,11 @@ A lista exata de métodos e caminhos está na tabela gerada do OpenAPI, nas refe
 | Números do público | GET /api/org/dados | Contagens de NADIC, linguagens, interesses, cursos, presenças e publicações |
 | Ranking das avaliações | GET /api/org/avaliacoes | Média, distribuição, comentários rápidos e abertos, sem nomes |
 | Link de planilha | GET /api/org/planilha e POST /api/org/planilha/novo | Endereço para =IMPORTDATA no Google Sheets; gerar um novo invalida o anterior |
+| Inscrever-se numa competição | PUT /api/eu/inscricoes/{atividade_id} com {curso, turno, modalidade, equipe, integrantes, contato, aceite} | A inscrição, com os links que só quem se inscreveu vê (HackerRank); a atividade entra na agenda. 404 sem `inscricao` na atividade; 409 depois do início, com inscrição em outra equipe ou com integrante já inscrito; 422 sem aceite ou campo exigido |
+| Vagas das competições | `vagas` em `inscricao` na programação (conta os integrantes das equipes) e `inscricao.ocupadas` em GET /api/programacao | Sem `vagas`, não há limite; lotado, a inscrição responde 409 "Vagas esgotadas neste horário." |
+| Minhas inscrições | GET /api/eu/inscricoes e DELETE /api/eu/inscricoes/{atividade_id} | inscricoes (role titular ou integrante, quando outra pessoa pôs a matrícula na equipe); cancelar só até o início |
+| Inscrições da competição | GET /api/org/inscricoes e GET /api/org/inscricoes.csv?atividade= | Contagem por atividade (inscrições e pessoas) e a lista com curso, turno, equipe, integrantes, contato e origem (app ou formulário) |
+| Trazer inscritos de um formulário | POST /api/org/inscricoes/{atividade_id}/importar com o CSV das respostas do Google Forms no corpo (ou `python -m app.importar inscricoes <atividade> respostas.csv`) | {pessoas, inscricoes}; quem ainda não entrou no app ganha o cadastro pela matrícula e acha a inscrição no primeiro login; quem já tem inscrição no grupo fica como está |
 | Salvar atividade | POST /api/eu/agenda/{atividade_id} | ok; idempotente; minicurso e oficina: 409 (inscrição no SUAP) |
 | Remover atividade | DELETE /api/eu/agenda/{atividade_id} | ok; idempotente; minicurso e oficina: 409 |
 | Registrar leitura | POST /api/presenca com qr | credentialed, newCredential, activity, alreadyPresent e time |

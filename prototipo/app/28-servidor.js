@@ -641,9 +641,15 @@ async function apiStart() {
   const qr = qs0.get('qr');
   const login = qs0.get('login');
   const voltar = qs0.get('voltar');
+  /* links de fora (o site do evento), guardados para depois do login (que pode passar pelo SUAP):
+     ?abrir=<id> abre a atividade; ?inscrever=<id> abre direto o formulário de inscrição da competição */
+  const abrir = qs0.get('abrir');
+  const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
-  if (qr || login || voltar) history.replaceState(history.state, '', location.pathname);
+  if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
   if (qr) sessionStorage.setItem('etal-qr', qr);
+  if (abrir) sessionStorage.setItem('etal-abrir', abrir);
+  if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {
     const prog = await API.get('/api/programacao');
     const extra = Object.fromEntries(D.sessions.map((x) => [x.id, x]));
@@ -729,10 +735,17 @@ async function apiStart() {
   apiState(me);
   S.auth = true;
   show(build(top()), 'fade');
+  inscCarregar();
   setTimeout(enviarPendentes, 2500);
   const pend = sessionStorage.getItem('etal-qr');
+  const abrirDepois = sessionStorage.getItem('etal-abrir');
+  const inscreverDepois = sessionStorage.getItem('etal-inscrever');
+  sessionStorage.removeItem('etal-abrir');
+  sessionStorage.removeItem('etal-inscrever');
   if (pend) {
     sessionStorage.removeItem('etal-qr');
     setTimeout(() => apiQr(pend), 600);
-  } else if (DEMO || login === 'ok') cardIntro(900);
+  } else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
+  else if (DEMO || login === 'ok') cardIntro(900);
 }

@@ -18,6 +18,8 @@ services:
     restart: unless-stopped
     # só a própria máquina chega na porta (o proxy do servidor); ENDERECO=0.0.0.0 se o proxy estiver em outro lugar
     ports: ['${ENDERECO:-127.0.0.1}:${PORTA:-8080}:80']
+    environment:
+      ETAL_GA_ID: ${ETAL_GA_ID:-} # Google Analytics do app (config.js); vazio desliga
     depends_on:
       api: { condition: service_healthy }
     logging: *logs

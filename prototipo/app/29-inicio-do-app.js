@@ -5,7 +5,10 @@
 setInterval(checkReminders, 30000);
 netState();
 const openParam = new URLSearchParams(location.search).get('abrir');
-if (openParam) setTimeout(() => openActivity(openParam), 900);
+if (!API) inscCarregar();
+if (openParam && !API) setTimeout(() => openActivity(openParam), 900);
+const inscreverParam = new URLSearchParams(location.search).get('inscrever');
+if (inscreverParam && !API) setTimeout(() => inscAbrirDireto(inscreverParam), 900);
 const clock = $('#clock');
 if (clock) clock.textContent = D.now.time;
 /* Atalhos de demonstração: ?tela=home, agenda, atividade, aula, mapa, credencial, campeonato... */

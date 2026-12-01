@@ -36,6 +36,8 @@ Imagens: `ghcr.io/kellyson71/etal-connect-2026-web` e `ghcr.io/kellyson71/etal-c
      precisa ser exatamente `https://etal.nadic.ifrn.edu.br/api/auth/suap/retorno`;
    - `ETAL_ORGANIZACAO`: matrículas ou e-mails de quem entra no painel, separados por vírgula;
    - `ETAL_SMTP_*`: sem e-mail configurado, a entrada de convidado responde "envio de e-mail não configurado".
+   - `ETAL_GA_ID` (opcional): ID de medição do Google Analytics 4 (`G-...`). Vai para o `config.js` do app; vazio,
+     o app não carrega o Analytics. O app mede as visitas e as inscrições nas competições, sem dados pessoais.
 4. **Subir.**
    ```sh
    docker compose pull && docker compose up -d
