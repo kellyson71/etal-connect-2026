@@ -1182,7 +1182,7 @@
       return `<section class="card salas"><div class="toolbar"><div class="seg" role="group" aria-label="Andar">${P.floors.map((q) => `<button type="button" data-act="floor" data-v="${q.level}" aria-pressed="${q.level === state.floor}">${q.label}</button>`).join('')}</div>
           <span class="count">${num.filter((z) => z.roomNumber).length} de ${num.length} com número</span>
           <span class="sl-zoom" role="group" aria-label="Zoom"><button class="btn ghost sm" type="button" data-act="sl-zoom" data-v="out" aria-label="Diminuir zoom">−</button><button class="btn ghost sm" type="button" data-act="sl-zoom" data-v="in" aria-label="Aumentar zoom">+</button><button class="btn ghost sm" type="button" data-act="sl-zoom" data-v="0">Andar todo</button></span></div>
-        <p class="sl-dica">Dê zoom (roda do mouse, pinça ou +) e clique na sala para mudar o nome e o número. Arraste para mover a planta.</p>
+        <p class="sl-dica">Aproxime com dois dedos (ou no +) e toque na sala para mudar o nome e o número. Arraste para mover.</p>
         <div class="plan sl-planta"><svg viewBox="${vb.join(' ')}" role="img" aria-label="Planta do ${f.label}">${P.defs}${f.svg}${nomes}${alvos}</svg></div></section>`;
     },
     planta() {
@@ -1518,74 +1518,106 @@
   /* ---------- nomes e números das salas: zoom e janela de edição ---------- */
   const salasBase = () => (P.viewBox || '0 0 900 430').split(/[\s,]+/).map(Number);
   const salasVB = () => (state.slVB && state.slVB[state.floor]) || salasBase();
-  function salasZoom(fator, cx, cy) {
+  /* a janela visível tem sempre a proporção da caixa na tela: assim 1 px do dedo é 1 px da planta */
+  function salasJanela(svg) {
+    const r = svg.getBoundingClientRect();
+    let [x, y, w, h] = salasVB();
+    const prop = r.height / r.width;
+    const u = Math.max(w / r.width, h / r.height);
+    [x, y, w, h] = [x + (w - u * r.width) / 2, y + (h - u * r.height) / 2, u * r.width, u * r.height];
+    return { r, prop, vb: [x, y, w, h] };
+  }
+  function salasPor(svg, [x, y, w, h]) {
+    const [bx, by, bw, bh] = salasBase();
+    /* maior que a planta: centraliza; menor: não deixa sair dela */
+    const dentro = (v, tam, ini, total) =>
+      tam >= total ? ini + (total - tam) / 2 : Math.min(Math.max(v, ini), ini + total - tam);
+    const vb = [dentro(x, w, bx, bw), dentro(y, h, by, bh), w, h];
+    state.slVB = { ...(state.slVB || {}), [state.floor]: vb };
+    svg.setAttribute('viewBox', vb.join(' '));
+  }
+  /* aproxima `fator` vezes em torno do ponto (de) da tela e leva esse ponto para (para) */
+  function salasGesto(fator, de, para = de) {
     const svg = $('.sl-planta svg');
     if (!svg) return;
+    const { r, prop, vb } = salasJanela(svg);
     const [, , bw, bh] = salasBase();
-    const [x, y, w] = salasVB();
+    const maximo = Math.max(bw, bh / prop);
+    const w = Math.min(maximo, Math.max(bw / 9, vb[2] / fator));
+    const px = vb[0] + ((de.x - r.left) / r.width) * vb[2];
+    const py = vb[1] + ((de.y - r.top) / r.height) * vb[3];
+    salasPor(svg, [px - ((para.x - r.left) / r.width) * w, py - ((para.y - r.top) / r.height) * w * prop, w, w * prop]);
+  }
+  function salasZoom(fator) {
+    const svg = $('.sl-planta svg');
+    if (!svg) return;
+    if (!fator) {
+      delete state.slVB?.[state.floor];
+      svg.setAttribute('viewBox', salasBase().join(' '));
+      return;
+    }
     const r = svg.getBoundingClientRect();
-    const fx = cx === undefined ? 0.5 : (cx - r.left) / r.width;
-    const fy = cy === undefined ? 0.5 : (cy - r.top) / r.height;
-    const nw = fator === 0 ? bw : Math.min(bw, Math.max(bw / 8, w * fator));
-    const nh = (nw * bh) / bw;
-    const px = x + fx * w;
-    const py = y + fy * ((w * bh) / bw);
-    salasMover([px - fx * nw, py - fy * nh, nw, nh]);
+    salasGesto(fator, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   }
-  function salasMover([x, y, w, h]) {
-    const [bx, by, bw, bh] = salasBase();
-    const vb = [Math.min(Math.max(x, bx), bx + bw - w), Math.min(Math.max(y, by), by + bh - h), w, h];
-    state.slVB = { ...(state.slVB || {}), [state.floor]: vb };
-    $('.sl-planta svg')?.setAttribute('viewBox', vb.join(' '));
-  }
-  /* arrastar move, dois dedos dão zoom; um arrasto não conta como clique na sala */
+  /* um dedo (ou o mouse) arrasta, dois dedos aproximam; um arrasto não conta como clique na sala */
   const toques = new Map();
-  let arrasto = null;
+  let arrastou = false;
+  let percurso = 0;
+  const meio = () => {
+    const ps = [...toques.values()].slice(0, 2);
+    const x = ps.reduce((s, q) => s + q.x, 0) / ps.length;
+    const y = ps.reduce((s, q) => s + q.y, 0) / ps.length;
+    return { x, y, d: ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0 };
+  };
   document.addEventListener(
     'wheel',
     (e) => {
       if (!e.target.closest('.sl-planta')) return;
       e.preventDefault();
-      salasZoom(e.deltaY > 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY);
+      salasGesto(e.deltaY > 0 ? 1 / 1.18 : 1.18, { x: e.clientX, y: e.clientY });
     },
     { passive: false },
   );
   document.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('.sl-planta')) return;
+    if (e.isPrimary) {
+      toques.clear();
+      arrastou = false;
+      percurso = 0;
+    }
     toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    arrasto = { x: e.clientX, y: e.clientY, vb: salasVB(), moveu: false, dist: 0 };
+    if (toques.size > 1) arrastou = true;
   });
   document.addEventListener('pointermove', (e) => {
-    if (!arrasto || !toques.has(e.pointerId)) return;
-    const svg = $('.sl-planta svg');
-    if (!svg) return;
+    if (!toques.has(e.pointerId)) return;
+    const antes = meio();
+    const p0 = toques.get(e.pointerId);
+    percurso += Math.hypot(e.clientX - p0.x, e.clientY - p0.y);
     toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (toques.size === 2) {
-      const [p1, p2] = [...toques.values()];
-      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-      if (arrasto.dist && d) salasZoom(arrasto.dist / d, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
-      arrasto.dist = d;
-      arrasto.moveu = true;
-      return;
-    }
-    const dx = e.clientX - arrasto.x;
-    const dy = e.clientY - arrasto.y;
-    if (!arrasto.moveu && Math.hypot(dx, dy) < 5) return;
-    arrasto.moveu = true;
-    const r = svg.getBoundingClientRect();
-    const [x, y, w, h] = arrasto.vb;
-    salasMover([x - (dx * w) / r.width, y - (dy * h) / r.height, w, h]);
+    /* o dedo treme no toque: só vira arrasto depois de alguns pixels */
+    if (!arrastou && percurso < 8) return;
+    arrastou = true;
+    const agora = meio();
+    salasGesto(antes.d && agora.d ? agora.d / antes.d : 1, antes, agora);
   });
-  const soltar = (e) => {
-    toques.delete(e.pointerId);
-    if (arrasto && toques.size === 0) setTimeout(() => (arrasto = null), 0);
-  };
+  const soltar = (e) => toques.delete(e.pointerId);
   document.addEventListener('pointerup', soltar);
   document.addEventListener('pointercancel', soltar);
+  /* Safari do iPhone: sem isto a pinça aproxima a página inteira em vez da planta */
+  ['touchmove', 'gesturestart', 'gesturechange'].forEach((tipo) =>
+    document.addEventListener(
+      tipo,
+      (e) => {
+        if (e.target.closest?.('.sl-planta')) e.preventDefault();
+      },
+      { passive: false },
+    ),
+  );
   document.addEventListener(
     'click',
     (e) => {
-      if (arrasto?.moveu && e.target.closest('.sl-planta')) {
+      if (arrastou && e.target.closest('.sl-planta')) {
+        arrastou = false;
         e.stopPropagation();
         e.preventDefault();
       }
@@ -1881,7 +1913,7 @@
       return;
     }
     if (a === 'sl-zoom') {
-      salasZoom(el.dataset.v === 'in' ? 1 / 1.4 : el.dataset.v === 'out' ? 1.4 : 0);
+      salasZoom(el.dataset.v === 'in' ? 1.5 : el.dataset.v === 'out' ? 1 / 1.5 : 0);
       return;
     }
     if (a === 'social-mod-filter') {
@@ -2337,6 +2369,7 @@
 
   function render() {
     nav();
+    document.body.dataset.sec = current();
     view.innerHTML = Views[current()]();
     rotularTabelas();
   }

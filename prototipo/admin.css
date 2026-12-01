@@ -2236,3 +2236,39 @@ dialog.sl-dlg form {
 dialog.sl-dlg input {
   font-size: 18px;
 }
+
+/* no celular a planta ocupa a tela, para caber a pinça */
+@media (max-width: 860px) {
+  .sl-planta svg {
+    height: max(360px, calc(100dvh - 270px));
+  }
+  .salas.card {
+    padding: 10px;
+  }
+  .sl-zoom {
+    width: 100%;
+    margin: 0;
+  }
+  .sl-zoom .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+  .sl-dica {
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  /* janela no alto, para o teclado não cobrir o botão de salvar */
+  dialog.sl-dlg {
+    margin-top: 12px;
+  }
+}
+
+/* na tela de salas do celular, só o que serve para numerar: a planta aparece inteira sem rolar a página */
+@media (max-width: 860px) {
+  body[data-sec='salas'] :is(.top .search, .top [data-act='compose'], .salas .count) {
+    display: none;
+  }
+  body[data-sec='salas'] .sl-planta svg {
+    height: max(320px, calc(100dvh - 330px));
+  }
+}
