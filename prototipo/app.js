@@ -8278,27 +8278,36 @@ function orgWrite(fn) {
     /* sem armazenamento */
   }
 }
-/* Números de sala definidos no painel (etal-org.rooms, chave "andar:zona"). Troca na planta, nas atividades e no 3D. */
-function applyRoomNumbers(rooms) {
+/* Números e nomes de sala definidos no painel (chave "andar:zona"). Troca na planta, nas atividades e no 3D.
+   Sem argumento, reaplica os últimos recebidos (o evento "nomes" chega separado do "numeros"). */
+const SALAS_ORG = { rooms: {}, names: {} };
+function applyRoomNumbers(rooms = SALAS_ORG.rooms, names = SALAS_ORG.names) {
+  Object.assign(SALAS_ORG, { rooms, names });
+  const mexidas = new Set();
   P.floors.forEach((f) =>
     f.zones.forEach((z) => {
-      if (!z.numeravel) return;
-      if (z.num0 === undefined) [z.num0, z.label0] = [z.roomNumber, z.label];
-      const v = (rooms[`${f.level}:${z.id}`] || '').trim();
-      const n = v || z.num0;
-      z.orgNumber = !!v && v !== z.num0;
-      if (n === z.roomNumber) return;
-      z.roomNumber = n;
-      if (!z.name) z.label = n ? zoneName(z) : z.label0;
-      const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
-      f.svg = f.svg.replace(re, `$1${esc(n)}<`);
-      f.svgDark = f.svgDark.replace(re, `$1${esc(n)}<`);
+      const k = `${f.level}:${z.id}`;
+      if (z.name0 === undefined) [z.name0, z.label0, z.num0] = [z.name || '', z.label, z.roomNumber];
+      const nome = (names[k] || '').trim();
+      const n = (z.numeravel && (rooms[k] || '').trim()) || z.num0;
+      z.orgNumber = !!z.numeravel && n !== z.num0;
+      if (nome === (z.orgName ? z.name : '') && n === z.roomNumber) return;
+      z.orgName = !!nome;
+      z.name = nome || z.name0 || undefined;
+      if (n !== z.roomNumber) {
+        z.roomNumber = n;
+        const re = new RegExp(`(data-num="${f.level}:${z.id}"[^>]*>)[^<]*<`, 'g');
+        f.svg = f.svg.replace(re, `$1${esc(n || '')}<`);
+        f.svgDark = f.svgDark.replace(re, `$1${esc(n || '')}<`);
+      }
+      z.label = z.name || (z.roomNumber ? zoneName(z) : z.label0);
+      mexidas.add(z);
     }),
   );
   D.sessions.forEach((x) => {
     if (x.floor === undefined) return;
     const z = zoneOf(x.floor, x.zone);
-    if (z && z.numeravel) x.room = zoneName(z);
+    if (z && (z.numeravel || mexidas.has(z))) x.room = zoneName(z);
   });
   window.Campus3D?.syncRooms?.();
 }
@@ -8320,7 +8329,7 @@ function orgSync(first) {
     const x = byId(id);
     if (x) Object.assign(x, m);
   });
-  applyRoomNumbers(o.rooms || {});
+  applyRoomNumbers(o.rooms || {}, o.roomNames || {});
   const fresh = o.notices.filter((n) => !orgSeen.has(n.id));
   fresh
     .slice()
@@ -9001,7 +9010,7 @@ async function apiStart() {
     D.sessions.length = 0;
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
     prog.sessions.forEach((x) => D.sessions.push({ ...(extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
-    applyRoomNumbers(prog.rooms || {});
+    applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
     if (cal) {
       D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
@@ -9050,6 +9059,10 @@ async function apiStart() {
     },
     numeros: (rooms) => {
       applyRoomNumbers(rooms);
+      if (S.auth) rerender();
+    },
+    nomes: (names) => {
+      applyRoomNumbers(undefined, names);
       if (S.auth) rerender();
     },
     atividade: (a) => {

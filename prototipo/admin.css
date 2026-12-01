@@ -2183,3 +2183,56 @@ dialog.largo {
 .imp-ruim td {
   opacity: 0.75;
 }
+
+/* Nomes e números das salas: planta grande, zoom e clique na sala */
+.salas .toolbar {
+  flex-wrap: wrap;
+}
+.sl-zoom {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.sl-zoom .btn {
+  min-width: 40px;
+  font-size: 16px;
+}
+.sl-dica {
+  margin: 10px 0 12px;
+  color: var(--muted, #5b6785);
+  font-size: 14px;
+}
+.sl-planta {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.sl-planta:active {
+  cursor: grabbing;
+}
+.sl-planta .sl-alvo {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.5;
+  cursor: pointer;
+}
+.sl-planta .sl-alvo:hover,
+.sl-planta .sl-alvo:focus-visible {
+  fill: rgba(59, 99, 184, 0.12);
+  stroke: #3b63b8;
+  outline: none;
+}
+.sl-planta .sl-nome {
+  font:
+    700 8.5px 'Onest',
+    system-ui,
+    sans-serif;
+  fill: #3b63b8;
+  pointer-events: none;
+}
+dialog.sl-dlg form {
+  min-width: min(360px, 86vw);
+}
+dialog.sl-dlg input {
+  font-size: 18px;
+}
