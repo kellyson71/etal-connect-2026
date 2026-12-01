@@ -6,6 +6,9 @@ def atividade(a: Atividade, inscritos: int = 0) -> dict:
     d = {**(a.extra or {}), 'id': a.id, 'type': a.tipo, 'title': a.titulo, 'short': a.curto, 'description': a.descricao,
             'speaker': a.palestrante, 'role': a.papel_palestrante, 'date': a.data.isoformat(), 'day': a.data.day,
             'time': a.inicio, 'end': a.fim, 'floor': a.andar, 'zone': a.zona, 'room': a.sala, 'seats': a.vagas, 'taken': inscritos}
+    # Os links da inscrição (HackerRank...) são só de quem se inscreveu: saem da programação (app/rotas/inscricoes.py).
+    if isinstance(d.get('inscricao'), dict):
+        d['inscricao'] = {k: v for k, v in d['inscricao'].items() if k not in ('links', 'depois')}
     # O app trata "sem sala" como campo ausente (credenciamento, abertura no pátio).
     return {k: v for k, v in d.items() if v is not None or k not in ('floor', 'zone', 'seats')}
 

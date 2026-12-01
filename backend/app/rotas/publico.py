@@ -50,6 +50,16 @@ def programacao(request: Request, db: Session = Depends(sessao)):
             achada = mapa.get(s['id'])
             if achada and achada.restantes is not None:
                 s['seats'], s['taken'], s['vagasSuap'] = achada.participantes + achada.restantes, achada.participantes, True
+    # competições com inscrição no app: quantas pessoas já se inscreveram (para mostrar as vagas que restam)
+    if any('inscricao' in s for s in sessoes):
+        from ..modelos import Inscricao
+        from .inscricoes import pessoas_de
+        cont = Counter()
+        for aid, dados in db.execute(select(Inscricao.atividade_id, Inscricao.dados)):
+            cont[aid] += pessoas_de(dados)
+        for s in sessoes:
+            if isinstance(s.get('inscricao'), dict):
+                s['inscricao'] = {**s['inscricao'], 'ocupadas': cont[s['id']]}
     return _json_com_etag(request, {'sessions': sessoes, 'rooms': salas})
 
 

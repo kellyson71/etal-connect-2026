@@ -2,6 +2,7 @@
 
   python -m app.importar programacao seed/programacao.json
   python -m app.importar inscritos inscritos.csv        # colunas: nome; matricula; email; atividades (separador ; ou ,)
+  python -m app.importar inscricoes capture-the-flag respostas.csv   # respostas de um formulário de fora (Google Forms)
 
 Na coluna opcional `atividades` vão os IDs dos minicursos em que a pessoa se inscreveu no SUAP, separados por espaço ou
 `|` (ex.: `react-native|game-maker`). Minicurso tem vaga limitada e a inscrição é no SUAP: no app ele não se salva, e é
@@ -9,7 +10,9 @@ esta lista que diz quem está inscrito (e quantas vagas já foram preenchidas).
 """
 import csv
 import json
+import re
 import sys
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -76,6 +79,61 @@ def inscritos(arquivo: str) -> tuple[int, int]:
     return n, ins
 
 
+def _coluna(cab: dict, *pedacos: str) -> str:
+    """Valor da primeira coluna cujo título (sem acento, minúsculo) contém um dos pedaços."""
+    for k, v in cab.items():
+        t = unicodedata.normalize('NFD', k).encode('ascii', 'ignore').decode().lower()
+        if any(p in t for p in pedacos):
+            return v
+    return ''
+
+
+def inscricoes(atividade_id: str, arquivo: str | None = None, texto: str | None = None) -> tuple[int, int]:
+    """Traz para o app quem se inscreveu num formulário de fora (as respostas do Google Forms baixadas em CSV): cria a
+    inscrição na competição e põe a atividade na agenda. Quem ainda não entrou no app ganha o cadastro pela matrícula
+    e acha a inscrição no primeiro login. Quem já tem inscrição no grupo fica como está. Devolve (pessoas novas,
+    inscrições novas)."""
+    from .modelos import Inscricao
+    from .rotas.inscricoes import grupo_de
+    from .seguranca import agora as hora_local
+
+    texto = texto if texto is not None else Path(arquivo).read_text(encoding='utf-8-sig')
+    texto = texto.lstrip('\ufeff')
+    leitor = csv.DictReader(texto.splitlines(), delimiter=';' if texto.count(';') > texto.count(',') else ',')
+    n = ins = 0
+    with SessionLocal() as db:
+        a = db.get(Atividade, atividade_id)
+        if not a:
+            raise ValueError(f'atividade não encontrada: {atividade_id}')
+        grupo, c = grupo_de(a), (a.extra or {}).get('inscricao') or {}
+        agora = hora_local()
+        for linha in leitor:
+            cab = {(k or '').strip(): (v or '').strip() for k, v in linha.items() if k}
+            nome = ' '.join(_coluna(cab, 'nome').split())
+            matricula = re.sub(r'\s', '', _coluna(cab, 'matricula'))
+            if not nome or not matricula:
+                continue
+            p = db.scalar(select(Pessoa).where(Pessoa.matricula == matricula))
+            if not p:
+                p = Pessoa(tipo='suap', matricula=matricula, nome=nome, nome_completo=nome)
+                db.add(p)
+                db.flush()
+                n += 1
+            if db.scalar(select(Inscricao).where(Inscricao.pessoa_id == p.id, Inscricao.grupo == grupo)):
+                continue
+            dados = {'origem': 'formulario'}
+            for campo, pedacos in (('curso', ('curso',)), ('turno', ('turno',)), ('contato', ('contato', 'whatsapp', 'telefone', 'e-mail', 'email'))):
+                v = _coluna(cab, *pedacos)
+                if v and campo in (c.get('campos') or []):
+                    dados[campo] = v
+            db.add(Inscricao(pessoa_id=p.id, atividade_id=a.id, grupo=grupo, dados=dados, criada_em=agora, atualizada_em=agora))
+            if not db.scalar(select(Agenda).where(Agenda.pessoa_id == p.id, Agenda.atividade_id == a.id)):
+                db.add(Agenda(pessoa_id=p.id, atividade_id=a.id))
+            ins += 1
+        db.commit()
+    return n, ins
+
+
 if __name__ == '__main__':
     migrar()
     acao, arg = sys.argv[1], sys.argv[2]
@@ -84,5 +142,9 @@ if __name__ == '__main__':
     elif acao == 'inscritos':
         pessoas, inscricoes = inscritos(arg)
         print(f'{pessoas} pessoas novas, {inscricoes} inscrições novas em minicursos')
+    elif acao == 'inscricoes':
+        # python -m app.importar inscricoes capture-the-flag respostas.csv
+        pessoas, novas = inscricoes(arg, sys.argv[3])
+        print(f'{pessoas} pessoas novas, {novas} inscrições trazidas para o app')
     else:
-        raise SystemExit('ação desconhecida: programacao | inscritos')
+        raise SystemExit('ação desconhecida: programacao | inscritos | inscricoes')
