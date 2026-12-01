@@ -2,6 +2,12 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.18.1 (2026-12-01)
+
+- Competição de programação individual, como no regulamento 1.2: o formulário pede só o turno e um contato. O regulamento novo está no app.
+- Minicursos em sala sem computadores mostram "Leve notebook" na agenda e no local da atividade; a competição de programação também.
+- Gustavo Leitão aparece como professor do Instituto Metrópole Digital (IMD/UFRN).
+
 ## 0.18.0 (2026-12-01)
 
 Inscrição nas competições pelo app
