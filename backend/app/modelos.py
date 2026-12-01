@@ -115,10 +115,11 @@ class Aviso(Base):
 
 
 class NumeroSala(Base):
-    """Número de sala definido pela organização (chave "andar:zona", como no app)."""
+    """Número e nome de sala definidos pela organização (chave "andar:zona", como no app); vazio = o da planta."""
     __tablename__ = 'numeros_sala'
     chave: Mapped[str] = mapped_column(String(80), primary_key=True)
     numero: Mapped[str] = mapped_column(String(12))
+    nome: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class LinkAcesso(Base):

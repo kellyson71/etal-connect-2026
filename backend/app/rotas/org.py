@@ -268,17 +268,44 @@ async def enviar_arquivo(atividade_id: str, request: Request, nome: str = '', db
 def numeros(mapa: dict[str, str], db: Session = Depends(sessao)):
     """Numeração definida pela organização: {"andar:zona": "número"}; número vazio volta ao original."""
     for chave, num in mapa.items():
-        atual = db.get(NumeroSala, chave)
-        if num.strip():
-            if atual:
-                atual.numero = num.strip()[:12]
-            else:
-                db.add(NumeroSala(chave=chave, numero=num.strip()[:12]))
-        elif atual:
-            db.delete(atual)
+        _gravar_sala(db, chave, numero=num)
     db.commit()
-    salas = {n.chave: n.numero for n in db.scalars(select(NumeroSala))}
+    return _publicar_salas(db)
+
+
+class Sala(BaseModel):
+    numero: str = Field(default='', max_length=12)
+    nome: str = Field(default='', max_length=60)
+
+
+@rota.put('/salas/{chave}')
+def editar_sala(chave: str, s: Sala, db: Session = Depends(sessao)):
+    """Número e nome de uma sala da planta (chave "andar:zona"); campo vazio volta ao da planta."""
+    if not re.fullmatch(r'\d+:[\w-]{1,70}', chave):
+        raise HTTPException(422, 'Sala inválida.')
+    _gravar_sala(db, chave, numero=s.numero, nome=s.nome)
+    db.commit()
+    return _publicar_salas(db)
+
+
+def _gravar_sala(db: Session, chave: str, numero: str | None = None, nome: str | None = None):
+    atual = db.get(NumeroSala, chave) or NumeroSala(chave=chave, numero='')
+    if numero is not None:
+        atual.numero = ' '.join(numero.split())[:12]
+    if nome is not None:
+        atual.nome = ' '.join(nome.split())[:60] or None
+    if atual.numero or atual.nome:
+        db.add(atual)
+    elif db.get(NumeroSala, chave):
+        db.delete(atual)
+
+
+def _publicar_salas(db: Session) -> dict:
+    todas = list(db.scalars(select(NumeroSala)))
+    salas = {n.chave: n.numero for n in todas if n.numero}
+    nomes = {n.chave: n.nome for n in todas if n.nome}
     canal.publicar('numeros', salas)
+    canal.publicar('nomes', nomes)
     return salas
 
 
