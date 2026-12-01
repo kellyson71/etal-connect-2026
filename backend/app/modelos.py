@@ -56,6 +56,20 @@ class Agenda(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class Inscricao(Base):
+    """Inscrição feita no app numa competição (CTF, competição de programação). `grupo` junta atividades em que só cabe
+    uma inscrição por pessoa (os dois turnos da competição de programação); `dados` guarda o que o formulário pediu."""
+    __tablename__ = 'inscricoes'
+    __table_args__ = (UniqueConstraint('pessoa_id', 'grupo'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'))
+    atividade_id: Mapped[str] = mapped_column(ForeignKey('atividades.id', ondelete='CASCADE'), index=True)
+    grupo: Mapped[str] = mapped_column(String(64))
+    dados: Mapped[dict] = mapped_column(JSON, default=dict)
+    criada_em: Mapped[datetime] = mapped_column(DateTime)
+    atualizada_em: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Presenca(Base):
     """Presença numa atividade. O credenciamento no evento fica em Pessoa.credenciado_em."""
     __tablename__ = 'presencas'

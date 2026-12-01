@@ -45,7 +45,9 @@ function destaqueCard(s) {
         ? `<span class="tag salva">${ic('bookmark')}Na sua agenda</span>`
         : comInscricao(s)
           ? `<span class="tag">Inscrição no SUAP</span>`
-          : `<span class="tag aberta">Aberto a todos</span>`;
+          : inscApp(s)
+            ? `<span class="tag">Inscrição pelo app</span>`
+            : `<span class="tag aberta">Aberto a todos</span>`;
   const comoChegar = semMapa(s)
     ? ''
     : `<button class="btn primary" data-act="openmap" data-floor="${s.floor}" data-zone="${s.zone}">Como chegar</button>`;
@@ -53,9 +55,11 @@ function destaqueCard(s) {
     ? `<button class="btn soft" data-act="scan">${ic('qr')}Presença</button>`
     : comInscricao(s) && !inscrito(s) && linkInscricao(s)
       ? `<a class="btn soft" href="${esc(linkInscricao(s))}" target="_blank" rel="noopener">${ic('open')}Inscrever-se</a>`
-      : !comInscricao(s) && !S.saved.has(s.id)
-        ? `<button class="btn soft" data-act="save" data-id="${s.id}">${ic('bookmark')}Salvar</button>`
-        : `<button class="btn soft remind-btn ${S.reminders.has(s.id) ? 'on' : ''}" data-act="remind" data-id="${s.id}" aria-pressed="${S.reminders.has(s.id)}">${ic('alarm')}${S.reminders.has(s.id) ? 'Lembrete ligado' : 'Lembrar'}</button>`;
+      : inscAberta(s) && !inscMinha(s)
+        ? `<button class="btn soft" data-go="inscricao" data-id="${s.id}">${ic('id')}Inscrever-se</button>`
+        : !comInscricao(s) && !S.saved.has(s.id)
+          ? `<button class="btn soft" data-act="save" data-id="${s.id}">${ic('bookmark')}Salvar</button>`
+          : `<button class="btn soft remind-btn ${S.reminders.has(s.id) ? 'on' : ''}" data-act="remind" data-id="${s.id}" aria-pressed="${S.reminders.has(s.id)}">${ic('alarm')}${S.reminders.has(s.id) ? 'Lembrete ligado' : 'Lembrar'}</button>`;
   return `<article class="now st" ${st(3)} data-go="activity" data-id="${s.id}">
             <div class="now-top"><span class="kind">${s.type}</span>${selo}</div>
             <h3>${s.title}</h3>
@@ -87,6 +91,7 @@ Screens.home = () => {
         </section>
         <div class="pad stack home">
           ${badge()}
+          ${inscBanner()}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${

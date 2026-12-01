@@ -183,11 +183,11 @@ const iconeDe = (x) => (x.icon && ICONS[x.icon] ? x.icon : tipoDe(x).icon);
 const TEMAS = {
   ctf: {
     rot: 'Segurança',
-    tela: ['<i>$</i> nc ctf.etal 2026', 'conectado ao placar', '<em>flag{</em>…<em>}</em>'],
+    tela: ['<i>$</i> ssh operador@initium', 'fase 01 · SIGILO', '<em>integridade</em> 100%'],
   },
   desafio: {
     rot: 'Programação',
-    tela: ['<i>$</i> ./desafio', 'enunciado: em breve', '<em>while</em> (!resolvido) tentar();'],
+    tela: ['<i>$</i> ./desafio --hackerrank', '2 horas de prova', '<em>while</em> (!resolvido) tentar();'],
   },
 };
 const temaDe = (x) => TEMAS[x.icon] || null;
@@ -195,7 +195,12 @@ const temaDe = (x) => TEMAS[x.icon] || null;
    atividade (minicurso, palestra, mesa...), feita antes do evento; o servidor acha a pessoa nas listas de inscritos e
    manda essas atividades em S.inscricoes. Sem servidor, os minicursos da agenda de exemplo contam como inscritos. */
 const comInscricao = (x) => tipoDe(x).g === 'mini';
-const inscrito = (x) => !!x && (S.inscricoes.has(x.id) || (comInscricao(x) && S.saved.has(x.id)));
+/* competições com inscrição no próprio app (app/17-inscricao-competicoes.js) também contam */
+const inscrito = (x) =>
+  !!x &&
+  (S.inscricoes.has(x.id) ||
+    (comInscricao(x) && S.saved.has(x.id)) ||
+    (!!x.inscricao && S.compInsc?.[x.inscricao.grupo || x.id]?.activity === x.id));
 const linkInscricao = (x) => x.inscricao || x.link || '';
 const vagasLivres = (x) => (x.seats ? Math.max(0, x.seats - (x.taken || 0)) : null);
 /* Com servidor, as vagas preenchidas de um minicurso vêm da página do SUAP (vagasSuap) ou da lista de inscritos

@@ -1,0 +1,282 @@
+/* Inscrição nas competições pelo app (app/17-inscricao-competicoes.js): formulário curto, turno e modalidade como
+   cartões de escolha, campos da equipe que aparecem só "em equipe", e os links que a inscrição libera. */
+.insc .insc-quem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: calc(16px * var(--rk, 1));
+  background: var(--card);
+}
+.insc .insc-quem .av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--green-50);
+  color: var(--green-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.insc .insc-quem span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.insc .insc-quem small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.insc-form {
+  gap: 14px;
+}
+.insc-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.insc-form .field > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.insc-form .field input,
+.insc-form .field select {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px;
+}
+.insc-form .field input:focus-visible,
+.insc-form .field select:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.insc-opcoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.insc-opcoes legend {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.insc-opcoes label {
+  position: relative;
+  display: flex;
+  min-height: 64px;
+  cursor: pointer;
+}
+.insc-opcoes input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.insc-opcoes label > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.insc-opcoes small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.insc-opcoes input:checked + span {
+  border-color: var(--green);
+  background: var(--green-50);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.insc-opcoes input:focus-visible + span {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.insc-equipe {
+  gap: 12px;
+  padding: 14px;
+  border-radius: calc(16px * var(--rk, 1));
+  background: var(--card);
+}
+.insc-equipe[hidden] {
+  display: none;
+}
+.insc-equipe .field input {
+  background: var(--bg);
+}
+.insc-integrante {
+  display: grid;
+  gap: 8px;
+}
+.insc-integrante > b {
+  font-size: 13px;
+}
+.insc-integrante small,
+.insc-nota {
+  color: var(--muted);
+  font-weight: 400;
+}
+.insc-nota {
+  margin: 0;
+  font-size: 12.5px;
+}
+.insc-regulamento {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.insc-regulamento span {
+  display: flex;
+  flex-direction: column;
+}
+.insc-regulamento small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.insc-aceite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14.5px;
+}
+.insc-aceite input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+}
+.insc-cancelar {
+  color: var(--red, #b3261e);
+}
+/* depois de inscrito: o recado e os links (HackerRank) no detalhe da atividade */
+.insc-depois {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: calc(16px * var(--rk, 1));
+  background: var(--card);
+}
+.insc-depois p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.insc .insc-quem .av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* seção "Competições" do início: cartão com linhas, ícone no hexágono da marca na cor de cada competição */
+.cp-lista {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: calc(20px * var(--rk, 1));
+  background: var(--card);
+}
+.cp-lista li + li {
+  border-top: 1px solid var(--line);
+}
+.cp-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px;
+  border-radius: 16px;
+  color: var(--ink);
+  text-align: left;
+}
+.cp-linha:active:not(:disabled) {
+  background: var(--bg);
+}
+.cp-hex {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 52px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: #1b2350;
+  color: #ffc857;
+}
+.cp-ctf .cp-hex {
+  background: #0f1a3a;
+  color: #3ddc84;
+}
+.cp-hex svg {
+  width: 22px;
+  height: 22px;
+}
+.cp-tx {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cp-tx b {
+  font-size: 15px;
+}
+.cp-tx small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.cp-tx em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--green-ink);
+}
+.cp-ir {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.cp-ir:empty {
+  display: none;
+}
+.competicoes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root[data-theme='dark'] .cp-hex {
+  background: #34508f;
+}
+:root[data-theme='dark'] .cp-ctf .cp-hex {
+  background: #1d4a52;
+}
