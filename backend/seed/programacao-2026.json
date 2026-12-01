@@ -189,19 +189,47 @@
       "day": 3,
       "time": "07:30",
       "end": "10:00",
-      "title": "Capture the Flag",
-      "short": "Capture the Flag",
-      "description": "Competição de segurança no formato clássico: cada desafio esconde uma flag, um código no formato flag{…}, e quem acha e envia ganha os pontos dela. Vence quem somar mais. Começa com uma aula para quem nunca jogou um CTF. Intervalo das 8h30 às 8h50.",
+      "title": "INITIUM CTF",
+      "short": "INITIUM CTF",
+      "description": "Competição prática de resposta a incidentes: num terminal Linux simulado, você investiga servidores comprometidos, acha os indícios do ataque, contém a ameaça e restaura os sistemas. São 6 fases, cada uma numa infraestrutura crítica brasileira, com 34 tarefas e 1h30 de prova. A inscrição é feita aqui no app. Intervalo das 8h30 às 8h50.",
       "learn": [
-        "Na aula, o que é uma flag e onde ela costuma se esconder",
-        "Cada desafio esconde uma flag no formato flag{…}",
-        "Achou a flag, enviou: os pontos entram no placar",
-        "Vence quem somar mais pontos até o fim"
+        "Prova individual: cada pessoa usa uma conta e um codinome só seus",
+        "Cada tarefa resolvida vale pontos; quanto mais rápido, maior o multiplicador (até 3 vezes)",
+        "Acertos seguidos sem pedir dica aumentam o bônus; o tempo que sobrar também conta",
+        "Pedir dica (comando dica) ou errar comandos tira integridade; com 0% de integridade, você sai da rodada",
+        "A única consulta permitida é uma folha de papel escrita à mão, trazida por você",
+        "Atacar a plataforma, outros participantes ou sistemas reais desclassifica"
       ],
       "materials": [],
       "requirements": "",
       "room": "Local a confirmar",
-      "icon": "ctf"
+      "icon": "ctf",
+      "prerequisites": [
+        "Seu notebook, de preferência: a prova é no laboratório, mas com o próprio notebook fica melhor",
+        "Uma folha escrita à mão para consulta, se quiser"
+      ],
+      "requirementsTitle": "Leve",
+      "inscricao": {
+        "campos": [
+          "curso",
+          "turno"
+        ],
+        "cursos": [
+          "Alimentos",
+          "Apicultura",
+          "Informática",
+          "ADS",
+          "Química",
+          "Agroindústria"
+        ],
+        "turnos": [
+          "Matutino",
+          "Vespertino",
+          "Noturno"
+        ],
+        "regulamento": "assets/regulamentos/initium-ctf.pdf",
+        "chamada": "resposta a incidentes"
+      }
     },
     {
       "id": "desafio-de-programacao-1",
@@ -210,15 +238,44 @@
       "day": 3,
       "time": "07:30",
       "end": "10:00",
-      "title": "Desafio de programação 1",
-      "short": "Desafio de programação",
-      "description": "Competição de programação em duas rodadas, uma de manhã e outra à tarde. Formato, regras e premiação: em breve. Intervalo das 8h30 às 8h50.",
-      "learn": [],
+      "title": "Competição de Programação · manhã",
+      "short": "Programação (manhã)",
+      "description": "Competição de programação na plataforma HackerRank: 2 horas para resolver desafios de níveis diferentes, com avaliação automática dos códigos. Vale participar sozinho ou em equipe de até 3 pessoas. Cada participante leva o próprio notebook. Os resultados saem aqui no app em até 2 horas depois do fim, e a premiação é na sexta à tarde. A inscrição é feita aqui no app. Intervalo das 8h30 às 8h50.",
+      "learn": [
+        "Individual ou em equipe de até 3 pessoas; cada pessoa entra em uma inscrição só",
+        "Os desafios ficam no HackerRank: cada problema vale pontos e só conta quando passa em todos os casos de teste",
+        "Errar uma submissão não tira pontos; empate se desfaz pelo número de problemas resolvidos e depois pelo tempo",
+        "Sem IDE (VS Code, IntelliJ, PyCharm...), sem internet e sem IA; compilador online só com aprovação de um monitor",
+        "Documentação da linguagem e fórmulas só com autorização e acompanhamento de um monitor",
+        "No HackerRank, o nome de usuário precisa ser o seu nome completo, igual ao da inscrição"
+      ],
       "materials": [],
       "requirements": "",
       "room": "Local a confirmar",
       "icon": "desafio",
-      "emBreve": true
+      "prerequisites": [
+        "Seu notebook (obrigatório), funcionando e com bateria",
+        "Conta no HackerRank com o seu nome completo"
+      ],
+      "requirementsTitle": "Leve",
+      "inscricao": {
+        "grupo": "competicao-de-programacao",
+        "campos": [
+          "modalidade",
+          "equipe",
+          "integrantes",
+          "contato"
+        ],
+        "regulamento": "assets/regulamentos/competicao-de-programacao.pdf",
+        "links": [
+          {
+            "label": "Entrar na competição no HackerRank",
+            "url": "https://www.hackerrank.com/programacao-competitiva-etal-2026-matutino-1796038206"
+          }
+        ],
+        "depois": "Crie sua conta no HackerRank com o seu nome completo, igual ao da inscrição (apelidos desclassificam), e entre no link da competição. Na equipe, cada integrante faz o mesmo.",
+        "chamada": "HackerRank, até 3 pessoas"
+      }
     },
     {
       "id": "apresentacao-cultural-1",
@@ -412,15 +469,44 @@
       "day": 3,
       "time": "13:45",
       "end": "15:30",
-      "title": "Desafio de programação 2",
-      "short": "Desafio de programação 2",
-      "description": "Segunda rodada do desafio de programação. Formato, regras e premiação: em breve. Intervalo das 14h30 às 14h50.",
-      "learn": [],
+      "title": "Competição de Programação · tarde",
+      "short": "Programação (tarde)",
+      "description": "Competição de programação na plataforma HackerRank: 2 horas para resolver desafios de níveis diferentes, com avaliação automática dos códigos. Vale participar sozinho ou em equipe de até 3 pessoas. Cada participante leva o próprio notebook. Os resultados saem aqui no app em até 2 horas depois do fim, e a premiação é na sexta à tarde. A inscrição é feita aqui no app. Intervalo das 14h30 às 14h50.",
+      "learn": [
+        "Individual ou em equipe de até 3 pessoas; cada pessoa entra em uma inscrição só",
+        "Os desafios ficam no HackerRank: cada problema vale pontos e só conta quando passa em todos os casos de teste",
+        "Errar uma submissão não tira pontos; empate se desfaz pelo número de problemas resolvidos e depois pelo tempo",
+        "Sem IDE (VS Code, IntelliJ, PyCharm...), sem internet e sem IA; compilador online só com aprovação de um monitor",
+        "Documentação da linguagem e fórmulas só com autorização e acompanhamento de um monitor",
+        "No HackerRank, o nome de usuário precisa ser o seu nome completo, igual ao da inscrição"
+      ],
       "materials": [],
       "requirements": "",
       "room": "Local a confirmar",
       "icon": "desafio",
-      "emBreve": true
+      "prerequisites": [
+        "Seu notebook (obrigatório), funcionando e com bateria",
+        "Conta no HackerRank com o seu nome completo"
+      ],
+      "requirementsTitle": "Leve",
+      "inscricao": {
+        "grupo": "competicao-de-programacao",
+        "campos": [
+          "modalidade",
+          "equipe",
+          "integrantes",
+          "contato"
+        ],
+        "regulamento": "assets/regulamentos/competicao-de-programacao.pdf",
+        "links": [
+          {
+            "label": "Entrar na competição no HackerRank",
+            "url": "https://www.hackerrank.com/programacao-competitiva-etal-2026-vespertino"
+          }
+        ],
+        "depois": "Crie sua conta no HackerRank com o seu nome completo, igual ao da inscrição (apelidos desclassificam), e entre no link da competição. Na equipe, cada integrante faz o mesmo.",
+        "chamada": "HackerRank, até 3 pessoas"
+      }
     },
     {
       "id": "nadic",
@@ -437,10 +523,11 @@
       "requirements": "",
       "room": "Local a confirmar",
       "icon": "nadic",
-      "speaker": "Aloysio",
-      "speakerShort": "Aloysio",
-      "initials": "AL",
-      "role": "Palestrante"
+      "speaker": "Aluisio Igor Rêgo Fontes",
+      "speakerShort": "Aluisio Igor",
+      "initials": "AI",
+      "role": "Coordenador do NADIC, professor do IFRN Pau dos Ferros",
+      "speakerPhoto": "assets/speakers/aluisio-igor.jpg"
     },
     {
       "id": "mesa-redonda-1",
