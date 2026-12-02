@@ -394,7 +394,7 @@ export function iniciarInterface(ctx) {
         dia = s.day;
         const h = document.createElement('h3');
         h.className = 'sa-dia';
-        h.textContent = `${semana(s.day)}, ${s.day} nov`;
+        h.textContent = `${s.week || semana(s.day)}, ${s.day} ${s.mes || 'nov'}`;
         salaAtividades.append(h);
       }
       const st = situacao(s);
@@ -407,7 +407,9 @@ export function iniciarInterface(ctx) {
       const title = document.createElement('b');
       title.textContent = s.title;
       const when = document.createElement('small');
-      when.textContent = lista ? s.room || s.type || 'Atividade' : `${s.day} nov · ${s.type || 'Atividade'}`;
+      when.textContent = lista
+        ? s.room || s.type || 'Atividade'
+        : `${s.day} ${s.mes || 'nov'} · ${s.type || 'Atividade'}`;
       tx.append(title, when);
       b.append(hora, tx);
       if (st === 'agora' || s === prox) {

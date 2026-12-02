@@ -2013,3 +2013,26 @@ body.abertura #ceu-selo {
   border-color: var(--accent);
   font-weight: 600;
 }
+
+/* Lugar com a lista de atividades: o X sobe para o canto (antes ocupava uma linha só para ele) e a lista fica mais
+   baixa, rolando por dentro, para o mapa continuar aparecendo no celular. */
+#cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) .acoes {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+}
+#cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) .acoes .ico {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 12px;
+}
+#cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) :is(.saida, #titulo) {
+  padding-right: 40px;
+}
+#sala-atividades {
+  max-height: min(210px, 30vh);
+  margin-bottom: 0;
+}

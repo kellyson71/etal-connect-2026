@@ -35,6 +35,31 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   }
 });
 if (mapSaved && mapSaved.seen ? mapSaved.flat : UI.view === '2d') window.Campus3D.setFlat(true);
+/* /demo: a programação é a de verdade, só lida do servidor (GET público). Inscrições, presenças, publicações e o resto
+   ficam neste navegador, como no protótipo: nada é gravado no banco nem vai para o SUAP. */
+async function demoProgramacao() {
+  try {
+    const r = await fetch('/api/programacao', { credentials: 'omit' });
+    if (!r.ok) return;
+    const prog = await r.json();
+    if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
+    D.sessions.length = 0;
+    prog.sessions.forEach((x) => D.sessions.push({ ...x }));
+    applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
+    const cal = etalCalendario(D, D.sessions);
+    if (cal) {
+      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */
+      if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: '08:00', time: '08:00', demo: true });
+      S.agendaDay = D.now.day;
+      D.tournaments.splice(0, D.tournaments.length, ...D.tournaments.filter((t) => dayOf(t.day)));
+    }
+    if (S.auth) rerender();
+  } catch (_) {
+    /* sem rede: fica a programação de exemplo */
+  }
+}
+if (window.ETAL_DEMO) demoProgramacao();
 if (!q && API) {
   apiStart();
   return;

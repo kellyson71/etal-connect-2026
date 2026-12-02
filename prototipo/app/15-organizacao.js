@@ -24,7 +24,9 @@ const orgDe = () =>
     ? D.person.org
       ? { matricula: String(D.person.id || ''), papel: 'Organização' }
       : null
-    : organizadores().find((o) => o.matricula === String(D.person.id || '')) || null;
+    : organizadores().find((o) => o.matricula === String(D.person.id || '')) ||
+      /* no /demo todo mundo vê as telas da organização, para testar */
+      (window.ETAL_DEMO ? { matricula: String(D.person.id || ''), papel: 'Organização (demonstração)' } : null);
 const semAcesso = () => ({
   html: `${header('Painel da organização')}<div class="pad stack"><div class="empty st" ${st(0)}>${illo('mark')}<h3>Só para a organização</h3><p>O painel abre para as matrículas cadastradas como organizadoras do ETAL.</p></div></div>`,
 });
@@ -210,7 +212,7 @@ Screens.org = () => {
                 .join('')}</ul></section>`
             : ''
         }
-        <a class="org-desk st" ${st(4)} href="admin.html" target="_blank" rel="noopener">${ic('laptop')}<span><b>Painel completo no computador</b><small>Planta ao vivo, participantes e CSV</small></span>${ic('open')}</a>
+        <a class="org-desk st" ${st(4)} href="${window.ETAL_DEMO ? 'demo-admin' : 'admin.html'}" target="_blank" rel="noopener">${ic('laptop')}<span><b>Painel completo no computador</b><small>Planta ao vivo, participantes e CSV</small></span>${ic('open')}</a>
 
       </div>`,
     mount: () => {

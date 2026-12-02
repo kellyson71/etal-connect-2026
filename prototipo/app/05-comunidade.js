@@ -64,8 +64,11 @@ let communityDay = 'all';
 let communityActivity = 'all';
 let communityModFilter = 'pending';
 const communityEmpty = (text) => `<p class="social-empty">${esc(text)}</p>`;
+/* Quem foi achado na busca do "Marcar pessoas": qualquer participante do servidor (GET /api/pessoas?q=) ou, no /demo,
+   o nome digitado. Entram na lista de quem dá para marcar, ao lado de quem já publicou. */
+const communityFound = new Map();
 function communityPeople(v = communityRead()) {
-  const rows = [...communitySeeds, communityAuthor(), ...SOCIAL.contents(v)];
+  const rows = [...communitySeeds, communityAuthor(), ...SOCIAL.contents(v), ...communityFound.values()];
   const people = new Map();
   const handles = new Set();
   for (const row of rows) {
@@ -119,6 +122,61 @@ function communityMentionRows(v) {
       item.author !== String(D.person.id),
   );
 }
+const communityPersonButton = (person, inputId) =>
+  `<button type="button" data-act="community-insert-mention" data-input="${esc(inputId)}" data-handle="${esc(person.handle)}">${communityAvatar(person)}<span><b>${esc(person.name)}</b><small>@${esc(person.handle)}</small></span></button>`;
+let communityBuscaT = 0;
+function communityBuscarPessoas(input) {
+  clearTimeout(communityBuscaT);
+  const q = input.value.trim();
+  if (q.length < 2) return;
+  communityBuscaT = setTimeout(async () => {
+    try {
+      if (API) {
+        const lista = await API.get(`/api/pessoas?q=${encodeURIComponent(q)}`);
+        lista.forEach((p) =>
+          communityFound.set(`p${p.id}`, {
+            author: `p${p.id}`,
+            name: p.name,
+            initials: p.initials,
+            photo: p.photo || null,
+            role: p.course || 'Participante',
+          }),
+        );
+      } else if (window.ETAL_DEMO) {
+        const nome = q.replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+        const partes = nome.split(' ');
+        communityFound.set(`demo-${fold(nome)}`, {
+          author: `demo-${fold(nome)}`,
+          name: nome,
+          initials: (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase(),
+          role: 'Participante',
+        });
+      }
+    } catch (_) {
+      return; // sem rede ou limite de buscas: fica a lista de antes
+    }
+    if (!input.isConnected || input.value.trim() !== q) return;
+    const caixa = input.closest('.social-people-picker')?.querySelector('.social-people-results');
+    if (!caixa) return;
+    const alvo = fold(q);
+    const achados = communityPeople().filter(
+      (p) => String(p.author) !== String(D.person.id) && fold(`${p.name} ${p.handle}`).includes(alvo),
+    );
+    caixa.innerHTML = achados.length
+      ? achados.map((p) => communityPersonButton(p, 'community-post')).join('')
+      : '<p class="social-empty">Ninguém com esse nome.</p>';
+  }, 280);
+}
+/* clicar fora do "Marcar pessoas" fecha a lista */
+document.addEventListener(
+  'click',
+  (e) => {
+    document.querySelectorAll('.social-people-picker[open]').forEach((d) => {
+      if (!d.contains(e.target)) d.removeAttribute('open');
+    });
+  },
+  true,
+);
 function communityMentionHints(input) {
   const existing = input.parentElement.querySelector('.social-mention-hints');
   existing?.remove();
@@ -404,6 +462,7 @@ document.addEventListener('input', (e) => {
           .toLowerCase()
           .includes(q);
       });
+    communityBuscarPessoas(e.target);
     return;
   }
   if (e.target.matches('textarea[data-community-draft]')) communityMentionHints(e.target);
