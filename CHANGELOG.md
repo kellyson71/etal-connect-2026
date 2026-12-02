@@ -2,6 +2,13 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+
+## 0.21.3 (2026-12-02)
+
+- Crachá da entrada e cartão do início: a face de trás não aparece mais espelhada por cima da da frente (acontecia em navegadores que achatam o 3D). Só uma face existe por vez, trocada no meio da virada.
+- Mapa: o desenho é refeito quando o navegador descarta o canvas ou quando o app volta para a tela (antes ficavam só os nomes dos lugares até reabrir).
+- /demo: ambiente só de demonstração, com os dados de exemplo e sem servidor (nada vai para o banco nem para o SUAP), sem pedir a senha do SUAP, com os botões que simulam a leitura dos QRs e com o armazenamento do navegador separado do app.
+- Programação cultural de quinta-feira.
 ## 0.21.2 (2026-12-02)
 
 - O minicurso de Caio Enzo passa a se chamar “Como começar a desenvolver jogos”, com nova foto e conteúdo atualizado.
