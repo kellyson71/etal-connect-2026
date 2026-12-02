@@ -6,8 +6,7 @@ de tempos em tempos, faz o que o organizador faria no navegador:
 
 - credenciamento no app → no SUAP, "Confirmar inscrição" e depois "Confirmar presença" do participante no evento
   (GET /eventos/confirmar_inscricao|confirmar_presenca/<evento>/<tipo>/<ids separados por _>/);
-- presença num minicurso no app → no SUAP, a lista de presença da atividade é reenviada inteira, como o navegador
-  envia, com a pessoa marcada e todas as outras como estavam (POST /eventos/lista_participantes/<evento>/<atividade>/).
+- presença num minicurso no app → no SUAP, são enviados apenas os IDs a adicionar à lista da atividade (POST /eventos/lista_participantes/<evento>/<atividade>/).
 
 Depois de cada envio o SUAP é relido; só o que aparece confirmado lá vira registro em suap_envios. Nada é desmarcado,
 nenhum e-mail é disparado (certificado e QR do SUAP ficam com a organização). Quem não é achado no SUAP, ou não está
@@ -22,7 +21,6 @@ ao servidor por SSH (`python -m app.suap_sincronia salvar`, lendo da entrada pad
 import re
 import threading
 import time
-import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlencode, urlsplit
@@ -33,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import config
-from .modelos import Configuracao, Pessoa, Presenca, SuapEnvio
+from .modelos import Configuracao, LinkAcesso, Pessoa, Presenca, SuapEnvio
 from .seguranca import agora
 
 # Atividade do app → atividade (minicurso) no SUAP, evento 10301 (VIII ETAL).
@@ -87,11 +85,6 @@ LOGIN_MAX_FALHAS = 3
 _trava = threading.Lock()
 
 
-def _norm(texto: str | None) -> str:
-    t = unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode().lower()
-    return ' '.join(re.sub(r'[^a-z0-9@._ -]+', ' ', t).split())
-
-
 # ----------------------------------------------------------------------------- leitura do HTML do SUAP
 
 def ler_participantes(html: str) -> list[Participante]:
@@ -139,15 +132,6 @@ def ler_lista(html: str) -> tuple[str, list[Linha]]:
         linhas.append(Linha(int(caixa['value']), rotulo.get_text(' ', strip=True) if rotulo else '',
                             caixa.has_attr('checked')))
     return (csrf['value'] if csrf else ''), linhas
-
-
-def corpo_lista(csrf: str, linhas: list[Linha], marcar: set[int]) -> list[tuple[str, str]]:
-    """O que o navegador envia: para cada linha, `adicionar` (presente) ou `remover` (ausente). Quem já estava
-    marcado continua marcado; quem está em `marcar` passa a estar."""
-    corpo = [('csrfmiddlewaretoken', csrf)]
-    for l in linhas:
-        corpo.append(('adicionar' if (l.marcado or l.id in marcar) else 'remover', str(l.id)))
-    return corpo
 
 
 # ----------------------------------------------------------------------------- conversa com o SUAP
@@ -214,9 +198,9 @@ class Suap:
             paginas[pag] = (pag, csrf, linhas)
         return paginas
 
-    def marcar(self, atividade: int, pag: int, csrf: str, linhas: list[Linha], ids: set[int]) -> None:
+    def marcar(self, atividade: int, pag: int, csrf: str, ids: set[int]) -> None:
         url = f'/eventos/lista_participantes/{self.evento}/{atividade}/?page={pag}'
-        r = self.c.post(url, content=urlencode(corpo_lista(csrf, linhas, ids)),
+        r = self.c.post(url, content=urlencode({'csrfmiddlewaretoken': csrf, 'adicionar': sorted(ids)}, doseq=True),
                         headers={'Referer': self.base + url, 'Content-Type': 'application/x-www-form-urlencoded'})
         self._ok(r)
 
@@ -337,23 +321,24 @@ def abrir(db: Session, transporte=None) -> 'Suap':
 class Indice:
     def __init__(self, participantes: list[Participante]):
         self.por_id = {p.id: p for p in participantes}
-        self.mat, self.email, self.nome = {}, {}, {}
+        self.mat, self.email = {}, {}
         for p in participantes:
             if p.matricula:
-                self.mat.setdefault(p.matricula.lower(), p)
+                self.mat.setdefault(p.matricula.lower(), []).append(p)
             if p.email:
-                self.email.setdefault(p.email.lower(), p)
-            self.nome.setdefault(_norm(p.nome), []).append(p)
+                self.email.setdefault(p.email.lower(), []).append(p)
 
-    def achar(self, pessoa: Pessoa) -> Participante | None:
-        if pessoa.matricula and pessoa.matricula.lower() in self.mat:
-            return self.mat[pessoa.matricula.lower()]
-        if pessoa.email and pessoa.email.lower() in self.email:
-            return self.email[pessoa.email.lower()]
-        for nome in (pessoa.nome_completo, pessoa.nome):
-            achados = self.nome.get(_norm(nome), [])
-            if len(achados) == 1:
-                return achados[0]
+    def achar(self, pessoa: Pessoa, visitantes_verificados: set[int]) -> Participante | None:
+        if pessoa.tipo != 'suap' and pessoa.id not in visitantes_verificados:
+            return None
+        por_mat = self.mat.get((pessoa.matricula or '').lower(), [])
+        por_email = self.email.get((pessoa.email or '').lower(), [])
+        if por_mat:
+            if len(por_mat) == 1 and (not por_email or por_mat[0] in por_email):
+                return por_mat[0]
+            return None
+        if len(por_email) == 1 and not (pessoa.matricula and por_email[0].matricula):
+            return por_email[0]
         return None
 
 
@@ -427,12 +412,13 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
         pend = pendencias(db, somente)
         if not pend['evento'] and not pend['minicursos']:
             return resumo
+        visitantes_verificados = set(db.scalars(select(LinkAcesso.pessoa_id).where(LinkAcesso.usado_em.is_not(None)))) if config().smtp_host else set()
         indice = Indice(suap.participantes())
 
         # credenciamento → inscrição e presença no evento
         alvos: dict[int, tuple[Pessoa, Participante]] = {}
         for pessoa in pend['evento']:
-            part = indice.achar(pessoa)
+            part = indice.achar(pessoa, visitantes_verificados)
             if part is None:
                 problemas.append({'pessoa': pessoa.nome, 'motivo': 'não achada entre os participantes do evento no SUAP'})
             elif part.inscricao and part.presenca:
@@ -465,7 +451,7 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
             marcar: dict[int, set[int]] = {}
             quem: dict[int, Pessoa] = {}
             for pessoa in pessoas:
-                part = indice.achar(pessoa)
+                part = indice.achar(pessoa, visitantes_verificados)
                 if part is None or part.id not in onde:
                     problemas.append({'pessoa': pessoa.nome, 'motivo': f'não inscrita no minicurso {atividade} no SUAP'})
                     continue
@@ -481,8 +467,8 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                 resumo['minicursos']['confirmados'] += sum(len(v) for v in marcar.values())
                 continue
             for pag, ids in marcar.items():
-                _, csrf, linhas = paginas[pag]
-                suap.marcar(atividade, pag, csrf, linhas, ids)
+                _, csrf, _ = paginas[pag]
+                suap.marcar(atividade, pag, csrf, ids)
             if marcar:
                 relida = {l.id: l.marcado for _, (_, _, linhas) in suap.lista(atividade).items() for l in linhas}
                 for ids in marcar.values():
