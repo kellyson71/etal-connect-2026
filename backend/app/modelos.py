@@ -209,3 +209,12 @@ class Moderacao(Base):
     nota: Mapped[str] = mapped_column(String(240), default='')
     texto: Mapped[str] = mapped_column(String(300), default='')
     em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SuapEnvio(Base):
+    """Presença já confirmada no SUAP: alvo 'evento' (credenciamento) ou 'm<id da atividade no SUAP>' (minicurso)."""
+    __tablename__ = 'suap_envios'
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    alvo: Mapped[str] = mapped_column(String(24), primary_key=True)
+    participante: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    em: Mapped[datetime] = mapped_column(DateTime)

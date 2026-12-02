@@ -36,6 +36,11 @@ class Config(BaseSettings):
     # Teto de chamadas simultâneas ao SUAP e quanto tempo (s) um login espera a vez antes do 503 (app/suap_fila.py).
     # No teste de carga (scripts/carga), 700 pessoas em 1 minuto: com 8, a última esperou 2 min; com 16, 33 s.
     suap_simultaneos: int = 16
+    # Repasse das presenças ao SUAP com a sessão de um organizador (app/suap_sincronia.py): evento, tipo
+    # "Participante" e o intervalo (s) entre as rodadas automáticas (ligadas no painel).
+    suap_evento: int = 10301
+    suap_tipo_participante: int = 28895
+    suap_intervalo: float = 180
     suap_espera: float = 12
 
     # Tetos por endereço de rede, por minuto. No Wi-Fi do campus todo mundo pode sair pelo mesmo IP: por isso o teto
