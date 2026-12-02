@@ -2,6 +2,12 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.1 (2026-12-02)
+
+- O servidor pode renovar a sessão da organização no SUAP. O painel mostra a situação do login e permite simular o repasse.
+- O repasse confere matrícula ou e-mail e envia ao minicurso apenas os participantes que precisam receber presença.
+- Google Analytics mede a navegação entre telas, inscrições e uso dos recursos do aplicativo quando configurado no deploy.
+
 ## 0.21.0 (2026-12-02)
 
 - Presenças no SUAP: o credenciamento no app confirma a inscrição e a presença no evento do SUAP, e o QR de minicurso marca a presença na lista do minicurso, com a sessão de um organizador guardada no servidor. Cada envio é conferido relendo o SUAP. Palestras ficam de fora (não são atividades no SUAP). Painel completo → Presenças no SUAP: colar a sessão, simular, enviar agora, envio automático e quem não deu para confirmar.
