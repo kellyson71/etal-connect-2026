@@ -3497,6 +3497,9 @@ function mountHome(page) {
   const row = $('.hm-live-msg', page);
   const paint = () => {
     const list = liveMessages();
+    /* sem nada para mostrar (antes do evento, sem aviso nem campeonato), a faixa some em vez de quebrar a tela */
+    box.hidden = !list.length;
+    if (!list.length) return;
     const m = list[liveI % list.length];
     row.innerHTML = `${ic(m.i)}<span>${m.t}</span>`;
     box.dataset.go = m.go;
