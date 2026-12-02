@@ -114,7 +114,13 @@
       "short": "Deploy gratuito",
       "description": "Eu demorei muito tempo para pegar essas manhas: muitos projetos pessoais morrem no notebook de quem os criou porque subir uma aplicação parece caro e complicado. Neste minicurso prático, vamos pegar uma API em Python (FastAPI) e levá-la do computador até a internet usando apenas planos gratuitos. Você vai containerizar a aplicação com Docker, automatizar testes e deploy com GitHub Actions, conectar um banco PostgreSQL na nuvem, publicar o back-end e o front-end e resolver na prática os problemas que aparecem nesse caminho, como variáveis de ambiente, CORS e cold start. Ao final, você terá um projeto funcional e acessível por uma URL pública. Intervalo das 8h30 às 8h50.",
       "learn": [],
-      "materials": [],
+      "materials": [
+        {
+          "kind": "link",
+          "name": "Material do minicurso de Deploy gratuito",
+          "url": "https://samuel-franklin.gitbook.io/samuel-franklin-docs"
+        }
+      ],
       "requirements": "",
       "speaker": "Samuel Franklin de Oliveira Lopes",
       "speakerPhoto": "assets/speakers/samuel-franklin.jpg",
