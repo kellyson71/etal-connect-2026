@@ -43,6 +43,12 @@
 .login .field > span {
   color: var(--ink-2);
 }
+.lg-nota {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--muted, #5b6680);
+}
 .lg-err {
   margin: 0;
   font-size: 13.5px;
@@ -117,9 +123,17 @@
   position: absolute;
   inset: 0;
   padding: 15px 18px;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
   color: #fff;
+  /* Só uma face existe por vez, trocada no meio da virada (de lado, ninguém vê). Não depende de backface-visibility,
+     que alguns navegadores ignoram quando achatam o 3D, e aí a outra face aparecia espelhada por cima. */
+  transition: visibility 0s linear 0.35s;
+}
+.flip.flipped .face.front,
+.face.back {
+  visibility: hidden;
+}
+.flip.flipped .face.back {
+  visibility: visible;
 }
 .face.back {
   transform: rotateY(180deg);

@@ -22,6 +22,12 @@ let lgPending = null;
 let lgPhys = null;
 
 function suapFields() {
+  /* /demo: ambiente de teste, sem servidor; não pede (nem envia) a senha do SUAP */
+  if (window.ETAL_DEMO)
+    return `<div class="login-form">
+        <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
+        <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
+      </div>`;
   return `<form class="login-form" data-form="login" novalidate>
         <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do SUAP" required></label>
         <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do SUAP" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>

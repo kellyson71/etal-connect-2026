@@ -28,7 +28,8 @@ const placard = (k) => {
   return `<div class="placard" data-k="${k}"><header>${mark('mark xs')}<b>${p.name}</b></header><div class="pl-qr">${qr(p.seed, 21)}</div><footer>${p.sign}</footer></div>`;
 };
 const scanHint = (k) => (k === 'recepcao' && !S.credAt ? 'Comece pelo QR da recepção' : 'Aponte para o QR');
-const canDebugQr = () => (API ? !!D.person.org && !!window.ETAL_CONFIG?.demo : !!orgDe());
+/* botões que simulam a leitura de cada QR: no /demo para qualquer um; fora dele, só a organização */
+const canDebugQr = () => (API ? !!D.person.org && !!window.ETAL_CONFIG?.demo : DEMO || !!orgDe());
 Overlays.scan = (mode = 'ler') => {
   const spot = S.credAt ? 'react-native' : 'recepcao';
   return `<div class="scanner" data-mode="${mode}">

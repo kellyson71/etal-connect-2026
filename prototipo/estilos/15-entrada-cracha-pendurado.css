@@ -143,8 +143,9 @@
   border-radius: 18px;
   background: #fff;
   overflow: hidden;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  /* Uma face por vez, trocada no meio da virada: sem isso, onde o navegador achata o 3D, o crachá vazio aparecia
+     espelhado por cima do preenchido. */
+  transition: visibility 0s linear 0.47s;
   box-shadow:
     0 0 0 1px rgba(20, 36, 83, 0.06),
     0 34px 48px -30px rgba(15, 28, 64, 0.6),
@@ -152,6 +153,13 @@
 }
 .bx-face.filled {
   transform: rotateY(180deg);
+}
+.filled .bx-face.blank,
+.bx-face.filled {
+  visibility: hidden;
+}
+.filled .bx-face.filled {
+  visibility: visible;
 }
 .bx-slot {
   position: absolute;
