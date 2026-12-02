@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.19.2 (2026-12-02)
+
+- Mesa-redonda: o título "Quem conversa" ganhou espaço e não encosta mais nos cartões.
+
 ## 0.19.1 (2026-12-01)
 
 - Nomes e números das salas no celular: a pinça e o arrasto aproximam e movem a planta sem pular, e ela ocupa a tela.
