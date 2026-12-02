@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.20.3 (2026-12-02)
+
+- Jogos digitais: quinta das 7h30 às 10h e das 13h45 às 15h20, nos labs 109 e 113; finais na sexta, às 7h.
+
 ## 0.20.2 (2026-12-02)
 
 - Palestra: os convidados abaixo de quem fala não levam mais a faixa amarela da mesa-redonda.
