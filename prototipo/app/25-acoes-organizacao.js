@@ -3,7 +3,7 @@
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-nav"><button data-act="oq-ant">${ic('back')}Anterior</button><button data-act="oq-prox">Próximo${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -32,6 +32,35 @@ ACOES['oq-ant'] = (el, e, a) => {
 
 ACOES['oq-prox'] = (el, e, a) => {
   oqTela(oqI + 1);
+};
+
+ACOES['oq-baixar'] = async (el) => {
+  const q = oqItens[oqI];
+  if (!q) return;
+  el.disabled = true;
+  try {
+    await oqBaixar(q);
+    toast('Imagem do QR baixada');
+  } catch (_) {
+    toast('Não foi possível gerar a imagem.');
+  }
+  el.disabled = false;
+};
+
+/* Uma imagem por QR, em sequência (o navegador pode pedir para permitir vários downloads). */
+ACOES['oq-baixar-todos'] = async (el) => {
+  if (!oqItens.length) return;
+  el.disabled = true;
+  try {
+    for (const q of oqItens) {
+      await oqBaixar(q);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    toast(`${oqItens.length} imagens baixadas`);
+  } catch (_) {
+    toast('Não foi possível gerar as imagens.');
+  }
+  el.disabled = false;
 };
 
 ACOES['orgres'] = (el, e, a) => {
