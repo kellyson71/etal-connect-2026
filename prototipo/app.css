@@ -10949,6 +10949,10 @@ html.passeio-cheio .statusbar {
 .roda li:first-child {
   box-shadow: inset 3px 0 0 #f2b230;
 }
+/* convidados de palestra: a faixa amarela é só de quem abre a mesa-redonda */
+.roda.convidados li:first-child {
+  box-shadow: none;
+}
 .roda b {
   display: block;
   font-size: 14px;
