@@ -775,6 +775,7 @@
     ['avisos', 'Avisos', 'bell'],
     ['comunidade', 'Moderação', 'alert'],
     ['contingencia', 'Plano B', 'file'],
+    ['suap', 'Presenças no SUAP', 'check'],
     ['sistema', 'Servidor', 'pulse'],
   ];
   const state = {
@@ -1031,6 +1032,29 @@
   const ms = (v) => (v == null ? '—' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`);
   const linhaSis = (rotulo, valor, alerta = false) =>
     `<tr><td>${rotulo}</td><td class="${alerta ? 'sis-alerta' : ''}"><b>${valor}</b></td></tr>`;
+  /* Presenças no SUAP (backend/app/suap_sincronia.py): credenciamento e minicursos repassados com a sessão de um
+     organizador. Palestras não existem como atividade no SUAP e ficam de fora. */
+  let suapS = null;
+  let suapErro = '';
+  let suapUltimo = null;
+  async function suapCarregar() {
+    try {
+      suapS = await window.ETAL_API.get('/api/org/suap');
+      suapErro = '';
+    } catch (x) {
+      suapErro = x.message;
+    }
+    if (current() === 'suap') render();
+  }
+  const quando = (iso) =>
+    iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  function suapResumo(r) {
+    if (!r) return '';
+    if (!r.ok) return `<p class="sis-alerta">${esc(r.erro || 'A rodada falhou.')}</p>`;
+    const n = (o) =>
+      `${o.confirmados} ${r.teste ? 'a confirmar' : 'confirmadas agora'} · ${o.ja_estavam} já estavam · ${o.falharam} falharam`;
+    return `<table class="sis">${linhaSis('Credenciamento', n(r.evento), r.evento.falharam > 0)}${linhaSis('Minicursos', n(r.minicursos), r.minicursos.falharam > 0)}</table>`;
+  }
   /* Plano B (docs/contingencia.md): listas em papel para imprimir e o lançamento delas depois. */
   let papelResultado = '';
   let inscImportResultado = '';
@@ -1075,6 +1099,58 @@
             <div class="cont-res" aria-live="polite">${inscImportResultado}</div>
           </section>
         </div>`;
+    },
+    suap() {
+      if (!window.ETAL_API)
+        return '<section class="card"><h2>Presenças no SUAP</h2><p>Precisa do servidor.</p></section>';
+      if (!suapS) {
+        suapCarregar();
+        return `<section class="card"><p>${suapErro ? esc(suapErro) : 'Carregando…'}</p></section>`;
+      }
+      const s = suapS;
+      const sessao = {
+        ok: ['Ativa', false],
+        salva: ['Salva, ainda não conferida nesta execução', false],
+        expirada: ['Expirou: cole uma nova', true],
+        ausente: ['Nenhuma sessão salva', true],
+      }[s.sessao] || [s.sessao, true];
+      return `${suapErro ? `<p class="sis-alerta">Sem resposta agora: ${esc(suapErro)}</p>` : ''}
+        <div class="grid g-kpi">
+          <section class="card kpi"><b>${s.enviados.evento}</b><span>credenciamentos confirmados no SUAP</span></section>
+          <section class="card kpi"><b>${s.enviados.minicursos}</b><span>presenças em minicurso confirmadas no SUAP</span></section>
+          <section class="card kpi"><b class="${s.pendentes.evento ? 'sis-alerta' : ''}">${s.pendentes.evento}</b><span>credenciamentos esperando</span></section>
+          <section class="card kpi"><b class="${s.pendentes.minicursos ? 'sis-alerta' : ''}">${s.pendentes.minicursos}</b><span>presenças em minicurso esperando</span></section>
+        </div>
+        <div class="grid g-2 mt">
+          <section class="card"><h2>Sessão do SUAP</h2><table class="sis">${[
+            linhaSis('Situação', sessao[0], sessao[1]),
+            linhaSis('Última conferência', quando(s.verificadaEm)),
+            linhaSis(
+              'Envio automático',
+              s.auto ? `Ligado, a cada ${Math.round(s.intervalo / 60)} min` : 'Desligado',
+              !s.auto,
+            ),
+            linhaSis('Última rodada', s.rodando ? 'Rodando agora…' : quando(s.ultima)),
+          ].join('')}</table>
+            <form class="suap-sessao" data-form="suap-sessao">
+              <label class="fld">Cookie <code>sessionid</code> do SUAP<input name="sessionid" autocomplete="off" spellcheck="false" required minlength="20" placeholder="Cole aqui"><small>No SUAP, entre com a conta de organizador do evento e abra Ferramentas do desenvolvedor → Aplicativo → Cookies → suap.ifrn.edu.br → <code>sessionid</code>. O valor fica só no servidor e nunca volta para a tela.</small></label>
+              <div class="acts"><button class="btn primary" type="submit">${ic('check')}Conferir e salvar</button>${s.sessao !== 'ausente' ? `<button class="btn ghost" type="button" data-act="suap-apagar">Apagar sessão</button>` : ''}</div>
+            </form></section>
+          <section class="card"><h2>Enviar</h2>
+            <p class="sub">Credenciamento no app → inscrição e presença confirmadas no evento. QR de minicurso → presença marcada na lista do minicurso. Depois de cada envio o SUAP é relido e só conta o que aparece confirmado lá. Nada é desmarcado e nenhum e-mail é disparado.</p>
+            <div class="acts">
+              <button class="btn soft" type="button" data-act="suap-rodar" data-teste="1" ${s.sessao === 'ausente' || s.rodando ? 'disabled' : ''}>Simular (só lê)</button>
+              <button class="btn primary" type="button" data-act="suap-rodar" ${s.sessao === 'ausente' || s.rodando ? 'disabled' : ''}>Enviar agora</button>
+              <button class="btn ${s.auto ? 'ghost' : 'soft'}" type="button" data-act="suap-auto" ${s.sessao === 'ausente' ? 'disabled' : ''}>${s.auto ? 'Desligar envio automático' : 'Ligar envio automático'}</button>
+            </div>
+            ${suapUltimo ? `<h3>${suapUltimo.teste ? 'Simulação' : 'Envio'} agora</h3>${suapResumo(suapUltimo)}` : s.resumo ? `<h3>Última rodada (${quando(s.ultima)})</h3>${suapResumo(s.resumo)}` : ''}
+          </section>
+        </div>
+        ${
+          s.problemas.length
+            ? `<section class="card mt"><h2>Não deu para confirmar <small>${s.problemas.length}</small></h2><p class="sub">Resolva à mão no SUAP (inscrever no evento ou no minicurso) e a próxima rodada tenta de novo.</p><table class="sis">${s.problemas.map((p) => linhaSis(esc(p.pessoa), esc(p.motivo), true)).join('')}</table></section>`
+            : ''
+        }`;
     },
     sistema() {
       if (!window.ETAL_API)
@@ -1908,6 +1984,20 @@
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const a = el.dataset.act;
+    if (a === 'suap-rodar' || a === 'suap-auto' || a === 'suap-apagar') {
+      el.disabled = true;
+      const feito =
+        a === 'suap-rodar'
+          ? API.post('/api/org/suap/sincronizar', { teste: !!el.dataset.teste }).then((r) => {
+              suapUltimo = r;
+              toast(r.ok ? (r.teste ? 'Simulação pronta' : 'Envio ao SUAP concluído') : r.erro || 'A rodada falhou');
+            })
+          : a === 'suap-auto'
+            ? API.put('/api/org/suap/auto', { ligado: !suapS.auto })
+            : API.del('/api/org/suap/sessao');
+      feito.catch((x) => toast(x.message)).finally(() => suapCarregar());
+      return;
+    }
     if (a === 'sala-editar') {
       salaDialog(el.dataset.k);
       return;
@@ -2143,6 +2233,22 @@
       applyRooms();
       render();
       toast('Salvo neste navegador');
+      return;
+    }
+    if (f.dataset.form === 'suap-sessao') {
+      e.preventDefault();
+      const botao = f.querySelector('button[type="submit"]');
+      botao.disabled = true;
+      API.put('/api/org/suap/sessao', { sessionid: String(new FormData(f).get('sessionid') || '').trim() })
+        .then((s) => {
+          suapS = s;
+          toast('Sessão do SUAP conferida e salva');
+          render();
+        })
+        .catch((x) => {
+          botao.disabled = false;
+          toast(x.message);
+        });
       return;
     }
     if (f.dataset.form === 'papel') {
@@ -2431,6 +2537,7 @@
     });
     setInterval(() => {
       if (current() === 'sistema' && !document.hidden) sisCarregar();
+      if (current() === 'suap' && !document.hidden && !$('.suap-sessao input:focus')) suapCarregar();
     }, 10000);
     API.live({
       publicacoes: (d) => {

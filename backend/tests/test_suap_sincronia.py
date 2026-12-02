@@ -1,0 +1,173 @@
+"""Repasse ao SUAP contra um SUAP falso que devolve o HTML no formato do real (levantado em 02/12/2026)."""
+from datetime import date, datetime
+from urllib.parse import parse_qsl
+
+import httpx
+
+from app import suap_sincronia as ss
+from app.modelos import Atividade, Configuracao, Pessoa, Presenca, SuapEnvio
+from conftest import entrar
+
+EV, TP = 10301, 28895
+
+
+class SuapFalso:
+    """Participantes do evento (25 por página) e listas de presença dos minicursos (25 por página)."""
+
+    def __init__(self):
+        self.part = {}      # id → dict(nome, email, mat, insc, pres)
+        self.listas = {}    # atividade → {id: marcado}
+        self.logado = True
+        self.chamadas = []
+
+    def card(self, i, p):
+        st = lambda ok, sim, nao: f'<span class="status status-{"success" if ok else "error"}">{sim if ok else nao}</span>'
+        vinc = f'<a href="/edu/aluno/{p["mat"]}/">{p["nome"]}</a>' if p['mat'] else p['nome']
+        return (f'<div class="general-box">{st(p["insc"], "Inscrição confirmada", "Inscrição não confirmada")}'
+                f'{st(p["pres"], "Presença confirmada", "Presença não confirmada")}'
+                f'<span class="status status-error">Certificado não enviado</span>'
+                f'<div class="custom-checkbox"><input type="checkbox" name="ids" value="{i}"></div>'
+                f'<h4 class="title"><a href="/eventos/exibir_informacoes_participante/{i}/">{p["nome"]}</a></h4>'
+                f'<ul class="action-bar"><li><a href="/eventos/editar_participante/{i}/">Editar</a></li></ul>'
+                f'<dl><dt>Tipo de participante:</dt><dd>Participante</dd><dt>E-mail:</dt><dd>{p["email"]} Copiar</dd>'
+                f'<dt>CPF:</dt><dd>000.000.000-00 Copiar</dd><dt>Vínculo:</dt><dd>{vinc}</dd></dl></div>')
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        self.chamadas.append((req.method, req.url.path))
+        if req.url.path.startswith('/accounts/login'):
+            return httpx.Response(200, text='<form>login</form>')
+        if not self.logado:
+            return httpx.Response(302, headers={'Location': '/accounts/login/?next=' + req.url.path})
+        cam = req.url.path.strip('/').split('/')
+        pag = int(req.url.params.get('page', 1))
+        if cam[:2] == ['eventos', 'participantes']:
+            ids = sorted(self.part)[(pag - 1) * 25: pag * 25] or sorted(self.part)[:25]  # o SUAP volta à 1ª fora do intervalo
+            organizador = '<div class="general-box"><h4><a href="/eventos/exibir_informacoes_participante/1/">Org</a></h4><dl><dt>Tipo de participante:</dt><dd>Organizador</dd></dl></div>'
+            return httpx.Response(200, text=f'<html>{organizador}<form method="post">{"".join(self.card(i, self.part[i]) for i in ids)}</form>Total de {len(self.part)} itens</html>')
+        if cam[1] in ('confirmar_inscricao', 'confirmar_presenca'):
+            campo = 'insc' if cam[1] == 'confirmar_inscricao' else 'pres'
+            for i in map(int, cam[4].split('_')):
+                if campo == 'pres' and not self.part[i]['insc']:
+                    continue  # no SUAP a presença só vale com a inscrição confirmada
+                self.part[i][campo] = True
+            return httpx.Response(302, headers={'Location': f'/eventos/participantes/{EV}/'})
+        if cam[1] == 'lista_participantes':
+            lista = self.listas[int(cam[3])]
+            ids = sorted(lista)[(pag - 1) * 25: pag * 25] or sorted(lista)[:25]
+            if req.method == 'POST':
+                corpo = parse_qsl(req.content.decode())
+                assert ('csrfmiddlewaretoken', 'tok') in corpo
+                assert req.headers.get('Referer', '').startswith('https://suap.falso/eventos/lista_participantes/')
+                # o servidor só mexe em quem está na página enviada (como o formulário do SUAP)
+                for k, v in corpo:
+                    if k in ('adicionar', 'remover'):
+                        assert int(v) in ids, 'enviou alguém de outra página'
+                        lista[int(v)] = k == 'adicionar'
+                return httpx.Response(302, headers={'Location': str(req.url)})
+            linhas = ''.join(f'<tr><td><input type="checkbox" id="adicionar{i}" name="adicionar" value="{i}" data-id="{i}"{" checked" if lista[i] else ""}>'
+                             f'<input type="checkbox" id="remover{i}" name="remover" value="{i}" style="display:none" checked></td>'
+                             f'<td><label for="adicionar{i}">{self.part[i]["nome"]}</label></td></tr>' for i in ids)
+            return httpx.Response(200, text=f'<form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="tok"><input type="checkbox" name="ids"><table><tbody>{linhas}</tbody></table><button type="submit">Confirmar</button></form>')
+        return httpx.Response(404)
+
+
+def preparar(app_cliente, falso, monkeypatch):
+    from app.db import SessionLocal
+    monkeypatch.setattr(ss.config(), 'suap_api_url', 'https://suap.falso', raising=False)
+    original = ss.Suap.__init__
+    monkeypatch.setattr(ss.Suap, '__init__', lambda self, sid, base=None, transporte=None: original(self, sid, 'https://suap.falso', httpx.MockTransport(falso)))
+    db = SessionLocal()
+    db.add(Configuracao(chave=ss.CHAVE_SESSAO, valor='x' * 32))
+    if not db.get(Atividade, 'game-maker'):
+        db.add(Atividade(id='game-maker', tipo='Minicurso', titulo='Game Maker', curto='Game Maker', data=date(2026, 12, 3), inicio='07:00', fim='11:00', extra={}))
+    db.commit()
+    return db
+
+
+def pessoa(db, nome, mat=None, email=None, cred=True):
+    p = Pessoa(tipo='aluno', nome=nome, nome_completo=nome, matricula=mat, email=email, papel='participante',
+               credenciado_em=datetime(2026, 12, 3, 7, 10) if cred else None)
+    db.add(p)
+    db.commit()
+    return p
+
+
+def test_credenciamento_e_minicurso_vao_ao_suap_e_sao_relidos(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    for i in range(500, 560):  # 60 participantes: três páginas
+        falso.part[i] = dict(nome=f'Pessoa {i}', email=f'p{i}@x.br', mat=f'2024{i}', insc=False, pres=False)
+    falso.part[555].update(insc=True, pres=True)
+    falso.listas[9169] = {i: False for i in range(500, 540)}  # 40 inscritos: duas páginas
+    falso.listas[9169][501] = True                              # alguém já marcado à mão no SUAP
+    db = preparar(app_cliente, falso, monkeypatch)
+    ana = pessoa(db, 'Ana', mat='2024530')                       # casa pela matrícula (página 2)
+    bia = pessoa(db, 'Bia', email='P502@x.br')                   # casa pelo e-mail
+    caio = pessoa(db, 'Pessoa 555', mat='9999')                  # matrícula diferente, casa pelo nome; já confirmado
+    pessoa(db, 'Desconhecida', mat='1')                          # não está no SUAP
+    pessoa(db, 'Sem credenciamento', mat='2024510', cred=False)  # não credenciada: não mexe
+    for p in (ana, bia):
+        db.add(Presenca(pessoa_id=p.id, atividade_id='game-maker', em=datetime(2026, 12, 3, 7, 5)))
+    db.commit()
+
+    teste = ss.sincronizar(db, teste=True)
+    assert teste['ok'] and teste['evento'] == {'confirmados': 2, 'ja_estavam': 1, 'falharam': 0}
+    assert not any(m == 'POST' or 'confirmar' in c for m, c in falso.chamadas), 'o teste não pode escrever'
+    assert db.query(SuapEnvio).count() == 0
+
+    r = ss.sincronizar(db)
+    assert r['ok'], r
+    assert r['evento'] == {'confirmados': 2, 'ja_estavam': 1, 'falharam': 0}
+    assert r['minicursos'] == {'confirmados': 2, 'ja_estavam': 0, 'falharam': 0}
+    assert [p['pessoa'] for p in r['problemas']] == ['Desconhecida']
+    assert falso.part[530]['insc'] and falso.part[530]['pres'] and falso.part[502]['pres']
+    assert not falso.part[510]['insc'], 'quem não credenciou no app ficou intocado'
+    assert falso.listas[9169][530] and falso.listas[9169][502]
+    assert falso.listas[9169][501], 'quem já estava marcado continua marcado'
+    assert sum(falso.listas[9169].values()) == 3, 'ninguém mais foi marcado'
+    assert db.query(SuapEnvio).count() == 5
+
+    falso.chamadas.clear()
+    r = ss.sincronizar(db)  # nada novo: não escreve de novo
+    assert r['ok'] and not any(m == 'POST' or 'confirmar' in c for m, c in falso.chamadas)
+
+
+def test_sessao_expirada_para_sem_registrar(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    falso.logado = False
+    db = preparar(app_cliente, falso, monkeypatch)
+    pessoa(db, 'Ana', mat='1')
+    r = ss.sincronizar(db)
+    assert not r['ok'] and 'expirou' in r['erro']
+    assert ss.estado['sessao'] == 'expirada'
+    assert db.query(SuapEnvio).count() == 0
+
+
+def test_inscrito_fora_do_minicurso_vira_pendencia(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    falso.part[700] = dict(nome='Ana', email='a@x.br', mat='77', insc=True, pres=True)
+    falso.listas[9169] = {}
+    db = preparar(app_cliente, falso, monkeypatch)
+    ana = pessoa(db, 'Ana', mat='77')
+    db.add(Presenca(pessoa_id=ana.id, atividade_id='game-maker', em=datetime(2026, 12, 3, 7, 5)))
+    db.commit()
+    r = ss.sincronizar(db)
+    assert r['ok'] and r['minicursos']['confirmados'] == 0
+    assert r['problemas'] == [{'pessoa': 'Ana', 'motivo': 'não inscrita no minicurso 9169 no SUAP'}]
+
+
+def test_painel_exige_organizacao_e_nao_devolve_o_cookie(app_cliente, monkeypatch):
+    c = app_cliente
+    entrar(c, 'Zé')
+    assert c.get('/api/org/suap').status_code == 403
+    entrar(c, 'Org', org=True)
+    falso = SuapFalso()
+    falso.part[1] = dict(nome='A', email='a@x', mat=None, insc=False, pres=False)
+    original = ss.Suap.__init__
+    monkeypatch.setattr(ss.Suap, '__init__', lambda self, sid, base=None, transporte=None: original(self, sid, 'https://suap.falso', httpx.MockTransport(falso)))
+    assert c.put('/api/org/suap/auto', json={'ligado': True}).status_code == 409
+    r = c.put('/api/org/suap/sessao', json={'sessionid': 'abc123segredodasessao456xyz'})
+    assert r.status_code == 200, r.text
+    assert 'abc123segredo' not in r.text and r.json()['sessao'] == 'ok'
+    assert c.put('/api/org/suap/auto', json={'ligado': True}).json()['auto'] is True
+    falso.logado = False
+    assert c.put('/api/org/suap/sessao', json={'sessionid': 'outrasessaoquejaexpirou0000'}).status_code == 400
