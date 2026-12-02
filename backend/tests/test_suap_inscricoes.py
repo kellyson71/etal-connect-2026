@@ -87,3 +87,15 @@ def test_titulo_com_aspas_retas_no_suap_e_curvas_no_app():
 <p>Docker na prática: do "na minha máquina funciona" ao container rodando (Minicurso de 2:30h)</p></div>""")
     app = SimpleNamespace(id='docker', titulo='Docker na prática: do “na minha máquina funciona” ao container rodando')
     assert suap_inscricoes.correspondencia(lidas, [app])['docker'].restantes == 20
+
+
+def test_minicurso_de_jogos_renomeado_mantem_as_inscricoes():
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from app import suap_inscricoes
+    evento = json.loads((Path(__file__).parents[1] / 'seed/programacao-2026.json').read_text())
+    jogos = next(s for s in evento['sessions'] if s['id'] == 'game-maker')
+    lidas = suap_inscricoes.ler_pagina(PAGINA)
+    mapa = suap_inscricoes.correspondencia(lidas, [SimpleNamespace(id=jogos['id'], titulo=jogos['title'])])
+    assert mapa['game-maker'] == lidas[1]

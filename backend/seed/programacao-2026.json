@@ -42,10 +42,15 @@
       "day": 3,
       "time": "07:30",
       "end": "10:00",
-      "title": "Desenvolvendo jogos com Game Maker",
-      "short": "Game Maker",
+      "title": "Como começar a desenvolver jogos",
+      "short": "Como começar a desenvolver jogos",
       "description": "Minicurso com Caio Enzo Bessa de Oliveira. Intervalo das 8h30 às 8h50.",
-      "learn": [],
+      "learn": [
+        "Por que criar jogos: Explore o potencial dos jogos como forma de expressão criativa, aprendizado e entretenimento, descobrindo o que torna o desenvolvimento de jogos tão interessante.",
+        "Por onde começar: Conheça os primeiros passos para desenvolver um jogo, desde a concepção de ideias até os fundamentos da programação e do design.",
+        "Apresentação do programa: Conheça a ferramenta que será utilizada no minicurso, seus recursos principais e como ela funciona no desenvolvimento de jogos.",
+        "Prática de desenvolvimento: Coloque os conhecimentos em prática criando seu primeiro projeto, experimentando ferramentas e aplicando conceitos básicos de desenvolvimento."
+      ],
       "materials": [],
       "requirements": "",
       "speaker": "Caio Enzo Bessa de Oliveira",
