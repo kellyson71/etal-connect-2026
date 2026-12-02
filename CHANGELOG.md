@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.20.1 (2026-12-02)
+
+- Mesa-redonda: a primeira pessoa mostra a apresentação completa (`speakerBio`), que não cabe no campo do papel.
+
 ## 0.20.0 (2026-12-02)
 
 - Mesa-redonda: cada pessoa aparece com foto e a apresentação do site do evento (três linhas; o toque mostra o resto). Saiu o rótulo fixo "Mediação" da primeira pessoa.
