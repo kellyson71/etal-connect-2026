@@ -41,6 +41,9 @@ class Config(BaseSettings):
     suap_evento: int = 10301
     suap_tipo_participante: int = 28895
     suap_intervalo: float = 180
+    # Conta de organizador para entrar de novo sozinho quando a sessão expira (só no .env do servidor).
+    suap_org_usuario: str = ''
+    suap_org_senha: str = ''
     suap_espera: float = 12
 
     # Tetos por endereço de rede, por minuto. No Wi-Fi do campus todo mundo pode sair pelo mesmo IP: por isso o teto

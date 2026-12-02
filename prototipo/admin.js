@@ -1113,6 +1113,7 @@
         salva: ['Salva, ainda não conferida nesta execução', false],
         expirada: ['Expirou: cole uma nova', true],
         ausente: ['Nenhuma sessão salva', true],
+        login: ['Nenhuma ainda: o servidor entra sozinho na próxima rodada', false],
       }[s.sessao] || [s.sessao, true];
       return `${suapErro ? `<p class="sis-alerta">Sem resposta agora: ${esc(suapErro)}</p>` : ''}
         <div class="grid g-kpi">
@@ -1125,6 +1126,17 @@
           <section class="card"><h2>Sessão do SUAP</h2><table class="sis">${[
             linhaSis('Situação', sessao[0], sessao[1]),
             linhaSis('Última conferência', quando(s.verificadaEm)),
+            linhaSis(
+              'Entrada automática',
+              !s.loginAuto
+                ? 'Desligada (sem usuário e senha no .env)'
+                : s.loginErro
+                  ? `Falhou${s.loginFalhas >= 3 ? ' 3 vezes, parada até colar um cookie' : ''}: ${esc(s.loginErro)}`
+                  : s.loginEm
+                    ? `Ligada · última entrada às ${quando(s.loginEm)}`
+                    : 'Ligada',
+              !s.loginAuto || !!s.loginErro,
+            ),
             linhaSis(
               'Envio automático',
               s.auto ? `Ligado, a cada ${Math.round(s.intervalo / 60)} min` : 'Desligado',

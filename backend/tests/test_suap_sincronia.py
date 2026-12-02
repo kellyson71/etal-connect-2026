@@ -3,12 +3,21 @@ from datetime import date, datetime
 from urllib.parse import parse_qsl
 
 import httpx
+import pytest
 
 from app import suap_sincronia as ss
 from app.modelos import Atividade, Configuracao, Pessoa, Presenca, SuapEnvio
 from conftest import entrar
 
 EV, TP = 10301, 28895
+ESTADO0 = dict(ss.estado)
+
+
+@pytest.fixture(autouse=True)
+def estado_limpo():
+    ss.estado.clear()
+    ss.estado.update(ESTADO0)
+    yield
 
 
 class SuapFalso:
@@ -19,6 +28,8 @@ class SuapFalso:
         self.listas = {}    # atividade → {id: marcado}
         self.logado = True
         self.chamadas = []
+        self.captcha = False
+        self.logins = 0
 
     def card(self, i, p):
         st = lambda ok, sim, nao: f'<span class="status status-{"success" if ok else "error"}">{sim if ok else nao}</span>'
@@ -35,7 +46,20 @@ class SuapFalso:
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.chamadas.append((req.method, req.url.path))
         if req.url.path.startswith('/accounts/login'):
-            return httpx.Response(200, text='<form>login</form>')
+            captcha = '' if self.captcha else ' form-row-hidden'
+            pagina = (f'<form class="form-login" method="post"><input type="hidden" name="csrfmiddlewaretoken" value="c">'
+                      f'<input name="username"><input type="password" name="password"><input type="hidden" name="this_is_the_login_form" value="1">'
+                      f'<input type="hidden" name="next" value=""><div class="form-row{captcha}" id="captcha-row"><div class="g-recaptcha"></div></div>'
+                      f'<input type="text" name="auth_code"><input type="submit"></form>')
+            if req.method == 'POST':
+                self.logins += 1
+                dados = dict(parse_qsl(req.content.decode()))
+                assert dados['this_is_the_login_form'] == '1' and dados['csrfmiddlewaretoken'] == 'c'
+                if dados['username'] == 'org' and dados['password'] == 'certa' and not self.captcha:
+                    self.logado = True
+                    return httpx.Response(302, headers={'Location': dados['next'], 'Set-Cookie': 'sessionid=novasessao1234567890abcd; Path=/'})
+                return httpx.Response(200, text='<p class="errornote">Usuário ou senha incorretos.</p>' + pagina)
+            return httpx.Response(200, text=pagina)
         if not self.logado:
             return httpx.Response(302, headers={'Location': '/accounts/login/?next=' + req.url.path})
         cam = req.url.path.strip('/').split('/')
@@ -56,6 +80,8 @@ class SuapFalso:
             ids = sorted(lista)[(pag - 1) * 25: pag * 25] or sorted(lista)[:25]
             if req.method == 'POST':
                 corpo = parse_qsl(req.content.decode())
+                assert all(k != 'remover' for k, _ in corpo)
+                assert ('adicionar', '501') not in corpo  # presença de outra pessoa
                 assert ('csrfmiddlewaretoken', 'tok') in corpo
                 assert req.headers.get('Referer', '').startswith('https://suap.falso/eventos/lista_participantes/')
                 # o servidor só mexe em quem está na página enviada (como o formulário do SUAP)
@@ -85,7 +111,7 @@ def preparar(app_cliente, falso, monkeypatch):
 
 
 def pessoa(db, nome, mat=None, email=None, cred=True):
-    p = Pessoa(tipo='aluno', nome=nome, nome_completo=nome, matricula=mat, email=email, papel='participante',
+    p = Pessoa(tipo='suap', nome=nome, nome_completo=nome, matricula=mat, email=email, papel='participante',
                credenciado_em=datetime(2026, 12, 3, 7, 10) if cred else None)
     db.add(p)
     db.commit()
@@ -102,7 +128,8 @@ def test_credenciamento_e_minicurso_vao_ao_suap_e_sao_relidos(app_cliente, monke
     db = preparar(app_cliente, falso, monkeypatch)
     ana = pessoa(db, 'Ana', mat='2024530')                       # casa pela matrícula (página 2)
     bia = pessoa(db, 'Bia', email='P502@x.br')                   # casa pelo e-mail
-    caio = pessoa(db, 'Pessoa 555', mat='9999')                  # matrícula diferente, casa pelo nome; já confirmado
+    caio = pessoa(db, 'Pessoa 555', mat='2024555')                  # já confirmado
+    pessoa(db, 'Pessoa 556', mat='9999')  # homônimo com matrícula diferente
     pessoa(db, 'Desconhecida', mat='1')                          # não está no SUAP
     pessoa(db, 'Sem credenciamento', mat='2024510', cred=False)  # não credenciada: não mexe
     for p in (ana, bia):
@@ -118,7 +145,7 @@ def test_credenciamento_e_minicurso_vao_ao_suap_e_sao_relidos(app_cliente, monke
     assert r['ok'], r
     assert r['evento'] == {'confirmados': 2, 'ja_estavam': 1, 'falharam': 0}
     assert r['minicursos'] == {'confirmados': 2, 'ja_estavam': 0, 'falharam': 0}
-    assert [p['pessoa'] for p in r['problemas']] == ['Desconhecida']
+    assert [p['pessoa'] for p in r['problemas']] == ['Pessoa 556', 'Desconhecida']
     assert falso.part[530]['insc'] and falso.part[530]['pres'] and falso.part[502]['pres']
     assert not falso.part[510]['insc'], 'quem não credenciou no app ficou intocado'
     assert falso.listas[9169][530] and falso.listas[9169][502]
@@ -171,3 +198,45 @@ def test_painel_exige_organizacao_e_nao_devolve_o_cookie(app_cliente, monkeypatc
     assert c.put('/api/org/suap/auto', json={'ligado': True}).json()['auto'] is True
     falso.logado = False
     assert c.put('/api/org/suap/sessao', json={'sessionid': 'outrasessaoquejaexpirou0000'}).status_code == 400
+
+
+def test_sessao_expirada_entra_de_novo_sozinha_com_usuario_e_senha(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    falso.part[700] = dict(nome='Ana', email='a@x.br', mat='77', insc=True, pres=False)
+    falso.logado = False
+    db = preparar(app_cliente, falso, monkeypatch)
+    monkeypatch.setattr(ss, 'config', lambda c=ss.config(): c)
+    ss.config().suap_org_usuario, ss.config().suap_org_senha = 'org', 'certa'
+    pessoa(db, 'Ana', mat='77')
+    r = ss.sincronizar(db, transporte=httpx.MockTransport(falso))
+    assert r['ok'], r
+    assert r['evento']['confirmados'] == 1 and falso.part[700]['pres']
+    assert falso.logins == 1
+    assert ss.sessao_salva(db) == 'novasessao1234567890abcd'
+
+
+def test_login_com_captcha_ou_senha_errada_para_depois_de_tres(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    falso.logado = False
+    falso.captcha = True
+    db = preparar(app_cliente, falso, monkeypatch)
+    monkeypatch.setattr(ss, 'config', lambda c=ss.config(): c)
+    ss.config().suap_org_usuario, ss.config().suap_org_senha = 'org', 'errada'
+    pessoa(db, 'Ana', mat='77')
+    r = ss.sincronizar(db, transporte=httpx.MockTransport(falso))
+    assert not r['ok'] and 'captcha' in r['erro']
+    assert falso.logins == 0, 'com o captcha à vista nem tenta (não gasta tentativa)'
+    falso.captcha = False
+    for _ in range(5):
+        ss.estado['login_tentado'] = 0.0  # simula o tempo de espera passando
+        r = ss.sincronizar(db, transporte=httpx.MockTransport(falso))
+        assert not r['ok']
+    assert 'recusou' in r['erro']
+    assert falso.logins == 2, 'no máximo 3 falhas seguidas (a do captcha conta)'
+    # um cookie novo colado (ou vindo do suap-cookie) volta a funcionar
+    falso.logado = True
+    from app.modelos import Configuracao
+    db.get(Configuracao, ss.CHAVE_SESSAO).valor = 'y' * 32
+    db.commit()
+    r = ss.sincronizar(db, transporte=httpx.MockTransport(falso))
+    assert r['ok'] and ss.estado['login_falhas'] == 0

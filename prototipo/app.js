@@ -697,7 +697,11 @@ if (GA_ID) {
     window.dataLayer.push(arguments);
   };
   window.gtag('js', new Date());
-  window.gtag('config', GA_ID);
+  window.gtag('set', { page_location: location.origin + '/', page_referrer: '' });
+  window.gtag('config', GA_ID, {
+    send_page_view: false,
+    ...(new URLSearchParams(location.search).get('ga_debug') === '1' && { debug_mode: true }),
+  });
   const tag = document.createElement('script');
   tag.async = true;
   tag.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
@@ -706,6 +710,24 @@ if (GA_ID) {
 const medir = (evento, params = {}) => {
   if (GA_ID) window.gtag('event', evento, params);
 };
+
+let ultimaPaginaGA = '';
+let ultimaAtividadeGA;
+function medirTela(entry) {
+  if (!GA_ID) return;
+  const tela = entry.s;
+  const aba = S.tab;
+  const pagina = location.origin + '/' + aba + '/' + tela;
+  const atividade = tela === 'activity' ? byId(entry.p?.id)?.id : undefined;
+  if (pagina === ultimaPaginaGA && atividade === ultimaAtividadeGA) return;
+  const contexto = { page_location: pagina, page_title: tela, page_referrer: ultimaPaginaGA };
+  window.gtag('set', contexto);
+  medir('page_view', { ...contexto, tela, aba });
+  ultimaPaginaGA = pagina;
+  ultimaAtividadeGA = atividade;
+  if (atividade) medir('atividade_aberta', { atividade });
+  if (tela === 'cartao' || tela === 'credential') medir('cracha_aberto');
+}
 
 /* ===== app/03-planta.js ===== */
 /* app/03-planta.js · desenho da planta do bloco (SVG) usado nas fichas.
@@ -4595,6 +4617,7 @@ Screens.sobre = () => ({
   html: `${header('Sobre o aplicativo')}<div class="pad stack sobre">
     <section class="sb-card"><h2>ETAL Connect</h2><p>Programação, caminhos pelo campus e encontros em um só lugar.</p><p>${esc(D.event?.name || 'VII ETAL')} · IFRN Campus Pau dos Ferros<br>${periodoEvento(true)}</p></section>
     <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ETAL</span>${ic('chev')}</li><li data-go="nadic">${ic('building')}<span>NADIC</span>${ic('chev')}</li></ul>
+    ${GA_ID ? '<p class="note">Usamos o Google Analytics para contar visitas às telas e o uso de recursos como lembretes e inscrições.</p>' : ''}
     <p class="note">Seu nome e sua foto podem ser personalizados no Perfil. As alterações não modificam sua conta do SUAP.</p>
     <a class="btn soft" href="https://portal.ifrn.edu.br/eventos/8528/" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
   </div>`,
@@ -5800,6 +5823,7 @@ function build(entry) {
   const out = Screens[entry.s](entry.p || {});
   const el = document.createElement('section');
   el.className = 'page';
+  el._entry = entry;
   el.innerHTML = out.html;
   el._mount = (page) => {
     mountGalleries(page);
@@ -5824,6 +5848,7 @@ function show(el, mode) {
   const old = vp.querySelector('.page:not(.leaving)');
   vp.appendChild(el);
   setChrome(el);
+  medirTela(el._entry);
   if (el._mount) el._mount(el);
   if (!old) {
     el.classList.add('in-fade');
@@ -6128,6 +6153,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   if (S.auth && (S.tab === 'profile' || S.tab === 'home')) rerender();
 });
 window.addEventListener('appinstalled', () => {
+  medir('pwa_instalado');
   PWA.prompt = null;
   toast('ETAL Connect instalado');
 });
@@ -6899,6 +6925,7 @@ ACOES['finderacts'] = (el, e, a) => {
 
 ACOES['findergo'] = (el, e, a) => {
   if (e.target.closest('.fd-route') && el !== e.target.closest('.fd-route')) return;
+  medir('search');
   const d = { ...el.dataset };
   if (d.k === 'act' && d.route) {
     const x = byId(d.id);
@@ -7279,8 +7306,10 @@ ACOES['remind'] = (el, e, a) => {
   const id = el.dataset.id;
   const on = !S.reminders.has(id);
   const x = byId(id);
-  if (on) S.reminders.add(id);
-  else {
+  if (on) {
+    S.reminders.add(id);
+    medir('lembrete_ativado', { atividade: id });
+  } else {
     S.reminders.delete(id);
     remFired.delete(id);
   }
@@ -8202,6 +8231,7 @@ document.addEventListener('submit', async (e) => {
         if (j.entrou) {
           /* Servidor sem e-mail: a conta de visitante já abriu a sessão. */
           apiState(await API.get('/api/eu'));
+          medir('login', { metodo: 'visitante' });
           lgFilled(D.person);
           return;
         }
@@ -8271,6 +8301,7 @@ document.addEventListener('submit', async (e) => {
       }
       const me = await API.get('/api/eu');
       apiState(me);
+      medir('login', { metodo: 'suap' });
       lgFilled(D.person);
       return;
     }
@@ -8545,6 +8576,24 @@ function pendenteResult(q) {
   return `<div class="sr-hero">${hxBadge('muted')}<div><small class="sr-kick">Sem internet</small><h2>Leitura guardada</h2><p>Ainda não vale: ${onde} só fica registrada quando o app conseguir enviar. Ele envia sozinho quando a conexão voltar e avisa aqui.</p></div></div>
       <div class="sr-actions"><button class="btn primary big" data-act="closeov">Entendi</button></div>`;
 }
+async function enviarLeitura(dados) {
+  let r;
+  try {
+    r = await API.post('/api/presenca', dados);
+  } catch (e) {
+    if (GA_ID && e.status && !(dados.lidoEm && (e.status === 401 || e.status === 429 || e.status >= 500))) {
+      const atividade = byId(qrActivity(dados.qr))?.id;
+      if (atividade) {
+        const motivo = { 400: 'qr_invalido', 409: 'fora_do_horario' }[e.status] || 'erro_servidor';
+        medir('presenca_recusada', { atividade, motivo });
+      }
+      if (e.status === 400) medir('qr_falhou', { motivo: 'invalido' });
+    }
+    throw e;
+  }
+  if (r.activity && !r.alreadyPresent) medir('presenca_confirmada', { atividade: r.activity });
+  return r;
+}
 let enviandoPendentes = false;
 async function enviarPendentes() {
   if (!API || !S.auth || enviandoPendentes || !navigator.onLine) return;
@@ -8556,7 +8605,7 @@ async function enviarPendentes() {
       const x = byId(p.q);
       const nome = x ? x.short : 'credenciamento';
       try {
-        const r = await API.post('/api/presenca', { qr: p.qr, lidoEm: p.lidoEm });
+        const r = await enviarLeitura({ qr: p.qr, lidoEm: p.lidoEm });
         tirarPendente(p.q);
         if (r.activity) {
           S.present[r.activity] = S.present[r.activity] || r.time;
@@ -8586,7 +8635,7 @@ setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
 async function apiQr(token) {
   try {
-    const r = await API.post('/api/presenca', { qr: token });
+    const r = await enviarLeitura({ qr: token });
     if (r.activity) {
       S.present[r.activity] = r.time;
       communityCheckin(r.activity);
@@ -8648,7 +8697,7 @@ async function apiScan(hit) {
   freezeCam();
   let r;
   try {
-    r = await API.post('/api/presenca', { qr: hit });
+    r = await enviarLeitura({ qr: hit });
   } catch (x) {
     camStop();
     const q = falhaDeRede(x) && qrAssinado(hit);
@@ -9008,6 +9057,7 @@ async function camStart() {
     const read = await makeReader(video);
     const me = cam;
     let warned = 0;
+    let qrInvalidoMedido = false;
     let firm = 0;
     trackReset();
     const tick = async () => {
@@ -9034,6 +9084,7 @@ async function camStart() {
           setTimeout(
             () => {
               if (me.stop) return;
+              medir('qr_lido', { tipo_qr: byId(qrActivity(hit)) ? 'sala' : 'outro' });
               if (API) {
                 apiScan(hit);
                 return;
@@ -9047,6 +9098,8 @@ async function camStart() {
           return;
         }
         if (!good && codes.length && Date.now() - warned > 2500) {
+          if (!qrInvalidoMedido) medir('qr_falhou', { motivo: 'invalido' });
+          qrInvalidoMedido = true;
           warned = Date.now();
           say('Esse QR não é do ETAL. Procure o QR da sala ou da recepção.');
         }
@@ -9057,6 +9110,7 @@ async function camStart() {
     };
     tick();
   } catch (x) {
+    if (x?.name === 'NotAllowedError') medir('qr_falhou', { motivo: 'camera_negada' });
     say(
       x && x.name === 'NotAllowedError' ? 'Permita o uso da câmera para ler o QR.' : 'Não foi possível abrir a câmera.',
     );
@@ -9186,6 +9240,7 @@ async function apiStart() {
     show(build({ s: 'login' }), 'fade');
     return;
   }
+  if (login === 'ok') medir('login', { metodo: me.person.source === 'visitante' ? 'visitante' : 'suap' });
   if (irParaDestino()) return;
   apiState(me);
   S.auth = true;

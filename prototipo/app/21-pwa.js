@@ -59,6 +59,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   if (S.auth && (S.tab === 'profile' || S.tab === 'home')) rerender();
 });
 window.addEventListener('appinstalled', () => {
+  medir('pwa_instalado');
   PWA.prompt = null;
   toast('ETAL Connect instalado');
 });

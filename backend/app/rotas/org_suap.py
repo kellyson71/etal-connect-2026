@@ -32,7 +32,10 @@ def situacao(db: Session = Depends(sessao)):
     pend = ss.pendencias(db)
     enviados = dict(db.execute(select(func.substr(SuapEnvio.alvo, 1, 1), func.count()).group_by(func.substr(SuapEnvio.alvo, 1, 1))).all())
     tem = bool(ss.sessao_salva(db))
-    return {'sessao': ('ok' if ss.estado['sessao'] == 'ok' else ss.estado['sessao'] or 'salva') if tem else 'ausente',
+    login = bool(ss.config().suap_org_usuario and ss.config().suap_org_senha)
+    sessao_ = ('ok' if ss.estado['sessao'] == 'ok' else ss.estado['sessao'] or 'salva') if tem else ('login' if login else 'ausente')
+    return {'sessao': sessao_, 'loginAuto': login, 'loginEm': ss.estado['login_em'], 'loginErro': ss.estado['login_erro'],
+            'loginFalhas': ss.estado['login_falhas'],
             'verificadaEm': ss.estado['verificada_em'], 'auto': ss.auto_ligado(db), 'intervalo': ss.config().suap_intervalo,
             'rodando': ss.estado['rodando'], 'ultima': ss.estado['ultima'], 'resumo': ss.estado['resumo'],
             'erro': ss.estado['erro'], 'problemas': ss.estado['problemas'],
@@ -61,7 +64,7 @@ async def salvar_sessao(s: Sessao, db: Session = Depends(sessao)):
     except httpx.HTTPError:
         raise HTTPException(502, 'O SUAP não respondeu. Tente de novo.') from None
     _guardar(db, ss.CHAVE_SESSAO, s.sessionid)
-    ss.estado.update(sessao='ok', erro=None)
+    ss.nova_sessao_manual()
     return situacao(db)
 
 
@@ -81,7 +84,7 @@ class Auto(BaseModel):
 @rota.put('/auto')
 def ligar_auto(a: Auto, db: Session = Depends(sessao)):
     """Liga ou desliga as rodadas automáticas (a cada ETAL_SUAP_INTERVALO segundos)."""
-    if a.ligado and not ss.sessao_salva(db):
+    if a.ligado and not ss.sessao_salva(db) and not (ss.config().suap_org_usuario and ss.config().suap_org_senha):
         raise HTTPException(409, 'Salve uma sessão do SUAP antes de ligar.')
     _guardar(db, ss.CHAVE_AUTO, '1' if a.ligado else '0')
     return situacao(db)

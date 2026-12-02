@@ -94,6 +94,24 @@ function pendenteResult(q) {
   return `<div class="sr-hero">${hxBadge('muted')}<div><small class="sr-kick">Sem internet</small><h2>Leitura guardada</h2><p>Ainda não vale: ${onde} só fica registrada quando o app conseguir enviar. Ele envia sozinho quando a conexão voltar e avisa aqui.</p></div></div>
       <div class="sr-actions"><button class="btn primary big" data-act="closeov">Entendi</button></div>`;
 }
+async function enviarLeitura(dados) {
+  let r;
+  try {
+    r = await API.post('/api/presenca', dados);
+  } catch (e) {
+    if (GA_ID && e.status && !(dados.lidoEm && (e.status === 401 || e.status === 429 || e.status >= 500))) {
+      const atividade = byId(qrActivity(dados.qr))?.id;
+      if (atividade) {
+        const motivo = { 400: 'qr_invalido', 409: 'fora_do_horario' }[e.status] || 'erro_servidor';
+        medir('presenca_recusada', { atividade, motivo });
+      }
+      if (e.status === 400) medir('qr_falhou', { motivo: 'invalido' });
+    }
+    throw e;
+  }
+  if (r.activity && !r.alreadyPresent) medir('presenca_confirmada', { atividade: r.activity });
+  return r;
+}
 let enviandoPendentes = false;
 async function enviarPendentes() {
   if (!API || !S.auth || enviandoPendentes || !navigator.onLine) return;
@@ -105,7 +123,7 @@ async function enviarPendentes() {
       const x = byId(p.q);
       const nome = x ? x.short : 'credenciamento';
       try {
-        const r = await API.post('/api/presenca', { qr: p.qr, lidoEm: p.lidoEm });
+        const r = await enviarLeitura({ qr: p.qr, lidoEm: p.lidoEm });
         tirarPendente(p.q);
         if (r.activity) {
           S.present[r.activity] = S.present[r.activity] || r.time;
@@ -135,7 +153,7 @@ setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
 async function apiQr(token) {
   try {
-    const r = await API.post('/api/presenca', { qr: token });
+    const r = await enviarLeitura({ qr: token });
     if (r.activity) {
       S.present[r.activity] = r.time;
       communityCheckin(r.activity);
@@ -197,7 +215,7 @@ async function apiScan(hit) {
   freezeCam();
   let r;
   try {
-    r = await API.post('/api/presenca', { qr: hit });
+    r = await enviarLeitura({ qr: hit });
   } catch (x) {
     camStop();
     const q = falhaDeRede(x) && qrAssinado(hit);
@@ -557,6 +575,7 @@ async function camStart() {
     const read = await makeReader(video);
     const me = cam;
     let warned = 0;
+    let qrInvalidoMedido = false;
     let firm = 0;
     trackReset();
     const tick = async () => {
@@ -583,6 +602,7 @@ async function camStart() {
           setTimeout(
             () => {
               if (me.stop) return;
+              medir('qr_lido', { tipo_qr: byId(qrActivity(hit)) ? 'sala' : 'outro' });
               if (API) {
                 apiScan(hit);
                 return;
@@ -596,6 +616,8 @@ async function camStart() {
           return;
         }
         if (!good && codes.length && Date.now() - warned > 2500) {
+          if (!qrInvalidoMedido) medir('qr_falhou', { motivo: 'invalido' });
+          qrInvalidoMedido = true;
           warned = Date.now();
           say('Esse QR não é do ETAL. Procure o QR da sala ou da recepção.');
         }
@@ -606,6 +628,7 @@ async function camStart() {
     };
     tick();
   } catch (x) {
+    if (x?.name === 'NotAllowedError') medir('qr_falhou', { motivo: 'camera_negada' });
     say(
       x && x.name === 'NotAllowedError' ? 'Permita o uso da câmera para ler o QR.' : 'Não foi possível abrir a câmera.',
     );
@@ -735,6 +758,7 @@ async function apiStart() {
     show(build({ s: 'login' }), 'fade');
     return;
   }
+  if (login === 'ok') medir('login', { metodo: me.person.source === 'visitante' ? 'visitante' : 'suap' });
   if (irParaDestino()) return;
   apiState(me);
   S.auth = true;
