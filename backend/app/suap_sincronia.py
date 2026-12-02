@@ -12,6 +12,12 @@ de tempos em tempos, faz o que o organizador faria no navegador:
 Depois de cada envio o SUAP é relido; só o que aparece confirmado lá vira registro em suap_envios. Nada é desmarcado,
 nenhum e-mail é disparado (certificado e QR do SUAP ficam com a organização). Quem não é achado no SUAP, ou não está
 inscrito no minicurso, aparece como pendência no painel.
+
+Sessão: se o cookie expirar e ETAL_SUAP_ORG_USUARIO/ETAL_SUAP_ORG_SENHA estiverem no .env do servidor, o servidor entra
+de novo sozinho pelo formulário do SUAP (com intervalo mínimo entre tentativas e parada depois de 3 falhas, para não
+fazer o SUAP pedir captcha nem travar a conta). Se o SUAP pedir captcha ou código, o cookie novo vem de
+`scripts/suap/suap-cookie.py` no computador da organização, que abre o login, espera a pessoa entrar e manda o cookie
+ao servidor por SSH (`python -m app.suap_sincronia salvar`, lendo da entrada padrão).
 """
 import re
 import threading
@@ -47,6 +53,14 @@ class SessaoExpirada(Exception):
     pass
 
 
+class SemAcesso(SessaoExpirada):
+    """Logado, mas a conta não vê a lista do evento: entrar de novo não resolve."""
+
+
+class LoginFalhou(Exception):
+    pass
+
+
 @dataclass
 class Participante:
     id: int
@@ -65,7 +79,11 @@ class Linha:
 
 
 estado: dict = {'sessao': None, 'verificada_em': None, 'ultima': None, 'resumo': None, 'erro': None,
-                'problemas': [], 'rodando': False}
+                'problemas': [], 'rodando': False, 'sid_ruim': None, 'login_em': None, 'login_tentado': 0.0,
+                'login_falhas': 0, 'login_erro': None}
+LOGIN_INTERVALO = 10 * 60   # s entre duas entradas automáticas
+LOGIN_ESPERA_FALHA = 20 * 60
+LOGIN_MAX_FALHAS = 3
 _trava = threading.Lock()
 
 
@@ -165,7 +183,7 @@ class Suap:
     def verificar(self) -> None:
         r = self.get(f'/eventos/participantes/{self.evento}/', params={'tab': f'participante{self.tipo}', 'page': 1})
         if 'exibir_informacoes_participante' not in r.text and 'Total de' not in r.text:
-            raise SessaoExpirada('O SUAP não mostrou a lista de participantes: a conta não é organizadora do evento?')
+            raise SemAcesso('O SUAP não mostrou a lista de participantes: a conta não é organizadora do evento?')
 
     def participantes(self) -> list[Participante]:
         vistos: dict[int, Participante] = {}
@@ -201,6 +219,117 @@ class Suap:
         r = self.c.post(url, content=urlencode(corpo_lista(csrf, linhas, ids)),
                         headers={'Referer': self.base + url, 'Content-Type': 'application/x-www-form-urlencoded'})
         self._ok(r)
+
+
+# ----------------------------------------------------------------------------- entrada com usuário e senha
+
+def _captcha_visivel(pagina: BeautifulSoup) -> bool:
+    linha = pagina.select_one('#captcha-row')
+    return bool(linha and 'form-row-hidden' not in (linha.get('class') or []))
+
+
+def entrar(usuario: str, senha: str, base: str | None = None, transporte=None) -> str:
+    """Faz o login pelo formulário do SUAP e devolve o sessionid. Não tenta de novo: quem chama controla o ritmo."""
+    base = (base or config().suap_api_url).rstrip('/')
+    with httpx.Client(base_url=base, follow_redirects=True, timeout=25, transport=transporte,
+                      headers={'User-Agent': 'Mozilla/5.0 (ETAL Connect)'}) as c:
+        r = c.get('/accounts/login/')
+        r.raise_for_status()
+        pagina = BeautifulSoup(r.text, 'html.parser')
+        form = next((f for f in pagina.find_all('form') if f.select_one('input[type=password]')), None)
+        if form is None:
+            raise LoginFalhou('A página de login do SUAP mudou (sem formulário de senha).')
+        if _captcha_visivel(pagina):
+            raise LoginFalhou('O SUAP está pedindo captcha. Gere o cookie com o suap-cookie.')
+        dados = {i['name']: i.get('value', '') for i in form.select('input[name][type=hidden]')}
+        dados.update(username=usuario, password=senha, next=f'/eventos/participantes/{config().suap_evento}/')
+        r = c.post(str(r.url), data=dados, headers={'Referer': str(r.url)})
+        r.raise_for_status()
+        if '/accounts/login' in urlsplit(str(r.url)).path:
+            pagina = BeautifulSoup(r.text, 'html.parser')
+            erro = ' '.join(e.get_text(' ', strip=True) for e in pagina.select('.errornote, .errorlist, .alert, .msg.alert'))[:200]
+            if _captcha_visivel(pagina):
+                raise LoginFalhou('O SUAP pediu captcha. Gere o cookie com o suap-cookie.')
+            if re.search(r'c[oó]digo|autentica[cç][aã]o em dois|token', erro, re.I):
+                raise LoginFalhou('O SUAP pediu o código de verificação. Gere o cookie com o suap-cookie.')
+            raise LoginFalhou(f'O SUAP recusou o login{": " + erro if erro else ""}.')
+        sid = next((k.value for k in c.cookies.jar if k.name == 'sessionid'), None)
+        if not sid:
+            raise LoginFalhou('O SUAP aceitou o login mas não devolveu a sessão.')
+        return sid
+
+
+def _pode_entrar() -> bool:
+    cfg = config()
+    if not (cfg.suap_org_usuario and cfg.suap_org_senha):
+        return False
+    if estado['login_falhas'] >= LOGIN_MAX_FALHAS:
+        return False
+    espera = LOGIN_ESPERA_FALHA if estado['login_falhas'] else LOGIN_INTERVALO
+    return time.monotonic() - estado['login_tentado'] >= espera or not estado['login_tentado']
+
+
+def _salvar_sessao(db: Session, sid: str) -> None:
+    c = db.get(Configuracao, CHAVE_SESSAO)
+    if c:
+        c.valor = sid
+    else:
+        db.add(Configuracao(chave=CHAVE_SESSAO, valor=sid))
+    db.commit()
+    estado.update(sid_ruim=None)
+
+
+def nova_sessao_manual() -> None:
+    """Um cookie colado à mão (ou vindo do suap-cookie) zera as falhas de login."""
+    estado.update(sid_ruim=None, login_falhas=0, login_erro=None, sessao='ok', erro=None)
+
+
+def abrir(db: Session, transporte=None) -> 'Suap':
+    """Sessão conferida no SUAP: a salva, ou uma nova pelo login automático quando a salva expirou."""
+    sid = sessao_salva(db)
+    if sid and sid != estado['sid_ruim']:
+        suap = Suap(sid, transporte=transporte)
+        try:
+            suap.verificar()
+            guardar_renovada(db, sid, suap)
+            estado.update(sessao='ok', verificada_em=agora().isoformat())
+            if estado['login_falhas'] and sid != estado.get('sid_da_falha'):
+                estado.update(login_falhas=0, login_erro=None)  # chegou um cookie novo (painel ou suap-cookie)
+            return suap
+        except SemAcesso:
+            suap.fechar()
+            raise
+        except SessaoExpirada:
+            suap.fechar()
+            estado.update(sid_ruim=sid)
+        except BaseException:
+            suap.fechar()
+            raise
+    if not _pode_entrar():
+        estado.update(sessao='expirada' if sid else None)
+        if estado['login_erro']:
+            raise SessaoExpirada(f'A sessão do SUAP expirou e o login automático falhou: {estado["login_erro"]}')
+        raise SessaoExpirada('A sessão do SUAP expirou. Cole um sessionid novo no painel ou rode o suap-cookie.'
+                             if sid else 'Nenhuma sessão do SUAP salva. Cole o sessionid no painel ou rode o suap-cookie.')
+    estado['login_tentado'] = time.monotonic()
+    cfg = config()
+    try:
+        novo = entrar(cfg.suap_org_usuario, cfg.suap_org_senha, transporte=transporte)
+    except (LoginFalhou, httpx.HTTPError) as e:
+        estado['login_falhas'] += 1
+        estado['sid_da_falha'] = sid
+        estado.update(sessao='expirada', login_erro=str(e) if isinstance(e, LoginFalhou) else f'SUAP fora do ar ({type(e).__name__})')
+        raise SessaoExpirada(f'A sessão do SUAP expirou e o login automático falhou: {estado["login_erro"]}') from None
+    estado.update(login_falhas=0, login_erro=None, login_em=agora().isoformat())
+    _salvar_sessao(db, novo)
+    suap = Suap(novo, transporte=transporte)
+    try:
+        suap.verificar()
+    except BaseException:
+        suap.fechar()
+        raise
+    estado.update(sessao='ok', verificada_em=agora().isoformat())
+    return suap
 
 
 # ----------------------------------------------------------------------------- casamento pessoa do app × participante
@@ -240,21 +369,18 @@ def guardar_renovada(db: Session, antiga: str, suap: 'Suap') -> None:
 
 
 def manter_viva(db: Session) -> None:
-    """Com o envio automático desligado, uma leitura leve a cada intervalo segura a sessão e mostra se expirou."""
-    sid = sessao_salva(db)
-    if not sid or not _trava.acquire(blocking=False):
+    """Com o envio automático desligado, uma leitura leve a cada intervalo segura a sessão (e entra de novo se
+    ela expirou e há usuário e senha no .env)."""
+    if not _trava.acquire(blocking=False):
         return
-    suap = Suap(sid)
     try:
-        suap.verificar()
-        estado.update(sessao='ok', verificada_em=agora().isoformat())
-        guardar_renovada(db, sid, suap)
+        abrir(db).fechar()
+        estado.update(erro=None)
     except SessaoExpirada as e:
-        estado.update(sessao='expirada', erro=str(e))
+        estado.update(erro=str(e))
     except httpx.HTTPError:
         pass
     finally:
-        suap.fechar()
         _trava.release()
 
 
@@ -296,12 +422,8 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
               'minicursos': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0}, 'problemas': []}
     problemas = resumo['problemas']
     try:
-        sid = sessao_salva(db)
-        if not sid:
-            raise SessaoExpirada('Nenhuma sessão do SUAP salva. Cole o sessionid no painel.')
-        suap = Suap(sid, transporte=transporte)
-        suap.verificar()
-        estado.update(sessao='ok', verificada_em=agora().isoformat())
+        suap = abrir(db, transporte=transporte)
+        sid = suap.sessionid()
         pend = pendencias(db, somente)
         if not pend['evento'] and not pend['minicursos']:
             return resumo
@@ -375,7 +497,6 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
             db.commit()
         return resumo
     except SessaoExpirada as e:
-        estado.update(sessao='expirada')
         resumo.update(ok=False, erro=str(e))
         return resumo
     except httpx.HTTPError as e:
@@ -398,9 +519,9 @@ def _laco(parar: threading.Event):
     while not parar.wait(config().suap_intervalo):
         try:
             with SessionLocal() as db:
-                if auto_ligado(db) and sessao_salva(db):
+                if auto_ligado(db):
                     sincronizar(db)
-                elif estado['sessao'] != 'expirada':
+                else:
                     manter_viva(db)
         except Exception as e:  # o laço não pode morrer no meio do evento
             estado.update(erro=f'Falha inesperada: {type(e).__name__}')
@@ -410,3 +531,66 @@ def iniciar() -> threading.Event:
     parar = threading.Event()
     threading.Thread(target=_laco, args=(parar,), name='suap-sincronia', daemon=True).start()
     return parar
+
+
+# ----------------------------------------------------------------------------- linha de comando (no container da API)
+
+def _cli() -> int:
+    """python -m app.suap_sincronia salvar   (lê o sessionid da entrada padrão, confere no SUAP e guarda)
+    python -m app.suap_sincronia entrar   (testa o login com ETAL_SUAP_ORG_USUARIO/SENHA e guarda a sessão)
+    python -m app.suap_sincronia conferir (diz se a sessão guardada ainda vale)"""
+    import sys
+    from .db import SessionLocal
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ''
+    with SessionLocal() as db:
+        try:
+            if cmd == 'salvar':
+                sid = sys.stdin.readline().strip()
+                if not re.fullmatch(r'[A-Za-z0-9]{20,120}', sid):
+                    print('Cookie inválido: esperado o valor de sessionid (letras e números).')
+                    return 2
+                s = Suap(sid)
+                try:
+                    s.verificar()
+                finally:
+                    s.fechar()
+                _salvar_sessao(db, sid)
+                print('Sessão do SUAP conferida e salva no servidor.')
+            elif cmd == 'entrar':
+                cfg = config()
+                if not (cfg.suap_org_usuario and cfg.suap_org_senha):
+                    print('Faltam ETAL_SUAP_ORG_USUARIO e ETAL_SUAP_ORG_SENHA no .env.')
+                    return 2
+                sid = entrar(cfg.suap_org_usuario, cfg.suap_org_senha)
+                s = Suap(sid)
+                try:
+                    s.verificar()
+                finally:
+                    s.fechar()
+                _salvar_sessao(db, sid)
+                print('Login automático funcionou: sessão nova conferida e salva.')
+            elif cmd == 'conferir':
+                sid = sessao_salva(db)
+                if not sid:
+                    print('Nenhuma sessão salva.')
+                    return 1
+                s = Suap(sid)
+                try:
+                    s.verificar()
+                finally:
+                    s.fechar()
+                print('A sessão salva está valendo.')
+            else:
+                print(_cli.__doc__)
+                return 2
+        except (SessaoExpirada, LoginFalhou) as e:
+            print(f'Falhou: {e}')
+            return 1
+        except httpx.HTTPError as e:
+            print(f'O SUAP não respondeu ({type(e).__name__}).')
+            return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(_cli())
