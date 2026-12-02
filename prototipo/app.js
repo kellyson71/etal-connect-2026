@@ -1114,8 +1114,11 @@ let communityDay = 'all';
 let communityActivity = 'all';
 let communityModFilter = 'pending';
 const communityEmpty = (text) => `<p class="social-empty">${esc(text)}</p>`;
+/* Quem foi achado na busca do "Marcar pessoas": qualquer participante do servidor (GET /api/pessoas?q=) ou, no /demo,
+   o nome digitado. Entram na lista de quem dá para marcar, ao lado de quem já publicou. */
+const communityFound = new Map();
 function communityPeople(v = communityRead()) {
-  const rows = [...communitySeeds, communityAuthor(), ...SOCIAL.contents(v)];
+  const rows = [...communitySeeds, communityAuthor(), ...SOCIAL.contents(v), ...communityFound.values()];
   const people = new Map();
   const handles = new Set();
   for (const row of rows) {
@@ -1169,6 +1172,61 @@ function communityMentionRows(v) {
       item.author !== String(D.person.id),
   );
 }
+const communityPersonButton = (person, inputId) =>
+  `<button type="button" data-act="community-insert-mention" data-input="${esc(inputId)}" data-handle="${esc(person.handle)}">${communityAvatar(person)}<span><b>${esc(person.name)}</b><small>@${esc(person.handle)}</small></span></button>`;
+let communityBuscaT = 0;
+function communityBuscarPessoas(input) {
+  clearTimeout(communityBuscaT);
+  const q = input.value.trim();
+  if (q.length < 2) return;
+  communityBuscaT = setTimeout(async () => {
+    try {
+      if (API) {
+        const lista = await API.get(`/api/pessoas?q=${encodeURIComponent(q)}`);
+        lista.forEach((p) =>
+          communityFound.set(`p${p.id}`, {
+            author: `p${p.id}`,
+            name: p.name,
+            initials: p.initials,
+            photo: p.photo || null,
+            role: p.course || 'Participante',
+          }),
+        );
+      } else if (window.ETAL_DEMO) {
+        const nome = q.replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+        const partes = nome.split(' ');
+        communityFound.set(`demo-${fold(nome)}`, {
+          author: `demo-${fold(nome)}`,
+          name: nome,
+          initials: (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase(),
+          role: 'Participante',
+        });
+      }
+    } catch (_) {
+      return; // sem rede ou limite de buscas: fica a lista de antes
+    }
+    if (!input.isConnected || input.value.trim() !== q) return;
+    const caixa = input.closest('.social-people-picker')?.querySelector('.social-people-results');
+    if (!caixa) return;
+    const alvo = fold(q);
+    const achados = communityPeople().filter(
+      (p) => String(p.author) !== String(D.person.id) && fold(`${p.name} ${p.handle}`).includes(alvo),
+    );
+    caixa.innerHTML = achados.length
+      ? achados.map((p) => communityPersonButton(p, 'community-post')).join('')
+      : '<p class="social-empty">Ninguém com esse nome.</p>';
+  }, 280);
+}
+/* clicar fora do "Marcar pessoas" fecha a lista */
+document.addEventListener(
+  'click',
+  (e) => {
+    document.querySelectorAll('.social-people-picker[open]').forEach((d) => {
+      if (!d.contains(e.target)) d.removeAttribute('open');
+    });
+  },
+  true,
+);
 function communityMentionHints(input) {
   const existing = input.parentElement.querySelector('.social-mention-hints');
   existing?.remove();
@@ -1454,6 +1512,7 @@ document.addEventListener('input', (e) => {
           .toLowerCase()
           .includes(q);
       });
+    communityBuscarPessoas(e.target);
     return;
   }
   if (e.target.matches('textarea[data-community-draft]')) communityMentionHints(e.target);
@@ -2316,7 +2375,7 @@ function quandoAgora() {
     const n = Math.round((new Date(`${D.days[0].date}T00:00`) - hoje) / 864e5);
     return n <= 1 ? 'Começa amanhã' : `Começa em ${n} dias`;
   }
-  if (D.now.fixo) return 'Evento encerrado';
+  if (D.now.fixo && !D.now.demo) return 'Evento encerrado';
   return `${dayOf(D.now.day).week}, ${diaMes(D.now.day)} · <span id="nowclock">${skyClock()}</span>`;
 }
 function destaqueCard(s) {
@@ -2377,7 +2436,7 @@ Screens.home = () => {
         <div class="pad stack home">
           ${badge()}
           ${inscBanner()}
-          ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
+          ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${
             d.s
@@ -2953,6 +3012,8 @@ const dadosMapa = (extra = {}) => ({
     time: x.time,
     end: x.end,
     day: x.day,
+    week: dayOf(x.day)?.week,
+    mes: dayOf(x.day)?.mes,
     type: x.type,
     room: x.room,
     place: x.place,
@@ -3081,6 +3142,8 @@ const dadosAba = (type, pedida = {}) => ({
     time: x.time,
     end: x.end,
     day: x.day,
+    week: dayOf(x.day)?.week,
+    mes: dayOf(x.day)?.mes,
     type: x.type,
     room: x.room,
     place: x.place,
@@ -4020,7 +4083,9 @@ const orgDe = () =>
     ? D.person.org
       ? { matricula: String(D.person.id || ''), papel: 'Organização' }
       : null
-    : organizadores().find((o) => o.matricula === String(D.person.id || '')) || null;
+    : organizadores().find((o) => o.matricula === String(D.person.id || '')) ||
+      /* no /demo todo mundo vê as telas da organização, para testar */
+      (window.ETAL_DEMO ? { matricula: String(D.person.id || ''), papel: 'Organização (demonstração)' } : null);
 const semAcesso = () => ({
   html: `${header('Painel da organização')}<div class="pad stack"><div class="empty st" ${st(0)}>${illo('mark')}<h3>Só para a organização</h3><p>O painel abre para as matrículas cadastradas como organizadoras do ETAL.</p></div></div>`,
 });
@@ -4206,7 +4271,7 @@ Screens.org = () => {
                 .join('')}</ul></section>`
             : ''
         }
-        <a class="org-desk st" ${st(4)} href="admin.html" target="_blank" rel="noopener">${ic('laptop')}<span><b>Painel completo no computador</b><small>Planta ao vivo, participantes e CSV</small></span>${ic('open')}</a>
+        <a class="org-desk st" ${st(4)} href="${window.ETAL_DEMO ? 'demo-admin' : 'admin.html'}" target="_blank" rel="noopener">${ic('laptop')}<span><b>Painel completo no computador</b><small>Planta ao vivo, participantes e CSV</small></span>${ic('open')}</a>
 
       </div>`,
     mount: () => {
@@ -5573,7 +5638,7 @@ Overlays.scan = (mode = 'ler') => {
               .filter((x) => x.id !== 'credenciamento')
               .map(
                 (x) =>
-                  `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${x.day}/11 ${x.time} · ${esc(x.room)}</small></button>`,
+                  `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${esc(diaMes(x.day))} ${x.time} · ${esc(x.room)}</small></button>`,
               )
               .join('')}</div></details>`
           : ''
@@ -9305,6 +9370,31 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
   }
 });
 if (mapSaved && mapSaved.seen ? mapSaved.flat : UI.view === '2d') window.Campus3D.setFlat(true);
+/* /demo: a programação é a de verdade, só lida do servidor (GET público). Inscrições, presenças, publicações e o resto
+   ficam neste navegador, como no protótipo: nada é gravado no banco nem vai para o SUAP. */
+async function demoProgramacao() {
+  try {
+    const r = await fetch('/api/programacao', { credentials: 'omit' });
+    if (!r.ok) return;
+    const prog = await r.json();
+    if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
+    D.sessions.length = 0;
+    prog.sessions.forEach((x) => D.sessions.push({ ...x }));
+    applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
+    const cal = etalCalendario(D, D.sessions);
+    if (cal) {
+      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */
+      if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: '08:00', time: '08:00', demo: true });
+      S.agendaDay = D.now.day;
+      D.tournaments.splice(0, D.tournaments.length, ...D.tournaments.filter((t) => dayOf(t.day)));
+    }
+    if (S.auth) rerender();
+  } catch (_) {
+    /* sem rede: fica a programação de exemplo */
+  }
+}
+if (window.ETAL_DEMO) demoProgramacao();
 if (!q && API) {
   apiStart();
   return;

@@ -31,7 +31,7 @@ function quandoAgora() {
     const n = Math.round((new Date(`${D.days[0].date}T00:00`) - hoje) / 864e5);
     return n <= 1 ? 'Começa amanhã' : `Começa em ${n} dias`;
   }
-  if (D.now.fixo) return 'Evento encerrado';
+  if (D.now.fixo && !D.now.demo) return 'Evento encerrado';
   return `${dayOf(D.now.day).week}, ${diaMes(D.now.day)} · <span id="nowclock">${skyClock()}</span>`;
 }
 function destaqueCard(s) {
@@ -92,7 +92,7 @@ Screens.home = () => {
         <div class="pad stack home">
           ${badge()}
           ${inscBanner()}
-          ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
+          ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${
             d.s

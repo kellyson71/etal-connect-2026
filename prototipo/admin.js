@@ -2576,8 +2576,30 @@
       },
     });
   }
+  /* /demo-admin: o painel de demonstração com a programação de verdade (só lida do servidor); o resto fica neste
+     navegador, junto com o /demo. */
+  async function demoProgramacao() {
+    try {
+      const r = await fetch('/api/programacao', { credentials: 'omit' });
+      const prog = r.ok ? await r.json() : null;
+      if (prog?.sessions?.length) {
+        D.sessions.splice(0, D.sessions.length, ...prog.sessions.map((x) => ({ ...x })));
+        if (window.etalCalendario?.(D, D.sessions)) {
+          state.day = D.now.day;
+          if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: null, time: '08:00' }); // como o /demo: 8h do 1º dia
+          relogio();
+        }
+      }
+    } catch (_) {
+      /* sem rede: fica a programação de exemplo */
+    }
+    render();
+  }
   if (API) {
     window.COMMUNITY.usarServidor();
     apiStart();
+  } else if (window.ETAL_DEMO) {
+    render();
+    demoProgramacao();
   } else render();
 })();
