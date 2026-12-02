@@ -37,7 +37,11 @@ Imagens: `ghcr.io/kellyson71/etal-connect-2026-web` e `ghcr.io/kellyson71/etal-c
    - `ETAL_ORGANIZACAO`: matrículas ou e-mails de quem entra no painel, separados por vírgula;
    - `ETAL_SMTP_*`: sem e-mail configurado, a entrada de convidado responde "envio de e-mail não configurado".
    - `ETAL_GA_ID` (opcional): ID de medição do Google Analytics 4 (`G-...`). Vai para o `config.js` do app; vazio,
-     o app não carrega o Analytics. O app mede as visitas e as inscrições nas competições, sem dados pessoais.
+     o app não carrega o Analytics. Para o fluxo **ETAL Connect — PWA** de `etal-app.nadic.com.br`, use
+     `ETAL_GA_ID=G-TS6SK3RL36`. Cada tela envia um `page_view`. Mantenha desligada a contagem por mudanças de
+     histórico no fluxo web. Para conferir depois do deploy, abra `/?ga_debug=1`, navegue entre as abas e acompanhe
+     `tela` e `aba` no DebugView. Para usar os parâmetros nos relatórios, cadastre as dimensões de evento
+     `tela`, `aba`, `atividade`, `competicao`, `modalidade`, `tipo_qr`, `motivo` e `metodo`.
 4. **Subir.**
    ```sh
    docker compose pull && docker compose up -d

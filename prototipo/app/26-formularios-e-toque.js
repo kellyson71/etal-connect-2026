@@ -328,6 +328,7 @@ document.addEventListener('submit', async (e) => {
         if (j.entrou) {
           /* Servidor sem e-mail: a conta de visitante já abriu a sessão. */
           apiState(await API.get('/api/eu'));
+          medir('login', { metodo: 'visitante' });
           lgFilled(D.person);
           return;
         }
@@ -397,6 +398,7 @@ document.addEventListener('submit', async (e) => {
       }
       const me = await API.get('/api/eu');
       apiState(me);
+      medir('login', { metodo: 'suap' });
       lgFilled(D.person);
       return;
     }

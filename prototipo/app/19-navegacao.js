@@ -106,6 +106,7 @@ function build(entry) {
   const out = Screens[entry.s](entry.p || {});
   const el = document.createElement('section');
   el.className = 'page';
+  el._entry = entry;
   el.innerHTML = out.html;
   el._mount = (page) => {
     mountGalleries(page);
@@ -130,6 +131,7 @@ function show(el, mode) {
   const old = vp.querySelector('.page:not(.leaving)');
   vp.appendChild(el);
   setChrome(el);
+  medirTela(el._entry);
   if (el._mount) el._mount(el);
   if (!old) {
     el.classList.add('in-fade');
