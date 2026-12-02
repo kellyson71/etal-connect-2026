@@ -135,9 +135,11 @@ function roomResult(q, { again, first, c, exitFrom }) {
       pal: `<div class="sr-quem">${spAv(s)}<span><b>${esc(s.speakerShort)}</b><small>${esc(s.role)}</small></span></div>${mats ? `<ul class="sr-facts">${mats}</ul>` : ''}`,
       mesa: `<div class="sr-quem"><span class="ses-rostos">${pessoasDe(s)
         .map((p) => spAv(p))
-        .join(
-          '',
-        )}</span><span><b>${pessoasDe(s).length} na conversa</b><small>mediação de ${esc(s.speakerShort)}</small></span></div>`,
+        .join('')}</span><span><b>${pessoasDe(s).length} na conversa</b><small>${esc(
+        pessoasDe(s)
+          .map((p) => p.name)
+          .join(', '),
+      )}</small></span></div>`,
     }[t.g] || '';
   const acao =
     {
