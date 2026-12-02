@@ -110,6 +110,9 @@ def correspondencia(lidas: list[AtividadeSuap], ativs) -> dict[str, AtividadeSua
             continue
         achada = next((s for s in lidas if _base(s.titulo) == meu), None) or next(
             (s for s in lidas if normalizar(s.titulo).startswith(meu + ' ') or meu.startswith(_base(s.titulo) + ' ')), None)
+        if not achada and a.id == 'game-maker' and meu == 'como comecar a desenvolver jogos':
+            # O SUAP pode manter o título usado na abertura das inscrições.
+            achada = next((s for s in lidas if _base(s.titulo) == 'desenvolvendo jogos com game maker'), None)
         if achada and achada not in saida.values():
             saida[a.id] = achada
     return saida
