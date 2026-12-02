@@ -2745,8 +2745,8 @@ Screens.activity = ({ id }) => {
   const t = tipoDe(s);
   const lembrete = S.reminders.has(id);
   /* cada pessoa com a apresentação dela (três linhas; o toque mostra o resto) */
-  const roda = (ps) =>
-    `<section class="roda st" ${st(2)}><ul>${ps
+  const roda = (ps, cls = '') =>
+    `<section class="roda ${cls} st" ${st(2)}><ul>${ps
       .map(
         (p) =>
           `<li>${spAv(p)}<span><b>${esc(p.name)}</b>${p.role ? `<small class="clamp" data-act="lermais">${esc(p.role)}</small>` : ''}</span></li>`,
@@ -2756,7 +2756,7 @@ Screens.activity = ({ id }) => {
     t.g === 'mesa'
       ? roda(pessoasDe(s))
       : s.speakerShort
-        ? `<button class="teacher ${t.g === 'pal' ? 'quem-fala' : ''} st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, t.g === 'pal')}<span><b>${s.speakerShort}</b><small>${s.role}</small></span>${ic('chev', 'i card-chev')}</button>${s.guests?.length ? roda(s.guests) : ''}`
+        ? `<button class="teacher ${t.g === 'pal' ? 'quem-fala' : ''} st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, t.g === 'pal')}<span><b>${s.speakerShort}</b><small>${s.role}</small></span>${ic('chev', 'i card-chev')}</button>${s.guests?.length ? roda(s.guests, 'convidados') : ''}`
         : '';
   const vagasRestam = s.seats && contagemReal(s) ? Math.max(0, s.seats - (s.taken || 0)) : null;
   const blocos = `<div class="glance st" ${st(3)}>
