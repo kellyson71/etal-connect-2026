@@ -2,6 +2,13 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.4 (2026-12-02)
+
+- /demo com a programação de 2026 (lida do servidor só para leitura; inscrições, presenças e publicações ficam no navegador), relógio às 8h do primeiro dia e telas da organização liberadas para testar.
+- /demo-admin: o painel da organização em modo de demonstração.
+- Marcar pessoas: a busca acha qualquer participante; no /demo, marca o nome digitado. Clicar fora fecha a lista.
+- Mapa 3D: cartão de um lugar mais baixo, com o X no canto, e a data com o dia da semana e o mês certos.
+
 ## 0.21.3 (2026-12-02)
 
 - Crachá da entrada e cartão do início: a face de trás não aparece mais espelhada por cima da da frente (acontecia em navegadores que achatam o 3D). Só uma face existe por vez, trocada no meio da virada.
