@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.0 (2026-12-02)
+
+- Presenças no SUAP: o credenciamento no app confirma a inscrição e a presença no evento do SUAP, e o QR de minicurso marca a presença na lista do minicurso, com a sessão de um organizador guardada no servidor. Cada envio é conferido relendo o SUAP. Palestras ficam de fora (não são atividades no SUAP). Painel completo → Presenças no SUAP: colar a sessão, simular, enviar agora, envio automático e quem não deu para confirmar.
+
 ## 0.20.8 (2026-12-02)
 
 - QR Codes das salas (equipe): botão "Baixar imagem" na tela cheia e "Baixar todas as imagens" no fim da lista; cada PNG leva o QR, o nome da atividade e o local.
