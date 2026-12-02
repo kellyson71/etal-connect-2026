@@ -225,7 +225,7 @@ const duracao = (x) => {
 };
 const pessoasDe = (x) =>
   [
-    { name: x.speakerShort, initials: x.initials, role: x.role, speakerPhoto: x.speakerPhoto },
+    { name: x.speakerShort, initials: x.initials, role: x.speakerBio || x.role, speakerPhoto: x.speakerPhoto },
     ...(x.guests || []),
   ].filter((p) => p.name);
 const whereOf = (x) => (x.floor === undefined ? x.room : `${x.room} · ${floorOf(x.floor).label}`);
