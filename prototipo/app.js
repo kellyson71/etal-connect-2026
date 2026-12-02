@@ -2452,9 +2452,9 @@ Screens.agenda = () => {
     const ps = pessoasDe(s);
     return ps.length > 1
       ? `<span class="ses-rostos">${ps
-          .slice(0, 3)
+          .slice(0, 4)
           .map((p) => spAv(p))
-          .join('')}</span>`
+          .join('')}${ps.length > 4 ? `<span class="ava">+${ps.length - 4}</span>` : ''}</span>`
       : spAv(s);
   };
   /* minicurso em sala comum (sem computadores): quem vai leva o próprio notebook */
