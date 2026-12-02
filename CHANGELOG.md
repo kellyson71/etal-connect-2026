@@ -2,6 +2,11 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.2 (2026-12-02)
+
+- O minicurso de Caio Enzo passa a se chamar “Como começar a desenvolver jogos”, com nova foto e conteúdo atualizado.
+- O minicurso de deploy gratuito de Samuel Franklin inclui o material de apoio no GitBook.
+
 ## 0.21.1 (2026-12-02)
 
 - O servidor pode renovar a sessão da organização no SUAP. O painel mostra a situação do login e permite simular o repasse.
