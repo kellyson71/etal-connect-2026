@@ -26,6 +26,10 @@
 		}
 	}
 	rewrite /homologacao /homologacao.html
+	# /demo: o app só com dados de exemplo e a programação real (prototipo/api.js); /demo-admin, o painel nesse modo
+	redir /demo/ /demo
+	redir /demo/admin /demo-admin
+	rewrite /demo-admin /admin.html
 	# Em produção o app fala com a API na mesma origem.
 	handle /config.js {
 		header Content-Type "text/javascript; charset=utf-8"

@@ -54,7 +54,7 @@ Overlays.scan = (mode = 'ler') => {
               .filter((x) => x.id !== 'credenciamento')
               .map(
                 (x) =>
-                  `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${x.day}/11 ${x.time} · ${esc(x.room)}</small></button>`,
+                  `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${esc(diaMes(x.day))} ${x.time} · ${esc(x.room)}</small></button>`,
               )
               .join('')}</div></details>`
           : ''
