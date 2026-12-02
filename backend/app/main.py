@@ -9,7 +9,7 @@ from .config import config
 from . import documentacao
 from .db import migrar
 from .monitor import Monitor
-from .rotas import auth, contingencia, eu, homologacao, inscricoes, org, pessoas, publicacoes, publico, suap
+from .rotas import auth, contingencia, eu, homologacao, inscricoes, org, org_suap, pessoas, publicacoes, publico, suap
 from .seguranca import publica
 
 
@@ -21,14 +21,17 @@ async def ciclo(_app: FastAPI):
     if config().programacao_inicial:
         from .importar import programacao_inicial
         programacao_inicial(config().programacao_inicial)
+    from . import suap_sincronia
+    parar = suap_sincronia.iniciar()
     yield
+    parar.set()
 
 
 app = FastAPI(title='ETAL Connect', version='0.5.0', description=documentacao.introducao(), openapi_tags=documentacao.TAGS, lifespan=ciclo, docs_url='/api/docs', openapi_url='/api/openapi.json', swagger_ui_parameters={'deepLinking':True,'displayRequestDuration':True,'defaultModelsExpandDepth':0,'filter':True,'docExpansion':'list','withCredentials':True})
 app.add_middleware(Monitor)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in config().origens.split(',') if o.strip()],
                    allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
-for r in (auth.rota, eu.rota, inscricoes.rota, inscricoes.org, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.planilha, contingencia.rota, homologacao.rota, suap.rota):
+for r in (auth.rota, eu.rota, inscricoes.rota, inscricoes.org, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.planilha, contingencia.rota, homologacao.rota, suap.rota, org_suap.rota):
     documentacao.aplicar(r)
     app.include_router(r)
 
