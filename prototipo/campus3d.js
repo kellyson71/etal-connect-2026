@@ -1257,6 +1257,17 @@
   let flat = !Q.view3d;
   const sv = { mix: 0, focus: 0, floor: 1, dim: 0, rise: 0 }; // mix 1 = prédio aberto em andares; focus 1 = um andar só
   const baseCanvas = document.createElement('canvas');
+  /* O Chrome pode descartar o conteúdo de um canvas 2D (GPU reiniciada, falta de memória, aba em segundo plano). Os
+     nomes dos lugares, que são HTML, ficavam na tela e o desenho sumia até reabrir o mapa: aqui ele é refeito. */
+  function redesenhar() {
+    baseCam = null;
+    dirty = true;
+    if (canvas) schedule();
+  }
+  baseCanvas.addEventListener('contextrestored', redesenhar);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) redesenhar();
+  });
   let out = null;
   let canvas = null,
     ctx = null,
@@ -5268,6 +5279,10 @@
       canvas = null;
       return;
     }
+    if (out?.isContextLost?.() || ctx?.isContextLost?.()) {
+      baseCam = null; // perdido: desenhar agora não adianta; o "contextrestored" chama de novo
+      return;
+    }
     const now = performance.now();
     let again = false,
       soft = false;
@@ -5688,6 +5703,7 @@
       if (!cv.__bound) {
         cv.__bound = true;
         bind(cv);
+        cv.addEventListener('contextrestored', redesenhar);
       }
       syncAngle();
       if (firstView) {

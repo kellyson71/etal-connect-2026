@@ -2662,6 +2662,12 @@ svg.swap {
 .login .field > span {
   color: var(--ink-2);
 }
+.lg-nota {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--muted, #5b6680);
+}
 .lg-err {
   margin: 0;
   font-size: 13.5px;
@@ -2736,9 +2742,17 @@ svg.swap {
   position: absolute;
   inset: 0;
   padding: 15px 18px;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
   color: #fff;
+  /* Só uma face existe por vez, trocada no meio da virada (de lado, ninguém vê). Não depende de backface-visibility,
+     que alguns navegadores ignoram quando achatam o 3D, e aí a outra face aparecia espelhada por cima. */
+  transition: visibility 0s linear 0.35s;
+}
+.flip.flipped .face.front,
+.face.back {
+  visibility: hidden;
+}
+.flip.flipped .face.back {
+  visibility: visible;
 }
 .face.back {
   transform: rotateY(180deg);
@@ -7014,8 +7028,9 @@ button.teacher {
   border-radius: 18px;
   background: #fff;
   overflow: hidden;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  /* Uma face por vez, trocada no meio da virada: sem isso, onde o navegador achata o 3D, o crachá vazio aparecia
+     espelhado por cima do preenchido. */
+  transition: visibility 0s linear 0.47s;
   box-shadow:
     0 0 0 1px rgba(20, 36, 83, 0.06),
     0 34px 48px -30px rgba(15, 28, 64, 0.6),
@@ -7023,6 +7038,13 @@ button.teacher {
 }
 .bx-face.filled {
   transform: rotateY(180deg);
+}
+.filled .bx-face.blank,
+.bx-face.filled {
+  visibility: hidden;
+}
+.filled .bx-face.filled {
+  visibility: visible;
 }
 .bx-slot {
   position: absolute;

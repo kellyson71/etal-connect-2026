@@ -1824,6 +1824,12 @@ let lgPending = null;
 let lgPhys = null;
 
 function suapFields() {
+  /* /demo: ambiente de teste, sem servidor; não pede (nem envia) a senha do SUAP */
+  if (window.ETAL_DEMO)
+    return `<div class="login-form">
+        <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
+        <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
+      </div>`;
   return `<form class="login-form" data-form="login" novalidate>
         <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do SUAP" required></label>
         <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do SUAP" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
@@ -5541,7 +5547,8 @@ const placard = (k) => {
   return `<div class="placard" data-k="${k}"><header>${mark('mark xs')}<b>${p.name}</b></header><div class="pl-qr">${qr(p.seed, 21)}</div><footer>${p.sign}</footer></div>`;
 };
 const scanHint = (k) => (k === 'recepcao' && !S.credAt ? 'Comece pelo QR da recepção' : 'Aponte para o QR');
-const canDebugQr = () => (API ? !!D.person.org && !!window.ETAL_CONFIG?.demo : !!orgDe());
+/* botões que simulam a leitura de cada QR: no /demo para qualquer um; fora dele, só a organização */
+const canDebugQr = () => (API ? !!D.person.org && !!window.ETAL_CONFIG?.demo : DEMO || !!orgDe());
 Overlays.scan = (mode = 'ler') => {
   const spot = S.credAt ? 'react-native' : 'recepcao';
   return `<div class="scanner" data-mode="${mode}">
