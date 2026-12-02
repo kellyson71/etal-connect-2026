@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.20.7 (2026-12-02)
+
+- Credenciamento: a primeira leitura do QR da recepção travava em "QR reconhecido" quando a faixa ao vivo do Início não tinha mensagem (antes do evento, sem aviso). Agora a faixa some e a confirmação aparece.
+
 ## 0.20.6 (2026-12-02)
 
 - Competição de programação: a descrição traz o horário de cada turno (a tarde vai das 13h45 às 15h20), em vez de "2 horas".
