@@ -4811,7 +4811,7 @@ function telaJogosAno(j) {
   return `<section class="jg-topo st ${p.k}" ${st(1)}>
         <span class="jg-prazo">${p.k === 'aberta' ? '<i></i>' : ''}${p.t}</span>
         <h2>Competição de jogos</h2>
-        <p>${j.jogos.length} jogos, ${total} vagas. Quinta, 3 de dezembro, a partir das 13h45; finais na sexta, às 13h.</p>
+        <p>${j.jogos.length} jogos, ${total} vagas. Quinta, 3 de dezembro, das 7h30 às 10h e das 13h45 às 15h20, nos labs 109 e 113; finais na sexta, às 7h.</p>
         ${esgotados.length ? `<p class="jg-aviso">${ic('info')}<span><b>${esgotados.map((g) => esc(g.nome)).join(', ')}:</b> todas as vagas já foram preenchidas.</span></p>` : ''}
         <div class="jg-acoes">${p.k === 'aberta' ? botaoFormulario(j, 'primary') : ''}<a class="btn soft" href="${esc(j.regulamentos)}" target="_blank" rel="noopener">${ic('file')}Regulamentos</a></div>
       </section>
