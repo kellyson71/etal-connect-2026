@@ -11214,6 +11214,10 @@ html.passeio-cheio .statusbar {
 .detalhe-v2 .roda ul {
   margin: 0;
 }
+/* o título fica dentro da seção, fora do gap da coluna: precisa do próprio respiro */
+.detalhe-v2 .roda .h {
+  margin: 6px 0 10px;
+}
 
 /* minicurso em sala sem computadores: selo "Leve notebook" ao lado do de vagas */
 .ses-selos {
