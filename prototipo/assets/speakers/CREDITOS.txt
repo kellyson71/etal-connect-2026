@@ -7,3 +7,6 @@ recortadas em quadrado de 400 px para o app.
 
 Gustavo Leitão (palestra de abertura) — foto enviada pela comissão de palestras, recortada em quadrado de 400 px.
 Aluisio Igor (palestra NADIC 5 Anos) — foto enviada pela organização, reduzida para 400 px.
+Beatriz Soares, Fernando Lucas, Elionai Melo e Alex Amorim (mesa-redonda de quinta), Luiz (palestra NADIC 5 Anos)
+e Rex Medeiros (palestra de sexta) — as mesmas fotos do site do evento (etal-site, public/speakers),
+recortadas em quadrado de 400 px para o app.
