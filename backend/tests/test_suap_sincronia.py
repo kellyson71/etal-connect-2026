@@ -80,6 +80,8 @@ class SuapFalso:
             ids = sorted(lista)[(pag - 1) * 25: pag * 25] or sorted(lista)[:25]
             if req.method == 'POST':
                 corpo = parse_qsl(req.content.decode())
+                assert all(k != 'remover' for k, _ in corpo)
+                assert ('adicionar', '501') not in corpo  # presença de outra pessoa
                 assert ('csrfmiddlewaretoken', 'tok') in corpo
                 assert req.headers.get('Referer', '').startswith('https://suap.falso/eventos/lista_participantes/')
                 # o servidor só mexe em quem está na página enviada (como o formulário do SUAP)
@@ -109,7 +111,7 @@ def preparar(app_cliente, falso, monkeypatch):
 
 
 def pessoa(db, nome, mat=None, email=None, cred=True):
-    p = Pessoa(tipo='aluno', nome=nome, nome_completo=nome, matricula=mat, email=email, papel='participante',
+    p = Pessoa(tipo='suap', nome=nome, nome_completo=nome, matricula=mat, email=email, papel='participante',
                credenciado_em=datetime(2026, 12, 3, 7, 10) if cred else None)
     db.add(p)
     db.commit()
@@ -126,7 +128,8 @@ def test_credenciamento_e_minicurso_vao_ao_suap_e_sao_relidos(app_cliente, monke
     db = preparar(app_cliente, falso, monkeypatch)
     ana = pessoa(db, 'Ana', mat='2024530')                       # casa pela matrícula (página 2)
     bia = pessoa(db, 'Bia', email='P502@x.br')                   # casa pelo e-mail
-    caio = pessoa(db, 'Pessoa 555', mat='9999')                  # matrícula diferente, casa pelo nome; já confirmado
+    caio = pessoa(db, 'Pessoa 555', mat='2024555')                  # já confirmado
+    pessoa(db, 'Pessoa 556', mat='9999')  # homônimo com matrícula diferente
     pessoa(db, 'Desconhecida', mat='1')                          # não está no SUAP
     pessoa(db, 'Sem credenciamento', mat='2024510', cred=False)  # não credenciada: não mexe
     for p in (ana, bia):
@@ -142,7 +145,7 @@ def test_credenciamento_e_minicurso_vao_ao_suap_e_sao_relidos(app_cliente, monke
     assert r['ok'], r
     assert r['evento'] == {'confirmados': 2, 'ja_estavam': 1, 'falharam': 0}
     assert r['minicursos'] == {'confirmados': 2, 'ja_estavam': 0, 'falharam': 0}
-    assert [p['pessoa'] for p in r['problemas']] == ['Desconhecida']
+    assert [p['pessoa'] for p in r['problemas']] == ['Pessoa 556', 'Desconhecida']
     assert falso.part[530]['insc'] and falso.part[530]['pres'] and falso.part[502]['pres']
     assert not falso.part[510]['insc'], 'quem não credenciou no app ficou intocado'
     assert falso.listas[9169][530] and falso.listas[9169][502]
