@@ -187,7 +187,7 @@ const TEMAS = {
   },
   desafio: {
     rot: 'Programação',
-    tela: ['<i>$</i> ./desafio --hackerrank', '2 horas de prova', '<em>while</em> (!resolvido) tentar();'],
+    tela: ['<i>$</i> ./desafio --hackerrank', 'prova individual', '<em>while</em> (!resolvido) tentar();'],
   },
 };
 const temaDe = (x) => TEMAS[x.icon] || null;
