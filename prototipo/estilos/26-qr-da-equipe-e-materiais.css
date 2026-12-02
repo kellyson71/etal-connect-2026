@@ -517,3 +517,12 @@
   flex: none;
   margin-top: 1px;
 }
+
+.oq-nav .oq-baixar {
+  background: #22386f;
+  color: #fff;
+  padding: 11px 20px;
+}
+.oq-nav .oq-baixar:disabled {
+  opacity: 0.6;
+}
