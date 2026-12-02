@@ -1,7 +1,26 @@
 /* Cliente da API do ETAL Connect. Fica nulo (window.ETAL_API = null) quando config.js não aponta para uma API. */
+/* /demo: ambiente para testar as telas (entrada, credenciamento, leitura dos QRs, avaliação) com os dados de exemplo.
+   Não fala com o servidor, então nada vai para o banco nem para o SUAP, e guarda tudo no navegador com outro prefixo,
+   separado do app de verdade aberto no mesmo endereço. */
+window.ETAL_DEMO = /^\/demo(\/|$)/.test(location.pathname);
+if (window.ETAL_DEMO) {
+  const P = Storage.prototype;
+  const [g, s, r] = [P.getItem, P.setItem, P.removeItem];
+  const k = (x) => `etal-demo:${x}`;
+  P.getItem = function (x) {
+    return g.call(this, k(x));
+  };
+  P.setItem = function (x, v) {
+    return s.call(this, k(x), v);
+  };
+  P.removeItem = function (x) {
+    return r.call(this, k(x));
+  };
+  document.documentElement.classList.remove('prod');
+}
 window.ETAL_API = (() => {
   const cfg = window.ETAL_CONFIG || {};
-  if (cfg.api == null) return null;
+  if (cfg.api == null || window.ETAL_DEMO) return null;
   /* Com servidor é o app de verdade: sem moldura de celular nem enfeites de demonstração (ver app.css, html.prod). */
   if (!cfg.demo) document.documentElement.classList.add('prod');
   const base = String(cfg.api).replace(/\/$/, '');
