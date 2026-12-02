@@ -5,8 +5,10 @@ ACOES['remind'] = (el, e, a) => {
   const id = el.dataset.id;
   const on = !S.reminders.has(id);
   const x = byId(id);
-  if (on) S.reminders.add(id);
-  else {
+  if (on) {
+    S.reminders.add(id);
+    medir('lembrete_ativado', { atividade: id });
+  } else {
     S.reminders.delete(id);
     remFired.delete(id);
   }

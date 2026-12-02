@@ -27,6 +27,7 @@ ACOES['finderacts'] = (el, e, a) => {
 
 ACOES['findergo'] = (el, e, a) => {
   if (e.target.closest('.fd-route') && el !== e.target.closest('.fd-route')) return;
+  medir('search');
   const d = { ...el.dataset };
   if (d.k === 'act' && d.route) {
     const x = byId(d.id);
