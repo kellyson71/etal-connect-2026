@@ -14654,6 +14654,15 @@ html.passeio-cheio .statusbar {
   margin-top: 1px;
 }
 
+.oq-nav .oq-baixar {
+  background: #22386f;
+  color: #fff;
+  padding: 11px 20px;
+}
+.oq-nav .oq-baixar:disabled {
+  opacity: 0.6;
+}
+
 /* ===== estilos/27-inscricao-e-editar-perfil.css ===== */
 /* Minicursos com inscrição no SUAP (vagas discretas, selo "Inscrito", bloco no detalhe) e a edição do perfil unificada. */
 

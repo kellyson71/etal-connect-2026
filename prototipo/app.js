@@ -4032,6 +4032,61 @@ function oqTela(i) {
   $('.oq-w', el).textContent = oqOnde(q);
   $('.oq-n', el).textContent = `${oqI + 1} / ${oqItens.length}`;
 }
+/* Baixar o QR como imagem (PNG), com o nome da atividade e o local embaixo, pronto para mandar ou imprimir. */
+const oqArquivo = (q) =>
+  `qr-${(q.title || 'etal')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}.png`;
+async function oqPng(q) {
+  const QR = await loadQRCode();
+  const svg = QR.svg(q.texto, { margin: 2 });
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const img = new Image();
+  await new Promise((ok, no) => {
+    img.onload = ok;
+    img.onerror = no;
+    img.src = url;
+  });
+  const W = 1080;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = 1300;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#fff';
+  cx.fillRect(0, 0, W, cv.height);
+  cx.imageSmoothingEnabled = false;
+  cx.drawImage(img, 90, 70, 900, 900);
+  URL.revokeObjectURL(url);
+  const fam = getComputedStyle(document.body).fontFamily;
+  cx.textAlign = 'center';
+  cx.fillStyle = '#1f2f57';
+  cx.font = `600 52px ${fam}`;
+  const palavras = q.title.split(' ');
+  const linhas = [''];
+  palavras.forEach((w) => {
+    const l = linhas[linhas.length - 1];
+    if (cx.measureText(`${l} ${w}`).width > W - 140 && l) linhas.push(w);
+    else linhas[linhas.length - 1] = l ? `${l} ${w}` : w;
+  });
+  linhas.slice(0, 2).forEach((l, i) => cx.fillText(l, W / 2, 1050 + i * 64));
+  cx.fillStyle = '#6a7896';
+  cx.font = `400 36px ${fam}`;
+  cx.fillText(oqOnde(q), W / 2, 1060 + Math.min(linhas.length, 2) * 64);
+  return new Promise((ok) => cv.toBlob(ok, 'image/png'));
+}
+async function oqBaixar(q) {
+  const blob = await oqPng(q);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = oqArquivo(q);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 Screens.orgQrs = () => {
   if (!orgDe() && !D.person.org) return semAcesso();
   return {
@@ -4039,6 +4094,7 @@ Screens.orgQrs = () => {
         <p class="oq-nota st" ${st(0)}>${ic('info')}<span>QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.</span></p>
         <label class="oq-busca st" ${st(1)}>${ic('search')}<input type="search" placeholder="Buscar atividade ou sala" aria-label="Buscar QR"></label>
         <div class="oq-lista st" ${st(2)}><p class="oq-vazio">Carregando os QR Codes…</p></div>
+        <button class="btn soft st" ${st(3)} data-act="oq-baixar-todos">${ic('download')}Baixar todas as imagens</button>
         ${API ? `<a class="btn soft st" ${st(3)} href="${esc(API.url('/api/org/qrs'))}" target="_blank" rel="noopener">${ic('file')}Versão para imprimir</a>` : ''}
       </div>`,
     mount: async (page) => {
@@ -7484,7 +7540,7 @@ ACOES['toast'] = (el, e, a) => {
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-nav"><button data-act="oq-ant">${ic('back')}Anterior</button><button data-act="oq-prox">Próximo${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -7513,6 +7569,35 @@ ACOES['oq-ant'] = (el, e, a) => {
 
 ACOES['oq-prox'] = (el, e, a) => {
   oqTela(oqI + 1);
+};
+
+ACOES['oq-baixar'] = async (el) => {
+  const q = oqItens[oqI];
+  if (!q) return;
+  el.disabled = true;
+  try {
+    await oqBaixar(q);
+    toast('Imagem do QR baixada');
+  } catch (_) {
+    toast('Não foi possível gerar a imagem.');
+  }
+  el.disabled = false;
+};
+
+/* Uma imagem por QR, em sequência (o navegador pode pedir para permitir vários downloads). */
+ACOES['oq-baixar-todos'] = async (el) => {
+  if (!oqItens.length) return;
+  el.disabled = true;
+  try {
+    for (const q of oqItens) {
+      await oqBaixar(q);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    toast(`${oqItens.length} imagens baixadas`);
+  } catch (_) {
+    toast('Não foi possível gerar as imagens.');
+  }
+  el.disabled = false;
 };
 
 ACOES['orgres'] = (el, e, a) => {
