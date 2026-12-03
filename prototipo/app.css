@@ -3208,6 +3208,19 @@ svg.swap {
   background: #3d5a8f;
 }
 
+/* selo de bolsista do NADIC ao lado do nome */
+.nadic-selo {
+  display: inline-block;
+  height: 0.82em;
+  width: auto;
+  margin-left: 0.35em;
+  vertical-align: 0.02em;
+  padding: 0.12em 0.28em;
+  border-radius: 0.35em;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(20, 36, 83, 0.12);
+}
+
 /* ===== estilos/09-agenda-atividade-e-telas.css ===== */
 /* estilos/09-agenda-atividade-e-telas.css · agenda, atividade e telas do perfil.
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque
