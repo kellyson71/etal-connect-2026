@@ -1958,7 +1958,7 @@ function badgeFace(p) {
         <div class="bx-row">${
           blank
             ? `<span class="bx-qr ph">${ic('qr')}</span><small data-live="state">Seu QR aparece aqui depois de entrar</small>`
-            : `<span class="bx-qr">${qr(7, 25)}</span><small><span>Seu código</span><b>${esc(p.id)}</b></small>`
+            : `<span class="bx-qr">${qrPerfil(p)}</span><small><span>Seu código</span><b>${esc(p.id)}</b></small>`
         }</div>
       </div>
       <div class="bx-role ${role[0]}"><b>${role[1]}</b><span>${periodoEvento()}</span></div>
@@ -2169,9 +2169,11 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      qrPendente();
+      if (!abrirPerfilPendente()) {
+        qrPendente();
+        cardIntro(660);
+      }
     }, dur + 40);
-    cardIntro(dur + 700);
     if (prof.source === 'visitante')
       setTimeout(
         () =>
@@ -2349,7 +2351,7 @@ function badge() {
             <span class="flip-tip">${ic('rotate')}Virar</span>
           </div>
           <div class="face back">
-            <div class="back-qr ${ok ? '' : 'locked-qr'}">${qr()}${ok ? '' : `<i>${ic('lock')}</i>`}</div>
+            <div class="back-qr ${ok ? '' : 'locked-qr'}">${qrPerfil()}${ok ? '' : `<i>${ic('lock')}</i>`}</div>
             <div class="back-tx"><b>${ok ? 'Seu código' : 'Código bloqueado'}</b><span>${ok ? 'Mostre quando a organização pedir.' : 'Libera depois da leitura na recepção.'}</span><small>${esc(D.person.id)}</small></div>
           </div>
         </div>
@@ -4160,16 +4162,6 @@ const semAcesso = () => ({
 /* Painel no celular: números do momento e atalhos para o que a equipe faz durante o evento. */
 /* Galeria de QR Codes para a equipe: com servidor, os QRs assinados (/api/org/qrs/lista); sem servidor, os de teste
      (etal:<atividade>). Tocar abre em tela cheia, branco, para mostrar ao celular de quem não está conseguindo ler. */
-let qrcodeLoad = null;
-const loadQRCode = () =>
-  qrcodeLoad ||
-  (qrcodeLoad = new Promise((ok, no) => {
-    const sc = document.createElement('script');
-    sc.src = 'vendor/qrcode.js';
-    sc.onload = () => ok(window.QRCode);
-    sc.onerror = no;
-    document.head.appendChild(sc);
-  }));
 let oqItens = [];
 let oqI = 0;
 async function oqCarregar() {
@@ -4202,7 +4194,7 @@ const oqArquivo = (q) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}.png`;
 async function oqPng(q) {
-  const QR = await loadQRCode();
+  const QR = window.QRCode;
   const svg = QR.svg(q.texto, { margin: 2 });
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   const img = new Image();
@@ -4261,7 +4253,8 @@ Screens.orgQrs = () => {
     mount: async (page) => {
       const lista = $('.oq-lista', page);
       try {
-        const [QR, itens] = await Promise.all([loadQRCode(), oqCarregar()]);
+        const itens = await oqCarregar();
+        const QR = window.QRCode;
         oqItens = itens;
         const pinta = (f = '') => {
           const t = fold(f);
@@ -4618,7 +4611,32 @@ function rateBlock(id) {
 /* ---------------- crachá para mostrar ----------------
    O mesmo crachá da tela de entrada, com o fundo que a pessoa escolheu no perfil e o QR de verdade, grande, para o colega
    ler. Aparece em "Meu QR" e na credencial. */
-function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qr(), legenda = '' } = {}) {
+function qrPerfil(p = D.person) {
+  const id = API ? p.serverId : p.id;
+  if (!id) return '';
+  const url = new URL(location.pathname.replace(/\/index\.html$/, '/'), location.href);
+  url.searchParams.set('perfil', id);
+  return window.QRCode.svg(url.href, { margin: 4 }).replace('<svg ', '<svg class="qrcode" ');
+}
+function idPerfilQr(texto) {
+  try {
+    const url = new URL(texto);
+    if (url.origin !== location.origin || url.pathname !== location.pathname.replace(/\/index\.html$/, '/'))
+      return null;
+    const id = url.searchParams.get('perfil') || '';
+    return (API ? /^\d+$/ : /^[\w-]{1,80}$/).test(id) ? id : null;
+  } catch (_) {
+    return null;
+  }
+}
+function abrirPerfilPendente() {
+  const id = sessionStorage.getItem('etal-perfil');
+  if (!id || !S.auth) return false;
+  sessionStorage.removeItem('etal-perfil');
+  push('pessoa', { id });
+  return true;
+}
+function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
   const av = p.photo
     ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
@@ -4767,6 +4785,7 @@ function pessoaConteudo(p, extra = {}) {
 }
 Screens.pessoa = ({ id }) => {
   const base = pessoasCache.get(String(id)) ||
+    (!API && String(id) === String(D.person.id) ? { ...D.person, card: cardGet() } : null) ||
     pessoasLocais().find((p) => String(p.id) === String(id)) || { id, name: 'Participante' };
   const local = !API
     ? { attended: [], taught: D.sessions.filter((a) => a.speakerId === String(id)).map((a) => a.id) }
@@ -4968,7 +4987,7 @@ Screens.credential = () => {
   return {
     html: `${header('Credencial')}
       <div class="pad stack cred">
-        <section class="cred-cracha st ${ok ? '' : 'pending'}" ${st(0)}>${crachaGrande(D.person, cardGet() || {}, { qrHtml: `${qr()}${ok ? '' : `<span class="qr-lock">${ic('lock')}</span>`}`, legenda: ok ? `${ic('check')}Credenciado às ${S.credAt} · ${esc(D.person.id)}` : `Credenciamento pendente · ${esc(D.person.id)}` })}</section>
+        <section class="cred-cracha st ${ok ? '' : 'pending'}" ${st(0)}>${crachaGrande(D.person, cardGet() || {}, { qrHtml: `${qrPerfil()}${ok ? '' : `<span class="qr-lock">${ic('lock')}</span>`}`, legenda: ok ? `${ic('check')}Credenciado às ${S.credAt} · ${esc(D.person.id)}` : `Credenciamento pendente · ${esc(D.person.id)}` })}</section>
         ${
           ok
             ? `<p class="note st" ${st(1)}>Mostre este código quando a organização pedir.</p>`
@@ -9442,7 +9461,7 @@ async function camStart() {
       if (me.stop) return;
       try {
         const codes = await read();
-        const good = codes.find((c) => qrActivity(c.v) !== undefined);
+        const good = codes.find((c) => idPerfilQr(c.v) || qrActivity(c.v) !== undefined);
         if (codes.length) trackSet(good || codes[0], good ? 'ok' : 'outro');
         /* dois quadros seguidos com o mesmo QR do ETAL: trava, acende e só então segue */
         if (good) {
@@ -9462,6 +9481,12 @@ async function camStart() {
           setTimeout(
             () => {
               if (me.stop) return;
+              const id = idPerfilQr(hit);
+              if (id) {
+                medir('qr_lido', { tipo_qr: 'perfil' });
+                closeOverlay(() => push('pessoa', { id }));
+                return;
+              }
               medir('qr_lido', { tipo_qr: byId(qrActivity(hit)) ? 'sala' : 'outro' });
               if (API) {
                 apiScan(hit);
@@ -9633,7 +9658,8 @@ async function apiStart() {
   if (pend) {
     sessionStorage.removeItem('etal-qr');
     setTimeout(() => apiQr(pend), 600);
-  } else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  } else if (abrirPerfilPendente()) return;
+  else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
   else if (login === 'ok') cardIntro(900);
 }
@@ -9701,6 +9727,13 @@ async function demoProgramacao() {
   }
 }
 if (window.ETAL_DEMO) demoProgramacao();
+const perfilQr = idPerfilQr(location.href);
+if (perfilQr) {
+  sessionStorage.setItem('etal-perfil', perfilQr);
+  const url = new URL(location.href);
+  url.searchParams.delete('perfil');
+  history.replaceState(history.state, '', url);
+}
 if (!q && API) {
   apiStart();
   return;
@@ -9721,7 +9754,7 @@ if (!q) {
     S.auth = true;
     telaGrande();
     show(build(top()), 'fade');
-    qrPendente();
+    if (!abrirPerfilPendente()) qrPendente();
     return;
   }
   show(build({ s: 'login' }), 'fade');

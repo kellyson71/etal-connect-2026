@@ -47,7 +47,7 @@ def inline_script(m):
     return f'<script>/* {name} */\n{code.replace("</script", "<\\/script")}\n</script>'
 
 
-html = re.sub(r'<script src="([\w.-]+\.js)"></script>', inline_script, html)
+html = re.sub(r'<script src="((?:vendor/)?[\w.-]+\.js)"></script>', inline_script, html)
 html = html.replace('<script>/* plan-data.js */', boot + '<script>/* plan-data.js */', 1)
 html = html.replace('<p class="stage-note">ETAL Connect · protótipo · login pelo SUAP, programação demonstrativa</p>',
                     '<p class="stage-note">ETAL Connect · protótipo exportado · sem o servidor local, entre como visitante ou com dados de exemplo</p>')

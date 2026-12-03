@@ -76,7 +76,7 @@ function badgeFace(p) {
         <div class="bx-row">${
           blank
             ? `<span class="bx-qr ph">${ic('qr')}</span><small data-live="state">Seu QR aparece aqui depois de entrar</small>`
-            : `<span class="bx-qr">${qr(7, 25)}</span><small><span>Seu código</span><b>${esc(p.id)}</b></small>`
+            : `<span class="bx-qr">${qrPerfil(p)}</span><small><span>Seu código</span><b>${esc(p.id)}</b></small>`
         }</div>
       </div>
       <div class="bx-role ${role[0]}"><b>${role[1]}</b><span>${periodoEvento()}</span></div>
@@ -287,9 +287,11 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      qrPendente();
+      if (!abrirPerfilPendente()) {
+        qrPendente();
+        cardIntro(660);
+      }
     }, dur + 40);
-    cardIntro(dur + 700);
     if (prof.source === 'visitante')
       setTimeout(
         () =>
@@ -467,7 +469,7 @@ function badge() {
             <span class="flip-tip">${ic('rotate')}Virar</span>
           </div>
           <div class="face back">
-            <div class="back-qr ${ok ? '' : 'locked-qr'}">${qr()}${ok ? '' : `<i>${ic('lock')}</i>`}</div>
+            <div class="back-qr ${ok ? '' : 'locked-qr'}">${qrPerfil()}${ok ? '' : `<i>${ic('lock')}</i>`}</div>
             <div class="back-tx"><b>${ok ? 'Seu código' : 'Código bloqueado'}</b><span>${ok ? 'Mostre quando a organização pedir.' : 'Libera depois da leitura na recepção.'}</span><small>${esc(D.person.id)}</small></div>
           </div>
         </div>

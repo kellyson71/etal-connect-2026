@@ -60,6 +60,13 @@ async function demoProgramacao() {
   }
 }
 if (window.ETAL_DEMO) demoProgramacao();
+const perfilQr = idPerfilQr(location.href);
+if (perfilQr) {
+  sessionStorage.setItem('etal-perfil', perfilQr);
+  const url = new URL(location.href);
+  url.searchParams.delete('perfil');
+  history.replaceState(history.state, '', url);
+}
 if (!q && API) {
   apiStart();
   return;
@@ -80,7 +87,7 @@ if (!q) {
     S.auth = true;
     telaGrande();
     show(build(top()), 'fade');
-    qrPendente();
+    if (!abrirPerfilPendente()) qrPendente();
     return;
   }
   show(build({ s: 'login' }), 'fade');
