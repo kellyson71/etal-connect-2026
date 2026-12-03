@@ -41,6 +41,35 @@ ACOES['retroclose'] = (el, e, a) => {
   closeOverlay();
 };
 
+ACOES['retrosalvar'] = async (botao) => {
+  const story = botao.closest('.re-participacao');
+  if (!story || botao.disabled) return;
+  const atual = retro;
+  clearTimeout(atual.t);
+  botao.disabled = true;
+  try {
+    const imagem = await window.htmlToImage.toBlob(story, {
+      pixelRatio: 2,
+      skipFonts: true,
+      filter: (el) => !el.classList?.contains('re-salvar'),
+      style: { position: 'relative', inset: 'auto', margin: '0' },
+    });
+    if (!imagem) throw new Error();
+    const url = URL.createObjectURL(imagem);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'minha-participacao-etal.png';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (_) {
+    toast('Não foi possível salvar a imagem. Tente novamente.');
+  } finally {
+    botao.disabled = false;
+    if (atual === retro && story.isConnected && !reduce) retro.t = setTimeout(() => retroShow(retro.i + 1), RETRO_MS);
+  }
+};
 ACOES['retroshare'] = (el, e, a) => {
   const text = retro.text;
   const done = () => toast('Texto copiado para compartilhar');
