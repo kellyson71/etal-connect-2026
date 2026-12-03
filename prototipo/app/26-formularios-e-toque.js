@@ -47,11 +47,28 @@ document.addEventListener('submit', async (e) => {
       toast('Não foi possível salvar. Libere espaço no navegador.');
       return;
     }
-    /* com servidor, nome e foto vão para lá: os colegas veem nas publicações e na busca, e vale em outro aparelho */
-    if (API)
-      API.put('/api/eu/visual', { nome: name, foto: edited.photo || null })
-        .then(() => toast('Perfil atualizado'))
-        .catch((x) => toast(`Salvo neste aparelho; o servidor não aceitou (${x.message || 'sem resposta'}).`));
+    /* com servidor, nome e foto vão para lá (os colegas veem nas publicações e na busca, e vale em outro aparelho); só
+       fecha quando o servidor confirma, e com a foto isso pode levar uns segundos */
+    if (API && (S.auth || lgPending)) {
+      const botao = e.target.querySelector('button[type="submit"]');
+      if (botao?.disabled) return;
+      const rotulo = botao?.innerHTML;
+      if (botao) {
+        botao.disabled = true;
+        botao.innerHTML = '<i class="spin" style="display:block"></i>Salvando…';
+      }
+      try {
+        await API.put('/api/eu/visual', { nome: name, foto: edited.photo || null });
+      } catch (x) {
+        toast(`Não salvou: ${erroDeEnvio(x)} Tente de novo.`);
+        return;
+      } finally {
+        if (botao?.isConnected) {
+          botao.disabled = false;
+          botao.innerHTML = rotulo;
+        }
+      }
+    }
     const onBadge = !!$('.login.filled');
     Object.assign(D.person, edited);
     store.set(SAVE_KEY, { ...D.person });
@@ -77,7 +94,7 @@ document.addEventListener('submit', async (e) => {
         rerender();
         mapaFixoEnviar('etal:mapa:sincronizar', {});
       }
-      if (!API) toast('Perfil atualizado neste aparelho');
+      toast(API && (S.auth || lgPending) ? 'Perfil atualizado' : 'Perfil atualizado neste aparelho');
     });
     return;
   }

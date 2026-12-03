@@ -10,13 +10,15 @@ from app.modelos import Atividade, Configuracao, Pessoa, Presenca, SuapEnvio
 from conftest import entrar
 
 EV, TP = 10301, 28895
-ESTADO0 = dict(ss.estado)
+import copy
+
+ESTADO0 = copy.deepcopy(ss.estado)
 
 
 @pytest.fixture(autouse=True)
 def estado_limpo():
     ss.estado.clear()
-    ss.estado.update(ESTADO0)
+    ss.estado.update(copy.deepcopy(ESTADO0))
     yield
 
 
@@ -240,3 +242,47 @@ def test_login_com_captcha_ou_senha_errada_para_depois_de_tres(app_cliente, monk
     db.commit()
     r = ss.sincronizar(db, transporte=httpx.MockTransport(falso))
     assert r['ok'] and ss.estado['login_falhas'] == 0
+
+
+def test_quem_o_suap_nao_confirma_para_depois_de_3_rodadas(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    falso.part[700] = dict(nome='Outra', email='o@x.br', mat='99', insc=False, pres=False)
+    db = preparar(app_cliente, falso, monkeypatch)
+    pessoa(db, 'Ana', mat='77')  # credenciada no app, mas não está no SUAP
+    for _ in range(3):
+        r = ss.sincronizar(db)
+        assert r['ok'] and r['problemas'][0]['pessoa'] == 'Ana'
+    falso.chamadas.clear()
+    r = ss.sincronizar(db)  # automática: já desistiu dela, nem lê a lista de participantes
+    assert r['ok'] and 'pararam depois de 3 tentativas' in r['problemas'][0]['motivo']
+    assert sum('participantes' in c for _, c in falso.chamadas) == 1  # só a conferência da sessão
+    r = ss.sincronizar(db, manual=True)  # "Enviar agora" tenta de novo
+    assert r['problemas'][0]['pessoa'] == 'Ana'
+    assert sum('participantes' in c for _, c in falso.chamadas) > 2
+
+
+def test_rodada_longa_para_no_prazo_e_o_intervalo_dobra_com_falhas(app_cliente, monkeypatch):
+    falso = SuapFalso()
+    for i in range(500, 600):
+        falso.part[i] = dict(nome=f'P{i}', email=f'p{i}@x.br', mat=f'{i}', insc=False, pres=False)
+    db = preparar(app_cliente, falso, monkeypatch)
+    pessoa(db, 'Ana', mat='550')
+    monkeypatch.setattr(ss, 'PRAZO_RODADA', -1)  # já estourado: para no primeiro pedido depois de abrir
+    r = ss.sincronizar(db)
+    assert not r['ok'] and '4 minutos' in r['erro']
+    assert not falso.part[550]['insc']
+    base = ss.config().suap_intervalo
+    ss.estado['falhas_seguidas'] = 0
+    assert ss.proxima_espera() == base
+    ss.estado['falhas_seguidas'] = 2
+    assert ss.proxima_espera() == base * 4
+    ss.estado['falhas_seguidas'] = 50
+    assert ss.proxima_espera() == max(base, ss.ESPERA_MAX)
+
+
+def test_enviar_agora_tem_limite_de_cliques(app_cliente, monkeypatch):
+    c = app_cliente
+    entrar(c, 'Org', org=True)
+    monkeypatch.setattr(ss, 'sincronizar', lambda *a, **k: {'ok': True})
+    codigos = [c.post('/api/org/suap/sincronizar', json={}).status_code for _ in range(8)]
+    assert codigos[:6] == [200] * 6 and codigos[6] == 429

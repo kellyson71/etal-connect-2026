@@ -824,7 +824,10 @@ const cardGet = (id = D.person.id) => {
 /* O convite para preencher o perfil abre uma vez por pessoa neste aparelho: preencheu, pulou ou só fechou, não volta.
    Dá para completar depois em Perfil. Com servidor, o perfil salvo lá também conta como preenchido. */
 const cardSkipped = (id = D.person.id) => prefs.get(`etal-cartao-pulado:${id}`) === '1';
-const cardSkip = (id = D.person.id) => prefs.set(`etal-cartao-pulado:${id}`, '1');
+const cardSkip = (id = D.person.id) => {
+  prefs.set(`etal-cartao-pulado:${id}`, '1');
+  if (API) API.post('/api/eu/convite-perfil').catch(() => {}); // vale também em outro aparelho
+};
 const cardAsk = () => S.auth && D.person.id && !cardGet() && !cardSkipped();
 const cardIntro = (ms) =>
   setTimeout(() => {
@@ -833,14 +836,26 @@ const cardIntro = (ms) =>
       push('cartao', { intro: 1 });
     }
   }, ms);
-function cardSave(v) {
+/* Erro de rede vira frase em português; os do servidor já vêm explicados. */
+const erroDeEnvio = (x) =>
+  !x?.status || /fetch|network|load failed/i.test(x?.message || '')
+    ? 'sem conexão com o servidor.'
+    : x.message || 'o servidor não respondeu.';
+/* Com servidor, só conta como salvo quando o servidor confirma; devolve '' ou a mensagem de erro. */
+async function cardSave(v) {
+  if (API) {
+    try {
+      await API.put('/api/eu/cartao', v);
+    } catch (x) {
+      return erroDeEnvio(x);
+    }
+  }
   try {
     localStorage.setItem(cardKey(D.person.id), JSON.stringify({ ...v, at: Date.now() }));
   } catch (_) {
-    return false;
+    if (!API) return 'Não foi possível salvar neste aparelho. Libere espaço no navegador.';
   }
-  if (API) API.put('/api/eu/cartao', v).catch(() => toast('Perfil salvo neste aparelho; o servidor não respondeu.'));
-  return true;
+  return '';
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
 const CARD_PARTES = [
@@ -3261,10 +3276,19 @@ Screens.campus = () =>
 function combEarned() {
   const got = new Set();
   if (S.credAt) got.add('cred');
-  Object.keys(S.present).forEach((k) => got.add(k));
-  if (Object.values(S.asked).some((a) => a.length)) got.add('ask');
+  const presentes = Object.keys(S.present)
+    .map((k) => byId(k))
+    .filter(Boolean);
+  presentes.forEach((x) => got.add(x.id)); // o favo do minicurso de agentes de IA tem o id da atividade
+  if (presentes.some((x) => x.type === 'Minicurso')) got.add('minicurso');
+  if (presentes.some((x) => ['Palestra', 'Mesa-redonda'].includes(x.type))) got.add('palestra');
+  if (new Set(presentes.map((x) => x.day)).size >= Math.min(2, D.days.length || 2)) got.add('dois-dias');
   if (Object.keys(S.ratings).length) got.add('rate');
-  if (S.contacts.length) got.add('contact');
+  try {
+    if (communityPosts(communityRead()).some((p) => String(p.author) === String(D.person.id))) got.add('publicou');
+  } catch (_) {
+    /* publicações ainda não carregadas */
+  }
   return D.combs.filter((c) => got.has(c.id)).map((c) => c.id);
 }
 /* Favo de 7 células: a chegada no centro e as outras em volta. */
@@ -3285,7 +3309,9 @@ const COMB_ICONS = {
   'react-next': '<path d="M8.5 7.500 4 12l4.500 4.500M15.500 7.500 20 12l-4.500 4.500M13.500 5l-3 14"/>',
   'saude-mental':
     '<path d="M12 20s-7.500-4.400-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.600-7.500 10-7.500 10Z"/><path d="M7.500 12.500h2.300l1.200-2.300 2 4.300 1.200-2h2.300"/>',
-  ask: '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v8a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 3.500V17A2.500 2.500 0 0 1 4 14.500Z"/><path d="M10 8.800a2.100 2.100 0 1 1 3.100 1.900c-.7.4-1.100.8-1.100 1.600"/><path d="M12 14.300v.1"/>',
+  'agentes-de-ia':
+    '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4.500V8"/><circle cx="12" cy="3.500" r="1"/><circle cx="9.500" cy="13" r="1.200"/><circle cx="14.500" cy="13" r="1.200"/><path d="M9.500 16.300h5"/>',
+  ask: '<path d=""M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v8a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 3.500V17A2.500 2.500 0 0 1 4 14.500Z"/><path d="M10 8.800a2.100 2.100 0 1 1 3.100 1.900c-.7.4-1.100.8-1.100 1.600"/><path d="M12 14.300v.1"/>',
   rate: '<path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1.100 5.800L12 16.800l-5.300 2.800 1.100-5.800-4.300-4.100 5.900-.8Z"/>',
   contact:
     '<circle cx="8" cy="8.5" r="2.8"/><circle cx="16" cy="8.5" r="2.8"/><path d="M3 19c.5-3 2.400-4.800 5-4.800 1.600 0 3 .7 4 2 1-1.300 2.400-2 4-2 2.600 0 4.500 1.800 5 4.800"/>',
@@ -4835,17 +4861,32 @@ Screens.cartao = (pp = {}) => {
       };
       f.addEventListener('input', live);
       f.addEventListener('change', live);
-      f.addEventListener('submit', (e) => {
+      f.addEventListener('submit', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const botao = $('.ct-barra .btn.primary', page);
+        if (botao?.disabled) return;
         const v = cardRead(f);
         if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) {
           toast('Confira o e-mail.');
           $('[name="email"]', f).focus();
           return;
         }
-        if (!cardSave(v)) {
-          toast('Não foi possível salvar neste aparelho.');
+        const rotulo = botao?.innerHTML;
+        if (botao) {
+          botao.disabled = true;
+          botao.classList.add('loading');
+          botao.innerHTML = `<i class="spin"></i>Salvando…`;
+        }
+        const erro = await cardSave(v);
+        if (botao?.isConnected) {
+          botao.disabled = false;
+          botao.classList.remove('loading');
+          botao.innerHTML = rotulo;
+        }
+        if (erro) {
+          /* fica na tela, com o que foi preenchido, para tentar de novo */
+          toast(`Perfil não salvo: ${erro} Tente de novo.`);
           return;
         }
         buzz(14);
@@ -8063,11 +8104,28 @@ document.addEventListener('submit', async (e) => {
       toast('Não foi possível salvar. Libere espaço no navegador.');
       return;
     }
-    /* com servidor, nome e foto vão para lá: os colegas veem nas publicações e na busca, e vale em outro aparelho */
-    if (API)
-      API.put('/api/eu/visual', { nome: name, foto: edited.photo || null })
-        .then(() => toast('Perfil atualizado'))
-        .catch((x) => toast(`Salvo neste aparelho; o servidor não aceitou (${x.message || 'sem resposta'}).`));
+    /* com servidor, nome e foto vão para lá (os colegas veem nas publicações e na busca, e vale em outro aparelho); só
+       fecha quando o servidor confirma, e com a foto isso pode levar uns segundos */
+    if (API && (S.auth || lgPending)) {
+      const botao = e.target.querySelector('button[type="submit"]');
+      if (botao?.disabled) return;
+      const rotulo = botao?.innerHTML;
+      if (botao) {
+        botao.disabled = true;
+        botao.innerHTML = '<i class="spin" style="display:block"></i>Salvando…';
+      }
+      try {
+        await API.put('/api/eu/visual', { nome: name, foto: edited.photo || null });
+      } catch (x) {
+        toast(`Não salvou: ${erroDeEnvio(x)} Tente de novo.`);
+        return;
+      } finally {
+        if (botao?.isConnected) {
+          botao.disabled = false;
+          botao.innerHTML = rotulo;
+        }
+      }
+    }
     const onBadge = !!$('.login.filled');
     Object.assign(D.person, edited);
     store.set(SAVE_KEY, { ...D.person });
@@ -8093,7 +8151,7 @@ document.addEventListener('submit', async (e) => {
         rerender();
         mapaFixoEnviar('etal:mapa:sincronizar', {});
       }
-      if (!API) toast('Perfil atualizado neste aparelho');
+      toast(API && (S.auth || lgPending) ? 'Perfil atualizado' : 'Perfil atualizado neste aparelho');
     });
     return;
   }
@@ -8662,6 +8720,33 @@ function apiState(me) {
     } catch (_) {
       /* sem armazenamento local */
     }
+  /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
+  if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
+  visualSincronizar(me.person);
+}
+/* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
+   manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
+function visualSincronizar(p) {
+  const local = profileLocal(D.person.id);
+  const temNoServidor =
+    (p.officialName && p.name !== p.officialName) || /^(\/api\/|assets\/)/.test(String(p.photo || ''));
+  if (temNoServidor) {
+    try {
+      localStorage.removeItem(profileLocalKey(D.person.id));
+    } catch (_) {
+      /* sem armazenamento local */
+    }
+    return;
+  }
+  if (!local.name && !local.photo) return;
+  API.put('/api/eu/visual', { nome: local.name || p.name, foto: local.photo || null })
+    .then((novo) => {
+      Object.assign(D.person, { name: novo.name, photo: local.photo || novo.photo });
+      localStorage.removeItem(profileLocalKey(D.person.id));
+    })
+    .catch(() => {
+      /* fica a cópia do aparelho; tenta de novo na próxima entrada */
+    });
 }
 /* ---- presença lida sem internet ----
    Sem conexão na hora da leitura, o app guarda o QR (só se for um QR assinado do ETAL, de uma atividade da agenda ou do
@@ -9397,7 +9482,7 @@ async function apiStart() {
     setTimeout(() => apiQr(pend), 600);
   } else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (DEMO || login === 'ok') cardIntro(900);
+  else if (login === 'ok') cardIntro(900);
 }
 
 /* ===== app/29-inicio-do-app.js ===== */
@@ -9484,7 +9569,6 @@ if (!q) {
     telaGrande();
     show(build(top()), 'fade');
     qrPendente();
-    if (DEMO) cardIntro(900);
     return;
   }
   show(build({ s: 'login' }), 'fade');

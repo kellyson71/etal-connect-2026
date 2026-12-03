@@ -326,3 +326,27 @@ def test_remover_atividade_da_programacao(app_cliente):
     with pytest.raises(ValueError):
         remover_atividade('encerramento')
     assert 'encerramento' in {x['id'] for x in app_cliente.get('/api/programacao').json()['sessions']}
+
+
+def test_qr_da_recepcao_so_credencia_nos_dias_do_evento(app_cliente, monkeypatch):
+    from datetime import datetime, timedelta
+    from app.config import config
+    from app.rotas import eu as rota_eu
+    monkeypatch.setattr(config(), 'janela_presenca', True)
+    prog = app_cliente.get('/api/programacao').json()['sessions']
+    dia = min(s['date'] for s in prog)
+    primeira = min(s['time'] for s in prog if s['date'] == dia)
+    abre = datetime.fromisoformat(f'{dia}T{primeira}') - timedelta(hours=1)
+    entrar(app_cliente, 'Fora do Evento', matricula='20259999000031')
+    monkeypatch.setattr(rota_eu, 'agora', lambda: abre - timedelta(days=1))  # véspera: foto do QR no grupo
+    r = app_cliente.post('/api/presenca', json={'qr': token_qr(None)})
+    assert r.status_code == 409 and 'dias do evento' in r.json()['detail']
+    monkeypatch.setattr(rota_eu, 'agora', lambda: abre - timedelta(minutes=5))  # cedo demais no dia
+    assert app_cliente.post('/api/presenca', json={'qr': token_qr(None)}).status_code == 409
+    monkeypatch.setattr(rota_eu, 'agora', lambda: abre + timedelta(minutes=5))
+    r = app_cliente.post('/api/presenca', json={'qr': token_qr(None)})
+    assert r.status_code == 200 and r.json()['credentialed']
+    # a organização testa a qualquer hora
+    entrar(app_cliente, 'Org Teste', org=True, matricula='20259999000032')
+    monkeypatch.setattr(rota_eu, 'agora', lambda: abre - timedelta(days=1))
+    assert app_cliente.post('/api/presenca', json={'qr': token_qr(None)}).status_code == 200

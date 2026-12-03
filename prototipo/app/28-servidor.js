@@ -40,6 +40,33 @@ function apiState(me) {
     } catch (_) {
       /* sem armazenamento local */
     }
+  /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
+  if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
+  visualSincronizar(me.person);
+}
+/* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
+   manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
+function visualSincronizar(p) {
+  const local = profileLocal(D.person.id);
+  const temNoServidor =
+    (p.officialName && p.name !== p.officialName) || /^(\/api\/|assets\/)/.test(String(p.photo || ''));
+  if (temNoServidor) {
+    try {
+      localStorage.removeItem(profileLocalKey(D.person.id));
+    } catch (_) {
+      /* sem armazenamento local */
+    }
+    return;
+  }
+  if (!local.name && !local.photo) return;
+  API.put('/api/eu/visual', { nome: local.name || p.name, foto: local.photo || null })
+    .then((novo) => {
+      Object.assign(D.person, { name: novo.name, photo: local.photo || novo.photo });
+      localStorage.removeItem(profileLocalKey(D.person.id));
+    })
+    .catch(() => {
+      /* fica a cópia do aparelho; tenta de novo na próxima entrada */
+    });
 }
 /* ---- presença lida sem internet ----
    Sem conexão na hora da leitura, o app guarda o QR (só se for um QR assinado do ETAL, de uma atividade da agenda ou do
@@ -775,5 +802,5 @@ async function apiStart() {
     setTimeout(() => apiQr(pend), 600);
   } else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (DEMO || login === 'ok') cardIntro(900);
+  else if (login === 'ok') cardIntro(900);
 }

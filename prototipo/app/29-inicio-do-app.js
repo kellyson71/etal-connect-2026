@@ -81,7 +81,6 @@ if (!q) {
     telaGrande();
     show(build(top()), 'fade');
     qrPendente();
-    if (DEMO) cardIntro(900);
     return;
   }
   show(build({ s: 'login' }), 'fade');
