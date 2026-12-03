@@ -12,7 +12,7 @@ function scanResult(q) {
   const hint = $('.scan-hint span', ov);
   const wrap = $('.placard-wrap', ov);
   /* 1. a câmera move até o QR; 2. a linha lê; 3. os cantos travam e o aparelho vibra. */
-  if (wrap.firstElementChild.dataset.k !== q) {
+  if (wrap.firstElementChild?.dataset.k !== q) {
     wrap.classList.add('moving');
     setTimeout(
       () => {

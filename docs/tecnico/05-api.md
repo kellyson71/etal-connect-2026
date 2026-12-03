@@ -37,7 +37,7 @@ A lista exata de métodos e caminhos está na tabela gerada do OpenAPI, nas refe
 | Trazer inscritos de um formulário | POST /api/org/inscricoes/{atividade_id}/importar com o CSV das respostas do Google Forms no corpo (ou `python -m app.importar inscricoes <atividade> respostas.csv`) | {pessoas, inscricoes}; quem ainda não entrou no app ganha o cadastro pela matrícula e acha a inscrição no primeiro login; quem já tem inscrição no grupo fica como está |
 | Salvar atividade | POST /api/eu/agenda/{atividade_id} | ok; idempotente; minicurso e oficina: 409 (inscrição no SUAP) |
 | Remover atividade | DELETE /api/eu/agenda/{atividade_id} | ok; idempotente; minicurso e oficina: 409 |
-| Registrar leitura | POST /api/presenca com qr | credentialed, newCredential, activity, alreadyPresent e time |
+| Registrar leitura | POST /api/presenca com qr | credentialed, newCredential, activity, session (atividade confirmada ou nulo na recepção), attendanceDate, alreadyPresent, time e left |
 | Publicar aviso | POST /api/org/avisos | Aviso criado, HTTP 201 |
 | Trocar sala | PATCH /api/org/atividades/{atividade_id}/sala | Atividade atualizada; aviso por padrão |
 | Numerar ambientes | PUT /api/org/salas | Mapa completo de andar:zona para número |

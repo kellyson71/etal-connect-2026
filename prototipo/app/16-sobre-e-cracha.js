@@ -8,7 +8,7 @@ Screens.sobre = () => ({
     <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ETAL</span>${ic('chev')}</li><li data-go="nadic">${ic('building')}<span>NADIC</span>${ic('chev')}</li></ul>
     ${GA_ID ? '<p class="note">Usamos o Google Analytics para contar visitas às telas e o uso de recursos como lembretes e inscrições.</p>' : ''}
     <p class="note">Seu nome e sua foto podem ser personalizados no Perfil. As alterações não modificam sua conta do SUAP.</p>
-    <a class="btn soft" href="https://portal.ifrn.edu.br/eventos/8528/" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
+    <a class="btn soft" href="${esc(D.etal.portal)}" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
   </div>`,
 });
 
@@ -39,7 +39,7 @@ Screens.suapEvents = () => ({
 });
 
 Screens.certificates = () => {
-  const rows = D.enrolled.map(byId);
+  const rows = D.enrolled.map(byId).filter(Boolean);
   const done = rows.filter((s) => S.present[s.id]);
   const hours = done.reduce((n, s) => n + hoursOf(s), 0);
   const total = rows.reduce((n, s) => n + hoursOf(s), 0);
@@ -184,6 +184,7 @@ Screens.credential = () => {
             ? `<p class="note st" ${st(1)}>Mostre este código quando a organização pedir.</p>`
             : `<button class="btn primary big st" ${st(1)} data-act="scan">${ic('qr')}Ler QR da recepção</button>`
         }
+        ${minhasLeituras()}
       </div>`,
   };
 };
@@ -194,7 +195,7 @@ Screens.notices = () => ({
 });
 
 Screens.materials = () => {
-  const ids = Object.keys(S.present);
+  const ids = Object.keys(S.present).filter(byId);
   return {
     html: `${header('Materiais')}
       <div class="pad stack">${
@@ -202,7 +203,7 @@ Screens.materials = () => {
           ? ids
               .map((id, k) => {
                 const s = byId(id);
-                return `<section class="st" ${st(k)}><h2 class="h">${s.short}</h2></section><ul class="mats">${s.materials.map(materialRow).join('')}</ul>`;
+                return `<section class="st" ${st(k)}><h2 class="h">${s.short}</h2></section><ul class="mats">${(s.materials || []).map(materialRow).join('')}</ul>`;
               })
               .join('')
           : `<div class="empty st" ${st(0)}>${illo('file')}<h3>Nenhum material ainda</h3><p>Os arquivos de cada aula aparecem aqui depois que você registrar presença na sala.</p><button class="btn soft" data-act="scan">${ic('qr')}Ler QR da sala</button></div>`

@@ -15363,6 +15363,105 @@ html.passeio-cheio .statusbar {
   text-transform: uppercase;
   color: #8b97ae;
 }
+.re-participacao {
+  padding-bottom: 120px;
+  background: linear-gradient(160deg, #243b73 0%, #1c2c55 80%, #192849 100%);
+}
+.re-participacao .re-dias {
+  color: #ffcf58;
+}
+.re-participacao .re-list {
+  border-inline-start: 2px solid #ffcf5860;
+  padding-inline-start: 14px;
+}
+.re-participacao .re-list:empty {
+  display: none;
+}
+.re-assinatura {
+  position: absolute;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  inset-inline: 26px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #ffffff21;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #ffffff0f, #ffffff04);
+  color: #f4f6fc;
+}
+.re-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid #f6ca64;
+  background: #354571;
+  font: 650 15px var(--display);
+}
+.re-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.re-autoria {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.re-autoria strong {
+  font: 600 15px/1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+.re-salvar {
+  position: absolute;
+  top: 23px;
+  left: 24px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  color: white;
+  border: 1px solid #ffffff39;
+  border-radius: 18px;
+  background: #ffffff09;
+  font-size: 13px;
+}
+.re-salvar .i {
+  width: 16px;
+  height: 16px;
+}
+.re-assinatura .hm-hex.on .hx-rim {
+  fill: #efab26;
+}
+.re-assinatura .hm-hex.on .hx-in {
+  fill: #ffd264;
+}
+.re-assinatura ul {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 2px;
+}
+.re-assinatura .hm-hex {
+  display: block;
+  width: 23px;
+  height: 25px;
+}
+.re-stage:has(.re-participacao) {
+  z-index: 3;
+  pointer-events: none;
+}
+.re-participacao .re-list {
+  pointer-events: auto;
+  overflow-y: auto;
+  min-height: 0;
+}
 .myqr-cracha {
   display: flex;
   flex-direction: column;
@@ -15727,7 +15826,16 @@ html.passeio-cheio .statusbar {
 .pessoa {
   gap: 16px;
 }
+.ps-bloco {
+  display: grid;
+  gap: 10px;
+}
+.profile-hero,
+.badge .flip {
+  touch-action: manipulation;
+}
 .ps-bloco .h {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;

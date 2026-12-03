@@ -12,7 +12,7 @@ if (inscreverParam && !API) setTimeout(() => inscAbrirDireto(inscreverParam), 90
 const clock = $('#clock');
 if (clock) clock.textContent = D.now.time;
 /* Atalhos de demonstração: ?tela=home, agenda, atividade, aula, mapa, credencial, campeonato... */
-const q = new URLSearchParams(location.search).get('tela');
+const q = API && !window.ETAL_CONFIG?.demo ? null : new URLSearchParams(location.search).get('tela');
 if (history.state && history.state.etal) {
   navSkip += 1;
   history.go(-history.state.etal);
