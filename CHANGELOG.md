@@ -2,6 +2,11 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.9 (2026-12-02)
+
+- Mapa 3D: no celular, o cartão de um lugar ou sala abre recolhido, numa linha só (nome, "Como chegar", X e a setinha que abre a lista); aberto, o X não tampa mais a setinha.
+- Atualizar o app: tela "Atualizando o app…" na hora, e a página sempre recarrega com a versão nova (mesmo quando a troca de versão não avisa); a versão nova não reaproveita arquivos antigos do cache do navegador.
+
 ## 0.21.8 (2026-12-02)
 
 - Bolsista do NADIC: a logo do NADIC aparece ao lado do nome no cartão do perfil, no crachá, no cartão do Início e no autor das publicações.
