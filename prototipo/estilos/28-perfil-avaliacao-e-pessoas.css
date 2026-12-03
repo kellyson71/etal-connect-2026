@@ -356,6 +356,54 @@
   text-transform: uppercase;
   color: #8b97ae;
 }
+/* Identificação da pessoa no story com os dias e as atividades. */
+.re-participacao .cracha {
+  flex: none;
+  width: min(100%, 260px);
+  margin: 0 0 4px;
+  color: #182542;
+}
+.re-participacao .bx-head {
+  height: 70px;
+  padding-top: 24px;
+}
+.re-participacao .bx-brand b {
+  font-size: 23px;
+}
+.re-participacao .bx-brand .mark {
+  width: 13px;
+  height: 23px;
+}
+.re-participacao .bx-photo {
+  top: 50px;
+  left: 12px;
+  width: 58px;
+  height: 58px;
+  margin: 0;
+}
+.re-participacao .cr-body {
+  min-height: 50px;
+  align-items: flex-start;
+  padding: 8px 12px 9px 78px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.re-participacao .cr-nome {
+  font-size: 16px;
+}
+.re-participacao .cr-sub {
+  font-size: 12px;
+  color: #485776;
+}
+.re-stage:has(.re-participacao) {
+  z-index: 3;
+  pointer-events: none;
+}
+.re-participacao .re-list {
+  pointer-events: auto;
+  overflow-y: auto;
+  min-height: 0;
+}
 .myqr-cracha {
   display: flex;
   flex-direction: column;
