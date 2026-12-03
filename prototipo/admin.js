@@ -1527,6 +1527,21 @@
         }</section>`;
     },
     campeonatos() {
+      if (!D.tournaments.length && window.JOGOS?.chaves) {
+        return window.JOGOS.jogos
+          .filter((jogo) => window.JOGOS.chaves[jogo.id]?.length)
+          .map((jogo) => {
+            const blocos = window.JOGOS.chaves[jogo.id].map(({ titulo, dia, turno, nota, partidas }) => {
+              const linhas = partidas.map(([partida, horario, a, b]) => {
+                const confronto = Array.isArray(a) ? a.map(esc).join('<br>') : esc(a) + ' × ' + esc(b);
+                return `<tr><td>${esc(partida)}</td><td>${esc(horario)}</td><td>${confronto}</td></tr>`;
+              });
+              return `<h3>${esc(titulo)} · ${dia}/12, ${esc(turno)}</h3>${nota ? `<p>${esc(nota)}</p>` : ''}<table><thead><tr><th>Partida</th><th>Horário</th><th>Participantes</th></tr></thead><tbody>${linhas.join('')}</tbody></table>`;
+            });
+            return `<details class="card"><summary><strong>${esc(jogo.nome)}</strong></summary>${blocos.join('')}</details>`;
+          })
+          .join('');
+      }
       if (!D.tournaments.length)
         return '<section class="card"><h2>Campeonatos</h2><p class="sub">Ainda sem chaves para os jogos desta edição. As competições estão na programação.</p></section>';
       return D.tournaments.map(tourCard).join('');
