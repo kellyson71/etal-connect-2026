@@ -2,6 +2,15 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.5 (2026-12-02)
+
+- Presenças no SUAP: a tela do painel dava erro 500 no Postgres; e o painel não entra mais num laço de pedidos quando o servidor falha (eram uns 5 por segundo com a aba aberta).
+- Mapa 3D: volta desenhado ao retornar para a aba (antes ficavam só os nomes dos lugares, às vezes por minutos).
+- Salas no mapa: a atividade acha a sala pelo número que a organização deu (Lab 42 → sala 42 do 1º andar); os labs 1xx apontam para o Bloco dos Laboratórios.
+- Cartão de uma sala no mapa mais baixo.
+- Nome e foto escolhidos em "Editar nome e foto" vão para o servidor: os colegas veem na busca e nas publicações, e o login do SUAP não desfaz.
+- O convite "Monte seu perfil" não volta ao trocar de aba; "Ver todos" dos palestrantes abre a lista.
+
 ## 0.21.4 (2026-12-02)
 
 - /demo com a programação de 2026 (lida do servidor só para leitura; inscrições, presenças e publicações ficam no navegador), relógio às 8h do primeiro dia e telas da organização liberadas para testar.
