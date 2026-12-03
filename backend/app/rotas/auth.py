@@ -25,8 +25,8 @@ rota = APIRouter(prefix='/api/auth', tags=['entrada'])
 ESTADO = 'etal_oauth_estado'
 
 
-def _papel(matricula, email) -> str:
-    return 'organizacao' if eh_organizacao(matricula, email) else 'participante'
+def _papel(matricula, email, db) -> str:
+    return 'organizacao' if eh_organizacao(matricula, email, db) else 'participante'
 
 
 @rota.get('/suap')
@@ -68,7 +68,7 @@ def _pessoa_suap(d: dict, db: Session) -> Pessoa | None:
     if foto.startswith('/'):
         foto = 'https://suap.ifrn.edu.br' + foto
     p.foto_url = foto or p.foto_url
-    p.papel = _papel(matricula, email)
+    p.papel = _papel(matricula, email, db)
     db.commit()
     return p
 
@@ -191,7 +191,7 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
     if not smtp and p and p.papel == 'organizacao':
         raise HTTPException(403, 'Esta conta é da organização e não entra por aqui.')
     if not p:
-        papel = _papel(None, email) if smtp else 'participante'
+        papel = _papel(None, email, db) if smtp else 'participante'
         p = Pessoa(tipo='visitante', email=email, nome=v.nome.strip(), instituicao=v.instituicao, cidade=v.cidade, papel=papel)
         db.add(p)
         db.flush()

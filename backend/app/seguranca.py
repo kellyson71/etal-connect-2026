@@ -7,11 +7,12 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.security import APIKeyCookie
 from itsdangerous import BadSignature, URLSafeSerializer, URLSafeTimedSerializer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import config
 from .db import sessao
-from .modelos import Pessoa
+from .modelos import MembroEquipe, Pessoa
 
 COOKIE = 'etal_sessao'
 DURACAO = 60 * 60 * 24 * 30  # 30 dias
@@ -57,9 +58,14 @@ def organizacao(pessoa: Pessoa = Depends(pessoa_atual)) -> Pessoa:
     return pessoa
 
 
-def eh_organizacao(matricula: str | None, email: str | None) -> bool:
-    ids = config().org
-    return bool(ids) and ((matricula or '').lower() in ids or (email or '').lower() in ids)
+def eh_organizacao(matricula: str | None, email: str | None, db: Session | None = None) -> bool:
+    """Está na lista fixa (ETAL_ORGANIZACAO) ou na equipe adicionada pelo painel (tabela equipe)."""
+    chaves = {x.lower() for x in (matricula, email) if x}
+    if not chaves:
+        return False
+    if chaves & config().org:
+        return True
+    return db is not None and db.scalar(select(MembroEquipe.identificador).where(MembroEquipe.identificador.in_(chaves))) is not None
 
 
 def token_qr(atividade_id: str | None) -> str:
