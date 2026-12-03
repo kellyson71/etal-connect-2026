@@ -91,3 +91,17 @@ ACOES['orgrmjog'] = (el, e, a) => {
   rerender();
   toast('Jogador fora da chave');
 };
+
+ACOES['equipe-tirar'] = (el) => {
+  el.disabled = true;
+  API.del(`/api/org/equipe/${encodeURIComponent(el.dataset.id)}`)
+    .then((r) => {
+      equipeApp = r.membros;
+      rerender();
+      toast('Acesso retirado');
+    })
+    .catch((x) => {
+      el.disabled = false;
+      toast(x.message);
+    });
+};
