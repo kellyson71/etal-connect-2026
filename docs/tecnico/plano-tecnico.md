@@ -55,11 +55,11 @@ Documentação interativa: `/api/docs`.
 ### QR de presença
 
 O QR leva um token assinado com o segredo do servidor (não dá para inventar um válido) e a URL `https://DOMINIO/q/<token>`.
-O de uma atividade só é aceito de 20 minutos antes até o fim dela (`ETAL_JANELA_PRESENCA`, `ETAL_ANTECEDENCIA_MIN`).
+O de uma atividade só é aceito no dia da atividade no fuso do campus (`ETAL_JANELA_PRESENCA`).
 Limite: uma presença por pessoa e atividade; leitura repetida não duplica.
 Sem internet na hora da leitura, o app guarda só QR assinado do ETAL de uma atividade da programação (ou do
 credenciamento) e envia depois com a hora da leitura (`lidoEm`). O servidor aceita se a leitura caiu dentro da janela da
-atividade e se o envio chegou até `ETAL_TOLERANCIA_ENVIO_MIN` (60) minutos depois do fim; hora no futuro é recusada. A
+atividade e se o envio chegou até `ETAL_TOLERANCIA_ENVIO_MIN` (60) minutos após a meia-noite; hora no futuro é recusada. A
 hora do aparelho só restringe: o que não valeria com internet também não vale sem. Essas presenças ficam com
 `via = 'qr-adiado'`.
 Risco conhecido: foto do QR mandada para quem não está na sala. Mitigações possíveis, da mais simples à mais forte: janela de horário (já feita); QR projetado no telão que muda a cada minuto; conferência da lotação pela organização.

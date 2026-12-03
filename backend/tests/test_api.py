@@ -335,13 +335,12 @@ def test_qr_da_recepcao_so_credencia_nos_dias_do_evento(app_cliente, monkeypatch
     monkeypatch.setattr(config(), 'janela_presenca', True)
     prog = app_cliente.get('/api/programacao').json()['sessions']
     dia = min(s['date'] for s in prog)
-    primeira = min(s['time'] for s in prog if s['date'] == dia)
-    abre = datetime.fromisoformat(f'{dia}T{primeira}') - timedelta(hours=1)
+    abre = datetime.fromisoformat(dia)
     entrar(app_cliente, 'Fora do Evento', matricula='20259999000031')
     monkeypatch.setattr(rota_eu, 'agora', lambda: abre - timedelta(days=1))  # véspera: foto do QR no grupo
     r = app_cliente.post('/api/presenca', json={'qr': token_qr(None)})
     assert r.status_code == 409 and 'dias do evento' in r.json()['detail']
-    monkeypatch.setattr(rota_eu, 'agora', lambda: abre - timedelta(minutes=5))  # cedo demais no dia
+    monkeypatch.setattr(rota_eu, 'agora', lambda: abre - timedelta(minutes=5))  # antes da meia-noite
     assert app_cliente.post('/api/presenca', json={'qr': token_qr(None)}).status_code == 409
     monkeypatch.setattr(rota_eu, 'agora', lambda: abre + timedelta(minutes=5))
     r = app_cliente.post('/api/presenca', json={'qr': token_qr(None)})

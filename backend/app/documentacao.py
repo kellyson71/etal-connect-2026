@@ -38,7 +38,7 @@ As rotas protegidas (como `/api/eu`) usam o cookie automaticamente sem necessida
 '/api/auth/sair': ('post', 'Sair e remover os cookies de acesso', '''Encerra a sessão e remove os cookies `etal_sessao` e `etal_suap_portal` deste navegador.'''),
 '/api/eu': ('get', 'Ver meu perfil, agenda e presenças', '''Retorna os dados do usuário autenticado: perfil (`person`), IDs salvos na agenda (`saved`) e presenças registradas (`present`). Exige sessão ativa.'''),
 '/api/eu/agenda/{atividade_id}': ('post', 'Salvar uma atividade na minha agenda', '''Salva a atividade informada na agenda pessoal local do usuário.'''),
-'/api/presenca': ('post', 'Registrar credenciamento ou presença com um QR válido', '''Registra credenciamento ou presença a partir do token assinado do QR escaneado.'''),
+'/api/presenca': ('post', 'Registrar credenciamento ou presença com um QR válido', '''O QR assinado da sala registra presença durante todo o dia da atividade no fuso do campus. O QR da recepção credencia nos dias com programação.'''),
 '/api/eu/suap': ('get', 'Consultar meus eventos e certificados no SUAP', '''Consulta eventos e certificados do usuário no portal do SUAP via sessão temporária obtida no login.'''),
 '/api/eu/suap/certificados/{cert_id}': ('get', 'Baixar um certificado PDF disponibilizado pelo SUAP', '''Retorna o arquivo PDF do certificado correspondente do SUAP (requer sessão ativa do portal).'''),
 '/api/saude': ('get', 'Conferir se a API e o banco respondem', 'Verifica se a API e a conexão com o banco de dados estão operacionais. Retorna `{"ok": true}`.'),
@@ -131,7 +131,7 @@ def aplicar(app):
         if route.path == '/api/presenca':
             responses[400] = erro('QR inválido ou assinatura não reconhecida.')
             responses[404] = erro('Atividade não encontrada.')
-            responses[409] = erro('O QR está fora da janela de horário permitida.')
+            responses[409] = erro('A data da leitura ou o prazo de envio está fora do permitido.')
             responses[429] = erro('Limite de leituras atingido.')
         if route.path == '/api/saude':
             responses[200] = {'description': 'API e conexão com o banco disponíveis.', 'content': {'application/json': {'example': {'ok': True}}}}

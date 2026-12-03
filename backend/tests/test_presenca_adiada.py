@@ -1,4 +1,4 @@
-"""Leitura guardada sem internet e enviada depois: vale só se foi feita durante a atividade e chegou a tempo."""
+"""Leitura guardada sem internet e enviada depois: vale só se foi feita no dia da atividade e chegou a tempo."""
 from datetime import datetime, timedelta
 
 import pytest
@@ -37,11 +37,11 @@ def test_leitura_guardada_durante_a_atividade_vale(cenario):
 
 
 def test_leitura_fora_da_atividade_nao_vale(cenario):
-    assert _enviar(cenario, cenario['fim'] + timedelta(minutes=5)).status_code == 409
+    assert _enviar(cenario, cenario['ini'] - timedelta(days=1)).status_code == 409
 
 
 def test_envio_tarde_demais_nao_vale(cenario):
-    cenario['relogio']['agora'] = cenario['fim'] + timedelta(minutes=61)
+    cenario['relogio']['agora'] = cenario['fim'].replace(hour=1, minute=1) + timedelta(days=1)
     assert _enviar(cenario, cenario['ini'] + timedelta(minutes=15)).status_code == 409
 
 
@@ -49,9 +49,9 @@ def test_hora_no_futuro_e_recusada(cenario):
     assert _enviar(cenario, cenario['relogio']['agora'] + timedelta(minutes=30)).status_code == 400
 
 
-def test_sem_hora_continua_a_regra_de_sempre(cenario):
-    # leitura normal (online) depois do fim: recusada como antes
-    assert cenario['c'].post('/api/presenca', json={'qr': cenario['qr']}).status_code == 409
+def test_online_depois_do_horario_marcado_vale(cenario):
+    # Atraso no mesmo dia.
+    assert cenario['c'].post('/api/presenca', json={'qr': cenario['qr']}).status_code == 200
 
 
 def test_hora_com_fuso_e_convertida_para_a_do_campus(cenario):
@@ -68,7 +68,7 @@ def test_enviar_de_novo_nao_duplica(cenario):
     lido = cenario['ini'] + timedelta(minutes=15)
     assert _enviar(cenario, lido).status_code == 200
     r = _enviar(cenario, lido)
-    assert r.status_code == 200 and r.json()['alreadyPresent']
+    assert r.status_code == 200 and r.json()['alreadyPresent'] and r.json()['left'] is None
     from app.db import SessionLocal
     from app.modelos import Presenca
     with SessionLocal() as db:
@@ -88,5 +88,23 @@ def test_credenciamento_guardado_vale(cenario):
 
 def test_recusa_nao_credencia_por_tabela(cenario):
     # leitura fora da atividade: nada fica gravado, nem o credenciamento que viria junto
-    assert _enviar(cenario, cenario['fim'] + timedelta(minutes=5)).status_code == 409
+    assert _enviar(cenario, cenario['ini'] - timedelta(days=1)).status_code == 409
     assert cenario['c'].get('/api/eu').json()['person']['credentialedAt'] is None
+
+def test_dia_inteiro_no_fuso_do_campus(cenario):
+    s = cenario
+    zero = s['ini'].replace(hour=0, minute=0)
+    for instante, esperado in [(zero - timedelta(seconds=1), 409), (zero, 200),
+                               (zero + timedelta(days=1, seconds=-1), 200), (zero + timedelta(days=1), 409)]:
+        s['relogio']['agora'] = instante
+        r = s['c'].post('/api/presenca', json={'qr': s['qr']})
+        assert r.status_code == esperado
+        if instante.hour == 23 and esperado == 200:
+            assert r.json()['left'] == '23:59'
+
+
+def test_offline_minutos_antes_da_meia_noite(cenario):
+    lido = cenario['ini'].replace(hour=23, minute=59)
+    cenario['relogio']['agora'] = lido + timedelta(minutes=15)
+    r = _enviar(cenario, lido)
+    assert r.status_code == 200 and r.json()['time'] == '23:59'
