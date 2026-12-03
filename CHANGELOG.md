@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.15 (2026-12-03)
+
+- Apresentação NADIC 5 Anos das 15h30 às 16h30 na quinta-feira.
+
 ## 0.21.14 (2026-12-03)
 
 - Presença individual pela lista de participantes e pelos QR Codes das salas no celular.
