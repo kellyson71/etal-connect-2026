@@ -61,6 +61,10 @@ def test_presenca_por_qr(app_cliente):
     assert r1['activity'] == aid and not r1['alreadyPresent'] and r2['alreadyPresent']
     eu = app_cliente.get('/api/eu').json()
     assert aid in eu['present'] and eu['person']['credentialedAt']
+    assert r['session'] is None and r1['session']['id'] == r2['session']['id'] == aid
+    assert eu['attendanceDays'] == [r1['attendanceDate']]
+    perfil = app_cliente.get(f"/api/pessoas/{eu['person']['id']}").json()
+    assert aid in perfil['attended'] and aid in perfil['left']
 
 
 def test_qr_falso_recusado(app_cliente):

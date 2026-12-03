@@ -5,6 +5,7 @@
 const fresh = () => ({
   auth: false,
   credAt: null,
+  attendanceDays: new Set(),
   present: {},
   saved: new Set(D.enrolled),
   /* atividades em que a pessoa está inscrita no SUAP (vem do servidor; ficam na agenda e não saem pelo app) */

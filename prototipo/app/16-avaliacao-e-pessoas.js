@@ -272,21 +272,49 @@ Screens.pessoas = () => ({
     setTimeout(() => inp.focus({ preventScroll: true }), 420);
   },
 });
+function estadoLeitura(s, entrou, saiu) {
+  if (saiu) return 'Entrada e saída registradas';
+  if (!entrou) return 'QR de entrada não lido';
+  const agora = Date.now();
+  const relogioDoEvento = API && !window.ETAL_CONFIG?.demo && s.date;
+  const passou = relogioDoEvento ? agora >= Date.parse(`${s.date}T${s.end}:00-03:00`) : acabou(s);
+  if (passou && !['mini', 'pal', 'mesa'].includes(tipoDe(s).g)) return 'Entrada registrada';
+  if (passou) return 'Esqueceu de escanear novamente · saída sem registro';
+  const emAndamento = relogioDoEvento ? agora >= Date.parse(`${s.date}T${s.time}:00-03:00`) : isNow(s);
+  return emAndamento ? 'Em andamento · entrada registrada' : 'Entrada registrada';
+}
+function linhaEstadoQr(s, entrou, saiu) {
+  return `<small data-estado-qr="${esc(s.id)}" data-entrada="${entrou ? '1' : ''}" data-saida="${saiu ? '1' : ''}">${estadoLeitura(s, entrou, saiu)}</small>`;
+}
+function minhasLeituras() {
+  const guardadas = new Set(pendentes().map((p) => p.q));
+  const atividades = D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  if (!atividades.length) return '';
+  const linha = (s) =>
+    `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
+  const minhas = atividades.filter((s) => S.present[s.id] || S.saved.has(s.id) || inscrito(s) || guardadas.has(s.id));
+  const outras = atividades.filter((s) => !minhas.includes(s));
+  return `<section class="ps-bloco"><h2 class="h">Minhas leituras de QR</h2>${minhas.length ? `<ul class="splist">${minhas.map(linha).join('')}</ul>` : '<p class="note">Ainda sem leituras ou atividades na sua agenda.</p>'}${outras.length ? `<details><summary>Outras atividades sem leitura (${outras.length})</summary><ul class="splist">${outras.map(linha).join('')}</ul></details>` : ''}</section>`;
+}
 function pessoaConteudo(p, extra = {}) {
   const c = p.card || {};
   const priv = c.publish === false;
   const att = (extra.attended || []).map(byId).filter(Boolean);
   const fez = att.filter((x) => ['mini'].includes(tipoDe(x).g));
   const viu = att.filter((x) => ['pal', 'mesa'].includes(tipoDe(x).g));
+  const outras = att.filter((x) => !fez.includes(x) && !viu.includes(x));
   const deu = (extra.taught || []).map(byId).filter(Boolean);
   const camps = (D.tournaments || []).map((t) => [t, colocacao(t, p)]).filter(([, r]) => r);
   const linha = (x) =>
-    `<li ${goOf(x)}><span class="ps-dia"><small>${dayOf(x.day)?.week || ''}</small><b>${x.day}</b></span><span><b>${esc(x.short)}</b><small>${esc(x.type)} · ${esc(x.room || '')}</small></span>${ic('chev', 'i chev')}</li>`;
+    `<li ${goOf(x)}><span class="ps-dia"><small>${dayOf(x.day)?.week || ''}</small><b>${x.day}</b></span><span><b>${esc(x.short)}</b><small>${esc(x.type)} · ${esc(x.room || '')}</small>${att.includes(x) && Array.isArray(extra.left) ? linhaEstadoQr(x, true, extra.left.includes(x.id)) : ''}</span>${ic('chev', 'i chev')}</li>`;
   const bloco = (titulo, icone, itens) =>
     itens.length
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
-  const nada = !fez.length && !viu.length && !deu.length && !camps.length;
+  const semEntrada = Array.isArray(extra.attended)
+    ? D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    : [];
+  const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
   return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
       ${priv ? '' : cardPreview(c, p, { own: false, taught: false })}
       ${
@@ -295,6 +323,7 @@ function pessoaConteudo(p, extra = {}) {
           : `${bloco('Conduziu', 'mic', deu.map(linha))}
       ${bloco('Minicursos que fez', 'laptop', fez.map(linha))}
       ${bloco('Palestras e mesas', 'chat', viu.map(linha))}
+      ${bloco('Outras atividades', 'cal', outras.map(linha))}
       ${bloco(
         'Campeonatos',
         'trophy',
@@ -303,6 +332,7 @@ function pessoaConteudo(p, extra = {}) {
             `<li data-go="tournament" data-id="${esc(t.id)}"><span class="ps-medalha ${r.k}">${ic('trophy')}</span><span><b>${esc(t.name)}</b><small>${r.t} · ${esc(t.place || '')}</small></span>${ic('chev', 'i chev')}</li>`,
         ),
       )}
+      ${semEntrada.length ? `<details class="ps-bloco"><summary>Atividades sem leitura de entrada (${semEntrada.length})</summary><ul class="splist">${semEntrada.map(linha).join('')}</ul></details>` : ''}
       ${nada ? `<p class="note">${API ? 'Ainda sem presenças registradas no ETAL.' : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
       }`;
 }

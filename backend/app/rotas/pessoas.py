@@ -56,6 +56,8 @@ def perfil(pessoa_id: int, eu: Pessoa = Depends(pessoa_atual), db: Session = Dep
     d = _publico(p)
     if not d['public'] and p.id != eu.id:
         return {**d, 'attended': [], 'taught': []}
-    d['attended'] = list(db.scalars(select(Presenca.atividade_id).where(Presenca.pessoa_id == p.id)))
+    presencas = db.execute(select(Presenca.atividade_id, Presenca.saida_em).where(Presenca.pessoa_id == p.id)).all()
+    d['attended'] = [atividade for atividade, _ in presencas]
+    d['left'] = [atividade for atividade, saida in presencas if saida]
     d['taught'] = _conduziu(p, list(db.scalars(select(Atividade))))
     return d
