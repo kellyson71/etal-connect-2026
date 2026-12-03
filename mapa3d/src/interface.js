@@ -375,8 +375,10 @@ export function iniciarInterface(ctx) {
     const rows = sessoesDoLugar(it).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
     salaAtividades.replaceChildren();
     salaAtividades.hidden = !rows.length;
-    $('#cartao').classList.remove('recolhido');
-    $('#recolher').setAttribute('aria-expanded', 'true');
+    /* no celular o cartão abre recolhido, numa linha (nome, "Como chegar" e X): a lista abre pela setinha */
+    const recolher = innerWidth < 700;
+    $('#cartao').classList.toggle('recolhido', recolher);
+    $('#recolher').setAttribute('aria-expanded', String(!recolher));
     if (!rows.length) return;
     /* o que está acontecendo agora e a próxima ganham selo; a lista começa nelas */
     const prox = rows.find((s) => situacao(s) === 'futuro');

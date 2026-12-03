@@ -2016,11 +2016,15 @@ body.abertura #ceu-selo {
 
 /* Lugar com a lista de atividades: o X sobe para o canto (antes ocupava uma linha só para ele) e a lista fica mais
    baixa, rolando por dentro, para o mapa continuar aparecendo no celular. */
-#cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) .acoes {
+#cartao:not(.recolhido):has(#ir:disabled):has(#sala-atividades:not([hidden])) .acoes {
   position: absolute;
   top: 8px;
-  right: 8px;
+  right: 48px; /* ao lado da setinha de recolher, sem tampar */
   margin: 0;
+}
+#cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) #recolher {
+  display: grid;
+  place-items: center;
 }
 #cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) .acoes .ico {
   width: 36px;
@@ -2029,8 +2033,8 @@ body.abertura #ceu-selo {
   min-height: 36px;
   border-radius: 12px;
 }
-#cartao:has(#ir:disabled):has(#sala-atividades:not([hidden])) :is(.saida, #titulo) {
-  padding-right: 40px;
+#cartao:not(.recolhido):has(#ir:disabled):has(#sala-atividades:not([hidden])) :is(.saida, #titulo) {
+  padding-right: 84px;
 }
 #sala-atividades {
   max-height: min(170px, 24vh);
@@ -2045,4 +2049,69 @@ body.abertura #ceu-selo {
 }
 #sala-atividades .sa-item {
   min-height: 42px;
+}
+
+/* Recolhido, o cartão é uma linha só: nome, "Como chegar" (quando há rota), X e a setinha para abrir a lista.
+   Durante a viagem, a instrução do trecho aparece embaixo. */
+#cartao.recolhido {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 8px 6px 8px 14px;
+}
+#cartao.recolhido .saida,
+#cartao.recolhido #descricao {
+  display: none;
+}
+#cartao.recolhido #titulo {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#cartao.recolhido .detalhe {
+  display: contents;
+}
+#cartao.recolhido .detalhe > *:not(.acoes):not(#etapa-atual) {
+  display: none !important;
+}
+#cartao.recolhido .acoes {
+  grid-column: 2;
+  grid-row: 1;
+  position: static !important;
+  display: flex;
+  gap: 6px;
+  margin: 0 !important;
+}
+#cartao.recolhido .acoes button {
+  min-height: 36px;
+  padding: 6px 12px;
+  flex: none;
+  width: auto;
+}
+#cartao.recolhido .acoes .ico {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+}
+#cartao.recolhido #recolher {
+  position: static;
+  grid-column: 3;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+}
+#cartao.recolhido #etapa-atual {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 6px 0 0;
+}
+#cartao.recolhido #etapa-atual:empty {
+  display: none;
 }
