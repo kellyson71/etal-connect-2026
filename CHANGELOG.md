@@ -2,6 +2,11 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.10 (2026-12-03)
+
+- Competição de Programação (manhã e tarde) na Sala 37.
+- Materiais dos minicursos de Spring, React, banco de dados e Notion (slides, código e guias) na página de cada minicurso.
+
 ## 0.21.9 (2026-12-02)
 
 - Mapa 3D: no celular, o cartão de um lugar ou sala abre recolhido, numa linha só (nome, "Como chegar", X e a setinha que abre a lista); aberto, o X não tampa mais a setinha.
