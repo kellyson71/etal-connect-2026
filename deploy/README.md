@@ -34,7 +34,8 @@ Imagens: `ghcr.io/kellyson71/etal-connect-2026-web` e `ghcr.io/kellyson71/etal-c
      **Trocar o `ETAL_SEGREDO` depois invalida todos os QRs impressos e todas as sessões.**
    - `ETAL_SUAP_CLIENT_ID` e `ETAL_SUAP_CLIENT_SECRET` (a aplicação OAuth2 do SUAP). No SUAP, o endereço de retorno
      precisa ser exatamente `https://etal.nadic.ifrn.edu.br/api/auth/suap/retorno`;
-   - `ETAL_ORGANIZACAO`: matrículas ou e-mails de quem entra no painel, separados por vírgula;
+   - `ETAL_ORGANIZACAO`: matrículas ou e-mails de quem entra no painel, separados por vírgula. É a lista fixa; monitores
+     e o resto da equipe são adicionados pelo próprio painel, em **Equipe e monitores**, sem mexer no servidor;
    - `ETAL_SMTP_*`: sem e-mail configurado, a entrada de convidado responde "envio de e-mail não configurado".
    - `ETAL_GA_ID` (opcional): ID de medição do Google Analytics 4 (`G-...`). Vai para o `config.js` do app; vazio,
      o app não carrega o Analytics. Para o fluxo **ETAL Connect — PWA** de `etal-app.nadic.com.br`, use

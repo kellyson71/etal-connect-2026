@@ -24,8 +24,8 @@ from .. import arquivos, formatos
 from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
-from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Aviso, Configuracao, NumeroSala, Pessoa, Presenca, Publicacao
-from ..seguranca import agora, organizacao, publica, token_qr
+from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Aviso, Configuracao, MembroEquipe, NumeroSala, Pessoa, Presenca, Publicacao
+from ..seguranca import agora, eh_organizacao, organizacao, publica, token_qr
 
 rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
 
@@ -298,6 +298,78 @@ def _gravar_sala(db: Session, chave: str, numero: str | None = None, nome: str |
         db.add(atual)
     elif db.get(NumeroSala, chave):
         db.delete(atual)
+
+
+# ---------- equipe: monitores e organização do dia, pela matrícula ----------
+class NovoMembro(BaseModel):
+    identificador: str = Field(max_length=254, description='Matrícula do SUAP ou e-mail de quem vai ajudar.',
+                               examples=['20221094040011'])
+
+
+def _limpo(identificador: str) -> str:
+    return unquote(identificador).strip().lower()
+
+
+def _pessoas_por_id(db: Session, ids: set[str]) -> dict[str, Pessoa]:
+    if not ids:
+        return {}
+    achadas = db.scalars(select(Pessoa).where(func.lower(Pessoa.matricula).in_(ids) | func.lower(Pessoa.email).in_(ids)))
+    return {k.lower(): p for p in achadas for k in (p.matricula, p.email) if k and k.lower() in ids}
+
+
+def _equipe(db: Session) -> dict:
+    fixos = config().org
+    extras = list(db.scalars(select(MembroEquipe).order_by(MembroEquipe.adicionado_em.desc())))
+    no_painel = {m.identificador for m in extras}
+    pessoas = _pessoas_por_id(db, fixos | no_painel)
+
+    def linha(ident: str, m: MembroEquipe | None = None) -> dict:
+        p = pessoas.get(ident)
+        return {'id': ident, 'fixo': ident in fixos, 'nome': p.nome if p else None,
+                'adicionado_em': m.adicionado_em.isoformat() if m else None}
+
+    return {'membros': [linha(m.identificador, m) for m in extras if m.identificador not in fixos]
+            + [linha(i) for i in sorted(fixos)]}
+
+
+@rota.get('/equipe', summary='Listar a equipe com acesso de organização')
+def equipe(db: Session = Depends(sessao)):
+    """Quem tem acesso de organização: a lista fixa do servidor (ETAL_ORGANIZACAO) e quem foi adicionado pelo painel."""
+    return _equipe(db)
+
+
+@rota.post('/equipe', summary='Dar acesso de organização a uma matrícula ou e-mail')
+def adicionar_membro(n: NovoMembro, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
+    """Dá acesso de organização a uma matrícula ou e-mail. Quem já entrou no app ganha o acesso na hora; quem ainda
+    não entrou, no primeiro login."""
+    ident = _limpo(n.identificador)
+    if not (re.fullmatch(r'[0-9a-z.\-]{3,32}', ident) or re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', ident)):
+        raise HTTPException(422, 'Digite uma matrícula ou um e-mail.')
+    if ident not in config().org and not db.get(MembroEquipe, ident):
+        db.add(MembroEquipe(identificador=ident, adicionado_por=eu.id, adicionado_em=agora()))
+    for p in _pessoas_por_id(db, {ident}).values():
+        p.papel = 'organizacao'
+    db.commit()
+    return _equipe(db)
+
+
+@rota.delete('/equipe/{identificador}', summary='Tirar o acesso de um membro da equipe')
+def remover_membro(identificador: str, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
+    """Tira o acesso de organização dado pelo painel. A lista fixa do servidor só muda no ETAL_ORGANIZACAO."""
+    ident = _limpo(identificador)
+    if ident in config().org:
+        raise HTTPException(400, 'Este acesso é fixo no servidor (ETAL_ORGANIZACAO) e não sai pelo painel.')
+    if ident in {(eu.matricula or '').lower(), (eu.email or '').lower()}:
+        raise HTTPException(400, 'Você não pode tirar o seu próprio acesso.')
+    membro = db.get(MembroEquipe, ident)
+    if membro:
+        db.delete(membro)
+        db.flush()
+        for p in _pessoas_por_id(db, {ident}).values():
+            if not eh_organizacao(p.matricula, p.email, db):
+                p.papel = 'participante'
+    db.commit()
+    return _equipe(db)
 
 
 def _publicar_salas(db: Session) -> dict:

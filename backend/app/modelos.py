@@ -127,6 +127,15 @@ class NumeroSala(Base):
     nome: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
+class MembroEquipe(Base):
+    """Matrícula ou e-mail com acesso de organização dado pelo painel (monitores e equipe do dia), além da lista fixa
+    de ETAL_ORGANIZACAO. Guardado em minúsculas."""
+    __tablename__ = 'equipe'
+    identificador: Mapped[str] = mapped_column(String(254), primary_key=True)
+    adicionado_por: Mapped[int | None] = mapped_column(ForeignKey('pessoas.id', ondelete='SET NULL'), nullable=True)
+    adicionado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
 class LinkAcesso(Base):
     """Link de entrada por e-mail para visitantes. Guarda só o hash do token."""
     __tablename__ = 'links_acesso'

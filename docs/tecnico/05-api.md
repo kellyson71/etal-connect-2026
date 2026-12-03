@@ -47,7 +47,7 @@ As respostas seguem o formato do app, com campos como title, time e room. A vali
 
 ## Sessão e identidade
 
-Cookie etal_sessao assinado, HttpOnly, SameSite=Lax, com duração de 30 dias. Secure depende da configuração do ambiente. A lista ETAL_ORGANIZACAO define os papéis ao identificar pessoas.
+Cookie etal_sessao assinado, HttpOnly, SameSite=Lax, com duração de 30 dias. Secure depende da configuração do ambiente. A lista ETAL_ORGANIZACAO (fixa, no servidor) e a equipe adicionada pelo painel (tabela equipe, rotas /api/org/equipe) definem quem tem papel de organização; quem já entrou ganha ou perde o acesso na hora.
 
 OAuth2 usa state e redirecionamento ao SUAP: a senha é digitada lá. Se /api/eu/ do SUAP responder 404, o retorno OAuth2 tenta /api/rh/eu/. A rota separada POST /api/auth/suap/senha (limite de 8 por minuto) recebe matrícula e senha, pede o token JWT em {ETAL_SUAP_API_URL}/api/token/pair, lê /api/rh/eu/ com Bearer, cria ou atualiza a pessoa e abre a sessão; senha e tokens não são persistidos. Os dois caminhos usam a função _pessoa_suap, e foto relativa do SUAP vira URL completa. O servidor local SuaPy é outro caminho, em prototipo/server.py. Não confundir essas três implementações.
 
