@@ -66,7 +66,7 @@ function applyRoomNumbers(rooms = SALAS_ORG.rooms, names = SALAS_ORG.names) {
   window.Campus3D?.syncRooms?.();
 }
 /* A programação traz só o texto da sala ("Lab 42", "Labs 109 e 113"). Sem sala marcada, a atividade acha a sala no mapa
-   pelo número que a organização deu no painel; os laboratórios 1xx ficam no Bloco dos Laboratórios, que no mapa é um
+   pelo número que a organização deu no painel; os laboratórios 1xx (114, 118...) ficam no Anexo, que no mapa é um
    prédio sem salas por dentro. Recalculado a cada mudança de numeração. */
 function ligarSalasPorNumero() {
   const porNumero = new Map();
@@ -83,7 +83,7 @@ function ligarSalasPorNumero() {
     const sala = nums.map((n) => porNumero.get(n)).find(Boolean);
     if (sala) Object.assign(x, { floor: sala[0], zone: sala[1], porNumero: true });
     else if (nums.length && nums.every((n) => +n >= 100 && +n < 200))
-      Object.assign(x, { place: 'laboratorios', porNumero: true });
+      Object.assign(x, { place: 'anexo', porNumero: true });
   });
 }
 function orgSync(first) {
