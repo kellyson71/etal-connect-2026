@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.6 (2026-12-02)
+
+- Mapa: os labs 1xx (Lab 114, Lab 118, Labs 109 e 113) apontam para o Anexo.
+
 ## 0.21.5 (2026-12-02)
 
 - Presenças no SUAP: a tela do painel dava erro 500 no Postgres; e o painel não entra mais num laço de pedidos quando o servidor falha (eram uns 5 por segundo com a aba aberta).
