@@ -356,44 +356,43 @@
   text-transform: uppercase;
   color: #8b97ae;
 }
-/* Identificação da pessoa no story com os dias e as atividades. */
-.re-participacao .cracha {
-  flex: none;
-  width: min(100%, 260px);
-  margin: 0 0 4px;
-  color: #182542;
+.re-participacao {
+  padding-bottom: 106px;
 }
-.re-participacao .bx-head {
-  height: 70px;
-  padding-top: 24px;
+.re-participacao .re-dias {
+  color: #ffcf58;
 }
-.re-participacao .bx-brand b {
-  font-size: 23px;
+.re-participacao .re-list {
+  border-inline-start: 2px solid #ffcf5860;
+  padding-inline-start: 14px;
 }
-.re-participacao .bx-brand .mark {
-  width: 13px;
-  height: 23px;
+.re-participacao .re-list:empty {
+  display: none;
 }
-.re-participacao .bx-photo {
-  top: 50px;
-  left: 12px;
-  width: 58px;
-  height: 58px;
+.re-assinatura {
+  position: absolute;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  inset-inline: 26px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff26;
+  color: #e1e7f4;
+  font-size: 13px;
+}
+.re-assinatura ul {
+  display: flex;
+  list-style: none;
+  padding: 0;
   margin: 0;
+  gap: 2px;
 }
-.re-participacao .cr-body {
-  min-height: 50px;
-  align-items: flex-start;
-  padding: 8px 12px 9px 78px;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.re-participacao .cr-nome {
-  font-size: 16px;
-}
-.re-participacao .cr-sub {
-  font-size: 12px;
-  color: #485776;
+.re-assinatura .hm-hex {
+  display: block;
+  width: 23px;
+  height: 25px;
 }
 .re-stage:has(.re-participacao) {
   z-index: 3;
