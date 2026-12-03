@@ -140,6 +140,20 @@ function taughtShow(x) {
           <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button><button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button></div>
         </div></article>`;
 }
+/* Todos os palestrantes e ministrantes ("Ver todos" e o atalho do Início), na ordem em que se apresentam. */
+Screens.speakers = () => {
+  const lista = speakersList().sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+  return {
+    html: `${header('Palestrantes')}<div class="pad stack">
+        <ul class="splist st" ${st(0)}>${lista
+          .map(
+            (o) =>
+              `<li data-go="speaker" data-id="${esc(o.id)}">${spAv(o)}<span><b>${esc(o.speaker)}</b><small>${esc(o.role || o.type)}</small><em>${esc(o.short)} · ${dayOf(o.day)?.week || ''} ${o.time}</em></span>${ic('chev', 'i chev')}</li>`,
+          )
+          .join('')}</ul>
+      </div>`,
+  };
+};
 Screens.speaker = ({ id }) => {
   const base = byId(id);
   if (base.speakerId) {

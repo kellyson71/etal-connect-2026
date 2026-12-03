@@ -2748,6 +2748,20 @@ function taughtShow(x) {
           <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button><button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button></div>
         </div></article>`;
 }
+/* Todos os palestrantes e ministrantes ("Ver todos" e o atalho do Início), na ordem em que se apresentam. */
+Screens.speakers = () => {
+  const lista = speakersList().sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+  return {
+    html: `${header('Palestrantes')}<div class="pad stack">
+        <ul class="splist st" ${st(0)}>${lista
+          .map(
+            (o) =>
+              `<li data-go="speaker" data-id="${esc(o.id)}">${spAv(o)}<span><b>${esc(o.speaker)}</b><small>${esc(o.role || o.type)}</small><em>${esc(o.short)} · ${dayOf(o.day)?.week || ''} ${o.time}</em></span>${ic('chev', 'i chev')}</li>`,
+          )
+          .join('')}</ul>
+      </div>`,
+  };
+};
 Screens.speaker = ({ id }) => {
   const base = byId(id);
   if (base.speakerId) {
@@ -5984,6 +5998,10 @@ function soonRoute() {
 }
 function switchTab(t, reset = false) {
   if (busy) return;
+  /* O convite "Monte seu perfil" abre por cima do Início. Saindo dele pela barra de abas conta como "Agora não": ele sai
+     da pilha, senão reaparecia toda vez que a pessoa voltava ao Início. */
+  const h = S.stacks.home;
+  if (t !== 'home' && h.length > 1 && h[h.length - 1].s === 'cartao' && h[h.length - 1].p?.intro) h.pop();
   if (t !== S.tab || reset || S.stacks[t].length > 1) navMark('tab');
   if (reset) S.stacks[t] = [S.stacks[t][0]];
   if (t === S.tab && !reset) {
