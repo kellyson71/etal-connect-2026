@@ -2,6 +2,12 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.18 (2026-12-03)
+
+- A retrospectiva mostra os dias de participação e os minicursos frequentados. O story pode ser salvo em PNG com foto, nome e conquistas da Colmeia.
+- O leitor confirma a atividade lida. A credencial mostra entradas, saídas e leituras pendentes, e dois toques no banner abrem o QR pessoal.
+- O app guarda a programação do evento para falhas de conexão. A web atualiza automaticamente e o PWA instalado oferece o botão Atualizar.
+
 ## 0.21.17 (2026-12-03)
 
 - O QR do crachá abre o perfil do participante pela câmera do celular e pelo leitor do ETAL.
