@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.11 (2026-12-03)
+
+- Equipe e monitores: a organização dá e tira o acesso pela matrícula (ou e-mail), na tela Equipe do app e no painel do computador, sem mexer no servidor. Quem já entrou ganha ou perde o acesso na hora; quem não entrou, no primeiro login. A lista fixa do `ETAL_ORGANIZACAO` continua valendo.
+
 ## 0.21.10 (2026-12-03)
 
 - Competição de Programação (manhã e tarde) na Sala 37.
