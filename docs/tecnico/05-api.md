@@ -63,7 +63,7 @@ Visitantes recebem link válido por 30 minutos e de uso único; o banco guarda S
 
 A API confere assinatura, sessão, atividade e janela. QR do evento só credencia. QR da atividade também registra presença. O par pessoa / atividade não pode se repetir.
 
-Ler o mesmo QR de novo, a partir de ETAL_SAIDA_ANTES_MIN (20) minutos antes do fim e até ETAL_SAIDA_DEPOIS_MIN (30) minutos depois, registra a saída e libera a avaliação. A resposta traz left (hora da saída ou null), exitFrom (a partir de quando a saída vale) e rated. Sem a janela de presença (demonstração), a segunda leitura já é a saída. Não exige atividade salva na agenda e não registra frequência automaticamente no SUAP.
+O QR da atividade aceita entrada e saída durante todo o dia agendado, no fuso do campus. Uma nova leitura após a entrada registra a saída e libera a avaliação. A resposta traz left (hora da saída ou null), exitFrom (null) e rated. Sem a janela de presença (demonstração), a segunda leitura já é a saída. Não exige atividade salva na agenda e não registra frequência automaticamente no SUAP.
 
 | Código | Significado principal |
 |---|---|

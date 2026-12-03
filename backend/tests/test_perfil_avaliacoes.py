@@ -37,7 +37,7 @@ def test_segunda_leitura_libera_avaliacao(app_cliente):
     assert app_cliente.put(f'/api/eu/avaliacoes/{aid}', json={'nota': 6}).status_code == 422
 
 
-def test_saida_so_perto_do_fim_com_janela(app_cliente, monkeypatch):
+def test_saida_apos_atraso_no_mesmo_dia(app_cliente, monkeypatch):
     from app.config import config
     from app.rotas import eu as rotas_eu
     monkeypatch.setattr(config(), 'janela_presenca', True)
@@ -47,10 +47,10 @@ def test_saida_so_perto_do_fim_com_janela(app_cliente, monkeypatch):
     fim = datetime.fromisoformat(f"{a['date']}T{a['end']}")
     monkeypatch.setattr(rotas_eu, 'agora', lambda: ini)
     r = app_cliente.post('/api/presenca', json={'qr': token_qr(a['id'])}).json()
-    assert r['exitFrom'] == (fim - timedelta(minutes=20)).strftime('%H:%M')
+    assert r['exitFrom'] is None
     assert app_cliente.post('/api/presenca', json={'qr': token_qr(a['id'])}).json()['left'] is None
-    monkeypatch.setattr(rotas_eu, 'agora', lambda: fim + timedelta(minutes=10))
-    assert app_cliente.post('/api/presenca', json={'qr': token_qr(a['id'])}).json()['left'] == (fim + timedelta(minutes=10)).strftime('%H:%M')
+    monkeypatch.setattr(rotas_eu, 'agora', lambda: fim + timedelta(hours=3))
+    assert app_cliente.post('/api/presenca', json={'qr': token_qr(a['id'])}).json()['left'] == (fim + timedelta(hours=3)).strftime('%H:%M')
 
 
 def test_busca_de_pessoas_respeita_perfil_oculto(app_cliente):
