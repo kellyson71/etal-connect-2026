@@ -94,3 +94,30 @@ def test_painel_dados_avaliacoes_e_planilha(app_cliente):
     novo = app_cliente.post('/api/org/planilha/novo').json()['url']
     assert novo != url and app_cliente.get(caminho).status_code == 404
     assert app_cliente.get('/api/planilha/qualquercoisa.csv').status_code == 404
+
+
+def test_nome_e_foto_escolhidos_vao_para_o_servidor_e_os_colegas_veem(app_cliente):
+    import base64
+    import io
+    from PIL import Image
+    c = app_cliente
+    entrar(c, 'Raimundo Costa', matricula='20250000000011')
+    buf = io.BytesIO()
+    Image.new('RGB', (64, 64), (200, 30, 30)).save(buf, 'JPEG')
+    foto = 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
+    r = c.put('/api/eu/visual', json={'nome': 'Rai  Costa', 'foto': foto})
+    assert r.status_code == 200, r.text
+    eu = r.json()
+    assert eu['name'] == 'Rai Costa' and eu['officialName'] == 'Raimundo Costa'
+    assert eu['photo'].startswith('/api/publicacoes/fotos/')
+    assert c.get(eu['photo']).headers['content-type'] == 'image/jpeg'
+    # um colega vê o nome e a foto novos na busca
+    entrar(c, 'Ana Teste', matricula='20250000000012')
+    achados = c.get('/api/pessoas', params={'q': 'rai'}).json()
+    assert [(p['name'], p['photo']) for p in achados] == [('Rai Costa', eu['photo'])]
+    # avatar do app e volta para a foto oficial
+    entrar(c, 'Raimundo Costa', matricula='20250000000011')
+    assert c.put('/api/eu/visual', json={'nome': 'Raimundo Costa', 'foto': 'assets/community/avatar-ana.svg'}).json()['photo'] == 'assets/community/avatar-ana.svg'
+    r = c.put('/api/eu/visual', json={'nome': 'Raimundo Costa', 'foto': None}).json()
+    assert r['name'] == 'Raimundo Costa' and r['photo'] is None
+    assert c.put('/api/eu/visual', json={'nome': 'X', 'foto': 'javascript:alert(1)'}).status_code == 400

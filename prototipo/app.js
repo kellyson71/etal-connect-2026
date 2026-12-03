@@ -8063,6 +8063,11 @@ document.addEventListener('submit', async (e) => {
       toast('Não foi possível salvar. Libere espaço no navegador.');
       return;
     }
+    /* com servidor, nome e foto vão para lá: os colegas veem nas publicações e na busca, e vale em outro aparelho */
+    if (API)
+      API.put('/api/eu/visual', { nome: name, foto: edited.photo || null })
+        .then(() => toast('Perfil atualizado'))
+        .catch((x) => toast(`Salvo neste aparelho; o servidor não aceitou (${x.message || 'sem resposta'}).`));
     const onBadge = !!$('.login.filled');
     Object.assign(D.person, edited);
     store.set(SAVE_KEY, { ...D.person });
@@ -8088,7 +8093,7 @@ document.addEventListener('submit', async (e) => {
         rerender();
         mapaFixoEnviar('etal:mapa:sincronizar', {});
       }
-      toast('Perfil atualizado neste aparelho');
+      if (!API) toast('Perfil atualizado neste aparelho');
     });
     return;
   }

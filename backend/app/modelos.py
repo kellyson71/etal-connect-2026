@@ -21,6 +21,9 @@ class Pessoa(Base):
     instituicao: Mapped[str | None] = mapped_column(String(200))
     cidade: Mapped[str | None] = mapped_column(String(120))
     foto_url: Mapped[str | None] = mapped_column(String(500))
+    # nome e foto que a pessoa escolheu no app ("Editar nome e foto"); o login do SUAP atualiza nome e foto_url, não estes
+    nome_exibido: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    foto_exibida: Mapped[str | None] = mapped_column(String(300), nullable=True)
     papel: Mapped[str] = mapped_column(String(16), default='participante')  # participante | organizacao
     # perfil que a pessoa preenche no app: interesses, linguagens, NADIC, contato e fundo do crachá (formato do app)
     cartao: Mapped[dict | None] = mapped_column(JSON, nullable=True)
