@@ -134,7 +134,32 @@ function rateBlock(id) {
 /* ---------------- crachá para mostrar ----------------
    O mesmo crachá da tela de entrada, com o fundo que a pessoa escolheu no perfil e o QR de verdade, grande, para o colega
    ler. Aparece em "Meu QR" e na credencial. */
-function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qr(), legenda = '' } = {}) {
+function qrPerfil(p = D.person) {
+  const id = API ? p.serverId : p.id;
+  if (!id) return '';
+  const url = new URL(location.pathname.replace(/\/index\.html$/, '/'), location.href);
+  url.searchParams.set('perfil', id);
+  return window.QRCode.svg(url.href, { margin: 4 }).replace('<svg ', '<svg class="qrcode" ');
+}
+function idPerfilQr(texto) {
+  try {
+    const url = new URL(texto);
+    if (url.origin !== location.origin || url.pathname !== location.pathname.replace(/\/index\.html$/, '/'))
+      return null;
+    const id = url.searchParams.get('perfil') || '';
+    return (API ? /^\d+$/ : /^[\w-]{1,80}$/).test(id) ? id : null;
+  } catch (_) {
+    return null;
+  }
+}
+function abrirPerfilPendente() {
+  const id = sessionStorage.getItem('etal-perfil');
+  if (!id || !S.auth) return false;
+  sessionStorage.removeItem('etal-perfil');
+  push('pessoa', { id });
+  return true;
+}
+function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
   const av = p.photo
     ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
@@ -283,6 +308,7 @@ function pessoaConteudo(p, extra = {}) {
 }
 Screens.pessoa = ({ id }) => {
   const base = pessoasCache.get(String(id)) ||
+    (!API && String(id) === String(D.person.id) ? { ...D.person, card: cardGet() } : null) ||
     pessoasLocais().find((p) => String(p.id) === String(id)) || { id, name: 'Participante' };
   const local = !API
     ? { attended: [], taught: D.sessions.filter((a) => a.speakerId === String(id)).map((a) => a.id) }

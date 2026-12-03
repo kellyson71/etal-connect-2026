@@ -609,7 +609,7 @@ async function camStart() {
       if (me.stop) return;
       try {
         const codes = await read();
-        const good = codes.find((c) => qrActivity(c.v) !== undefined);
+        const good = codes.find((c) => idPerfilQr(c.v) || qrActivity(c.v) !== undefined);
         if (codes.length) trackSet(good || codes[0], good ? 'ok' : 'outro');
         /* dois quadros seguidos com o mesmo QR do ETAL: trava, acende e só então segue */
         if (good) {
@@ -629,6 +629,12 @@ async function camStart() {
           setTimeout(
             () => {
               if (me.stop) return;
+              const id = idPerfilQr(hit);
+              if (id) {
+                medir('qr_lido', { tipo_qr: 'perfil' });
+                closeOverlay(() => push('pessoa', { id }));
+                return;
+              }
               medir('qr_lido', { tipo_qr: byId(qrActivity(hit)) ? 'sala' : 'outro' });
               if (API) {
                 apiScan(hit);
@@ -800,7 +806,8 @@ async function apiStart() {
   if (pend) {
     sessionStorage.removeItem('etal-qr');
     setTimeout(() => apiQr(pend), 600);
-  } else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  } else if (abrirPerfilPendente()) return;
+  else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
   else if (login === 'ok') cardIntro(900);
 }
