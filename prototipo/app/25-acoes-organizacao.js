@@ -3,7 +3,7 @@
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small>${API ? '<button class="btn soft" data-act="oq-manual">Credenciar alguém</button>' : ''}<div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -24,6 +24,19 @@ ACOES['oq-abrir'] = (el, e, a) => {
       x0 = null;
     });
   }
+};
+
+ACOES['oq-manual'] = (el) => {
+  const q = oqItens[el.dataset.i === undefined ? oqI : Number(el.dataset.i)];
+  if (!API || !q) return;
+  openOverlay(
+    `<form class="org-card" data-form="oq-manual" data-atividade="${esc(q.id || '')}">
+    <h2>${esc(q.title)}</h2><p>${esc(oqOnde(q))}</p>
+    <label>Matrícula ou e-mail<input name="pessoa" required maxlength="254" autocapitalize="none" autocomplete="off"></label>
+    <button class="btn primary" type="submit">${q.id ? 'Confirmar presença' : 'Confirmar credenciamento'}</button>
+    <p role="status"></p><button class="btn soft" type="button" data-act="closeov">Fechar</button></form>`,
+    'manual',
+  );
 };
 
 ACOES['oq-ant'] = (el, e, a) => {

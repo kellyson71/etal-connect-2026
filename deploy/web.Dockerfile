@@ -3,6 +3,7 @@
 FROM node:22-bookworm-slim AS montar
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
+COPY backend/app/chaves_2026.json ./backend/app/chaves_2026.json
 COPY prototipo ./prototipo
 COPY mapa3d ./mapa3d
 COPY scripts/app ./scripts/app

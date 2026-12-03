@@ -3,6 +3,33 @@
    (scripts/app/montar-app.mjs). */
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.dataset.form === 'oq-manual') {
+    e.preventDefault();
+    const f = e.target,
+      pessoa = f.elements.pessoa.value.trim();
+    const msg = f.querySelector('[role=status]');
+    if (!pessoa || /[\s,;]/.test(pessoa)) {
+      msg.textContent = 'Informe uma matrícula ou um e-mail.';
+      return;
+    }
+    const btn = f.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const r = await API.post('/api/org/presenca-manual', { atividade: f.dataset.atividade || null, pessoas: pessoa });
+      msg.textContent = r.nao_encontradas.length
+        ? 'Pessoa não encontrada. Confira a matrícula ou o e-mail.'
+        : r.ja_tinham.length
+          ? 'Já registrado para ' + r.ja_tinham[0] + '.'
+          : 'Registro confirmado para ' + r.lancadas[0] + '.';
+      if (!r.nao_encontradas.length) f.reset();
+    } catch (x) {
+      msg.textContent = x.message;
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
   if (e.target.dataset.form === 'community-report') {
     e.preventDefault();
     if (!communityPode()) {

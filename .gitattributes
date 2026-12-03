@@ -32,3 +32,4 @@ mapa3d/vendor/** linguist-vendored
 *.woff2 binary
 *.glb binary
 *.wasm binary
+prototipo/chaves-2026.js linguist-generated

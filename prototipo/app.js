@@ -4271,7 +4271,7 @@ Screens.orgQrs = () => {
               .filter(({ q }) => !t || fold(`${q.title} ${q.where}`).includes(t))
               .map(
                 ({ q, i }) =>
-                  `<button class="oq-item" data-act="oq-abrir" data-i="${i}"><span class="oq-mini">${QR.svg(q.texto, { margin: 1 })}</span><b>${esc(q.title)}</b><small>${esc(oqOnde(q))}</small></button>`,
+                  `<button class="oq-item" data-act="oq-abrir" data-i="${i}"><span class="oq-mini">${QR.svg(q.texto, { margin: 1 })}</span><b>${esc(q.title)}</b><small>${esc(oqOnde(q))}</small></button>${API ? `<button class="btn soft" data-act="oq-manual" data-i="${i}">Credenciar alguém</button>` : ''}`,
               )
               .join('') || '<p class="oq-vazio">Nada encontrado.</p>';
         };
@@ -4323,7 +4323,7 @@ Screens.org = () => {
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
   ];
   const ferramentas = orgComServidor()
-    ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe'].includes(go))
+    ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe', 'orgJogos'].includes(go))
     : todas;
   return {
     html: `${header('Painel da organização')}<div class="pad stack org">
@@ -4393,7 +4393,7 @@ Screens.orgSala = () => {
 Screens.orgJogos = () =>
   orgDe()
     ? {
-        html: `${header('Campeonatos')}<div class="pad stack org">${D.tournaments
+        html: `${header('Campeonatos')}<div class="pad stack org">${API ? window.JOGOS.jogos.map((g) => `<button class="btn soft" data-go="jogoRegras" data-id="${esc(g.id)}">${esc(g.nome)}</button>`).join('') : ''}${D.tournaments
           .map((t, i) => {
             const stt = tourSt(t);
             const [, l] = window.TOUR.status(stt);
@@ -5152,7 +5152,7 @@ Screens.jogoRegras = ({ id }) => {
           .join(
             '',
           )}<li class="fim">${ic('trophy')}<span><b>Campeão</b><small>Premiação na sexta, no encerramento.</small></span></li></ol></section>
-        ${j.chaves?.[g.id] ? `<section class="st" ${st(5)}><h2 class="h">Chaveamento</h2>${chaveJogo(j.chaves[g.id])}</section>` : ''}
+        ${j.chaves?.[g.id] ? `<section class="st" ${st(5)}><h2 class="h">Chaveamento</h2><div class="chave-resultados">${chaveJogo(j.chaves[g.id])}</div></section>` : ''}
         <section class="jg-olho st" ${st(5)}><h2 class="h">${ic('flag')}Fique de olho</h2><ul>${g.destaques.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
         <section class="st" ${st(6)}><h2 class="h">Regras da partida</h2><ul class="jg-regras">${[
           ...g.regras,
@@ -5165,6 +5165,10 @@ Screens.jogoRegras = ({ id }) => {
         <a class="jg-reg st" ${st(8)} href="${esc(j.regulamentos)}" target="_blank" rel="noopener">${ic('file')}<span><b>Regulamento completo</b><small>Os documentos da organização, no Google Drive</small></span>${ic('open')}</a>
       </div>
       <div class="cta-bar">${cta}</div>`,
+    mount: (page) => {
+      const alvo = $('.chave-resultados', page);
+      if (alvo && API) window.abrirChave(alvo, id, Boolean(D.person.org), esc);
+    },
   };
 };
 
@@ -7808,7 +7812,7 @@ ACOES['toast'] = (el, e, a) => {
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small>${API ? '<button class="btn soft" data-act="oq-manual">Credenciar alguém</button>' : ''}<div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -7829,6 +7833,19 @@ ACOES['oq-abrir'] = (el, e, a) => {
       x0 = null;
     });
   }
+};
+
+ACOES['oq-manual'] = (el) => {
+  const q = oqItens[el.dataset.i === undefined ? oqI : Number(el.dataset.i)];
+  if (!API || !q) return;
+  openOverlay(
+    `<form class="org-card" data-form="oq-manual" data-atividade="${esc(q.id || '')}">
+    <h2>${esc(q.title)}</h2><p>${esc(oqOnde(q))}</p>
+    <label>Matrícula ou e-mail<input name="pessoa" required maxlength="254" autocapitalize="none" autocomplete="off"></label>
+    <button class="btn primary" type="submit">${q.id ? 'Confirmar presença' : 'Confirmar credenciamento'}</button>
+    <p role="status"></p><button class="btn soft" type="button" data-act="closeov">Fechar</button></form>`,
+    'manual',
+  );
 };
 
 ACOES['oq-ant'] = (el, e, a) => {
@@ -8159,6 +8176,33 @@ document.addEventListener('click', (e) => {
    (scripts/app/montar-app.mjs). */
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.dataset.form === 'oq-manual') {
+    e.preventDefault();
+    const f = e.target,
+      pessoa = f.elements.pessoa.value.trim();
+    const msg = f.querySelector('[role=status]');
+    if (!pessoa || /[\s,;]/.test(pessoa)) {
+      msg.textContent = 'Informe uma matrícula ou um e-mail.';
+      return;
+    }
+    const btn = f.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const r = await API.post('/api/org/presenca-manual', { atividade: f.dataset.atividade || null, pessoas: pessoa });
+      msg.textContent = r.nao_encontradas.length
+        ? 'Pessoa não encontrada. Confira a matrícula ou o e-mail.'
+        : r.ja_tinham.length
+          ? 'Já registrado para ' + r.ja_tinham[0] + '.'
+          : 'Registro confirmado para ' + r.lancadas[0] + '.';
+      if (!r.nao_encontradas.length) f.reset();
+    } catch (x) {
+      msg.textContent = x.message;
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
   if (e.target.dataset.form === 'community-report') {
     e.preventDefault();
     if (!communityPode()) {
@@ -9643,7 +9687,7 @@ async function demoProgramacao() {
     D.sessions.length = 0;
     prog.sessions.forEach((x) => D.sessions.push({ ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
-    const cal = etalCalendario(D, D.sessions);
+    const cal = window.etalCalendario(D, D.sessions);
     if (cal) {
       D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
       /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */

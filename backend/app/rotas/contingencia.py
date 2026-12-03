@@ -66,6 +66,33 @@ class ListaPapel(BaseModel):
     pessoas: str = Field(max_length=60000, description='Matrículas ou e-mails, um por linha (ou separados por vírgula ou espaço).')
 
 
+def registrar(db, p, a, t):
+    novo = False
+    if not p.credenciado_em:
+        p.credenciado_em = t
+        novo = True
+    if a and not db.scalar(select(Presenca.id).where(Presenca.pessoa_id == p.id, Presenca.atividade_id == a.id)):
+        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=t, via='manual'))
+        novo = True
+    return novo
+
+
+class AtividadeManual(BaseModel):
+    atividade: str = Field(min_length=1, max_length=64)
+
+
+@rota.post('/presenca-individual/{pessoa_id}')
+def presenca_individual(pessoa_id: int, dados: AtividadeManual, db: Session = Depends(sessao)):
+    """Credencia o participante identificado no painel e registra sua presença na atividade selecionada."""
+    a = db.get(Atividade, dados.atividade)
+    p = db.get(Pessoa, pessoa_id, with_for_update=True)
+    if not a or not p:
+        raise HTTPException(404, 'Participante ou atividade não encontrada.')
+    nova = registrar(db, p, a, agora())
+    db.commit()
+    return {'nova': nova}
+
+
 @rota.post('/presenca-manual')
 def presenca_manual(l: ListaPapel, db: Session = Depends(sessao)):
     """Lança uma lista em papel: credencia quem ainda não estava e, se for de uma atividade, registra a presença
@@ -79,17 +106,11 @@ def presenca_manual(l: ListaPapel, db: Session = Depends(sessao)):
     t = agora()
     lancadas, ja_tinham, nao = [], [], []
     for x in ids:
-        p = db.scalar(select(Pessoa).where(or_(func.lower(Pessoa.matricula) == x, func.lower(Pessoa.email) == x)))
+        p = db.scalar(select(Pessoa).where(or_(func.lower(Pessoa.matricula) == x, func.lower(Pessoa.email) == x)).with_for_update())
         if not p:
             nao.append(x)
             continue
-        novo = False
-        if not p.credenciado_em:
-            p.credenciado_em = t
-            novo = True
-        if a and not db.scalar(select(Presenca.id).where(Presenca.pessoa_id == p.id, Presenca.atividade_id == a.id)):
-            db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=t, via='manual'))
-            novo = True
+        novo = registrar(db, p, a, t)
         (lancadas if novo else ja_tinham).append(p.nome)
     db.commit()
     return {'lancadas': lancadas, 'ja_tinham': ja_tinham, 'nao_encontradas': nao}
