@@ -776,6 +776,7 @@
     ['comunidade', 'Moderação', 'alert'],
     ['contingencia', 'Plano B', 'file'],
     ['suap', 'Presenças no SUAP', 'check'],
+    ['equipe', 'Equipe e monitores', 'users'],
     ['sistema', 'Servidor', 'pulse'],
   ];
   const state = {
@@ -1017,6 +1018,20 @@
       socialBuscando = false;
     }
   }
+  /* Equipe e monitores (GET/POST/DELETE /api/org/equipe): acesso de organização pela matrícula ou e-mail, sem mexer
+     no servidor. Quem já entrou no app ganha o acesso na hora; quem não entrou, no primeiro login. */
+  let equipeV = null;
+  let equipeErro = '';
+  let equipeResultado = '';
+  async function equipeCarregar() {
+    try {
+      equipeV = await window.ETAL_API.get('/api/org/equipe');
+      equipeErro = '';
+    } catch (x) {
+      equipeErro = x.message;
+    }
+    if (current() === 'equipe') render();
+  }
   /* Servidor: números dos últimos 10 minutos (GET /api/org/sistema), atualizados a cada 10 s com a seção aberta. */
   let sis = null;
   let sisErro = '';
@@ -1174,6 +1189,34 @@
             ? `<section class="card mt"><h2>Não deu para confirmar <small>${s.problemas.length}</small></h2><p class="sub">Resolva à mão no SUAP (inscrever no evento ou no minicurso) e a próxima rodada tenta de novo.</p><table class="sis">${s.problemas.map((p) => linhaSis(esc(p.pessoa), esc(p.motivo), true)).join('')}</table></section>`
             : ''
         }`;
+    },
+    equipe() {
+      if (!window.ETAL_API)
+        return '<section class="card"><h2>Equipe e monitores</h2><p>Este painel está sem servidor (demonstração). A equipe é cadastrada quando o app roda com a API.</p></section>';
+      if (!equipeV && !equipeErro) equipeCarregar();
+      const membros = equipeV ? equipeV.membros : [];
+      const linha = (m) =>
+        `<tr><td>${m.nome ? `<b>${esc(m.nome)}</b>` : '<span class="muted">Ainda não entrou no app</span>'}<br><small>${esc(m.id)}</small></td><td>${
+          m.fixo
+            ? '<small title="Definido em ETAL_ORGANIZACAO, no servidor">fixo no servidor</small>'
+            : `<button class="btn ghost sm" type="button" data-act="equipe-tirar" data-id="${esc(m.id)}">${ic('x')}Tirar acesso</button>`
+        }</td></tr>`;
+      return `<div class="grid g-2">
+          <section class="card"><h2>Adicionar à equipe</h2>
+            <form data-form="equipe" class="cont-form">
+              <label class="fld">Matrículas ou e-mails<textarea name="ids" rows="5" required placeholder="Uma por linha (ou separadas por vírgula)"></textarea><small>Dá o mesmo acesso da organização: painel, leitura de QRs e presença manual. Quem já entrou no app recebe o acesso na hora; quem ainda não entrou, ao entrar pelo SUAP.</small></label>
+              <button class="btn primary" type="submit">${ic('plus')}Adicionar</button>
+            </form>
+            <div class="cont-res" aria-live="polite">${equipeResultado}</div>
+          </section>
+          <section class="card"><h2>Quem tem acesso <small>${membros.length}</small></h2>${
+            equipeErro
+              ? `<p class="sis-alerta">${esc(equipeErro)}</p>`
+              : !equipeV
+                ? '<p>Carregando a equipe…</p>'
+                : `<table class="sis">${membros.map(linha).join('')}</table>`
+          }</section>
+        </div>`;
     },
     sistema() {
       if (!window.ETAL_API)
@@ -2025,6 +2068,21 @@
       salaDialog(el.dataset.k);
       return;
     }
+    if (a === 'equipe-tirar') {
+      el.disabled = true;
+      window.ETAL_API.del(`/api/org/equipe/${encodeURIComponent(el.dataset.id)}`)
+        .then((v) => {
+          equipeV = v;
+          equipeResultado = '';
+          toast(`Acesso retirado: ${el.dataset.id}`);
+          render();
+        })
+        .catch((x) => {
+          el.disabled = false;
+          toast(x.message);
+        });
+      return;
+    }
     if (a === 'sl-zoom') {
       salasZoom(el.dataset.v === 'in' ? 1.5 : el.dataset.v === 'out' ? 1 / 1.5 : 0);
       return;
@@ -2272,6 +2330,37 @@
           botao.disabled = false;
           toast(x.message);
         });
+      return;
+    }
+    if (f.dataset.form === 'equipe') {
+      e.preventDefault();
+      const ids = [
+        ...new Set(
+          String(new FormData(f).get('ids') || '')
+            .split(/[\s,;]+/)
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+      ];
+      if (!ids.length) return;
+      const botao = f.querySelector('button[type="submit"]');
+      botao.disabled = true;
+      (async () => {
+        const ok = [];
+        const erros = [];
+        for (const id of ids) {
+          try {
+            equipeV = await window.ETAL_API.post('/api/org/equipe', { identificador: id });
+            ok.push(id);
+          } catch (x) {
+            erros.push(`${id} (${x.message})`);
+          }
+        }
+        equipeResultado = `${ok.length ? `<p><b>${ok.length} com acesso.</b> ${ok.map(esc).join(', ')}</p>` : ''}${erros.length ? `<p class="sis-alerta"><b>Não deu:</b> ${erros.map(esc).join(', ')}</p>` : ''}`;
+        if (ok.length) toast(`${ok.length} adicionado(s) à equipe`);
+        botao.disabled = false;
+        render();
+      })();
       return;
     }
     if (f.dataset.form === 'papel') {
