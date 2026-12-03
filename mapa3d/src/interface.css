@@ -2033,6 +2033,16 @@ body.abertura #ceu-selo {
   padding-right: 40px;
 }
 #sala-atividades {
-  max-height: min(210px, 30vh);
+  max-height: min(170px, 24vh);
   margin-bottom: 0;
+}
+/* "Ver na programação" mais baixo: no cartão de uma sala com rota ele dividia espaço com o "Como chegar" */
+#sala-atividades .sa-agenda {
+  min-height: 0;
+  padding: 8px 14px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+#sala-atividades .sa-item {
+  min-height: 42px;
 }

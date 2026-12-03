@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .. import arquivos
+from .. import arquivos, formatos
 from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
@@ -90,7 +90,8 @@ def _iniciais(nome: str) -> str:
 
 
 def _autor(p: Pessoa, eu: Pessoa) -> dict:
-    return {'author': id_publico(p.id, eu), 'name': p.nome, 'initials': _iniciais(p.nome), 'photo': p.foto_url,
+    nome = formatos.nome_de(p)
+    return {'author': id_publico(p.id, eu), 'name': nome, 'initials': _iniciais(nome), 'photo': formatos.foto_de(p),
             'role': p.curso or (p.instituicao if p.tipo == 'visitante' else None) or ('Visitante' if p.tipo == 'visitante' else 'Participante')}
 
 

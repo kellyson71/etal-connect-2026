@@ -2748,6 +2748,20 @@ function taughtShow(x) {
           <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button><button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button></div>
         </div></article>`;
 }
+/* Todos os palestrantes e ministrantes ("Ver todos" e o atalho do Início), na ordem em que se apresentam. */
+Screens.speakers = () => {
+  const lista = speakersList().sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+  return {
+    html: `${header('Palestrantes')}<div class="pad stack">
+        <ul class="splist st" ${st(0)}>${lista
+          .map(
+            (o) =>
+              `<li data-go="speaker" data-id="${esc(o.id)}">${spAv(o)}<span><b>${esc(o.speaker)}</b><small>${esc(o.role || o.type)}</small><em>${esc(o.short)} · ${dayOf(o.day)?.week || ''} ${o.time}</em></span>${ic('chev', 'i chev')}</li>`,
+          )
+          .join('')}</ul>
+      </div>`,
+  };
+};
 Screens.speaker = ({ id }) => {
   const base = byId(id);
   if (base.speakerId) {
@@ -3184,8 +3198,26 @@ function mapaFixoCriar() {
 }
 /* mostra o mapa só quando a tela visível é a do mapa (chamado por setChrome a cada troca de tela) */
 const mapaFixoVer = (el) => {
-  if (mapaFixo) mapaFixo.hidden = !el?.querySelector('[data-mapa-fixo]');
+  if (!mapaFixo) return;
+  const ver = !!el?.querySelector('[data-mapa-fixo]');
+  const voltou = ver && mapaFixo.hidden;
+  mapaFixo.hidden = !ver;
+  if (voltou) mapaFixoRedesenhar();
 };
+/* O mapa 3D só desenha quando algo muda. Escondido (display: none), o Chrome descarta a imagem já desenhada; na volta
+   ficavam só os nomes dos lugares até alguém mexer no mapa. Um "resize" lá dentro faz ele desenhar de novo. */
+function mapaFixoRedesenhar() {
+  const w = mapaFixo?.querySelector('iframe')?.contentWindow;
+  [0, 150, 450].forEach((ms) =>
+    setTimeout(() => {
+      try {
+        w?.dispatchEvent(new Event('resize'));
+      } catch (_) {
+        /* ainda carregando */
+      }
+    }, ms),
+  );
+}
 const telaMapaNovo = () =>
   palcoOn()
     ? telaMapaAoLado()
@@ -3195,12 +3227,16 @@ const telaMapaNovo = () =>
           const novo = !mapaFixo;
           mapaFixoCriar();
           mapaFixo.hidden = false;
+          if (!novo) mapaFixoRedesenhar();
           /* rota pedida por "Como chegar" (atividade ou sala) vai junto, uma vez; sem pedido, só sincroniza (salas, foto, hora) */
           const pedida =
             S.mapRoute && Number.isInteger(S.mapFloor) && S.mapZone
               ? { floor: S.mapFloor, zone: S.mapZone, via: S.mapVia || null }
-              : null;
+              : S.mapPlace
+                ? { place: S.mapPlace }
+                : null;
           S.mapRoute = false;
+          S.mapPlace = null;
           if (pedida) mapaFixoEnviar('etal:mapa:abrir', pedida);
           else if (!novo && mapaPronto) mapaFixoEnviar('etal:mapa:sincronizar', {});
         },
@@ -5984,6 +6020,10 @@ function soonRoute() {
 }
 function switchTab(t, reset = false) {
   if (busy) return;
+  /* O convite "Monte seu perfil" abre por cima do Início. Saindo dele pela barra de abas conta como "Agora não": ele sai
+     da pilha, senão reaparecia toda vez que a pessoa voltava ao Início. */
+  const h = S.stacks.home;
+  if (t !== 'home' && h.length > 1 && h[h.length - 1].s === 'cartao' && h[h.length - 1].p?.intro) h.pop();
   if (t !== S.tab || reset || S.stacks[t].length > 1) navMark('tab');
   if (reset) S.stacks[t] = [S.stacks[t][0]];
   if (t === S.tab && !reset) {
@@ -7521,6 +7561,7 @@ ACOES['palco'] = (el, e, a) => {
 ACOES['openplace'] = (el, e, a) => {
   S.mapView = 'evento';
   S.campusPlace = el.dataset.id;
+  S.mapPlace = el.dataset.id; // o mapa 3D foca o prédio ao abrir
   window.Campus3D.setMode('evento');
   window.Campus3D.select(el.dataset.id);
   switchTab('map', true);
@@ -8022,6 +8063,11 @@ document.addEventListener('submit', async (e) => {
       toast('Não foi possível salvar. Libere espaço no navegador.');
       return;
     }
+    /* com servidor, nome e foto vão para lá: os colegas veem nas publicações e na busca, e vale em outro aparelho */
+    if (API)
+      API.put('/api/eu/visual', { nome: name, foto: edited.photo || null })
+        .then(() => toast('Perfil atualizado'))
+        .catch((x) => toast(`Salvo neste aparelho; o servidor não aceitou (${x.message || 'sem resposta'}).`));
     const onBadge = !!$('.login.filled');
     Object.assign(D.person, edited);
     store.set(SAVE_KEY, { ...D.person });
@@ -8047,7 +8093,7 @@ document.addEventListener('submit', async (e) => {
         rerender();
         mapaFixoEnviar('etal:mapa:sincronizar', {});
       }
-      toast('Perfil atualizado neste aparelho');
+      if (!API) toast('Perfil atualizado neste aparelho');
     });
     return;
   }
@@ -8505,11 +8551,33 @@ function applyRoomNumbers(rooms = SALAS_ORG.rooms, names = SALAS_ORG.names) {
     }),
   );
   D.sessions.forEach((x) => {
-    if (x.floor === undefined) return;
+    if (x.floor === undefined || x.porNumero) return;
     const z = zoneOf(x.floor, x.zone);
     if (z && (z.numeravel || mexidas.has(z))) x.room = zoneName(z);
   });
+  ligarSalasPorNumero();
   window.Campus3D?.syncRooms?.();
+}
+/* A programação traz só o texto da sala ("Lab 42", "Labs 109 e 113"). Sem sala marcada, a atividade acha a sala no mapa
+   pelo número que a organização deu no painel; os laboratórios 1xx ficam no Bloco dos Laboratórios, que no mapa é um
+   prédio sem salas por dentro. Recalculado a cada mudança de numeração. */
+function ligarSalasPorNumero() {
+  const porNumero = new Map();
+  P.floors.forEach((f) => f.zones.forEach((z) => z.roomNumber && porNumero.set(String(z.roomNumber), [f.level, z.id])));
+  D.sessions.forEach((x) => {
+    if (x.porNumero) {
+      delete x.floor;
+      delete x.zone;
+      delete x.place;
+      delete x.porNumero;
+    }
+    if (x.place || (x.zone != null && x.zone !== '') || !x.room) return;
+    const nums = String(x.room).match(/\b\d{2,3}\b/g) || [];
+    const sala = nums.map((n) => porNumero.get(n)).find(Boolean);
+    if (sala) Object.assign(x, { floor: sala[0], zone: sala[1], porNumero: true });
+    else if (nums.length && nums.every((n) => +n >= 100 && +n < 200))
+      Object.assign(x, { place: 'laboratorios', porNumero: true });
+  });
 }
 function orgSync(first) {
   const o = orgRead();

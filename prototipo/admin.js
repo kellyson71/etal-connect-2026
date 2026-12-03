@@ -1037,12 +1037,17 @@
   let suapS = null;
   let suapErro = '';
   let suapUltimo = null;
+  let suapBuscando = false;
   async function suapCarregar() {
+    if (suapBuscando) return;
+    suapBuscando = true;
     try {
       suapS = await window.ETAL_API.get('/api/org/suap');
       suapErro = '';
     } catch (x) {
       suapErro = x.message;
+    } finally {
+      suapBuscando = false;
     }
     if (current() === 'suap') render();
   }
@@ -1104,8 +1109,10 @@
       if (!window.ETAL_API)
         return '<section class="card"><h2>Presenças no SUAP</h2><p>Precisa do servidor.</p></section>';
       if (!suapS) {
-        suapCarregar();
-        return `<section class="card"><p>${suapErro ? esc(suapErro) : 'Carregando…'}</p></section>`;
+        /* com erro não pede de novo aqui (a tela se redesenha ao falhar e virava um laço de pedidos); o intervalo de 10 s
+           tenta outra vez */
+        if (!suapErro) suapCarregar();
+        return `<section class="card"><p>${suapErro ? `${esc(suapErro)} Tentando de novo em alguns segundos.` : 'Carregando…'}</p></section>`;
       }
       const s = suapS;
       const sessao = {
@@ -1168,7 +1175,7 @@
       if (!window.ETAL_API)
         return '<section class="card"><h2>Servidor</h2><p>Este painel está sem servidor (demonstração). Os números aparecem quando o app roda com a API.</p></section>';
       if (!sis) {
-        sisCarregar();
+        if (!sisErro) sisCarregar(); // mesmo cuidado do SUAP: sem laço de pedidos quando o servidor falha
         return `<section class="card"><p>${sisErro ? esc(sisErro) : 'Carregando os números do servidor…'}</p></section>`;
       }
       const r = sis.requisicoes;
