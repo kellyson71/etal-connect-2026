@@ -23,7 +23,17 @@ ACOES['torch'] = (el, e, a) => {
   el.setAttribute('aria-pressed', on);
 };
 
+let ultimoToqueCracha = null;
+function toqueNoCracha(el) {
+  const agora = performance.now();
+  const duplo = ultimoToqueCracha?.el === el && agora - ultimoToqueCracha.quando < 450;
+  ultimoToqueCracha = duplo ? null : { el, quando: agora };
+  if (duplo) openOverlay(Overlays.scan('meu'), 'scan');
+  return duplo;
+}
+ACOES['perfil-qr'] = (el) => toqueNoCracha(el);
 ACOES['flip'] = (el, e, a) => {
+  if (toqueNoCracha(el)) return;
   el.classList.toggle('flipped');
   el.classList.remove('hint');
   S.flipSeen = true;

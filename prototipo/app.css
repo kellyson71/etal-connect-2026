@@ -15727,7 +15727,16 @@ html.passeio-cheio .statusbar {
 .pessoa {
   gap: 16px;
 }
+.ps-bloco {
+  display: grid;
+  gap: 10px;
+}
+.profile-hero,
+.badge .flip {
+  touch-action: manipulation;
+}
 .ps-bloco .h {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;

@@ -4,14 +4,22 @@
 /* ---- retrospectiva ---- */
 function retroData(demo) {
   const ids = demo ? D.enrolled : Object.keys(S.present);
-  const list = ids.map(byId);
+  const list = ids.map(byId).filter(Boolean);
+  const dias = new Set(demo ? [] : [...S.attendanceDays].filter((data) => D.days.some((d) => d.date === data)));
+  for (const s of list) {
+    const dia = dayOf(s.day);
+    if (dia && (demo || !API || !S.attendanceDays.size)) dias.add(dia.date || dia.day);
+  }
+  const minicursos = list.filter((s) => s.type === 'Minicurso');
   const q = Object.values(S.asked).reduce((n, a) => n + a.length, 0);
   return {
     demo,
     list,
+    dias,
+    minicursos,
     hours: list.reduce((n, x) => n + hoursOf(x), 0),
-    learn: list.flatMap((x) => x.learn).slice(0, 5),
-    people: list,
+    learn: list.flatMap((x) => x.learn || []).slice(0, 5),
+    people: list.filter((s) => s.speakerShort),
     questions: demo ? 2 : q,
     contacts: demo ? 3 : S.contacts.length,
     ratings: demo ? 3 : Object.keys(S.ratings).length,
@@ -23,6 +31,7 @@ function retroSlides(r) {
   const n = r.list.length;
   return [
     `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
+    `<div class="re-c"><small>Sua participação</small><h1>${r.dias.size} ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
@@ -68,7 +77,7 @@ Overlays.retroEmpty =
       </div>`;
 function retroOpen(demo) {
   const data = retroData(demo);
-  if (!data.list.length) {
+  if (!data.list.length && !data.dias.size) {
     openOverlay(Overlays.retroEmpty(), 'share');
     return;
   }
@@ -111,14 +120,14 @@ Screens.mais = () => ({
 Screens.profile = () => ({
   html: `${header('Perfil')}
       <div class="pad stack">
-        <section class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button></section>
+        <section data-act="perfil-qr" class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button><button class="profile-edit-link" data-act="scan" data-mode="meu">${ic('qr')}Meu QR</button></section>
         ${taughtActivityCard(D.person)}
         ${orgDe() ? `<button class="org-cta st" ${st(1)} data-go="org">${ic('building')}<span><small>Você é da organização · ${esc(orgDe().papel)}</small><b>Painel da organização</b></span>${ic('chev')}</button>` : ''}
         <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ETAL</small></span>${ic('chev')}</button>
         <ul class="menu st" ${st(1)}>
           <li data-go="credential">${ic('id')}<span>Minha credencial</span><em>${S.credAt ? 'Ativa' : 'Pendente'}</em>${ic('chev', 'i chev')}</li>
           <li data-act="mine">${ic('list')}<span>Minha agenda</span><em>${S.saved.size}</em>${ic('chev', 'i chev')}</li>
-          <li data-go="materials">${ic('file')}<span>Materiais</span><em>${Object.keys(S.present).reduce((n, k) => n + byId(k).materials.length, 0)}</em>${ic('chev', 'i chev')}</li>
+          <li data-go="materials">${ic('file')}<span>Materiais</span><em>${Object.keys(S.present).reduce((n, k) => n + (byId(k)?.materials?.length || 0), 0)}</em>${ic('chev', 'i chev')}</li>
           <li data-go="suapEvents">${ic('cal')}<span>Meus eventos no SUAP</span>${ic('chev', 'i chev')}</li>
           <li data-go="certificates">${ic('award')}<span>Certificados</span>${ic('chev', 'i chev')}</li>
           <li data-go="network">${ic('contact')}<span>Contatos</span><em>${S.contacts.length}</em>${ic('chev', 'i chev')}</li>

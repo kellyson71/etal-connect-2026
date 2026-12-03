@@ -58,7 +58,7 @@ function etalCalendario(D, sessions) {
   return { days, ano: +datas[0].slice(0, 4) };
 }
 window.ETAL_API = (() => {
-  const cfg = window.ETAL_CONFIG || {};
+  const cfg = window.ETAL_CONFIG || { api: '' };
   if (cfg.api == null || window.ETAL_DEMO) return null;
   /* Com servidor é o app de verdade: sem moldura de celular nem enfeites de demonstração (ver app.css, html.prod). */
   if (!cfg.demo) document.documentElement.classList.add('prod');

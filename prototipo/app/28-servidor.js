@@ -32,6 +32,7 @@ function apiState(me) {
   S.present = { ...me.present };
   S.left = { ...(me.left || {}) };
   S.ratings = { ...(me.ratings || {}) };
+  S.attendanceDays = new Set(me.attendanceDays || [me.person.credentialedAt?.slice(0, 10)].filter(Boolean));
   S.credAt = isoHM(me.person.credentialedAt);
   /* perfil salvo no servidor vale neste aparelho também (e o convite para preencher não abre) */
   if (me.card)
@@ -136,6 +137,9 @@ async function enviarLeitura(dados) {
     }
     throw e;
   }
+  if (r.session && r.session.id === r.activity && !byId(r.activity)) D.sessions.push(r.session);
+  const dia = r.attendanceDate || r.session?.date || dayOf(D.now.day)?.date;
+  if (dia && ((!r.alreadyPresent && r.activity) || r.newCredential)) S.attendanceDays.add(dia);
   if (r.activity && !r.alreadyPresent) medir('presenca_confirmada', { atividade: r.activity });
   return r;
 }
@@ -148,17 +152,18 @@ async function enviarPendentes() {
   try {
     for (const p of lista) {
       const x = byId(p.q);
-      const nome = x ? x.short : 'credenciamento';
+      const nome = x?.short || (p.q === 'recepcao' ? 'credenciamento' : 'atividade');
       try {
         const r = await enviarLeitura({ qr: p.qr, lidoEm: p.lidoEm });
         tirarPendente(p.q);
         if (r.activity) {
           S.present[r.activity] = S.present[r.activity] || r.time;
-          communityCheckin(r.activity);
+          if (r.left) S.left[r.activity] = r.left;
+          if (byId(r.activity)) communityCheckin(r.activity);
         }
         if (!S.credAt) S.credAt = r.time;
         notify(
-          x ? 'Presença registrada' : 'Credenciamento confirmado',
+          r.activity ? (r.left ? 'Saída registrada' : 'Presença registrada') : 'Credenciamento confirmado',
           x ? `${nome}: a leitura guardada foi enviada.` : 'A leitura guardada foi enviada.',
           x ? p.q : undefined,
         );
@@ -178,40 +183,17 @@ window.addEventListener('online', () => setTimeout(enviarPendentes, 1500));
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && enviarPendentes());
 setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
+function abrirQrDeEntrada() {
+  if (!API) return false;
+  const token = sessionStorage.getItem('etal-qr');
+  if (!token) return false;
+  sessionStorage.removeItem('etal-qr');
+  setTimeout(() => apiQr(token), 600);
+  return true;
+}
 async function apiQr(token) {
-  try {
-    const r = await enviarLeitura({ qr: token });
-    if (r.activity) {
-      S.present[r.activity] = r.time;
-      communityCheckin(r.activity);
-    }
-    if (!S.credAt) S.credAt = r.time;
-    const x = r.activity && byId(r.activity);
-    if (x && r.left) {
-      S.left[x.id] = r.left;
-      rerender();
-      if (!r.rated) setTimeout(() => openOverlay(Overlays.avaliar(x.id), 'ask'), 300);
-      else toast('Saída registrada. Sua avaliação já foi enviada.');
-      return;
-    }
-    toast(
-      r.alreadyPresent
-        ? r.exitFrom
-          ? `Presença já registrada. Leia de novo a partir das ${r.exitFrom} para avaliar.`
-          : 'Presença já estava registrada'
-        : x
-          ? `Presença registrada: ${x.short}`
-          : 'Credenciamento confirmado',
-    );
-    rerender();
-  } catch (x) {
-    const q = falhaDeRede(x) && qrAssinado(token);
-    if (q && guardarPendente(token, q)) {
-      toast('Sem internet: leitura guardada. A presença vale quando o app enviar.');
-      return;
-    }
-    toast(x.message);
-  }
+  openOverlay(Overlays.scan('ler'), 'scan');
+  await apiScan(token);
 }
 /* Para a câmera e deixa o último quadro na tela, atrás do cartão de confirmação. */
 function freezeCam() {
@@ -255,7 +237,7 @@ async function apiScan(hit) {
   }
   const first = !S.credAt;
   if (first) S.credAt = r.time;
-  const q = r.activity && byId(r.activity) ? r.activity : null;
+  const q = r.activity;
   if (!q) {
     const c = takeNewComb();
     rerender();
@@ -265,6 +247,13 @@ async function apiScan(hit) {
   }
   const again = !!r.alreadyPresent;
   S.present[q] = S.present[q] || r.time;
+  if (!byId(q)) {
+    if (r.left) S.left[q] = r.left;
+    scanSheet(
+      `<div class="sr-hero"><h2>${r.left ? 'Saída registrada' : 'Presença na atividade confirmada'}</h2></div><button class="btn soft" data-act="closeov">Fechar</button>`,
+    );
+    return;
+  }
   communityCheckin(q);
   if (again) {
     if (r.left) S.left[q] = r.left;
@@ -604,6 +593,7 @@ async function camStart() {
     let warned = 0;
     let qrInvalidoMedido = false;
     let firm = 0;
+    let ultimoCodigo;
     trackReset();
     const tick = async () => {
       if (me.stop) return;
@@ -613,7 +603,8 @@ async function camStart() {
         if (codes.length) trackSet(good || codes[0], good ? 'ok' : 'outro');
         /* dois quadros seguidos com o mesmo QR do ETAL: trava, acende e só então segue */
         if (good) {
-          firm = performance.now() - (me.goodAt || 0) < 500 ? firm + 1 : 1;
+          firm = good.v === ultimoCodigo && performance.now() - (me.goodAt || 0) < 500 ? firm + 1 : 1;
+          ultimoCodigo = good.v;
           me.goodAt = performance.now();
         }
         if (good && firm >= 2) {
@@ -702,20 +693,50 @@ async function apiStart() {
   const abrir = qs0.get('abrir');
   const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
-  if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
+
   if (qr) sessionStorage.setItem('etal-qr', qr);
   if (abrir) sessionStorage.setItem('etal-abrir', abrir);
   if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {
-    const prog = await API.get('/api/programacao');
+    const demo = !!window.ETAL_CONFIG?.demo;
+    const chave = 'etal-programacao-publica-2026:' + API.url('/api/programacao');
+    let prog;
+    try {
+      prog = await API.get('/api/programacao');
+      if (!Array.isArray(prog?.sessions) || !prog.sessions.length) throw new Error('Programação indisponível');
+      if (!demo) prefs.set(chave, JSON.stringify(prog));
+    } catch (e) {
+      if (demo) throw e;
+      try {
+        prog = JSON.parse(prefs.get(chave));
+      } catch (_) {
+        prog = null;
+      }
+      if (!prog?.sessions?.length) {
+        vp.innerHTML =
+          '<section class="page pad"><h2>Programação indisponível</h2><p>Conecte-se à internet para carregar o evento.</p><button class="btn primary">Tentar novamente</button></section>';
+        const tentar = () => location.reload();
+        vp.querySelector('button').onclick = tentar;
+        window.addEventListener('online', tentar, { once: true });
+        return;
+      }
+      toast('Mostrando a última programação salva neste aparelho.');
+    }
+    if (!demo) D.notices.length = 0;
     const extra = Object.fromEntries(D.sessions.map((x) => [x.id, x]));
     D.sessions.length = 0;
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
-    prog.sessions.forEach((x) => D.sessions.push({ ...(extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
+    prog.sessions.forEach((x) => D.sessions.push({ ...(demo && extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
     if (cal) {
-      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      D.event = {
+        name: `ETAL ${cal.ano}`,
+        year: cal.ano,
+        dates: cal.days.map((d) => d.date),
+        source: D.etal.inscricao,
+        notice: '',
+      };
       if (!D.days.some((d) => d.day === S.agendaDay)) S.agendaDay = D.now.day;
       /* os campeonatos de exemplo são de 2025: fora dos dias desta programação, saem */
       D.tournaments.splice(0, D.tournaments.length, ...D.tournaments.filter((t) => dayOf(t.day)));
@@ -730,7 +751,7 @@ async function apiStart() {
         /* cenário embarcado disponível sem rede */
       }
     }
-    const av = await API.get('/api/avisos');
+    const av = await API.get('/api/avisos').catch(() => []);
     if (av.length || !window.ETAL_CONFIG?.demo) {
       D.notices.length = 0;
       av.forEach((n) => D.notices.push({ time: n.time, title: n.title, text: n.text, org: true }));
@@ -738,6 +759,7 @@ async function apiStart() {
   } catch (_) {
     toast('Sem conexão com o servidor: mostrando a programação salva.');
   }
+  if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
   let me = null;
   try {
     me = await API.get('/api/eu');
@@ -798,15 +820,11 @@ async function apiStart() {
   show(build(top()), 'fade');
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
-  const pend = sessionStorage.getItem('etal-qr');
   const abrirDepois = sessionStorage.getItem('etal-abrir');
   const inscreverDepois = sessionStorage.getItem('etal-inscrever');
   sessionStorage.removeItem('etal-abrir');
   sessionStorage.removeItem('etal-inscrever');
-  if (pend) {
-    sessionStorage.removeItem('etal-qr');
-    setTimeout(() => apiQr(pend), 600);
-  } else if (abrirPerfilPendente()) return;
+  if (abrirQrDeEntrada() || abrirPerfilPendente()) return;
   else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
   else if (login === 'ok') cardIntro(900);

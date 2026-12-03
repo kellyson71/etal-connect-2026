@@ -287,7 +287,7 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      if (!abrirPerfilPendente()) {
+      if (!abrirQrDeEntrada() && !abrirPerfilPendente()) {
         qrPendente();
         cardIntro(660);
       }
@@ -461,12 +461,12 @@ function badge() {
   const pinsSvg =
     '<svg class="pins" viewBox="0 0 60 20" aria-hidden="true"><path d="M8 20V9M30 20V9M52 20V9"/><circle cx="8" cy="5.500" r="3.400"/><circle cx="30" cy="5.500" r="3.400"/><circle cx="52" cy="5.500" r="3.400"/></svg>';
   return `<section class="badge st" ${st(0)}>
-      <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá e ver o código">
+      <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá. Toque duas vezes para abrir Meu QR">
         <div class="flip-in">
           <div class="face front">
             <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
             <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
-            <span class="flip-tip">${ic('rotate')}Virar</span>
+            <span class="flip-tip">${ic('qr')}Dois toques: Meu QR</span>
           </div>
           <div class="face back">
             <div class="back-qr ${ok ? '' : 'locked-qr'}">${qrPerfil()}${ok ? '' : `<i>${ic('lock')}</i>`}</div>

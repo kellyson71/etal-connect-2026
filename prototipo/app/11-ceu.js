@@ -70,6 +70,10 @@ function applySky() {
   st_.setProperty('--moon-y', `${56 - Math.sin(Math.max(0, Math.min(1, m)) * 2.2) * 40}%`);
   const clock = skyClock();
   D.now.time = D.now.fixo || clock; // o "agora" da agenda segue o mesmo relógio (fixo antes e depois do evento)
+  document.querySelectorAll('[data-estado-qr]').forEach((el) => {
+    const s = byId(el.dataset.estadoQr);
+    if (s) el.textContent = estadoLeitura(s, !!el.dataset.entrada, !!el.dataset.saida);
+  });
   const ck = $('#clock');
   if (ck) ck.textContent = clock;
   const nc = $('#nowclock');

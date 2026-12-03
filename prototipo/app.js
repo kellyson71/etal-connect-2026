@@ -607,6 +607,7 @@ const uiSeg = (key, list) =>
 const fresh = () => ({
   auth: false,
   credAt: null,
+  attendanceDays: new Set(),
   present: {},
   saved: new Set(D.enrolled),
   /* atividades em que a pessoa está inscrita no SUAP (vem do servidor; ficam na agenda e não saem pelo app) */
@@ -2169,7 +2170,7 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      if (!abrirPerfilPendente()) {
+      if (!abrirQrDeEntrada() && !abrirPerfilPendente()) {
         qrPendente();
         cardIntro(660);
       }
@@ -2343,12 +2344,12 @@ function badge() {
   const pinsSvg =
     '<svg class="pins" viewBox="0 0 60 20" aria-hidden="true"><path d="M8 20V9M30 20V9M52 20V9"/><circle cx="8" cy="5.500" r="3.400"/><circle cx="30" cy="5.500" r="3.400"/><circle cx="52" cy="5.500" r="3.400"/></svg>';
   return `<section class="badge st" ${st(0)}>
-      <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá e ver o código">
+      <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá. Toque duas vezes para abrir Meu QR">
         <div class="flip-in">
           <div class="face front">
             <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
             <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
-            <span class="flip-tip">${ic('rotate')}Virar</span>
+            <span class="flip-tip">${ic('qr')}Dois toques: Meu QR</span>
           </div>
           <div class="face back">
             <div class="back-qr ${ok ? '' : 'locked-qr'}">${qrPerfil()}${ok ? '' : `<i>${ic('lock')}</i>`}</div>
@@ -3503,6 +3504,10 @@ function applySky() {
   st_.setProperty('--moon-y', `${56 - Math.sin(Math.max(0, Math.min(1, m)) * 2.2) * 40}%`);
   const clock = skyClock();
   D.now.time = D.now.fixo || clock; // o "agora" da agenda segue o mesmo relógio (fixo antes e depois do evento)
+  document.querySelectorAll('[data-estado-qr]').forEach((el) => {
+    const s = byId(el.dataset.estadoQr);
+    if (s) el.textContent = estadoLeitura(s, !!el.dataset.entrada, !!el.dataset.saida);
+  });
   const ck = $('#clock');
   if (ck) ck.textContent = clock;
   const nc = $('#nowclock');
@@ -3994,14 +3999,22 @@ Screens.personalizar = () => {
 /* ---- retrospectiva ---- */
 function retroData(demo) {
   const ids = demo ? D.enrolled : Object.keys(S.present);
-  const list = ids.map(byId);
+  const list = ids.map(byId).filter(Boolean);
+  const dias = new Set(demo ? [] : [...S.attendanceDays].filter((data) => D.days.some((d) => d.date === data)));
+  for (const s of list) {
+    const dia = dayOf(s.day);
+    if (dia && (demo || !API || !S.attendanceDays.size)) dias.add(dia.date || dia.day);
+  }
+  const minicursos = list.filter((s) => s.type === 'Minicurso');
   const q = Object.values(S.asked).reduce((n, a) => n + a.length, 0);
   return {
     demo,
     list,
+    dias,
+    minicursos,
     hours: list.reduce((n, x) => n + hoursOf(x), 0),
-    learn: list.flatMap((x) => x.learn).slice(0, 5),
-    people: list,
+    learn: list.flatMap((x) => x.learn || []).slice(0, 5),
+    people: list.filter((s) => s.speakerShort),
     questions: demo ? 2 : q,
     contacts: demo ? 3 : S.contacts.length,
     ratings: demo ? 3 : Object.keys(S.ratings).length,
@@ -4013,6 +4026,7 @@ function retroSlides(r) {
   const n = r.list.length;
   return [
     `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
+    `<div class="re-c"><small>Sua participação</small><h1>${r.dias.size} ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
@@ -4058,7 +4072,7 @@ Overlays.retroEmpty =
       </div>`;
 function retroOpen(demo) {
   const data = retroData(demo);
-  if (!data.list.length) {
+  if (!data.list.length && !data.dias.size) {
     openOverlay(Overlays.retroEmpty(), 'share');
     return;
   }
@@ -4101,14 +4115,14 @@ Screens.mais = () => ({
 Screens.profile = () => ({
   html: `${header('Perfil')}
       <div class="pad stack">
-        <section class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button></section>
+        <section data-act="perfil-qr" class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button><button class="profile-edit-link" data-act="scan" data-mode="meu">${ic('qr')}Meu QR</button></section>
         ${taughtActivityCard(D.person)}
         ${orgDe() ? `<button class="org-cta st" ${st(1)} data-go="org">${ic('building')}<span><small>Você é da organização · ${esc(orgDe().papel)}</small><b>Painel da organização</b></span>${ic('chev')}</button>` : ''}
         <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ETAL</small></span>${ic('chev')}</button>
         <ul class="menu st" ${st(1)}>
           <li data-go="credential">${ic('id')}<span>Minha credencial</span><em>${S.credAt ? 'Ativa' : 'Pendente'}</em>${ic('chev', 'i chev')}</li>
           <li data-act="mine">${ic('list')}<span>Minha agenda</span><em>${S.saved.size}</em>${ic('chev', 'i chev')}</li>
-          <li data-go="materials">${ic('file')}<span>Materiais</span><em>${Object.keys(S.present).reduce((n, k) => n + byId(k).materials.length, 0)}</em>${ic('chev', 'i chev')}</li>
+          <li data-go="materials">${ic('file')}<span>Materiais</span><em>${Object.keys(S.present).reduce((n, k) => n + (byId(k)?.materials?.length || 0), 0)}</em>${ic('chev', 'i chev')}</li>
           <li data-go="suapEvents">${ic('cal')}<span>Meus eventos no SUAP</span>${ic('chev', 'i chev')}</li>
           <li data-go="certificates">${ic('award')}<span>Certificados</span>${ic('chev', 'i chev')}</li>
           <li data-go="network">${ic('contact')}<span>Contatos</span><em>${S.contacts.length}</em>${ic('chev', 'i chev')}</li>
@@ -4749,21 +4763,49 @@ Screens.pessoas = () => ({
     setTimeout(() => inp.focus({ preventScroll: true }), 420);
   },
 });
+function estadoLeitura(s, entrou, saiu) {
+  if (saiu) return 'Entrada e saída registradas';
+  if (!entrou) return 'QR de entrada não lido';
+  const agora = Date.now();
+  const relogioDoEvento = API && !window.ETAL_CONFIG?.demo && s.date;
+  const passou = relogioDoEvento ? agora >= Date.parse(`${s.date}T${s.end}:00-03:00`) : acabou(s);
+  if (passou && !['mini', 'pal', 'mesa'].includes(tipoDe(s).g)) return 'Entrada registrada';
+  if (passou) return 'Esqueceu de escanear novamente · saída sem registro';
+  const emAndamento = relogioDoEvento ? agora >= Date.parse(`${s.date}T${s.time}:00-03:00`) : isNow(s);
+  return emAndamento ? 'Em andamento · entrada registrada' : 'Entrada registrada';
+}
+function linhaEstadoQr(s, entrou, saiu) {
+  return `<small data-estado-qr="${esc(s.id)}" data-entrada="${entrou ? '1' : ''}" data-saida="${saiu ? '1' : ''}">${estadoLeitura(s, entrou, saiu)}</small>`;
+}
+function minhasLeituras() {
+  const guardadas = new Set(pendentes().map((p) => p.q));
+  const atividades = D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  if (!atividades.length) return '';
+  const linha = (s) =>
+    `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
+  const minhas = atividades.filter((s) => S.present[s.id] || S.saved.has(s.id) || inscrito(s) || guardadas.has(s.id));
+  const outras = atividades.filter((s) => !minhas.includes(s));
+  return `<section class="ps-bloco"><h2 class="h">Minhas leituras de QR</h2>${minhas.length ? `<ul class="splist">${minhas.map(linha).join('')}</ul>` : '<p class="note">Ainda sem leituras ou atividades na sua agenda.</p>'}${outras.length ? `<details><summary>Outras atividades sem leitura (${outras.length})</summary><ul class="splist">${outras.map(linha).join('')}</ul></details>` : ''}</section>`;
+}
 function pessoaConteudo(p, extra = {}) {
   const c = p.card || {};
   const priv = c.publish === false;
   const att = (extra.attended || []).map(byId).filter(Boolean);
   const fez = att.filter((x) => ['mini'].includes(tipoDe(x).g));
   const viu = att.filter((x) => ['pal', 'mesa'].includes(tipoDe(x).g));
+  const outras = att.filter((x) => !fez.includes(x) && !viu.includes(x));
   const deu = (extra.taught || []).map(byId).filter(Boolean);
   const camps = (D.tournaments || []).map((t) => [t, colocacao(t, p)]).filter(([, r]) => r);
   const linha = (x) =>
-    `<li ${goOf(x)}><span class="ps-dia"><small>${dayOf(x.day)?.week || ''}</small><b>${x.day}</b></span><span><b>${esc(x.short)}</b><small>${esc(x.type)} · ${esc(x.room || '')}</small></span>${ic('chev', 'i chev')}</li>`;
+    `<li ${goOf(x)}><span class="ps-dia"><small>${dayOf(x.day)?.week || ''}</small><b>${x.day}</b></span><span><b>${esc(x.short)}</b><small>${esc(x.type)} · ${esc(x.room || '')}</small>${att.includes(x) && Array.isArray(extra.left) ? linhaEstadoQr(x, true, extra.left.includes(x.id)) : ''}</span>${ic('chev', 'i chev')}</li>`;
   const bloco = (titulo, icone, itens) =>
     itens.length
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
-  const nada = !fez.length && !viu.length && !deu.length && !camps.length;
+  const semEntrada = Array.isArray(extra.attended)
+    ? D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    : [];
+  const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
   return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
       ${priv ? '' : cardPreview(c, p, { own: false, taught: false })}
       ${
@@ -4772,6 +4814,7 @@ function pessoaConteudo(p, extra = {}) {
           : `${bloco('Conduziu', 'mic', deu.map(linha))}
       ${bloco('Minicursos que fez', 'laptop', fez.map(linha))}
       ${bloco('Palestras e mesas', 'chat', viu.map(linha))}
+      ${bloco('Outras atividades', 'cal', outras.map(linha))}
       ${bloco(
         'Campeonatos',
         'trophy',
@@ -4780,6 +4823,7 @@ function pessoaConteudo(p, extra = {}) {
             `<li data-go="tournament" data-id="${esc(t.id)}"><span class="ps-medalha ${r.k}">${ic('trophy')}</span><span><b>${esc(t.name)}</b><small>${r.t} · ${esc(t.place || '')}</small></span>${ic('chev', 'i chev')}</li>`,
         ),
       )}
+      ${semEntrada.length ? `<details class="ps-bloco"><summary>Atividades sem leitura de entrada (${semEntrada.length})</summary><ul class="splist">${semEntrada.map(linha).join('')}</ul></details>` : ''}
       ${nada ? `<p class="note">${API ? 'Ainda sem presenças registradas no ETAL.' : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
       }`;
 }
@@ -4817,7 +4861,7 @@ Screens.sobre = () => ({
     <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ETAL</span>${ic('chev')}</li><li data-go="nadic">${ic('building')}<span>NADIC</span>${ic('chev')}</li></ul>
     ${GA_ID ? '<p class="note">Usamos o Google Analytics para contar visitas às telas e o uso de recursos como lembretes e inscrições.</p>' : ''}
     <p class="note">Seu nome e sua foto podem ser personalizados no Perfil. As alterações não modificam sua conta do SUAP.</p>
-    <a class="btn soft" href="https://portal.ifrn.edu.br/eventos/8528/" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
+    <a class="btn soft" href="${esc(D.etal.portal)}" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
   </div>`,
 });
 
@@ -4848,7 +4892,7 @@ Screens.suapEvents = () => ({
 });
 
 Screens.certificates = () => {
-  const rows = D.enrolled.map(byId);
+  const rows = D.enrolled.map(byId).filter(Boolean);
   const done = rows.filter((s) => S.present[s.id]);
   const hours = done.reduce((n, s) => n + hoursOf(s), 0);
   const total = rows.reduce((n, s) => n + hoursOf(s), 0);
@@ -4993,6 +5037,7 @@ Screens.credential = () => {
             ? `<p class="note st" ${st(1)}>Mostre este código quando a organização pedir.</p>`
             : `<button class="btn primary big st" ${st(1)} data-act="scan">${ic('qr')}Ler QR da recepção</button>`
         }
+        ${minhasLeituras()}
       </div>`,
   };
 };
@@ -5003,7 +5048,7 @@ Screens.notices = () => ({
 });
 
 Screens.materials = () => {
-  const ids = Object.keys(S.present);
+  const ids = Object.keys(S.present).filter(byId);
   return {
     html: `${header('Materiais')}
       <div class="pad stack">${
@@ -5011,7 +5056,7 @@ Screens.materials = () => {
           ? ids
               .map((id, k) => {
                 const s = byId(id);
-                return `<section class="st" ${st(k)}><h2 class="h">${s.short}</h2></section><ul class="mats">${s.materials.map(materialRow).join('')}</ul>`;
+                return `<section class="st" ${st(k)}><h2 class="h">${s.short}</h2></section><ul class="mats">${(s.materials || []).map(materialRow).join('')}</ul>`;
               })
               .join('')
           : `<div class="empty st" ${st(0)}>${illo('file')}<h3>Nenhum material ainda</h3><p>Os arquivos de cada aula aparecem aqui depois que você registrar presença na sala.</p><button class="btn soft" data-act="scan">${ic('qr')}Ler QR da sala</button></div>`
@@ -5780,7 +5825,7 @@ Overlays.scan = (mode = 'ler') => {
   return `<div class="scanner" data-mode="${mode}">
       <div class="scan-view">
         <div class="scene"><svg class="scene-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dfe6"/><stop offset=".62" stop-color="#b9c1ca"/><stop offset=".62" stop-color="#7b8590"/><stop offset="1" stop-color="#59626d"/></linearGradient></defs><rect width="400" height="700" fill="url(#wl)"/><path d="M0 0 150 190V470L0 700Z" fill="#a6afb9"/><path d="M400 0 250 190V470L400 700Z" fill="#98a2ad"/><rect x="150" y="190" width="100" height="280" fill="#eef1f4"/><path d="M12 70 22 80V530L12 590Z M60 130 70 140V490L60 530Z" fill="#3a5a9b"/><path d="M388 70 378 80V530L388 590Z M340 130 330 140V490L340 530Z" fill="#4f6270"/><path d="M165 60h70l-8 40h-54Z M120 0h160l-20 30H140Z" fill="#fff"/></svg></div>
-        <div class="placard-wrap">${placard(spot)}</div>
+        <div class="placard-wrap">${API ? '' : placard(spot)}</div>
         <video class="scan-cam" playsinline muted aria-label="Imagem da câmera"></video><svg class="scan-track" aria-hidden="true"><polygon class="tk-poly"/><path class="tk-brk"/><g class="tk-ok"><g class="tk-okin"><circle r="24"/><path d="M-10 0l6 6 13-14"/></g></g></svg><span class="tk-tag" aria-hidden="true"></span>
         <div class="scan-mask"></div>
         <div class="frame"><i></i><i></i><i></i><i></i><span class="scanline"></span></div>
@@ -5790,7 +5835,7 @@ Overlays.scan = (mode = 'ler') => {
           <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${API ? 'Aponte para o QR do ETAL' : scanHint(spot)}</span></p>
       </div>
       <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
@@ -5860,11 +5905,11 @@ const KICK = {
   camp: 'Check-in no campeonato',
   out: 'Presença registrada',
 };
-function roomResult(q, { again, first, c, exitFrom }) {
+function roomResult(q, { again, c, exitFrom }) {
   const s = byId(q);
   const t = tipoDe(s);
   const hora = again ? `desde ${S.present[q]}` : `às ${S.present[q]}`;
-  const hero = `<div class="sr-hero">${hxBadge(again ? 'muted' : `tp-${t.k}`)}<div><small class="sr-kick">${again ? 'Presença já registrada' : first ? 'Credenciado e presente' : KICK[t.g]}</small><h2>${esc(s.short)}</h2><p>${esc(s.room)} · ${floorName(s.floor)} · ${hora}</p></div></div>`;
+  const hero = `<div class="sr-hero">${hxBadge(again ? 'muted' : `tp-${t.k}`)}<div><small class="sr-kick">${again ? 'Presença já registrada' : KICK[t.g]}</small><h2>${esc(s.title || s.short)}</h2><p>${[s.room, Number.isInteger(s.floor) && floorName(s.floor), hora].filter(Boolean).map(esc).join(' · ')}</p></div></div>`;
   const outro = `<button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button>`;
   /* aula, palestra e mesa: a segunda leitura, no fim, libera a avaliação */
   const fim = ['mini', 'pal', 'mesa'].includes(t.g)
@@ -6379,6 +6424,11 @@ if (swAllowed) {
   });
 }
 function offerUpdate() {
+  if (!standalone()) {
+    PWA.updating = true;
+    PWA.waiting?.postMessage({ type: 'skip' });
+    return;
+  }
   const b = $('#upd');
   if (!b) return;
   b.innerHTML = `<span><b>Nova versão do app</b><small>As mudanças entram ao atualizar.</small></span><button data-act="update">Atualizar</button>`;
@@ -6939,7 +6989,7 @@ function scanResult(q) {
   const hint = $('.scan-hint span', ov);
   const wrap = $('.placard-wrap', ov);
   /* 1. a câmera move até o QR; 2. a linha lê; 3. os cantos travam e o aparelho vibra. */
-  if (wrap.firstElementChild.dataset.k !== q) {
+  if (wrap.firstElementChild?.dataset.k !== q) {
     wrap.classList.add('moving');
     setTimeout(
       () => {
@@ -7494,7 +7544,17 @@ ACOES['torch'] = (el, e, a) => {
   el.setAttribute('aria-pressed', on);
 };
 
+let ultimoToqueCracha = null;
+function toqueNoCracha(el) {
+  const agora = performance.now();
+  const duplo = ultimoToqueCracha?.el === el && agora - ultimoToqueCracha.quando < 450;
+  ultimoToqueCracha = duplo ? null : { el, quando: agora };
+  if (duplo) openOverlay(Overlays.scan('meu'), 'scan');
+  return duplo;
+}
+ACOES['perfil-qr'] = (el) => toqueNoCracha(el);
 ACOES['flip'] = (el, e, a) => {
+  if (toqueNoCracha(el)) return;
   el.classList.toggle('flipped');
   el.classList.remove('hint');
   S.flipSeen = true;
@@ -8884,6 +8944,7 @@ function apiState(me) {
   S.present = { ...me.present };
   S.left = { ...(me.left || {}) };
   S.ratings = { ...(me.ratings || {}) };
+  S.attendanceDays = new Set(me.attendanceDays || [me.person.credentialedAt?.slice(0, 10)].filter(Boolean));
   S.credAt = isoHM(me.person.credentialedAt);
   /* perfil salvo no servidor vale neste aparelho também (e o convite para preencher não abre) */
   if (me.card)
@@ -8988,6 +9049,9 @@ async function enviarLeitura(dados) {
     }
     throw e;
   }
+  if (r.session && r.session.id === r.activity && !byId(r.activity)) D.sessions.push(r.session);
+  const dia = r.attendanceDate || r.session?.date || dayOf(D.now.day)?.date;
+  if (dia && ((!r.alreadyPresent && r.activity) || r.newCredential)) S.attendanceDays.add(dia);
   if (r.activity && !r.alreadyPresent) medir('presenca_confirmada', { atividade: r.activity });
   return r;
 }
@@ -9000,17 +9064,18 @@ async function enviarPendentes() {
   try {
     for (const p of lista) {
       const x = byId(p.q);
-      const nome = x ? x.short : 'credenciamento';
+      const nome = x?.short || (p.q === 'recepcao' ? 'credenciamento' : 'atividade');
       try {
         const r = await enviarLeitura({ qr: p.qr, lidoEm: p.lidoEm });
         tirarPendente(p.q);
         if (r.activity) {
           S.present[r.activity] = S.present[r.activity] || r.time;
-          communityCheckin(r.activity);
+          if (r.left) S.left[r.activity] = r.left;
+          if (byId(r.activity)) communityCheckin(r.activity);
         }
         if (!S.credAt) S.credAt = r.time;
         notify(
-          x ? 'Presença registrada' : 'Credenciamento confirmado',
+          r.activity ? (r.left ? 'Saída registrada' : 'Presença registrada') : 'Credenciamento confirmado',
           x ? `${nome}: a leitura guardada foi enviada.` : 'A leitura guardada foi enviada.',
           x ? p.q : undefined,
         );
@@ -9030,40 +9095,17 @@ window.addEventListener('online', () => setTimeout(enviarPendentes, 1500));
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && enviarPendentes());
 setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
+function abrirQrDeEntrada() {
+  if (!API) return false;
+  const token = sessionStorage.getItem('etal-qr');
+  if (!token) return false;
+  sessionStorage.removeItem('etal-qr');
+  setTimeout(() => apiQr(token), 600);
+  return true;
+}
 async function apiQr(token) {
-  try {
-    const r = await enviarLeitura({ qr: token });
-    if (r.activity) {
-      S.present[r.activity] = r.time;
-      communityCheckin(r.activity);
-    }
-    if (!S.credAt) S.credAt = r.time;
-    const x = r.activity && byId(r.activity);
-    if (x && r.left) {
-      S.left[x.id] = r.left;
-      rerender();
-      if (!r.rated) setTimeout(() => openOverlay(Overlays.avaliar(x.id), 'ask'), 300);
-      else toast('Saída registrada. Sua avaliação já foi enviada.');
-      return;
-    }
-    toast(
-      r.alreadyPresent
-        ? r.exitFrom
-          ? `Presença já registrada. Leia de novo a partir das ${r.exitFrom} para avaliar.`
-          : 'Presença já estava registrada'
-        : x
-          ? `Presença registrada: ${x.short}`
-          : 'Credenciamento confirmado',
-    );
-    rerender();
-  } catch (x) {
-    const q = falhaDeRede(x) && qrAssinado(token);
-    if (q && guardarPendente(token, q)) {
-      toast('Sem internet: leitura guardada. A presença vale quando o app enviar.');
-      return;
-    }
-    toast(x.message);
-  }
+  openOverlay(Overlays.scan('ler'), 'scan');
+  await apiScan(token);
 }
 /* Para a câmera e deixa o último quadro na tela, atrás do cartão de confirmação. */
 function freezeCam() {
@@ -9107,7 +9149,7 @@ async function apiScan(hit) {
   }
   const first = !S.credAt;
   if (first) S.credAt = r.time;
-  const q = r.activity && byId(r.activity) ? r.activity : null;
+  const q = r.activity;
   if (!q) {
     const c = takeNewComb();
     rerender();
@@ -9117,6 +9159,13 @@ async function apiScan(hit) {
   }
   const again = !!r.alreadyPresent;
   S.present[q] = S.present[q] || r.time;
+  if (!byId(q)) {
+    if (r.left) S.left[q] = r.left;
+    scanSheet(
+      `<div class="sr-hero"><h2>${r.left ? 'Saída registrada' : 'Presença na atividade confirmada'}</h2></div><button class="btn soft" data-act="closeov">Fechar</button>`,
+    );
+    return;
+  }
   communityCheckin(q);
   if (again) {
     if (r.left) S.left[q] = r.left;
@@ -9456,6 +9505,7 @@ async function camStart() {
     let warned = 0;
     let qrInvalidoMedido = false;
     let firm = 0;
+    let ultimoCodigo;
     trackReset();
     const tick = async () => {
       if (me.stop) return;
@@ -9465,7 +9515,8 @@ async function camStart() {
         if (codes.length) trackSet(good || codes[0], good ? 'ok' : 'outro');
         /* dois quadros seguidos com o mesmo QR do ETAL: trava, acende e só então segue */
         if (good) {
-          firm = performance.now() - (me.goodAt || 0) < 500 ? firm + 1 : 1;
+          firm = good.v === ultimoCodigo && performance.now() - (me.goodAt || 0) < 500 ? firm + 1 : 1;
+          ultimoCodigo = good.v;
           me.goodAt = performance.now();
         }
         if (good && firm >= 2) {
@@ -9554,20 +9605,50 @@ async function apiStart() {
   const abrir = qs0.get('abrir');
   const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
-  if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
+
   if (qr) sessionStorage.setItem('etal-qr', qr);
   if (abrir) sessionStorage.setItem('etal-abrir', abrir);
   if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {
-    const prog = await API.get('/api/programacao');
+    const demo = !!window.ETAL_CONFIG?.demo;
+    const chave = 'etal-programacao-publica-2026:' + API.url('/api/programacao');
+    let prog;
+    try {
+      prog = await API.get('/api/programacao');
+      if (!Array.isArray(prog?.sessions) || !prog.sessions.length) throw new Error('Programação indisponível');
+      if (!demo) prefs.set(chave, JSON.stringify(prog));
+    } catch (e) {
+      if (demo) throw e;
+      try {
+        prog = JSON.parse(prefs.get(chave));
+      } catch (_) {
+        prog = null;
+      }
+      if (!prog?.sessions?.length) {
+        vp.innerHTML =
+          '<section class="page pad"><h2>Programação indisponível</h2><p>Conecte-se à internet para carregar o evento.</p><button class="btn primary">Tentar novamente</button></section>';
+        const tentar = () => location.reload();
+        vp.querySelector('button').onclick = tentar;
+        window.addEventListener('online', tentar, { once: true });
+        return;
+      }
+      toast('Mostrando a última programação salva neste aparelho.');
+    }
+    if (!demo) D.notices.length = 0;
     const extra = Object.fromEntries(D.sessions.map((x) => [x.id, x]));
     D.sessions.length = 0;
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
-    prog.sessions.forEach((x) => D.sessions.push({ ...(extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
+    prog.sessions.forEach((x) => D.sessions.push({ ...(demo && extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
     if (cal) {
-      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      D.event = {
+        name: `ETAL ${cal.ano}`,
+        year: cal.ano,
+        dates: cal.days.map((d) => d.date),
+        source: D.etal.inscricao,
+        notice: '',
+      };
       if (!D.days.some((d) => d.day === S.agendaDay)) S.agendaDay = D.now.day;
       /* os campeonatos de exemplo são de 2025: fora dos dias desta programação, saem */
       D.tournaments.splice(0, D.tournaments.length, ...D.tournaments.filter((t) => dayOf(t.day)));
@@ -9582,7 +9663,7 @@ async function apiStart() {
         /* cenário embarcado disponível sem rede */
       }
     }
-    const av = await API.get('/api/avisos');
+    const av = await API.get('/api/avisos').catch(() => []);
     if (av.length || !window.ETAL_CONFIG?.demo) {
       D.notices.length = 0;
       av.forEach((n) => D.notices.push({ time: n.time, title: n.title, text: n.text, org: true }));
@@ -9590,6 +9671,7 @@ async function apiStart() {
   } catch (_) {
     toast('Sem conexão com o servidor: mostrando a programação salva.');
   }
+  if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
   let me = null;
   try {
     me = await API.get('/api/eu');
@@ -9650,15 +9732,11 @@ async function apiStart() {
   show(build(top()), 'fade');
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
-  const pend = sessionStorage.getItem('etal-qr');
   const abrirDepois = sessionStorage.getItem('etal-abrir');
   const inscreverDepois = sessionStorage.getItem('etal-inscrever');
   sessionStorage.removeItem('etal-abrir');
   sessionStorage.removeItem('etal-inscrever');
-  if (pend) {
-    sessionStorage.removeItem('etal-qr');
-    setTimeout(() => apiQr(pend), 600);
-  } else if (abrirPerfilPendente()) return;
+  if (abrirQrDeEntrada() || abrirPerfilPendente()) return;
   else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
   else if (login === 'ok') cardIntro(900);
@@ -9679,7 +9757,7 @@ if (inscreverParam && !API) setTimeout(() => inscAbrirDireto(inscreverParam), 90
 const clock = $('#clock');
 if (clock) clock.textContent = D.now.time;
 /* Atalhos de demonstração: ?tela=home, agenda, atividade, aula, mapa, credencial, campeonato... */
-const q = new URLSearchParams(location.search).get('tela');
+const q = API && !window.ETAL_CONFIG?.demo ? null : new URLSearchParams(location.search).get('tela');
 if (history.state && history.state.etal) {
   navSkip += 1;
   history.go(-history.state.etal);

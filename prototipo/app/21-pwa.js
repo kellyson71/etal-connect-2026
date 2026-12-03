@@ -48,6 +48,11 @@ if (swAllowed) {
   });
 }
 function offerUpdate() {
+  if (!standalone()) {
+    PWA.updating = true;
+    PWA.waiting?.postMessage({ type: 'skip' });
+    return;
+  }
   const b = $('#upd');
   if (!b) return;
   b.innerHTML = `<span><b>Nova versão do app</b><small>As mudanças entram ao atualizar.</small></span><button data-act="update">Atualizar</button>`;
