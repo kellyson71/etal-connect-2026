@@ -78,8 +78,13 @@ class Linha:
 
 estado: dict = {'sessao': None, 'verificada_em': None, 'ultima': None, 'resumo': None, 'erro': None,
                 'problemas': [], 'rodando': False, 'sid_ruim': None, 'login_em': None, 'login_tentado': 0.0,
-                'login_falhas': 0, 'login_erro': None}
+                'login_falhas': 0, 'login_erro': None, 'tentativas': {}, 'falhas_seguidas': 0}
 LOGIN_INTERVALO = 10 * 60   # s entre duas entradas automáticas
+# Freios para a automação não sobrecarregar o servidor nem o SUAP:
+MAX_TENTATIVAS = 3          # quem o SUAP não confirma 3 vezes sai das rodadas automáticas ("Enviar agora" tenta de novo)
+PRAZO_RODADA = 4 * 60       # s: uma rodada que passa disso para no próximo pedido e continua na seguinte
+ESPERA_MAX = 30 * 60        # s: com o SUAP falhando, o intervalo dobra a cada rodada até este teto
+MAX_POR_RODADA = 300        # credenciamentos por rodada (o resto vai na seguinte)
 LOGIN_ESPERA_FALHA = 20 * 60
 LOGIN_MAX_FALHAS = 3
 _trava = threading.Lock()
@@ -161,7 +166,14 @@ class Suap:
         r.raise_for_status()
         return r
 
+    prazo: float | None = None
+
+    def _no_prazo(self):
+        if self.prazo and time.monotonic() > self.prazo:
+            raise httpx.TimeoutException('A rodada passou de 4 minutos; continua na próxima.')
+
     def get(self, caminho: str, **kw) -> httpx.Response:
+        self._no_prazo()
         return self._ok(self.c.get(caminho, **kw))
 
     def verificar(self) -> None:
@@ -199,6 +211,7 @@ class Suap:
         return paginas
 
     def marcar(self, atividade: int, pag: int, csrf: str, ids: set[int]) -> None:
+        self._no_prazo()
         url = f'/eventos/lista_participantes/{self.evento}/{atividade}/?page={pag}'
         r = self.c.post(url, content=urlencode({'csrfmiddlewaretoken': csrf, 'adicionar': sorted(ids)}, doseq=True),
                         headers={'Referer': self.base + url, 'Content-Type': 'application/x-www-form-urlencoded'})
@@ -392,13 +405,39 @@ def pendencias(db: Session, somente: set[int] | None = None) -> dict:
     return {'evento': evento, 'minicursos': minis}
 
 
+@dataclass(frozen=True)
+class Alvo:
+    """Cópia do que a rodada precisa da pessoa: a conexão com o banco é solta enquanto se espera o SUAP."""
+    id: int
+    tipo: str
+    nome: str
+    matricula: str | None
+    email: str | None
+
+
+def _copia(p: Pessoa) -> Alvo:
+    return Alvo(p.id, p.tipo, p.nome, p.matricula, p.email)
+
+
+def _desistiu(pessoa_id: int, alvo: str) -> bool:
+    return estado['tentativas'].get((pessoa_id, alvo), 0) >= MAX_TENTATIVAS
+
+
+def _falhou(pessoa_id: int, alvo: str) -> int:
+    n = estado['tentativas'].get((pessoa_id, alvo), 0) + 1
+    estado['tentativas'][(pessoa_id, alvo)] = n
+    return n
+
+
 def _registrar(db: Session, pessoa_id: int, alvo: str, participante: int):
     if not db.get(SuapEnvio, (pessoa_id, alvo)):
         db.add(SuapEnvio(pessoa_id=pessoa_id, alvo=alvo, participante=participante, em=agora()))
 
 
-def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = False, transporte=None) -> dict:
-    """Uma rodada. `somente`: ids de pessoas do app (para testar com uma pessoa). `teste`: só lê e diz o que faria."""
+def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = False, transporte=None,
+                manual: bool = False) -> dict:
+    """Uma rodada. `somente`: ids de pessoas do app (para testar com uma pessoa). `teste`: só lê e diz o que faria.
+    `manual` ("Enviar agora" no painel): tenta de novo quem as rodadas automáticas deixaram de lado."""
     if not _trava.acquire(blocking=False):
         return {'ok': False, 'erro': 'Já há uma sincronização em andamento.'}
     estado['rodando'] = True
@@ -406,20 +445,43 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
     resumo = {'ok': True, 'teste': teste, 'evento': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0},
               'minicursos': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0}, 'problemas': []}
     problemas = resumo['problemas']
+    if manual and not teste:
+        estado['tentativas'].clear()
     try:
         suap = abrir(db, transporte=transporte)
+        suap.prazo = time.monotonic() + PRAZO_RODADA
         sid = suap.sessionid()
         pend = pendencias(db, somente)
-        if not pend['evento'] and not pend['minicursos']:
-            return resumo
         visitantes_verificados = set(db.scalars(select(LinkAcesso.pessoa_id).where(LinkAcesso.usado_em.is_not(None)))) if config().smtp_host else set()
+        deixados = 0
+        evento_pend = []
+        for p in pend['evento']:
+            if _desistiu(p.id, 'evento'):
+                deixados += 1
+            elif len(evento_pend) < MAX_POR_RODADA:
+                evento_pend.append(_copia(p))
+        minis_pend = {}
+        for atividade, pessoas in pend['minicursos'].items():
+            for p in pessoas:
+                if _desistiu(p.id, f'm{atividade}'):
+                    deixados += 1
+                else:
+                    minis_pend.setdefault(atividade, []).append(_copia(p))
+        db.rollback()  # solta a conexão enquanto conversa com o SUAP (pode levar minutos)
+        if deixados:
+            problemas.append({'pessoa': f'{deixados} envio(s)', 'motivo': f'pararam depois de {MAX_TENTATIVAS} tentativas; '
+                              'confira no SUAP e use "Enviar agora" para tentar de novo'})
+        if not evento_pend and not minis_pend:
+            return resumo
         indice = Indice(suap.participantes())
 
         # credenciamento → inscrição e presença no evento
-        alvos: dict[int, tuple[Pessoa, Participante]] = {}
-        for pessoa in pend['evento']:
+        alvos: dict[int, tuple[Alvo, Participante]] = {}
+        for pessoa in evento_pend:
             part = indice.achar(pessoa, visitantes_verificados)
             if part is None:
+                if not teste:
+                    _falhou(pessoa.id, 'evento')
                 problemas.append({'pessoa': pessoa.nome, 'motivo': 'não achada entre os participantes do evento no SUAP'})
             elif part.inscricao and part.presenca:
                 resumo['evento']['ja_estavam'] += 1
@@ -438,6 +500,7 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                     _registrar(db, pessoa.id, 'evento', part.id)
                 else:
                     resumo['evento']['falharam'] += 1
+                    _falhou(pessoa.id, 'evento')
                     problemas.append({'pessoa': pessoa.nome, 'motivo': 'o SUAP não mostrou a presença no evento confirmada'})
             indice = relidos
         elif alvos:
@@ -445,14 +508,16 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
         db.commit()
 
         # presença no minicurso → lista de presença da atividade
-        for atividade, pessoas in pend['minicursos'].items():
+        for atividade, pessoas in minis_pend.items():
             paginas = suap.lista(atividade)
             onde = {l.id: (pag, l) for pag, (_, _, linhas) in paginas.items() for l in linhas}
             marcar: dict[int, set[int]] = {}
-            quem: dict[int, Pessoa] = {}
+            quem: dict[int, Alvo] = {}
             for pessoa in pessoas:
                 part = indice.achar(pessoa, visitantes_verificados)
                 if part is None or part.id not in onde:
+                    if not teste:
+                        _falhou(pessoa.id, f'm{atividade}')
                     problemas.append({'pessoa': pessoa.nome, 'motivo': f'não inscrita no minicurso {atividade} no SUAP'})
                     continue
                 pag, linha = onde[part.id]
@@ -478,6 +543,7 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                             _registrar(db, quem[pid].id, f'm{atividade}', pid)
                         else:
                             resumo['minicursos']['falharam'] += 1
+                            _falhou(quem[pid].id, f'm{atividade}')
                             problemas.append({'pessoa': quem[pid].nome,
                                               'motivo': f'o SUAP não mostrou a presença no minicurso {atividade}'})
             db.commit()
@@ -486,7 +552,8 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
         resumo.update(ok=False, erro=str(e))
         return resumo
     except httpx.HTTPError as e:
-        resumo.update(ok=False, erro=f'O SUAP não respondeu ({type(e).__name__}). Tenta de novo na próxima rodada.')
+        resumo.update(ok=False, erro=str(e) if 'rodada passou' in str(e)
+                      else f'O SUAP não respondeu ({type(e).__name__}). Tenta de novo na próxima rodada.')
         return resumo
     finally:
         db.rollback()
@@ -500,16 +567,26 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
 
 # ----------------------------------------------------------------------------- rodadas automáticas
 
+def proxima_espera() -> float:
+    """O intervalo normal; com rodadas falhando em seguida (SUAP fora, sessão perdida), dobra até ESPERA_MAX."""
+    base = config().suap_intervalo
+    return min(base * 2 ** min(estado['falhas_seguidas'], 8), max(base, ESPERA_MAX))
+
+
 def _laco(parar: threading.Event):
     from .db import SessionLocal
-    while not parar.wait(config().suap_intervalo):
+    while not parar.wait(proxima_espera()):
         try:
             with SessionLocal() as db:
                 if auto_ligado(db):
-                    sincronizar(db)
+                    r = sincronizar(db)
+                    ok = r.get('ok') or 'andamento' in (r.get('erro') or '')
                 else:
                     manter_viva(db)
+                    ok = estado['sessao'] == 'ok' or not sessao_salva(db)
+            estado['falhas_seguidas'] = 0 if ok else estado['falhas_seguidas'] + 1
         except Exception as e:  # o laço não pode morrer no meio do evento
+            estado['falhas_seguidas'] += 1
             estado.update(erro=f'Falha inesperada: {type(e).__name__}')
 
 
