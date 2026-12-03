@@ -2,6 +2,11 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.17 (2026-12-03)
+
+- O QR do crachá abre o perfil do participante pela câmera do celular e pelo leitor do ETAL.
+- Programação de sexta-feira atualizada com as finais, as palestras, os intervalos e o encerramento às 16h30.
+
 ## 0.21.16 (2026-12-03)
 
 - Os QRs das salas registram presença e saída durante todo o dia da atividade. A recepção também credencia o dia inteiro nos dias com programação.
