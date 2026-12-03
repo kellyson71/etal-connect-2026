@@ -4311,11 +4311,20 @@ Screens.org = () => {
     ['route', 'Trocar sala', 'E avisar os inscritos', 'orgSala'],
     ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
     ['id', 'Credenciar', 'Cadastro manual de quem não consegue', 'orgCred'],
-    ['users', 'Equipe', `${organizadores().length} matrículas na organização`, 'orgEquipe'],
+    [
+      'users',
+      'Equipe',
+      orgComServidor()
+        ? 'Dar acesso a monitores pela matrícula'
+        : `${organizadores().length} matrículas na organização`,
+      'orgEquipe',
+    ],
     ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
   ];
-  const ferramentas = orgComServidor() ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs'].includes(go)) : todas;
+  const ferramentas = orgComServidor()
+    ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe'].includes(go))
+    : todas;
   return {
     html: `${header('Painel da organização')}<div class="pad stack org">
         <div class="org-eu st" ${st(0)}>${meAv('av')}<span><b>${esc(D.person.first || D.person.name)}</b><small>${esc(eu.papel)} · matrícula ${esc(eu.matricula)}</small></span></div>
@@ -4426,10 +4435,41 @@ Screens.orgCred = () => {
     </div>`,
   };
 };
+/* Com servidor, a equipe vem da API (/api/org/equipe): dar e tirar o acesso pela matrícula, na hora. */
+let equipeApp = null;
+const equipeCarregar = () =>
+  API.get('/api/org/equipe')
+    .then((v) => {
+      equipeApp = v.membros;
+      rerender();
+    })
+    .catch((x) => toast(x.message));
+const equipeServidor = () => {
+  if (!equipeApp) equipeCarregar();
+  return {
+    html: `${header('Equipe')}<div class="pad stack org">
+      <form class="org-card" data-form="orgequipe"><h2>Dar acesso</h2>
+        <label class="field"><span>Matrícula ou e-mail</span><input name="mat" maxlength="254" required autocomplete="off"></label>
+        <button class="btn soft" type="submit">${ic('plus')}Adicionar</button>
+      </form>
+      <section class="org-card"><h2>Quem tem acesso</h2>${
+        !equipeApp
+          ? '<p>Carregando…</p>'
+          : `<ul class="org-lista">${equipeApp
+              .map(
+                (m) =>
+                  `<li><b>${esc(m.nome || 'Ainda não entrou no app')}</b><small>${esc(m.id)}${m.fixo ? ' · fixo no servidor' : ''}</small>${m.fixo ? '' : `<button class="btn ghost" type="button" data-act="equipe-tirar" data-id="${esc(m.id)}">Tirar</button>`}</li>`,
+              )
+              .join('')}</ul>`
+      }</section></div>`,
+  };
+};
 Screens.orgEquipe = () =>
-  orgDe()
-    ? {
-        html: `${header('Equipe')}<div class="pad stack org">
+  orgDe() && orgComServidor()
+    ? equipeServidor()
+    : orgDe()
+      ? {
+          html: `${header('Equipe')}<div class="pad stack org">
       <section class="org-card st" ${st(0)}><h2>Organizadores</h2><ul class="org-lista">${organizadores()
         .map((o) => `<li><b>${esc(o.papel)}</b><small>matrícula ${esc(o.matricula)}</small></li>`)
         .join('')}</ul></section>
@@ -4438,8 +4478,8 @@ Screens.orgEquipe = () =>
         <label class="field"><span>Papel</span><input name="papel" maxlength="40" required placeholder="Ex.: Campeonatos, Recepção"></label>
         <button class="btn soft" type="submit">${ic('plus')}Dar acesso ao painel</button>
       </form></div>`,
-      }
-    : semAcesso();
+        }
+      : semAcesso();
 
 /* ===== app/16-avaliacao-e-pessoas.js ===== */
 /* app/16-avaliacao-e-pessoas.js · avaliação no fim da atividade, crachá para mostrar e busca de pessoas.
@@ -7842,6 +7882,20 @@ ACOES['orgrmjog'] = (el, e, a) => {
   toast('Jogador fora da chave');
 };
 
+ACOES['equipe-tirar'] = (el) => {
+  el.disabled = true;
+  API.del(`/api/org/equipe/${encodeURIComponent(el.dataset.id)}`)
+    .then((r) => {
+      equipeApp = r.membros;
+      rerender();
+      toast('Acesso retirado');
+    })
+    .catch((x) => {
+      el.disabled = false;
+      toast(x.message);
+    });
+};
+
 /* ===== app/25-acoes-perfil.js ===== */
 /* app/25-acoes-perfil.js · ações de perfil.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
@@ -8347,6 +8401,16 @@ document.addEventListener('submit', async (e) => {
       });
       rerender();
       toast(`${v('nome').split(' ')[0]} credenciado às ${skyClock()}`);
+    }
+    if (tipo === 'orgequipe' && orgComServidor()) {
+      API.post('/api/org/equipe', { identificador: v('mat') })
+        .then((r) => {
+          equipeApp = r.membros;
+          rerender();
+          toast('Acesso liberado');
+        })
+        .catch((x) => toast(x.message));
+      return;
     }
     if (tipo === 'orgequipe') {
       orgWrite((o) => {

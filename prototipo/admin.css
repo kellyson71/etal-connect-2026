@@ -1906,6 +1906,9 @@ table.sis td:last-child {
 table.sis code {
   font-size: 0.85em;
 }
+table.sis .muted {
+  color: var(--muted);
+}
 .sis-alerta {
   color: #c2410c;
 }

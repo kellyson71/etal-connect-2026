@@ -261,6 +261,16 @@ document.addEventListener('submit', async (e) => {
       rerender();
       toast(`${v('nome').split(' ')[0]} credenciado às ${skyClock()}`);
     }
+    if (tipo === 'orgequipe' && orgComServidor()) {
+      API.post('/api/org/equipe', { identificador: v('mat') })
+        .then((r) => {
+          equipeApp = r.membros;
+          rerender();
+          toast('Acesso liberado');
+        })
+        .catch((x) => toast(x.message));
+      return;
+    }
     if (tipo === 'orgequipe') {
       orgWrite((o) => {
         o.organizadores = [
