@@ -76,7 +76,7 @@ function comb(cls = '', all = false) {
 }
 /* Um favo só, para as linhas da lista. */
 const combHex = (c, on) =>
-  `<svg class="hm-hex ${on ? 'on' : ''}" viewBox="-16 -17 32 34" aria-hidden="true"><path class="hx-rim" d="${HEX}"/><path class="hx-in" d="${HEX}" transform="scale(.8)"/>${on ? '<path class="hx-gloss" d="M-8.600-6.400 0-11.400 8.600-6.400C5-7.600-5-7.600-8.600-6.400Z"/>' : ''}<g class="glyph" transform="scale(.56) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></svg>`;
+  `<svg class="hm-hex ${on ? 'on' : ''}" viewBox="-16 -17 32 34" aria-hidden="true"><path class="hx-rim" fill="${on ? '#efa922' : 'none'}" stroke="#cb851c" d="${HEX}"/><path class="hx-in" fill="${on ? '#ffd264' : 'none'}" d="${HEX}" transform="scale(.8)"/>${on ? '<path class="hx-gloss" fill="#fff0ad" d="M-8.600-6.400 0-11.400 8.600-6.400C5-7.600-5-7.600-8.600-6.400Z"/>' : ''}<g class="glyph" color="${on ? '#5b3600' : 'currentColor'}" transform="scale(.56) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></svg>`;
 function combCard() {
   const got = combEarned();
   const next = D.combs.find((c) => !got.includes(c.id));

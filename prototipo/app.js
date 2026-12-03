@@ -3356,7 +3356,7 @@ function comb(cls = '', all = false) {
 }
 /* Um favo só, para as linhas da lista. */
 const combHex = (c, on) =>
-  `<svg class="hm-hex ${on ? 'on' : ''}" viewBox="-16 -17 32 34" aria-hidden="true"><path class="hx-rim" d="${HEX}"/><path class="hx-in" d="${HEX}" transform="scale(.8)"/>${on ? '<path class="hx-gloss" d="M-8.600-6.400 0-11.400 8.600-6.400C5-7.600-5-7.600-8.600-6.400Z"/>' : ''}<g class="glyph" transform="scale(.56) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></svg>`;
+  `<svg class="hm-hex ${on ? 'on' : ''}" viewBox="-16 -17 32 34" aria-hidden="true"><path class="hx-rim" fill="${on ? '#efa922' : 'none'}" stroke="#cb851c" d="${HEX}"/><path class="hx-in" fill="${on ? '#ffd264' : 'none'}" d="${HEX}" transform="scale(.8)"/>${on ? '<path class="hx-gloss" fill="#fff0ad" d="M-8.600-6.400 0-11.400 8.600-6.400C5-7.600-5-7.600-8.600-6.400Z"/>' : ''}<g class="glyph" color="${on ? '#5b3600' : 'currentColor'}" transform="scale(.56) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></svg>`;
 function combCard() {
   const got = combEarned();
   const next = D.combs.find((c) => !got.includes(c.id));
@@ -4028,7 +4028,7 @@ function retroSlides(r) {
   const n = r.list.length;
   return [
     `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
-    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small></li>`).join('')}</ul><footer class="re-assinatura"><span>${esc(D.person.name)}</span>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</footer></div>`,
+    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small></li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
@@ -8053,6 +8053,35 @@ ACOES['retroclose'] = (el, e, a) => {
   closeOverlay();
 };
 
+ACOES['retrosalvar'] = async (botao) => {
+  const story = botao.closest('.re-participacao');
+  if (!story || botao.disabled) return;
+  const atual = retro;
+  clearTimeout(atual.t);
+  botao.disabled = true;
+  try {
+    const imagem = await window.htmlToImage.toBlob(story, {
+      pixelRatio: 2,
+      skipFonts: true,
+      filter: (el) => !el.classList?.contains('re-salvar'),
+      style: { position: 'relative', inset: 'auto', margin: '0' },
+    });
+    if (!imagem) throw new Error();
+    const url = URL.createObjectURL(imagem);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'minha-participacao-etal.png';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (_) {
+    toast('Não foi possível salvar a imagem. Tente novamente.');
+  } finally {
+    botao.disabled = false;
+    if (atual === retro && story.isConnected && !reduce) retro.t = setTimeout(() => retroShow(retro.i + 1), RETRO_MS);
+  }
+};
 ACOES['retroshare'] = (el, e, a) => {
   const text = retro.text;
   const done = () => toast('Texto copiado para compartilhar');
