@@ -145,7 +145,7 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qr(), legend
       <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
-        <b class="cr-nome">${esc(p.name)}</b>
+        <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
         <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
         ${nadic ? `<span class="cr-nadic"><img src="assets/nadic-logo.svg" alt="">${nadic}</span>` : ''}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}

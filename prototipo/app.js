@@ -807,6 +807,12 @@ const CARD_AREAS = [
   'Robótica',
   'Hardware',
 ];
+/* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
+const nadicSelo = (bolsista) =>
+  bolsista
+    ? '<img class="nadic-selo" src="assets/nadic-logo.svg" alt="Bolsista do NADIC" title="Bolsista do NADIC">'
+    : '';
+const souBolsista = () => cardGet()?.nadic === 'bolsista';
 const CARD_OPEN = ['Estágio', 'Projetos de pesquisa', 'Grupo de estudo', 'Hackathons', 'Monitoria'];
 const CARD_NADIC = [
   ['bolsista', 'Sou bolsista'],
@@ -906,7 +912,7 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
-      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
+      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
       <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? 'Ministrante do ETAL' : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
         priv
@@ -1348,7 +1354,7 @@ function communityPost(p, v, detail = false) {
   const comments = SOCIAL.comments(v, p.id);
   const bookmarked = (v.bookmarks[String(D.person.id)] || []).includes(p.id);
   return `<article class="community-post">
-      <header><button class="social-who" data-go="communityPerson" data-id="${esc(String(p.author))}" aria-label="Ver perfil">${communityAvatar(p)}</button><div><b data-go="communityPerson" data-id="${esc(String(p.author))}">${esc(p.author === String(D.person.id) ? D.person.name : p.name)}</b><small>${esc(p.role)} · ${esc(communityTime(p))}</small></div>${p.author === String(D.person.id) || canModerateCommunity() ? `<button class="iconbtn social-delete-button" data-act="community-delete" data-id="${esc(p.id)}" aria-label="${p.author === String(D.person.id) ? 'Excluir minha publicação' : `Excluir publicação de ${esc(p.name)}`}" title="Excluir publicação">${ic('trash')}</button>` : `<button class="iconbtn social-report-button" data-act="community-report" data-target="${esc(SOCIAL.postKey(p.id))}" aria-label="Denunciar publicação">${ic('flag')}</button>`}</header>
+      <header><button class="social-who" data-go="communityPerson" data-id="${esc(String(p.author))}" aria-label="Ver perfil">${communityAvatar(p)}</button><div><b data-go="communityPerson" data-id="${esc(String(p.author))}">${esc(p.author === String(D.person.id) ? D.person.name : p.name)}${nadicSelo(p.author === String(D.person.id) ? souBolsista() : p.nadic)}</b><small>${esc(p.role)} · ${esc(communityTime(p))}</small></div>${p.author === String(D.person.id) || canModerateCommunity() ? `<button class="iconbtn social-delete-button" data-act="community-delete" data-id="${esc(p.id)}" aria-label="${p.author === String(D.person.id) ? 'Excluir minha publicação' : `Excluir publicação de ${esc(p.name)}`}" title="Excluir publicação">${ic('trash')}</button>` : `<button class="iconbtn social-report-button" data-act="community-report" data-target="${esc(SOCIAL.postKey(p.id))}" aria-label="Denunciar publicação">${ic('flag')}</button>`}</header>
       ${p.text ? `<p class="community-text">${communityText(p.text, v)}</p>` : ''}
       ${communityActivityCard(p)}
       ${communityGallery(p)}
@@ -2339,7 +2345,7 @@ function badge() {
         <div class="flip-in">
           <div class="face front">
             <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
-            <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
+            <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
             <span class="flip-tip">${ic('rotate')}Virar</span>
           </div>
           <div class="face back">
@@ -4583,7 +4589,7 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qr(), legend
       <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
-        <b class="cr-nome">${esc(p.name)}</b>
+        <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
         <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
         ${nadic ? `<span class="cr-nadic"><img src="assets/nadic-logo.svg" alt="">${nadic}</span>` : ''}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}

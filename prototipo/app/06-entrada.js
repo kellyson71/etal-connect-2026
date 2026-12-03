@@ -463,7 +463,7 @@ function badge() {
         <div class="flip-in">
           <div class="face front">
             <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
-            <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
+            <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
             <span class="flip-tip">${ic('rotate')}Virar</span>
           </div>
           <div class="face back">

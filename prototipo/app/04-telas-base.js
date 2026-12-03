@@ -60,6 +60,12 @@ const CARD_AREAS = [
   'Robótica',
   'Hardware',
 ];
+/* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
+const nadicSelo = (bolsista) =>
+  bolsista
+    ? '<img class="nadic-selo" src="assets/nadic-logo.svg" alt="Bolsista do NADIC" title="Bolsista do NADIC">'
+    : '';
+const souBolsista = () => cardGet()?.nadic === 'bolsista';
 const CARD_OPEN = ['Estágio', 'Projetos de pesquisa', 'Grupo de estudo', 'Hackathons', 'Monitoria'];
 const CARD_NADIC = [
   ['bolsista', 'Sou bolsista'],
@@ -159,7 +165,7 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
-      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
+      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
       <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? 'Ministrante do ETAL' : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
         priv

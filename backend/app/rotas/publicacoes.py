@@ -91,7 +91,9 @@ def _iniciais(nome: str) -> str:
 
 def _autor(p: Pessoa, eu: Pessoa) -> dict:
     nome = formatos.nome_de(p)
+    card = p.cartao or {}
     return {'author': id_publico(p.id, eu), 'name': nome, 'initials': _iniciais(nome), 'photo': formatos.foto_de(p),
+            'nadic': card.get('nadic') == 'bolsista' and card.get('publish', True) is not False,
             'role': p.curso or (p.instituicao if p.tipo == 'visitante' else None) or ('Visitante' if p.tipo == 'visitante' else 'Participante')}
 
 
