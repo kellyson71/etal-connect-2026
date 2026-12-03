@@ -1,9 +1,11 @@
 """Painel da organização: repasse das presenças ao SUAP (app/suap_sincronia.py)."""
+from collections import Counter
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import suap_sincronia as ss
@@ -30,7 +32,8 @@ def _guardar(db: Session, chave: str, valor: str | None):
 def situacao(db: Session = Depends(sessao)):
     """Sessão salva, rodadas automáticas, o que falta repassar e o resultado da última rodada. Nunca devolve o cookie."""
     pend = ss.pendencias(db)
-    enviados = dict(db.execute(select(func.substr(SuapEnvio.alvo, 1, 1), func.count()).group_by(func.substr(SuapEnvio.alvo, 1, 1))).all())
+    # contado aqui: o GROUP BY por substr com parâmetros funciona no SQLite e o Postgres recusa
+    enviados = Counter(alvo[:1] for alvo in db.scalars(select(SuapEnvio.alvo)))
     tem = bool(ss.sessao_salva(db))
     login = bool(ss.config().suap_org_usuario and ss.config().suap_org_senha)
     sessao_ = ('ok' if ss.estado['sessao'] == 'ok' else ss.estado['sessao'] or 'salva') if tem else ('login' if login else 'ausente')

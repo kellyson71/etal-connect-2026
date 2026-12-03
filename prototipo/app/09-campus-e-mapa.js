@@ -234,8 +234,26 @@ function mapaFixoCriar() {
 }
 /* mostra o mapa só quando a tela visível é a do mapa (chamado por setChrome a cada troca de tela) */
 const mapaFixoVer = (el) => {
-  if (mapaFixo) mapaFixo.hidden = !el?.querySelector('[data-mapa-fixo]');
+  if (!mapaFixo) return;
+  const ver = !!el?.querySelector('[data-mapa-fixo]');
+  const voltou = ver && mapaFixo.hidden;
+  mapaFixo.hidden = !ver;
+  if (voltou) mapaFixoRedesenhar();
 };
+/* O mapa 3D só desenha quando algo muda. Escondido (display: none), o Chrome descarta a imagem já desenhada; na volta
+   ficavam só os nomes dos lugares até alguém mexer no mapa. Um "resize" lá dentro faz ele desenhar de novo. */
+function mapaFixoRedesenhar() {
+  const w = mapaFixo?.querySelector('iframe')?.contentWindow;
+  [0, 150, 450].forEach((ms) =>
+    setTimeout(() => {
+      try {
+        w?.dispatchEvent(new Event('resize'));
+      } catch (_) {
+        /* ainda carregando */
+      }
+    }, ms),
+  );
+}
 const telaMapaNovo = () =>
   palcoOn()
     ? telaMapaAoLado()
@@ -245,12 +263,16 @@ const telaMapaNovo = () =>
           const novo = !mapaFixo;
           mapaFixoCriar();
           mapaFixo.hidden = false;
+          if (!novo) mapaFixoRedesenhar();
           /* rota pedida por "Como chegar" (atividade ou sala) vai junto, uma vez; sem pedido, só sincroniza (salas, foto, hora) */
           const pedida =
             S.mapRoute && Number.isInteger(S.mapFloor) && S.mapZone
               ? { floor: S.mapFloor, zone: S.mapZone, via: S.mapVia || null }
-              : null;
+              : S.mapPlace
+                ? { place: S.mapPlace }
+                : null;
           S.mapRoute = false;
+          S.mapPlace = null;
           if (pedida) mapaFixoEnviar('etal:mapa:abrir', pedida);
           else if (!novo && mapaPronto) mapaFixoEnviar('etal:mapa:sincronizar', {});
         },

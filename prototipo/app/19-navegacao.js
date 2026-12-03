@@ -195,6 +195,10 @@ function soonRoute() {
 }
 function switchTab(t, reset = false) {
   if (busy) return;
+  /* O convite "Monte seu perfil" abre por cima do Início. Saindo dele pela barra de abas conta como "Agora não": ele sai
+     da pilha, senão reaparecia toda vez que a pessoa voltava ao Início. */
+  const h = S.stacks.home;
+  if (t !== 'home' && h.length > 1 && h[h.length - 1].s === 'cartao' && h[h.length - 1].p?.intro) h.pop();
   if (t !== S.tab || reset || S.stacks[t].length > 1) navMark('tab');
   if (reset) S.stacks[t] = [S.stacks[t][0]];
   if (t === S.tab && !reset) {

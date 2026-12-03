@@ -218,6 +218,47 @@ class Cartao(BaseModel):
     tema: str = Field(default='', max_length=20, description='Fundo do crachá escolhido no app.')
 
 
+class Visual(BaseModel):
+    nome: str = Field(min_length=1, max_length=80, description='Nome para os outros verem no app.')
+    foto: str | None = Field(None, max_length=2_000_000, description='Foto nova (data:image/...;base64), um avatar do app '
+                             '(assets/...), a foto atual (mantém) ou vazio (volta à foto do SUAP).')
+
+
+@rota.put('/eu/visual')
+async def salvar_visual(v: Visual, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
+    """Nome e foto do "Editar nome e foto": antes ficavam só no aparelho; agora os colegas veem e o login do SUAP não
+    apaga (ficam em nome_exibido e foto_exibida, o nome do SUAP continua sendo o oficial)."""
+    import re
+    import secrets as _s
+    from fastapi.concurrency import run_in_threadpool
+    from .publicacoes import _foto
+    contar('perfil-visual', str(p.id), 20, janela=600, msg='Muitas trocas seguidas. Espere uns minutos.')
+    nome = ' '.join(v.nome.split())
+    p.nome_exibido = None if nome == p.nome else nome
+    foto = (v.foto or '').strip()
+    antiga = p.foto_exibida
+    if foto.startswith('data:image/'):
+        class _F:
+            dados = foto
+        dados = await run_in_threadpool(_foto, _F)
+        fid = _s.token_hex(16)
+        arquivos.gravar(fid, dados)
+        p.foto_exibida = f'/api/publicacoes/fotos/{fid}'
+    elif re.fullmatch(r'assets/[\w./-]+\.(svg|png|jpe?g|webp)', foto):
+        p.foto_exibida = foto
+    elif not foto or foto == p.foto_url:
+        p.foto_exibida = None
+    elif foto != antiga:
+        raise HTTPException(400, 'Foto em formato desconhecido.')
+    if antiga and antiga != p.foto_exibida and antiga.startswith('/api/publicacoes/fotos/'):
+        try:
+            arquivos.caminho(antiga.rsplit('/', 1)[1]).unlink(missing_ok=True)
+        except ValueError:
+            pass
+    db.commit()
+    return formatos.pessoa(p)
+
+
 @rota.put('/eu/cartao')
 def salvar_cartao(c: Cartao, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Guarda o perfil preenchido no app: é o que colegas veem ao buscar a pessoa e o que alimenta os números do painel."""
