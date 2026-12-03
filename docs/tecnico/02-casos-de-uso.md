@@ -63,7 +63,7 @@ Alternativas: atividade sem sala não tem rota; sem resultado, a lista fica vazi
 | Leitura repetida | Resposta com alreadyPresent; não cria outra linha |
 | Sem rede | Não há confirmação nem fila offline de presença |
 
-A janela padrão é de 20 minutos antes do início até o fim da atividade. A presença não exige que a atividade esteja salva na agenda.
+A janela padrão é o dia inteiro da atividade no fuso do campus. A presença não exige que a atividade esteja salva na agenda.
 
 ## Publicar aviso ou trocar sala
 

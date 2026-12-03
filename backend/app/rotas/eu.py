@@ -1,5 +1,5 @@
 """O que é da pessoa: perfil, agenda e presença por QR."""
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -103,7 +103,7 @@ def tirar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = De
 
 class Leitura(BaseModel):
     qr: str = Field(min_length=8, max_length=600, description='URL completa ou token assinado de um QR do ETAL. Obtenha um QR válido em /api/org/qrs. Texto comum ou ID da atividade não substituem a assinatura.', examples=['URL_OU_TOKEN_DO_QR'])
-    lido_em: datetime | None = Field(default=None, alias='lidoEm', description='Só para leituras guardadas sem internet: quando o QR foi lido no aparelho. A presença vale se essa hora cair na atividade e o envio chegar até ETAL_TOLERANCIA_ENVIO_MIN depois do fim.')
+    lido_em: datetime | None = Field(default=None, alias='lidoEm', description='Só para leituras guardadas sem internet: quando o QR foi lido no aparelho. A presença vale se a leitura cair no dia da atividade. O envio tem a tolerância ETAL_TOLERANCIA_ENVIO_MIN após a meia-noite.')
     model_config = {'populate_by_name': True}
 
 
@@ -117,15 +117,9 @@ def _404():
 
 
 def _credenciamento_aberto(db: Session, quando: datetime) -> None:
-    """O QR da recepção vale só nos dias do evento, de 1 h antes da primeira atividade do dia até o fim da última: uma
-    foto dele no grupo não credencia ninguém de casa (e o credenciamento vira presença no evento do SUAP)."""
-    dia = [a for a in db.scalars(select(Atividade).where(Atividade.data == quando.date()))]
-    if dia:
-        ini = min(datetime.combine(a.data, datetime.strptime(a.inicio, '%H:%M').time()) for a in dia) - timedelta(hours=1)
-        fim = max(datetime.combine(a.data, datetime.strptime(a.fim, '%H:%M').time()) for a in dia)
-        if ini <= quando <= fim:
-            return
-        raise HTTPException(409, f'O credenciamento hoje vale das {ini:%H:%M} às {fim:%H:%M}, na recepção.')
+    """A recepção credencia durante qualquer dia que tenha programação."""
+    if db.scalar(select(Atividade.id).where(Atividade.data == quando.date()).limit(1)):
+        return
     datas = sorted(set(db.scalars(select(Atividade.data))))
     quando_abre = f' Abre {datas[0]:%d/%m}.' if datas and datas[0] > quando.date() else ''
     raise HTTPException(409, f'O credenciamento só vale nos dias do evento, na recepção.{quando_abre}')
@@ -141,68 +135,44 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
     lido = _hora_local(l.lido_em) if l.lido_em else None
     if lido and lido > t + timedelta(minutes=2):
         raise HTTPException(400, 'A hora da leitura não confere com o relógio do servidor.')
+    quando = lido or t
+    c = config()
     novo_cred = p.credenciado_em is None
-    if novo_cred and not dados['a'] and config().janela_presenca and p.papel != 'organizacao':
-        _credenciamento_aberto(db, lido or t)
+    if novo_cred and not dados['a'] and c.janela_presenca and p.papel != 'organizacao':
+        _credenciamento_aberto(db, quando)
+    if lido and c.janela_presenca and (dados['a'] or novo_cred and p.papel != 'organizacao'):
+        meia_noite = datetime.combine(lido.date(), time.min)
+        limite = meia_noite + timedelta(days=1, minutes=c.tolerancia_envio_min)
+        if not meia_noite <= t < limite:
+            raise HTTPException(409, 'A leitura guardada chegou fora do prazo de envio.')
     if novo_cred:
-        p.credenciado_em = t
+        p.credenciado_em = quando
     atividade = None
     ja = False
     saiu = None
     if dados['a']:
         a = db.get(Atividade, dados['a']) or _404()
-        c = config()
+        if c.janela_presenca and quando.date() != a.data:
+            raise HTTPException(409, f'Este QR vale durante todo o dia {a.data:%d/%m}, no horário do campus.')
         ja = db.scalar(select(Presenca).where(Presenca.pessoa_id == p.id, Presenca.atividade_id == a.id))
         if ja:
-            # segunda leitura: perto do fim vale como saída e libera a avaliação; antes disso, só confirma a presença
-            saiu = _saida(ja, a, lido or t, c)
+            # O mesmo instante reenviado pela fila offline não deve virar uma saída.
+            if not ja.saida_em and (quando > ja.em or not c.janela_presenca and not lido):
+                ja.saida_em = quando
+            saiu = ja.saida_em.strftime('%H:%M') if ja.saida_em else None
             db.commit()
             return {'credentialed': True, 'newCredential': novo_cred, 'activity': a.id, 'alreadyPresent': True,
-                    'time': ja.em.strftime('%H:%M'), 'left': saiu, 'exitFrom': _abre_saida(a, c),
+                    'time': ja.em.strftime('%H:%M'), 'left': saiu, 'exitFrom': None,
                     'rated': bool(db.scalar(select(Avaliacao.id).where(Avaliacao.pessoa_id == p.id, Avaliacao.atividade_id == a.id)))}
-        if c.janela_presenca:
-            ini = datetime.combine(a.data, datetime.strptime(a.inicio, '%H:%M').time()) - timedelta(minutes=c.antecedencia_min)
-            fim = datetime.combine(a.data, datetime.strptime(a.fim, '%H:%M').time())
-            if lido:  # leitura guardada sem internet
-                if not ini <= lido <= fim:
-                    db.rollback()
-                    raise HTTPException(409, f'A leitura foi feita fora da atividade ({a.inicio} às {a.fim} do dia {a.data.day}).')
-                if not ini <= t <= fim + timedelta(minutes=c.tolerancia_envio_min):
-                    db.rollback()
-                    raise HTTPException(409, f'A leitura guardada chegou tarde: o envio vale até {c.tolerancia_envio_min} minutos depois do fim da atividade.')
-            elif not ini <= t <= fim:
-                db.rollback()
-                raise HTTPException(409, f'Este QR vale durante a atividade ({a.inicio} às {a.fim} do dia {a.data.day}).')
-        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=t, via='qr-adiado' if lido else 'qr'))
+        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=quando, via='qr-adiado' if lido else 'qr'))
         atividade = a
     db.commit()
     if atividade:
         n = db.scalar(select(func.count()).select_from(Presenca).where(Presenca.atividade_id == atividade.id))
         canal.publicar('lotacao', {'activity': atividade.id, 'present': n})
     return {'credentialed': True, 'newCredential': novo_cred, 'activity': atividade.id if atividade else None,
-            'alreadyPresent': False, 'time': t.strftime('%H:%M'), 'left': None,
-            'exitFrom': _abre_saida(atividade, config()) if atividade else None, 'rated': False}
-
-
-def _fim(a: Atividade) -> datetime:
-    return datetime.combine(a.data, datetime.strptime(a.fim, '%H:%M').time())
-
-
-def _abre_saida(a: Atividade, c) -> str | None:
-    """Hora a partir da qual a leitura de saída vale (None sem a janela de presença)."""
-    return (_fim(a) - timedelta(minutes=c.saida_antes_min)).strftime('%H:%M') if c.janela_presenca else None
-
-
-def _saida(pres: Presenca, a: Atividade, quando: datetime, c) -> str | None:
-    """Registra a saída se a leitura caiu perto do fim (ou sempre, sem a janela). Devolve a hora da saída ou None."""
-    if pres.saida_em:
-        return pres.saida_em.strftime('%H:%M')
-    if c.janela_presenca:
-        fim = _fim(a)
-        if not fim - timedelta(minutes=c.saida_antes_min) <= quando <= fim + timedelta(minutes=c.saida_depois_min):
-            return None
-    pres.saida_em = quando
-    return quando.strftime('%H:%M')
+            'alreadyPresent': False, 'time': quando.strftime('%H:%M'), 'left': None,
+            'exitFrom': None, 'rated': False}
 
 
 RAPIDOS = ('Didática clara', 'Conteúdo prático', 'Bom ritmo', 'Material útil', 'Tirou minhas dúvidas', 'Quero mais',

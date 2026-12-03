@@ -13,7 +13,7 @@ O que fazer se alguma coisa der errado durante o evento. A ideia é simples: nad
 
 | O que aconteceu | O que fazer |
 |---|---|
-| O celular da pessoa tá sem internet | Pode ler o QR mesmo assim. O app guarda e manda quando a internet voltar (até 60 min depois do fim da atividade). Se a pessoa estiver preocupada, assina o papel também. |
+| O celular da pessoa tá sem internet | Pode ler o QR mesmo assim. O app guarda e manda quando a internet voltar (até 60 min após o fim do dia da leitura). Se a pessoa estiver preocupada, assina o papel também. |
 | A pessoa tá sem celular ou sem bateria | Assina a lista em papel. Na recepção, dá pra credenciar na mão pelo painel. |
 | O SUAP caiu (ninguém consegue entrar) | Quem já entrou continua usando normal. Quem não entrou: entra como convidado ou assina o papel. |
 | O QR da sala rasgou ou não lê | A equipe abre no celular **Organização → QR Codes das salas** e mostra o QR na tela. Ou usa a cópia extra impressa. |
