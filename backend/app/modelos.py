@@ -232,3 +232,10 @@ class SuapEnvio(Base):
     alvo: Mapped[str] = mapped_column(String(24), primary_key=True)
     participante: Mapped[int | None] = mapped_column(Integer, nullable=True)
     em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ResultadoJogo(Base):
+    __tablename__ = 'resultados_jogos'
+    jogo: Mapped[str] = mapped_column(String(64), primary_key=True)
+    versao: Mapped[int] = mapped_column(Integer)
+    partidas: Mapped[dict] = mapped_column(JSON)

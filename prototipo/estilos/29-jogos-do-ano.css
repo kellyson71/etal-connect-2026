@@ -582,3 +582,21 @@
 .jg-ch i {
   opacity: 0.7;
 }
+
+.chave-resultados article {
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #8893a444;
+}
+.chave-resultados form,
+.chave-resultados label {
+  display: grid;
+  gap: 0.45rem;
+}
+.chave-resultados select {
+  max-width: 100%;
+  min-width: 0;
+}
+.chave-resultados summary {
+  cursor: pointer;
+  padding: 0.45rem 0;
+}
