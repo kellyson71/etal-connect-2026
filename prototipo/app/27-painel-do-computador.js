@@ -58,11 +58,33 @@ function applyRoomNumbers(rooms = SALAS_ORG.rooms, names = SALAS_ORG.names) {
     }),
   );
   D.sessions.forEach((x) => {
-    if (x.floor === undefined) return;
+    if (x.floor === undefined || x.porNumero) return;
     const z = zoneOf(x.floor, x.zone);
     if (z && (z.numeravel || mexidas.has(z))) x.room = zoneName(z);
   });
+  ligarSalasPorNumero();
   window.Campus3D?.syncRooms?.();
+}
+/* A programação traz só o texto da sala ("Lab 42", "Labs 109 e 113"). Sem sala marcada, a atividade acha a sala no mapa
+   pelo número que a organização deu no painel; os laboratórios 1xx ficam no Bloco dos Laboratórios, que no mapa é um
+   prédio sem salas por dentro. Recalculado a cada mudança de numeração. */
+function ligarSalasPorNumero() {
+  const porNumero = new Map();
+  P.floors.forEach((f) => f.zones.forEach((z) => z.roomNumber && porNumero.set(String(z.roomNumber), [f.level, z.id])));
+  D.sessions.forEach((x) => {
+    if (x.porNumero) {
+      delete x.floor;
+      delete x.zone;
+      delete x.place;
+      delete x.porNumero;
+    }
+    if (x.place || (x.zone != null && x.zone !== '') || !x.room) return;
+    const nums = String(x.room).match(/\b\d{2,3}\b/g) || [];
+    const sala = nums.map((n) => porNumero.get(n)).find(Boolean);
+    if (sala) Object.assign(x, { floor: sala[0], zone: sala[1], porNumero: true });
+    else if (nums.length && nums.every((n) => +n >= 100 && +n < 200))
+      Object.assign(x, { place: 'laboratorios', porNumero: true });
+  });
 }
 function orgSync(first) {
   const o = orgRead();

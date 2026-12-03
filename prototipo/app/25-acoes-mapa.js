@@ -99,6 +99,7 @@ ACOES['palco'] = (el, e, a) => {
 ACOES['openplace'] = (el, e, a) => {
   S.mapView = 'evento';
   S.campusPlace = el.dataset.id;
+  S.mapPlace = el.dataset.id; // o mapa 3D foca o prédio ao abrir
   window.Campus3D.setMode('evento');
   window.Campus3D.select(el.dataset.id);
   switchTab('map', true);

@@ -3198,8 +3198,26 @@ function mapaFixoCriar() {
 }
 /* mostra o mapa só quando a tela visível é a do mapa (chamado por setChrome a cada troca de tela) */
 const mapaFixoVer = (el) => {
-  if (mapaFixo) mapaFixo.hidden = !el?.querySelector('[data-mapa-fixo]');
+  if (!mapaFixo) return;
+  const ver = !!el?.querySelector('[data-mapa-fixo]');
+  const voltou = ver && mapaFixo.hidden;
+  mapaFixo.hidden = !ver;
+  if (voltou) mapaFixoRedesenhar();
 };
+/* O mapa 3D só desenha quando algo muda. Escondido (display: none), o Chrome descarta a imagem já desenhada; na volta
+   ficavam só os nomes dos lugares até alguém mexer no mapa. Um "resize" lá dentro faz ele desenhar de novo. */
+function mapaFixoRedesenhar() {
+  const w = mapaFixo?.querySelector('iframe')?.contentWindow;
+  [0, 150, 450].forEach((ms) =>
+    setTimeout(() => {
+      try {
+        w?.dispatchEvent(new Event('resize'));
+      } catch (_) {
+        /* ainda carregando */
+      }
+    }, ms),
+  );
+}
 const telaMapaNovo = () =>
   palcoOn()
     ? telaMapaAoLado()
@@ -3209,12 +3227,16 @@ const telaMapaNovo = () =>
           const novo = !mapaFixo;
           mapaFixoCriar();
           mapaFixo.hidden = false;
+          if (!novo) mapaFixoRedesenhar();
           /* rota pedida por "Como chegar" (atividade ou sala) vai junto, uma vez; sem pedido, só sincroniza (salas, foto, hora) */
           const pedida =
             S.mapRoute && Number.isInteger(S.mapFloor) && S.mapZone
               ? { floor: S.mapFloor, zone: S.mapZone, via: S.mapVia || null }
-              : null;
+              : S.mapPlace
+                ? { place: S.mapPlace }
+                : null;
           S.mapRoute = false;
+          S.mapPlace = null;
           if (pedida) mapaFixoEnviar('etal:mapa:abrir', pedida);
           else if (!novo && mapaPronto) mapaFixoEnviar('etal:mapa:sincronizar', {});
         },
@@ -7539,6 +7561,7 @@ ACOES['palco'] = (el, e, a) => {
 ACOES['openplace'] = (el, e, a) => {
   S.mapView = 'evento';
   S.campusPlace = el.dataset.id;
+  S.mapPlace = el.dataset.id; // o mapa 3D foca o prédio ao abrir
   window.Campus3D.setMode('evento');
   window.Campus3D.select(el.dataset.id);
   switchTab('map', true);
@@ -8523,11 +8546,33 @@ function applyRoomNumbers(rooms = SALAS_ORG.rooms, names = SALAS_ORG.names) {
     }),
   );
   D.sessions.forEach((x) => {
-    if (x.floor === undefined) return;
+    if (x.floor === undefined || x.porNumero) return;
     const z = zoneOf(x.floor, x.zone);
     if (z && (z.numeravel || mexidas.has(z))) x.room = zoneName(z);
   });
+  ligarSalasPorNumero();
   window.Campus3D?.syncRooms?.();
+}
+/* A programação traz só o texto da sala ("Lab 42", "Labs 109 e 113"). Sem sala marcada, a atividade acha a sala no mapa
+   pelo número que a organização deu no painel; os laboratórios 1xx ficam no Bloco dos Laboratórios, que no mapa é um
+   prédio sem salas por dentro. Recalculado a cada mudança de numeração. */
+function ligarSalasPorNumero() {
+  const porNumero = new Map();
+  P.floors.forEach((f) => f.zones.forEach((z) => z.roomNumber && porNumero.set(String(z.roomNumber), [f.level, z.id])));
+  D.sessions.forEach((x) => {
+    if (x.porNumero) {
+      delete x.floor;
+      delete x.zone;
+      delete x.place;
+      delete x.porNumero;
+    }
+    if (x.place || (x.zone != null && x.zone !== '') || !x.room) return;
+    const nums = String(x.room).match(/\b\d{2,3}\b/g) || [];
+    const sala = nums.map((n) => porNumero.get(n)).find(Boolean);
+    if (sala) Object.assign(x, { floor: sala[0], zone: sala[1], porNumero: true });
+    else if (nums.length && nums.every((n) => +n >= 100 && +n < 200))
+      Object.assign(x, { place: 'laboratorios', porNumero: true });
+  });
 }
 function orgSync(first) {
   const o = orgRead();

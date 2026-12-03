@@ -471,6 +471,7 @@ function quadro(now) {
 function tamanho() {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
+  if (!w || !h) return; // escondido (display: none): sem medida, a câmera ficaria com proporção NaN
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
