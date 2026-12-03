@@ -53,13 +53,15 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     inscricoes = sincronizar_inscricoes(db, p)
     agenda = db.scalars(select(Agenda.atividade_id).where(Agenda.pessoa_id == p.id)).all()
     pres, saidas = {}, {}
+    dias = {p.credenciado_em.date().isoformat()} if p.credenciado_em else set()
     for a, em, saida in db.execute(select(Presenca.atividade_id, Presenca.em, Presenca.saida_em).where(Presenca.pessoa_id == p.id)):
+        dias.add(em.date().isoformat())
         pres[a] = em.strftime('%H:%M')
         if saida:
             saidas[a] = saida.strftime('%H:%M')
     notas = {v.atividade_id: formatos.avaliacao(v) for v in db.scalars(select(Avaliacao).where(Avaliacao.pessoa_id == p.id))}
     return {'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
-            'left': saidas, 'ratings': notas, 'card': p.cartao,
+            'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
             'profileInviteSeen': bool(p.convite_perfil_em or p.cartao)}
 
 
@@ -161,8 +163,8 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
                 ja.saida_em = quando
             saiu = ja.saida_em.strftime('%H:%M') if ja.saida_em else None
             db.commit()
-            return {'credentialed': True, 'newCredential': novo_cred, 'activity': a.id, 'alreadyPresent': True,
-                    'time': ja.em.strftime('%H:%M'), 'left': saiu, 'exitFrom': None,
+            return {'credentialed': True, 'newCredential': novo_cred, 'activity': a.id, 'session': formatos.atividade(a), 'alreadyPresent': True,
+                    'attendanceDate': ja.em.date().isoformat(), 'time': ja.em.strftime('%H:%M'), 'left': saiu, 'exitFrom': None,
                     'rated': bool(db.scalar(select(Avaliacao.id).where(Avaliacao.pessoa_id == p.id, Avaliacao.atividade_id == a.id)))}
         db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=quando, via='qr-adiado' if lido else 'qr'))
         atividade = a
@@ -171,7 +173,7 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
         n = db.scalar(select(func.count()).select_from(Presenca).where(Presenca.atividade_id == atividade.id))
         canal.publicar('lotacao', {'activity': atividade.id, 'present': n})
     return {'credentialed': True, 'newCredential': novo_cred, 'activity': atividade.id if atividade else None,
-            'alreadyPresent': False, 'time': quando.strftime('%H:%M'), 'left': None,
+            'session': formatos.atividade(atividade) if atividade else None, 'attendanceDate': quando.date().isoformat(), 'alreadyPresent': False, 'time': quando.strftime('%H:%M'), 'left': None,
             'exitFrom': None, 'rated': False}
 
 
