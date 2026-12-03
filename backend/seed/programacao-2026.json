@@ -72,7 +72,10 @@
       "short": "React moderno",
       "description": "Minicurso com Lucas Nunes. Intervalo das 8h30 às 8h50.",
       "learn": [],
-      "materials": [],
+      "materials": [
+        {"kind": "link", "name": "Slides do minicurso (Canva)", "url": "https://canva.link/kqf3m5gwv0m7lr2"},
+        {"kind": "link", "name": "Código do minicurso (GitHub)", "url": "https://github.com/lucasnbs/etal-minicurso"}
+      ],
       "requirements": "",
       "speaker": "Lucas Nunes",
       "speakerPhoto": "assets/speakers/lucas-nunes.jpg",
@@ -141,7 +144,9 @@
       "short": "APIs com Spring MVC",
       "description": "Minicurso com Hian Sebasthian Queiroz Silva. Intervalo das 8h30 às 8h50.",
       "learn": [],
-      "materials": [],
+      "materials": [
+        {"kind": "link", "name": "Material do minicurso (Google Drive)", "url": "https://drive.google.com/file/d/1Al-czaNI-o3usErQw7CFr5AQMmHlIadJ/view?usp=drivesdk"}
+      ],
       "requirements": "Notebook com carregador (a sala não tem computadores)",
       "notebook": true,
       "speaker": "Hian Sebasthian Queiroz Silva",
@@ -163,7 +168,9 @@
       "short": "Database Engineering",
       "description": "Minicurso com Pedro Henrique Carvalho Sousa. Intervalo das 8h30 às 8h50.",
       "learn": [],
-      "materials": [],
+      "materials": [
+        {"kind": "link", "name": "Material do minicurso (GitBook)", "url": "https://pedro-23.gitbook.io/pedro-docs/"}
+      ],
       "requirements": "",
       "speaker": "Pedro Henrique Carvalho Sousa",
       "speakerPhoto": "assets/speakers/pedro-henrique.jpg",
@@ -184,7 +191,11 @@
       "short": "Tarefas no Notion",
       "description": "Minicurso com Klaywin Ryan Aquino Dias. Intervalo das 8h30 às 8h50.",
       "learn": [],
-      "materials": [],
+      "materials": [
+        {"kind": "link", "name": "Página do minicurso (Notion)", "url": "https://ablaze-carob-08e.notion.site/42bcb7ca4bff80afbf7dd5006b4909c1"},
+        {"kind": "link", "name": "Slides do minicurso (Canva)", "url": "https://canva.link/a1gq3riz9v6tju3"},
+        {"kind": "link", "name": "Guia do participante: como organizar suas tarefas com o Notion", "url": "https://ablaze-carob-08e.notion.site/Guia-do-Participante-Como-organizar-suas-tarefas-com-o-Notion-42bcb7ca4bff80fc8716db440925c23b"}
+      ],
       "requirements": "Notebook com carregador (a sala não tem computadores)",
       "notebook": true,
       "speaker": "Klaywin Ryan Aquino Dias",
