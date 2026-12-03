@@ -1144,13 +1144,24 @@ window.DATA.nadic = {
 
 /* Colmeia de conquistas: cada favo depende de algo feito no app. */
 window.DATA.combs = [
+  /* Todas dá para conseguir nos dois dias e ficam registradas no servidor (10-colmeia.js, combEarned). */
   { id: 'cred', title: 'Chegou ao ETAL', how: 'Leia o QR da recepção', icon: 'id' },
-  { id: 'react-native', title: 'React Native com Expo', how: 'Registre presença no minicurso', icon: 'qr' },
-  { id: 'react-next', title: 'React e Next.js', how: 'Registre presença no minicurso', icon: 'qr' },
-  { id: 'saude-mental', title: 'Saúde mental na era da IA', how: 'Registre presença na palestra', icon: 'mic' },
-  { id: 'ask', title: 'Fez uma pergunta', how: 'Pergunte algo na tela de uma aula', icon: 'chat' },
-  { id: 'rate', title: 'Avaliou uma atividade', how: 'Dê uma nota na tela de uma aula', icon: 'star' },
-  { id: 'contact', title: 'Fez um contato', how: 'Leia o QR do crachá de um colega', icon: 'contact' },
+  { id: 'minicurso', title: 'Fez um minicurso', how: 'Registre presença em qualquer minicurso', icon: 'laptop' },
+  {
+    id: 'agentes-de-ia',
+    title: 'Agentes de IA',
+    how: 'Registre presença no minicurso Entendendo e programando com agentes de IA',
+    icon: 'laptop',
+  },
+  { id: 'palestra', title: 'Foi a uma palestra', how: 'Registre presença numa palestra ou mesa-redonda', icon: 'mic' },
+  {
+    id: 'dois-dias',
+    title: 'Veio nos dois dias',
+    how: 'Registre presença em atividades na quinta e na sexta',
+    icon: 'cal',
+  },
+  { id: 'rate', title: 'Avaliou uma atividade', how: 'Leia o QR da sala no fim e dê uma nota', icon: 'star' },
+  { id: 'publicou', title: 'Publicou no ETAL', how: 'Faça uma publicação na aba Publicações', icon: 'image' },
 ];
 /* Campus ao vivo: números demonstrativos. */
 window.DATA.liveBase = { credenciados: 312 };

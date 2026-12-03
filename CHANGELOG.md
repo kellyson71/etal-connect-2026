@@ -2,6 +2,14 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.7 (2026-12-02)
+
+- Perfil e "Editar nome e foto": só dizem que salvou quando o servidor confirma, com "Salvando…" no botão; sem servidor, a mensagem diz o que houve e o formulário fica para tentar de novo. Nome e foto trocados só no aparelho sobem na próxima entrada.
+- Convite "Monte seu perfil": aparece uma vez por pessoa, em qualquer aparelho (o servidor guarda), e não é mais forçado no /demo.
+- Credenciamento: o QR da recepção vale só nos dias do evento, de 1 h antes da primeira atividade do dia até o fim da última; a organização testa a qualquer hora.
+- Presenças no SUAP: freios na automação (3 tentativas por pessoa, rodada de até 4 minutos, intervalo que dobra com o SUAP falhando, 300 por rodada, "Enviar agora" limitado).
+- Colmeia com conquistas possíveis em 2026: chegada, um minicurso, o minicurso de agentes de IA, uma palestra, os dois dias, uma avaliação e uma publicação.
+
 ## 0.21.6 (2026-12-02)
 
 - Mapa: os labs 1xx (Lab 114, Lab 118, Labs 109 e 113) apontam para o Anexo.

@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from .. import suap_sincronia as ss
 from ..db import sessao
-from ..modelos import Configuracao, SuapEnvio
+from ..limite import contar
+from ..modelos import Configuracao, Pessoa, SuapEnvio
 from ..seguranca import organizacao
 
 rota = APIRouter(prefix='/api/org/suap', tags=['organização'], dependencies=[Depends(organizacao)])
@@ -38,7 +39,8 @@ def situacao(db: Session = Depends(sessao)):
     login = bool(ss.config().suap_org_usuario and ss.config().suap_org_senha)
     sessao_ = ('ok' if ss.estado['sessao'] == 'ok' else ss.estado['sessao'] or 'salva') if tem else ('login' if login else 'ausente')
     return {'sessao': sessao_, 'loginAuto': login, 'loginEm': ss.estado['login_em'], 'loginErro': ss.estado['login_erro'],
-            'loginFalhas': ss.estado['login_falhas'],
+            'loginFalhas': ss.estado['login_falhas'], 'esperaAtual': ss.proxima_espera(),
+            'falhasSeguidas': ss.estado['falhas_seguidas'],
             'verificadaEm': ss.estado['verificada_em'], 'auto': ss.auto_ligado(db), 'intervalo': ss.config().suap_intervalo,
             'rodando': ss.estado['rodando'], 'ultima': ss.estado['ultima'], 'resumo': ss.estado['resumo'],
             'erro': ss.estado['erro'], 'problemas': ss.estado['problemas'],
@@ -99,10 +101,11 @@ class Rodada(BaseModel):
 
 
 @rota.post('/sincronizar')
-async def sincronizar(r: Rodada, db: Session = Depends(sessao)):
+async def sincronizar(r: Rodada, db: Session = Depends(sessao), eu: Pessoa = Depends(organizacao)):
     """Uma rodada agora: confirma no SUAP o credenciamento e as presenças em minicurso que faltam e relê para conferir.
     Com `teste`, só lê e conta o que faria."""
-    res = await run_in_threadpool(ss.sincronizar, db, set(r.pessoas) if r.pessoas else None, r.teste)
+    contar('suap-rodada', str(eu.id), 6, janela=60, msg='Muitas rodadas seguidas. Espere um minuto.')
+    res = await run_in_threadpool(lambda: ss.sincronizar(db, set(r.pessoas) if r.pessoas else None, r.teste, manual=True))
     if not res.get('ok') and 'andamento' in (res.get('erro') or ''):
         raise HTTPException(409, res['erro'])
     return res

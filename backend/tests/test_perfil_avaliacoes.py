@@ -121,3 +121,15 @@ def test_nome_e_foto_escolhidos_vao_para_o_servidor_e_os_colegas_veem(app_client
     r = c.put('/api/eu/visual', json={'nome': 'Raimundo Costa', 'foto': None}).json()
     assert r['name'] == 'Raimundo Costa' and r['photo'] is None
     assert c.put('/api/eu/visual', json={'nome': 'X', 'foto': 'javascript:alert(1)'}).status_code == 400
+
+
+def test_convite_do_perfil_aparece_uma_vez_por_pessoa(app_cliente):
+    c = app_cliente
+    entrar(c, 'Ana Convite', matricula='20250000000021')
+    assert c.get('/api/eu').json()['profileInviteSeen'] is False
+    assert c.post('/api/eu/convite-perfil').json() == {'ok': True}
+    assert c.get('/api/eu').json()['profileInviteSeen'] is True
+    # quem já tem perfil salvo também não recebe o convite
+    entrar(c, 'Bia Perfil', matricula='20250000000022')
+    assert c.put('/api/eu/cartao', json={'bio': 'oi'}).status_code == 200
+    assert c.get('/api/eu').json()['profileInviteSeen'] is True

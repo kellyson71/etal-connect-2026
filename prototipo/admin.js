@@ -1146,8 +1146,12 @@
             ),
             linhaSis(
               'Envio automático',
-              s.auto ? `Ligado, a cada ${Math.round(s.intervalo / 60)} min` : 'Desligado',
-              !s.auto,
+              s.auto
+                ? s.falhasSeguidas
+                  ? `Ligado, mas o SUAP falhou ${s.falhasSeguidas}× seguidas: próxima em ${Math.round(s.esperaAtual / 60)} min`
+                  : `Ligado, a cada ${Math.round(s.intervalo / 60)} min`
+                : 'Desligado',
+              !s.auto || s.falhasSeguidas > 0,
             ),
             linhaSis('Última rodada', s.rodando ? 'Rodando agora…' : quando(s.ultima)),
           ].join('')}</table>

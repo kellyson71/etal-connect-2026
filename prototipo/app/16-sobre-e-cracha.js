@@ -117,17 +117,32 @@ Screens.cartao = (pp = {}) => {
       };
       f.addEventListener('input', live);
       f.addEventListener('change', live);
-      f.addEventListener('submit', (e) => {
+      f.addEventListener('submit', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const botao = $('.ct-barra .btn.primary', page);
+        if (botao?.disabled) return;
         const v = cardRead(f);
         if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) {
           toast('Confira o e-mail.');
           $('[name="email"]', f).focus();
           return;
         }
-        if (!cardSave(v)) {
-          toast('Não foi possível salvar neste aparelho.');
+        const rotulo = botao?.innerHTML;
+        if (botao) {
+          botao.disabled = true;
+          botao.classList.add('loading');
+          botao.innerHTML = `<i class="spin"></i>Salvando…`;
+        }
+        const erro = await cardSave(v);
+        if (botao?.isConnected) {
+          botao.disabled = false;
+          botao.classList.remove('loading');
+          botao.innerHTML = rotulo;
+        }
+        if (erro) {
+          /* fica na tela, com o que foi preenchido, para tentar de novo */
+          toast(`Perfil não salvo: ${erro} Tente de novo.`);
           return;
         }
         buzz(14);
