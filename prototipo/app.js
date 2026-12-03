@@ -824,7 +824,10 @@ const cardGet = (id = D.person.id) => {
 /* O convite para preencher o perfil abre uma vez por pessoa neste aparelho: preencheu, pulou ou só fechou, não volta.
    Dá para completar depois em Perfil. Com servidor, o perfil salvo lá também conta como preenchido. */
 const cardSkipped = (id = D.person.id) => prefs.get(`etal-cartao-pulado:${id}`) === '1';
-const cardSkip = (id = D.person.id) => prefs.set(`etal-cartao-pulado:${id}`, '1');
+const cardSkip = (id = D.person.id) => {
+  prefs.set(`etal-cartao-pulado:${id}`, '1');
+  if (API) API.post('/api/eu/convite-perfil').catch(() => {}); // vale também em outro aparelho
+};
 const cardAsk = () => S.auth && D.person.id && !cardGet() && !cardSkipped();
 const cardIntro = (ms) =>
   setTimeout(() => {
@@ -833,14 +836,26 @@ const cardIntro = (ms) =>
       push('cartao', { intro: 1 });
     }
   }, ms);
-function cardSave(v) {
+/* Erro de rede vira frase em português; os do servidor já vêm explicados. */
+const erroDeEnvio = (x) =>
+  !x?.status || /fetch|network|load failed/i.test(x?.message || '')
+    ? 'sem conexão com o servidor.'
+    : x.message || 'o servidor não respondeu.';
+/* Com servidor, só conta como salvo quando o servidor confirma; devolve '' ou a mensagem de erro. */
+async function cardSave(v) {
+  if (API) {
+    try {
+      await API.put('/api/eu/cartao', v);
+    } catch (x) {
+      return erroDeEnvio(x);
+    }
+  }
   try {
     localStorage.setItem(cardKey(D.person.id), JSON.stringify({ ...v, at: Date.now() }));
   } catch (_) {
-    return false;
+    if (!API) return 'Não foi possível salvar neste aparelho. Libere espaço no navegador.';
   }
-  if (API) API.put('/api/eu/cartao', v).catch(() => toast('Perfil salvo neste aparelho; o servidor não respondeu.'));
-  return true;
+  return '';
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
 const CARD_PARTES = [
@@ -4846,17 +4861,32 @@ Screens.cartao = (pp = {}) => {
       };
       f.addEventListener('input', live);
       f.addEventListener('change', live);
-      f.addEventListener('submit', (e) => {
+      f.addEventListener('submit', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const botao = $('.ct-barra .btn.primary', page);
+        if (botao?.disabled) return;
         const v = cardRead(f);
         if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) {
           toast('Confira o e-mail.');
           $('[name="email"]', f).focus();
           return;
         }
-        if (!cardSave(v)) {
-          toast('Não foi possível salvar neste aparelho.');
+        const rotulo = botao?.innerHTML;
+        if (botao) {
+          botao.disabled = true;
+          botao.classList.add('loading');
+          botao.innerHTML = `<i class="spin"></i>Salvando…`;
+        }
+        const erro = await cardSave(v);
+        if (botao?.isConnected) {
+          botao.disabled = false;
+          botao.classList.remove('loading');
+          botao.innerHTML = rotulo;
+        }
+        if (erro) {
+          /* fica na tela, com o que foi preenchido, para tentar de novo */
+          toast(`Perfil não salvo: ${erro} Tente de novo.`);
           return;
         }
         buzz(14);
@@ -8074,11 +8104,28 @@ document.addEventListener('submit', async (e) => {
       toast('Não foi possível salvar. Libere espaço no navegador.');
       return;
     }
-    /* com servidor, nome e foto vão para lá: os colegas veem nas publicações e na busca, e vale em outro aparelho */
-    if (API)
-      API.put('/api/eu/visual', { nome: name, foto: edited.photo || null })
-        .then(() => toast('Perfil atualizado'))
-        .catch((x) => toast(`Salvo neste aparelho; o servidor não aceitou (${x.message || 'sem resposta'}).`));
+    /* com servidor, nome e foto vão para lá (os colegas veem nas publicações e na busca, e vale em outro aparelho); só
+       fecha quando o servidor confirma, e com a foto isso pode levar uns segundos */
+    if (API && (S.auth || lgPending)) {
+      const botao = e.target.querySelector('button[type="submit"]');
+      if (botao?.disabled) return;
+      const rotulo = botao?.innerHTML;
+      if (botao) {
+        botao.disabled = true;
+        botao.innerHTML = '<i class="spin" style="display:block"></i>Salvando…';
+      }
+      try {
+        await API.put('/api/eu/visual', { nome: name, foto: edited.photo || null });
+      } catch (x) {
+        toast(`Não salvou: ${erroDeEnvio(x)} Tente de novo.`);
+        return;
+      } finally {
+        if (botao?.isConnected) {
+          botao.disabled = false;
+          botao.innerHTML = rotulo;
+        }
+      }
+    }
     const onBadge = !!$('.login.filled');
     Object.assign(D.person, edited);
     store.set(SAVE_KEY, { ...D.person });
@@ -8104,7 +8151,7 @@ document.addEventListener('submit', async (e) => {
         rerender();
         mapaFixoEnviar('etal:mapa:sincronizar', {});
       }
-      if (!API) toast('Perfil atualizado neste aparelho');
+      toast(API && (S.auth || lgPending) ? 'Perfil atualizado' : 'Perfil atualizado neste aparelho');
     });
     return;
   }
@@ -8673,6 +8720,33 @@ function apiState(me) {
     } catch (_) {
       /* sem armazenamento local */
     }
+  /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
+  if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
+  visualSincronizar(me.person);
+}
+/* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
+   manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
+function visualSincronizar(p) {
+  const local = profileLocal(D.person.id);
+  const temNoServidor =
+    (p.officialName && p.name !== p.officialName) || /^(\/api\/|assets\/)/.test(String(p.photo || ''));
+  if (temNoServidor) {
+    try {
+      localStorage.removeItem(profileLocalKey(D.person.id));
+    } catch (_) {
+      /* sem armazenamento local */
+    }
+    return;
+  }
+  if (!local.name && !local.photo) return;
+  API.put('/api/eu/visual', { nome: local.name || p.name, foto: local.photo || null })
+    .then((novo) => {
+      Object.assign(D.person, { name: novo.name, photo: local.photo || novo.photo });
+      localStorage.removeItem(profileLocalKey(D.person.id));
+    })
+    .catch(() => {
+      /* fica a cópia do aparelho; tenta de novo na próxima entrada */
+    });
 }
 /* ---- presença lida sem internet ----
    Sem conexão na hora da leitura, o app guarda o QR (só se for um QR assinado do ETAL, de uma atividade da agenda ou do
@@ -9408,7 +9482,7 @@ async function apiStart() {
     setTimeout(() => apiQr(pend), 600);
   } else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (DEMO || login === 'ok') cardIntro(900);
+  else if (login === 'ok') cardIntro(900);
 }
 
 /* ===== app/29-inicio-do-app.js ===== */
@@ -9495,7 +9569,6 @@ if (!q) {
     telaGrande();
     show(build(top()), 'fade');
     qrPendente();
-    if (DEMO) cardIntro(900);
     return;
   }
   show(build({ s: 'login' }), 'fade');

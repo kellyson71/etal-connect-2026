@@ -59,7 +59,17 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
             saidas[a] = saida.strftime('%H:%M')
     notas = {v.atividade_id: formatos.avaliacao(v) for v in db.scalars(select(Avaliacao).where(Avaliacao.pessoa_id == p.id))}
     return {'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
-            'left': saidas, 'ratings': notas, 'card': p.cartao}
+            'left': saidas, 'ratings': notas, 'card': p.cartao,
+            'profileInviteSeen': bool(p.convite_perfil_em or p.cartao)}
+
+
+@rota.post('/eu/convite-perfil')
+def convite_perfil_visto(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
+    """Marca que o convite "Monte seu perfil" já apareceu: ele não volta nem em outro aparelho."""
+    if not p.convite_perfil_em:
+        p.convite_perfil_em = agora()
+        db.commit()
+    return {'ok': True}
 
 
 @rota.post('/eu/agenda/{atividade_id}')
@@ -106,6 +116,21 @@ def _404():
     raise HTTPException(404, 'Atividade não encontrada.')
 
 
+def _credenciamento_aberto(db: Session, quando: datetime) -> None:
+    """O QR da recepção vale só nos dias do evento, de 1 h antes da primeira atividade do dia até o fim da última: uma
+    foto dele no grupo não credencia ninguém de casa (e o credenciamento vira presença no evento do SUAP)."""
+    dia = [a for a in db.scalars(select(Atividade).where(Atividade.data == quando.date()))]
+    if dia:
+        ini = min(datetime.combine(a.data, datetime.strptime(a.inicio, '%H:%M').time()) for a in dia) - timedelta(hours=1)
+        fim = max(datetime.combine(a.data, datetime.strptime(a.fim, '%H:%M').time()) for a in dia)
+        if ini <= quando <= fim:
+            return
+        raise HTTPException(409, f'O credenciamento hoje vale das {ini:%H:%M} às {fim:%H:%M}, na recepção.')
+    datas = sorted(set(db.scalars(select(Atividade.data))))
+    quando_abre = f' Abre {datas[0]:%d/%m}.' if datas and datas[0] > quando.date() else ''
+    raise HTTPException(409, f'O credenciamento só vale nos dias do evento, na recepção.{quando_abre}')
+
+
 @rota.post('/presenca', dependencies=[Depends(limitar('presenca-ip'))])
 def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """QR do evento: credencia. QR de uma atividade: credencia (se preciso) e registra a presença nela.
@@ -117,6 +142,8 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
     if lido and lido > t + timedelta(minutes=2):
         raise HTTPException(400, 'A hora da leitura não confere com o relógio do servidor.')
     novo_cred = p.credenciado_em is None
+    if novo_cred and not dados['a'] and config().janela_presenca and p.papel != 'organizacao':
+        _credenciamento_aberto(db, lido or t)
     if novo_cred:
         p.credenciado_em = t
     atividade = None

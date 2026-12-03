@@ -77,7 +77,10 @@ const cardGet = (id = D.person.id) => {
 /* O convite para preencher o perfil abre uma vez por pessoa neste aparelho: preencheu, pulou ou só fechou, não volta.
    Dá para completar depois em Perfil. Com servidor, o perfil salvo lá também conta como preenchido. */
 const cardSkipped = (id = D.person.id) => prefs.get(`etal-cartao-pulado:${id}`) === '1';
-const cardSkip = (id = D.person.id) => prefs.set(`etal-cartao-pulado:${id}`, '1');
+const cardSkip = (id = D.person.id) => {
+  prefs.set(`etal-cartao-pulado:${id}`, '1');
+  if (API) API.post('/api/eu/convite-perfil').catch(() => {}); // vale também em outro aparelho
+};
 const cardAsk = () => S.auth && D.person.id && !cardGet() && !cardSkipped();
 const cardIntro = (ms) =>
   setTimeout(() => {
@@ -86,14 +89,26 @@ const cardIntro = (ms) =>
       push('cartao', { intro: 1 });
     }
   }, ms);
-function cardSave(v) {
+/* Erro de rede vira frase em português; os do servidor já vêm explicados. */
+const erroDeEnvio = (x) =>
+  !x?.status || /fetch|network|load failed/i.test(x?.message || '')
+    ? 'sem conexão com o servidor.'
+    : x.message || 'o servidor não respondeu.';
+/* Com servidor, só conta como salvo quando o servidor confirma; devolve '' ou a mensagem de erro. */
+async function cardSave(v) {
+  if (API) {
+    try {
+      await API.put('/api/eu/cartao', v);
+    } catch (x) {
+      return erroDeEnvio(x);
+    }
+  }
   try {
     localStorage.setItem(cardKey(D.person.id), JSON.stringify({ ...v, at: Date.now() }));
   } catch (_) {
-    return false;
+    if (!API) return 'Não foi possível salvar neste aparelho. Libere espaço no navegador.';
   }
-  if (API) API.put('/api/eu/cartao', v).catch(() => toast('Perfil salvo neste aparelho; o servidor não respondeu.'));
-  return true;
+  return '';
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
 const CARD_PARTES = [
