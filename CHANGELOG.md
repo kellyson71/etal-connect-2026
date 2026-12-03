@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.13 (2026-12-03)
+
+- A aba Campeonatos do painel da organização mostra as partidas e os horários de cada jogo.
+
 ## 0.21.12 (2026-12-03)
 
 - Chaveamento dos sete jogos do ETAL, com participantes, confrontos e horários na tela de cada jogo.
