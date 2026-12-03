@@ -1449,7 +1449,7 @@
           <td>${p.ifrn ? `<span class="pill ifrn">IFRN</span> ${esc(p.course)}` : `<span class="pill vis">Visitante</span> ${esc(p.kind || '')}${p.city ? ` · ${esc(p.city)}` : ''}`}</td><td class="num">${esc(p.code || p.id)}</td>
           <td>${ativTxt(p)}</td><td>${perfilTxt(p)}</td>
           <td>${c ? `<span class="pill ok">${ic('check')}às ${c}</span>` : '<span class="pill wait">Pendente</span>'}</td>
-          <td class="r">${c ? '' : `<button class="btn soft sm" data-act="cred" data-id="${esc(p.id)}" type="button">Credenciar</button>`}</td></tr>`;
+          <td class="r">${API ? `<button class="btn soft sm" data-act="presenca-individual" data-id="${esc(p.id)}">Registrar presença</button>` : ''}${c ? '' : `<button class="btn soft sm" data-act="cred" data-id="${esc(p.id)}" type="button">Credenciar</button>`}</td></tr>`;
           })
           .join('')}
         </tbody></table></div>${list.length > state.limit ? `<p class="empty"><button class="btn soft" data-act="more" type="button">Mostrar mais ${Math.min(40, list.length - state.limit)}</button></p>` : ''}`
@@ -1531,6 +1531,8 @@
         return window.JOGOS.jogos
           .filter((jogo) => window.JOGOS.chaves[jogo.id]?.length)
           .map((jogo) => {
+            if (API)
+              return `<details class="card" data-jogo="${esc(jogo.id)}"><summary><strong>${esc(jogo.nome)}</strong></summary><div class="chave-resultados">Carregando partidas…</div></details>`;
             const blocos = window.JOGOS.chaves[jogo.id].map(({ titulo, dia, turno, nota, partidas }) => {
               const linhas = partidas.map(([partida, horario, a, b]) => {
                 const confronto = Array.isArray(a) ? a.map(esc).join('<br>') : esc(a) + ' × ' + esc(b);
@@ -2264,6 +2266,20 @@
         '',
       );
     }
+    if (a === 'presenca-individual' && REAIS) {
+      const p = REAIS.find((q) => q.id === el.dataset.id);
+      const dlg = $('#dlg');
+      dlg.className = '';
+      const opts = D.sessions
+        .filter((s) => s.id !== 'credenciamento')
+        .map(
+          (s) =>
+            `<option value="${esc(s.id)}" ${s.id === state.fativ ? 'selected' : ''}>${esc(s.date || s.day)} · ${esc(s.time)} · ${esc(s.title)}</option>`,
+        );
+      dlg.innerHTML = `<form data-form="presenca-individual" data-id="${esc(p.id)}"><h2>Registrar presença</h2><p>${esc(p.name)} · ${esc(p.code)}</p><label class="fld">Atividade<select name="atividade" required><option value="">Escolha a atividade</option>${opts.join('')}</select></label><div class="acts"><button type="button" class="btn soft" data-act="close">Cancelar</button><button class="btn primary" type="submit">Confirmar presença</button></div></form>`;
+      dlg.showModal();
+      return;
+    }
     if (a === 'cred' && REAIS) {
       API.post(`/api/org/credenciar/${encodeURIComponent(el.dataset.id)}`)
         .then((r) => {
@@ -2298,6 +2314,24 @@
   });
   document.addEventListener('submit', (e) => {
     const f = e.target;
+    if (f.dataset.form === 'presenca-individual') {
+      e.preventDefault();
+      const btn = f.querySelector('[type=submit]');
+      btn.disabled = true;
+      API.post('/api/org/presenca-individual/' + encodeURIComponent(f.dataset.id), {
+        atividade: f.elements.atividade.value,
+      })
+        .then((r) => {
+          if (f.isConnected) $('#dlg').close();
+          toast(r.nova ? 'Presença registrada' : 'Presença já registrada');
+          pessoasCarregar();
+        })
+        .catch((x) => toast(x.message))
+        .finally(() => {
+          btn.disabled = false;
+        });
+      return;
+    }
     if (f.dataset.form === 'sala') {
       e.preventDefault();
       const k = f.dataset.k;
@@ -2600,6 +2634,15 @@
     else render();
   });
 
+  view.addEventListener(
+    'toggle',
+    (e) => {
+      if (e.target.open && e.target.dataset.jogo) {
+        window.abrirChave(e.target.querySelector('.chave-resultados'), e.target.dataset.jogo, true, esc);
+      }
+    },
+    true,
+  );
   function render() {
     nav();
     document.body.dataset.sec = current();

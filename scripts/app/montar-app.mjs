@@ -32,6 +32,13 @@ export function montarCss() {
 }
 
 const SAIDAS = [
+  [
+    'chaves-2026.js',
+    () =>
+      '/* Gerado a partir de backend/app/chaves_2026.json */\nwindow.JOGOS.chaves = ' +
+      fs.readFileSync(path.join(raiz, 'backend/app/chaves_2026.json'), 'utf8').trimEnd() +
+      ';\n',
+  ],
   ['app.js', montarJs],
   ['app.css', montarCss],
 ];

@@ -2,6 +2,11 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.14 (2026-12-03)
+
+- Presença individual pela lista de participantes e pelos QR Codes das salas no celular.
+- Resultados dos sete campeonatos, com classificação, avanço de fase e correção pela equipe.
+
 ## 0.21.13 (2026-12-03)
 
 - A aba Campeonatos do painel da organização mostra as partidas e os horários de cada jogo.

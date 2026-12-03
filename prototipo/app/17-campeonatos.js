@@ -149,7 +149,7 @@ Screens.jogoRegras = ({ id }) => {
           .join(
             '',
           )}<li class="fim">${ic('trophy')}<span><b>Campeão</b><small>Premiação na sexta, no encerramento.</small></span></li></ol></section>
-        ${j.chaves?.[g.id] ? `<section class="st" ${st(5)}><h2 class="h">Chaveamento</h2>${chaveJogo(j.chaves[g.id])}</section>` : ''}
+        ${j.chaves?.[g.id] ? `<section class="st" ${st(5)}><h2 class="h">Chaveamento</h2><div class="chave-resultados">${chaveJogo(j.chaves[g.id])}</div></section>` : ''}
         <section class="jg-olho st" ${st(5)}><h2 class="h">${ic('flag')}Fique de olho</h2><ul>${g.destaques.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
         <section class="st" ${st(6)}><h2 class="h">Regras da partida</h2><ul class="jg-regras">${[
           ...g.regras,
@@ -162,6 +162,10 @@ Screens.jogoRegras = ({ id }) => {
         <a class="jg-reg st" ${st(8)} href="${esc(j.regulamentos)}" target="_blank" rel="noopener">${ic('file')}<span><b>Regulamento completo</b><small>Os documentos da organização, no Google Drive</small></span>${ic('open')}</a>
       </div>
       <div class="cta-bar">${cta}</div>`,
+    mount: (page) => {
+      const alvo = $('.chave-resultados', page);
+      if (alvo && API) window.abrirChave(alvo, id, Boolean(D.person.org), esc);
+    },
   };
 };
 

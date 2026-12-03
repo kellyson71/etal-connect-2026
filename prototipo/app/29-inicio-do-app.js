@@ -46,7 +46,7 @@ async function demoProgramacao() {
     D.sessions.length = 0;
     prog.sessions.forEach((x) => D.sessions.push({ ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
-    const cal = etalCalendario(D, D.sessions);
+    const cal = window.etalCalendario(D, D.sessions);
     if (cal) {
       D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
       /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */

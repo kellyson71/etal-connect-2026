@@ -144,7 +144,7 @@ Screens.orgQrs = () => {
               .filter(({ q }) => !t || fold(`${q.title} ${q.where}`).includes(t))
               .map(
                 ({ q, i }) =>
-                  `<button class="oq-item" data-act="oq-abrir" data-i="${i}"><span class="oq-mini">${QR.svg(q.texto, { margin: 1 })}</span><b>${esc(q.title)}</b><small>${esc(oqOnde(q))}</small></button>`,
+                  `<button class="oq-item" data-act="oq-abrir" data-i="${i}"><span class="oq-mini">${QR.svg(q.texto, { margin: 1 })}</span><b>${esc(q.title)}</b><small>${esc(oqOnde(q))}</small></button>${API ? `<button class="btn soft" data-act="oq-manual" data-i="${i}">Credenciar alguém</button>` : ''}`,
               )
               .join('') || '<p class="oq-vazio">Nada encontrado.</p>';
         };
@@ -196,7 +196,7 @@ Screens.org = () => {
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
   ];
   const ferramentas = orgComServidor()
-    ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe'].includes(go))
+    ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe', 'orgJogos'].includes(go))
     : todas;
   return {
     html: `${header('Painel da organização')}<div class="pad stack org">
@@ -266,7 +266,7 @@ Screens.orgSala = () => {
 Screens.orgJogos = () =>
   orgDe()
     ? {
-        html: `${header('Campeonatos')}<div class="pad stack org">${D.tournaments
+        html: `${header('Campeonatos')}<div class="pad stack org">${API ? window.JOGOS.jogos.map((g) => `<button class="btn soft" data-go="jogoRegras" data-id="${esc(g.id)}">${esc(g.nome)}</button>`).join('') : ''}${D.tournaments
           .map((t, i) => {
             const stt = tourSt(t);
             const [, l] = window.TOUR.status(stt);
