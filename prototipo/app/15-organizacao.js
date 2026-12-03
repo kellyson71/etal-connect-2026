@@ -33,16 +33,6 @@ const semAcesso = () => ({
 /* Painel no celular: números do momento e atalhos para o que a equipe faz durante o evento. */
 /* Galeria de QR Codes para a equipe: com servidor, os QRs assinados (/api/org/qrs/lista); sem servidor, os de teste
      (etal:<atividade>). Tocar abre em tela cheia, branco, para mostrar ao celular de quem não está conseguindo ler. */
-let qrcodeLoad = null;
-const loadQRCode = () =>
-  qrcodeLoad ||
-  (qrcodeLoad = new Promise((ok, no) => {
-    const sc = document.createElement('script');
-    sc.src = 'vendor/qrcode.js';
-    sc.onload = () => ok(window.QRCode);
-    sc.onerror = no;
-    document.head.appendChild(sc);
-  }));
 let oqItens = [];
 let oqI = 0;
 async function oqCarregar() {
@@ -75,7 +65,7 @@ const oqArquivo = (q) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}.png`;
 async function oqPng(q) {
-  const QR = await loadQRCode();
+  const QR = window.QRCode;
   const svg = QR.svg(q.texto, { margin: 2 });
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   const img = new Image();
@@ -134,7 +124,8 @@ Screens.orgQrs = () => {
     mount: async (page) => {
       const lista = $('.oq-lista', page);
       try {
-        const [QR, itens] = await Promise.all([loadQRCode(), oqCarregar()]);
+        const itens = await oqCarregar();
+        const QR = window.QRCode;
         oqItens = itens;
         const pinta = (f = '') => {
           const t = fold(f);

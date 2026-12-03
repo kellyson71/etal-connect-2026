@@ -73,8 +73,16 @@
       "description": "Minicurso com Lucas Nunes. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [
-        {"kind": "link", "name": "Slides do minicurso (Canva)", "url": "https://canva.link/kqf3m5gwv0m7lr2"},
-        {"kind": "link", "name": "Código do minicurso (GitHub)", "url": "https://github.com/lucasnbs/etal-minicurso"}
+        {
+          "kind": "link",
+          "name": "Slides do minicurso (Canva)",
+          "url": "https://canva.link/kqf3m5gwv0m7lr2"
+        },
+        {
+          "kind": "link",
+          "name": "Código do minicurso (GitHub)",
+          "url": "https://github.com/lucasnbs/etal-minicurso"
+        }
       ],
       "requirements": "",
       "speaker": "Lucas Nunes",
@@ -145,7 +153,11 @@
       "description": "Minicurso com Hian Sebasthian Queiroz Silva. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [
-        {"kind": "link", "name": "Material do minicurso (Google Drive)", "url": "https://drive.google.com/file/d/1Al-czaNI-o3usErQw7CFr5AQMmHlIadJ/view?usp=drivesdk"}
+        {
+          "kind": "link",
+          "name": "Material do minicurso (Google Drive)",
+          "url": "https://drive.google.com/file/d/1Al-czaNI-o3usErQw7CFr5AQMmHlIadJ/view?usp=drivesdk"
+        }
       ],
       "requirements": "Notebook com carregador (a sala não tem computadores)",
       "notebook": true,
@@ -169,7 +181,11 @@
       "description": "Minicurso com Pedro Henrique Carvalho Sousa. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [
-        {"kind": "link", "name": "Material do minicurso (GitBook)", "url": "https://pedro-23.gitbook.io/pedro-docs/"}
+        {
+          "kind": "link",
+          "name": "Material do minicurso (GitBook)",
+          "url": "https://pedro-23.gitbook.io/pedro-docs/"
+        }
       ],
       "requirements": "",
       "speaker": "Pedro Henrique Carvalho Sousa",
@@ -192,9 +208,21 @@
       "description": "Minicurso com Klaywin Ryan Aquino Dias. Intervalo das 8h30 às 8h50.",
       "learn": [],
       "materials": [
-        {"kind": "link", "name": "Página do minicurso (Notion)", "url": "https://ablaze-carob-08e.notion.site/42bcb7ca4bff80afbf7dd5006b4909c1"},
-        {"kind": "link", "name": "Slides do minicurso (Canva)", "url": "https://canva.link/a1gq3riz9v6tju3"},
-        {"kind": "link", "name": "Guia do participante: como organizar suas tarefas com o Notion", "url": "https://ablaze-carob-08e.notion.site/Guia-do-Participante-Como-organizar-suas-tarefas-com-o-Notion-42bcb7ca4bff80fc8716db440925c23b"}
+        {
+          "kind": "link",
+          "name": "Página do minicurso (Notion)",
+          "url": "https://ablaze-carob-08e.notion.site/42bcb7ca4bff80afbf7dd5006b4909c1"
+        },
+        {
+          "kind": "link",
+          "name": "Slides do minicurso (Canva)",
+          "url": "https://canva.link/a1gq3riz9v6tju3"
+        },
+        {
+          "kind": "link",
+          "name": "Guia do participante: como organizar suas tarefas com o Notion",
+          "url": "https://ablaze-carob-08e.notion.site/Guia-do-Participante-Como-organizar-suas-tarefas-com-o-Notion-42bcb7ca4bff80fc8716db440925c23b"
+        }
       ],
       "requirements": "Notebook com carregador (a sala não tem computadores)",
       "notebook": true,
@@ -285,7 +313,9 @@
       "notebook": true,
       "inscricao": {
         "grupo": "competicao-de-programacao",
-        "campos": ["contato"],
+        "campos": [
+          "contato"
+        ],
         "regulamento": "assets/regulamentos/competicao-de-programacao.pdf",
         "links": [
           {
@@ -509,7 +539,9 @@
       "notebook": true,
       "inscricao": {
         "grupo": "competicao-de-programacao",
-        "campos": ["contato"],
+        "campos": [
+          "contato"
+        ],
         "regulamento": "assets/regulamentos/competicao-de-programacao.pdf",
         "links": [
           {
@@ -562,19 +594,30 @@
       "room": "Local a confirmar"
     },
     {
-      "id": "mesa-redonda-2",
-      "type": "Mesa-redonda",
+      "id": "jogos-digitais-finais",
+      "type": "Campeonato",
       "date": "2026-12-04",
       "day": 4,
-      "time": "07:30",
+      "time": "07:00",
       "end": "08:30",
-      "title": "Mesa-redonda",
-      "short": "Mesa-redonda da manhã",
+      "title": "Competição de jogos digitais: finais",
+      "short": "Jogos digitais: finais",
       "description": "",
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar"
+      "icon": "gamepad",
+      "room": "Labs 109 e 113"
+    },
+    {
+      "id": "intervalo-sexta-0830",
+      "type": "Intervalo",
+      "date": "2026-12-04",
+      "day": 4,
+      "time": "08:30",
+      "end": "08:50",
+      "title": "Intervalo",
+      "short": "Intervalo"
     },
     {
       "id": "palestra-bibiano",
@@ -583,17 +626,30 @@
       "day": 4,
       "time": "08:50",
       "end": "10:20",
-      "title": "Palestra",
-      "short": "Palestra com Bibiano",
+      "title": "Introdução à Computação Quântica",
+      "short": "Computação Quântica",
       "description": "",
       "learn": [],
+      "initials": "RM",
       "materials": [],
       "requirements": "",
-      "speaker": "Bibiano",
-      "speakerShort": "Bibiano",
-      "initials": "BI",
-      "role": "Palestrante",
-      "room": "Local a confirmar"
+      "speakerPhoto": "assets/speakers/rex-medeiros.jpg",
+      "speakerShort": "Rex Medeiros",
+      "speaker": "Rex Medeiros",
+      "role": "Doutor em Engenharia Elétrica pela UFCG e pela Telecom ParisTech.",
+      "zone": "auditorio",
+      "room": "Auditório",
+      "floor": 0
+    },
+    {
+      "id": "intervalo-sexta-1020",
+      "type": "Intervalo",
+      "date": "2026-12-04",
+      "day": 4,
+      "time": "10:20",
+      "end": "10:30",
+      "title": "Intervalo",
+      "short": "Intervalo"
     },
     {
       "id": "rodas-de-conversa",
@@ -608,24 +664,40 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar",
-      "icon": "users"
+      "icon": "users",
+      "room": "Sala 42"
     },
     {
-      "id": "jogos-digitais-finais",
-      "type": "Campeonato",
+      "id": "palestra-davi-bibiano",
+      "type": "Palestra",
       "date": "2026-12-04",
       "day": 4,
       "time": "13:00",
       "end": "14:30",
-      "title": "Competição de Jogos Digitais: finais",
-      "short": "Jogos digitais: finais",
+      "title": "Edge: O futuro a gente inventa",
+      "short": "Edge: o futuro a gente inventa",
       "description": "",
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar",
-      "icon": "gamepad"
+      "speakerShort": "Davi Bibiano Brito",
+      "initials": "DB",
+      "speakerPhoto": "assets/speakers/davi-bibiano.jpg",
+      "speaker": "Davi Bibiano Brito",
+      "role": "Doutor em Engenharia Elétrica e de Computação e Professor Associado II do Instituto de Computação da UFAL",
+      "zone": "auditorio",
+      "room": "Auditório",
+      "floor": 0
+    },
+    {
+      "id": "intervalo-sexta-1430",
+      "type": "Intervalo",
+      "date": "2026-12-04",
+      "day": 4,
+      "time": "14:30",
+      "end": "14:50",
+      "title": "Intervalo",
+      "short": "Intervalo"
     },
     {
       "id": "apresentacao-cultural-2",
@@ -640,16 +712,32 @@
       "learn": [],
       "materials": [],
       "requirements": "",
-      "room": "Local a confirmar",
-      "icon": "musica"
+      "icon": "musica",
+      "room": "Local a confirmar"
+    },
+    {
+      "id": "final-desafio-nadic",
+      "type": "Competição",
+      "date": "2026-12-04",
+      "day": 4,
+      "time": "15:35",
+      "end": "16:05",
+      "title": "Final do Desafio do NADIC",
+      "short": "Final do Desafio do NADIC",
+      "description": "",
+      "learn": [],
+      "materials": [],
+      "requirements": "",
+      "icon": "nadic",
+      "room": "Local a confirmar"
     },
     {
       "id": "encerramento",
       "type": "Encerramento",
       "date": "2026-12-04",
       "day": 4,
-      "time": "15:35",
-      "end": "16:20",
+      "time": "16:05",
+      "end": "16:30",
       "title": "Entrega dos prêmios e encerramento",
       "short": "Prêmios e encerramento",
       "description": "",
