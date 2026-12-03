@@ -5046,7 +5046,7 @@ const gamesLead = () => {
   const t = D.tournaments[0];
   if (t) return `${dayOf(t.day)?.long || ''}, na ${esc(t.room)}. Entre na chave ou venha torcer.`;
   if (jogosAno())
-    return `${jogosAno().jogos.length} jogos em dois dias: classificatórias na quinta à tarde e finais na sexta. A vaga é pedida num formulário à parte.`;
+    return `${jogosAno().jogos.length} jogos em dois dias: primeiras partidas na quinta às 7h30 e decisões na sexta a partir das 7h30.`;
   return 'As chaves e as regras aparecem aqui quando a organização publicar. Por enquanto, os horários:';
 };
 const listaCompeticoes = (n, so = () => true) =>
@@ -5087,7 +5087,7 @@ function telaJogosAno(j) {
   return `<section class="jg-topo st ${p.k}" ${st(1)}>
         <span class="jg-prazo">${p.k === 'aberta' ? '<i></i>' : ''}${p.t}</span>
         <h2>Competição de jogos</h2>
-        <p>${j.jogos.length} jogos, ${total} vagas. Quinta, 3 de dezembro, das 7h30 às 10h e das 13h45 às 15h20, nos labs 109 e 113; finais na sexta, às 7h.</p>
+        <p>${j.jogos.length} jogos, ${total} vagas. Nos labs 109 e 113, as partidas começam na quinta, 3 de dezembro, às 7h30. FIFA e Clash Royale voltam às 13h. Na sexta, as decisões começam às 7h30.</p>
         ${esgotados.length ? `<p class="jg-aviso">${ic('info')}<span><b>${esgotados.map((g) => esc(g.nome)).join(', ')}:</b> todas as vagas já foram preenchidas.</span></p>` : ''}
         <div class="jg-acoes">${p.k === 'aberta' ? botaoFormulario(j, 'primary') : ''}<a class="btn soft" href="${esc(j.regulamentos)}" target="_blank" rel="noopener">${ic('file')}Regulamentos</a></div>
       </section>
@@ -5102,10 +5102,24 @@ function telaJogosAno(j) {
         <p class="jg-nota">E nunca mais de ${j.maximo} jogos diferentes por pessoa.</p></section>`
           : ''
       }
-      <section class="jg-sec st" ${st(4)}><h2 class="h">Os jogos</h2><p class="jg-sub">Toque num jogo para ver como funciona e as regras.</p></section>
+      <section class="jg-sec st" ${st(4)}><h2 class="h">Os jogos</h2><p class="jg-sub">Toque num jogo para ver ${j.chaves ? 'o chaveamento, os horários' : 'como funciona'} e as regras.</p></section>
       <div class="jg-grade">${j.jogos.map(cartaoJogo).join('')}</div>
       ${competicoes().some(ehJogo) ? `<section class="st" ${st(12)}><h2 class="h">Na programação</h2></section>${listaCompeticoes(13, ehJogo)}` : ''}`;
 }
+/* Chaveamento do jogo (window.JOGOS.chaves, em data.js): blocos por dia e turno, com duelos ou grupos. */
+const vaga = (n) => (/^(venc|perd)\./.test(n) ? `<i>${esc(n)}</i>` : esc(n));
+const chaveJogo = (blocos) =>
+  blocos
+    .map(
+      (b) =>
+        `<h3 class="jg-ch-t">${esc(b.titulo)} <small>${dayOf(b.dia)?.week || 'dia'} ${b.dia}, ${esc(b.turno)}</small></h3>${b.nota ? `<p class="jg-sub">${esc(b.nota)}</p>` : ''}<ul class="jg-ch">${b.partidas
+          .map(
+            ([p, h, a, c]) =>
+              `<li><span><b>${esc(p)}</b><small>${esc(h)}</small></span><span>${Array.isArray(a) ? a.map(vaga).join('<br>') : `${vaga(a)}<em>×</em>${vaga(c)}`}</span></li>`,
+          )
+          .join('')}</ul>`,
+    )
+    .join('');
 /* Um jogo: arte, números, como as fases levam até a final, o que pode desclassificar e as regras da partida. */
 Screens.jogoRegras = ({ id }) => {
   const j = window.JOGOS;
@@ -5138,6 +5152,7 @@ Screens.jogoRegras = ({ id }) => {
           .join(
             '',
           )}<li class="fim">${ic('trophy')}<span><b>Campeão</b><small>Premiação na sexta, no encerramento.</small></span></li></ol></section>
+        ${j.chaves?.[g.id] ? `<section class="st" ${st(5)}><h2 class="h">Chaveamento</h2>${chaveJogo(j.chaves[g.id])}</section>` : ''}
         <section class="jg-olho st" ${st(5)}><h2 class="h">${ic('flag')}Fique de olho</h2><ul>${g.destaques.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
         <section class="st" ${st(6)}><h2 class="h">Regras da partida</h2><ul class="jg-regras">${[
           ...g.regras,
