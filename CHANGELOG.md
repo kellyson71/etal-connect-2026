@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.21.8 (2026-12-02)
+
+- Bolsista do NADIC: a logo do NADIC aparece ao lado do nome no cartão do perfil, no crachá, no cartão do Início e no autor das publicações.
+
 ## 0.21.7 (2026-12-02)
 
 - Perfil e "Editar nome e foto": só dizem que salvou quando o servidor confirma, com "Salvando…" no botão; sem servidor, a mensagem diz o que houve e o formulário fica para tentar de novo. Nome e foto trocados só no aparelho sobem na próxima entrada.
