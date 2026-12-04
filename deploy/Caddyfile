@@ -26,6 +26,7 @@
 		}
 	}
 	rewrite /homologacao /homologacao.html
+	rewrite /professor /professor.html
 	# /demo: o app só com dados de exemplo e a programação real (prototipo/api.js); /demo-admin, o painel nesse modo
 	redir /demo/ /demo
 	redir /demo/admin /demo-admin

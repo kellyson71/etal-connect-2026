@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel do professor · ETAL Connect</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1b2d5c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="professor.css">
+</head>
+<body>
+<header class="pf-top">
+  <a class="pf-marca" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span><b>etal</b> connect<small>Painel do professor</small></span></a>
+  <div class="pf-quem" id="quem"></div>
+</header>
+<main id="raiz" class="pf-raiz" tabindex="-1"><p class="pf-carregando">Carregando suas turmas…</p></main>
+<div class="pf-toast" id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="data.js"></script>
+<script src="professor.js"></script>
+</body>
+</html>
