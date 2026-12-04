@@ -256,3 +256,14 @@ class TurmasProfessor(Base):
     pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
     turmas: Mapped[list] = mapped_column(JSON, default=list)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SuapFormato(Base):
+    """Formato das respostas da API do SUAP vistas no login de professores (só estrutura; ver app/suap_formatos.py)."""
+    __tablename__ = 'suap_formatos'
+    endpoint: Mapped[str] = mapped_column(String(160), primary_key=True)
+    status: Mapped[dict] = mapped_column(JSON, default=dict)
+    formato: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    exemplos: Mapped[dict] = mapped_column(JSON, default=dict)
+    vezes: Mapped[int] = mapped_column(Integer, default=0)
+    em: Mapped[datetime] = mapped_column(DateTime)

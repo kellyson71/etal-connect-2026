@@ -17,6 +17,14 @@ Página `professor.html` (em produção, `/professor`). Mostra ao professor os a
 
 Conta de aluno não gera chamada aos diários. O token do SUAP não é guardado.
 
+## Formato real das respostas do SUAP
+
+A cada entrada de professor, o servidor guarda em `suap_formatos` o formato do que o SUAP respondeu: uma linha por endpoint (`/api/rh/eu/`, `/api/ensino/meus-diarios/`, `/api/ensino/meus-periodos-letivos/`, `/api/ensino/diarios/{n}/alunos/`) com os status HTTP, as chaves, os tipos, os campos que às vezes vêm nulos ou faltam e o tamanho das listas. Os formatos de professores diferentes são somados. Valores não são guardados, só exemplos de campos que descrevem a turma (disciplina, horário, período, tipo de usuário). Serve de referência para outros projetos que usem a API do SUAP.
+
+```sh
+docker compose exec -T api python -m app.suap_formatos
+```
+
 ## Veredito
 
 O veredito parte da inscrição no SUAP: num minicurso, só quem estava inscrito pode ter a presença confirmada lá.

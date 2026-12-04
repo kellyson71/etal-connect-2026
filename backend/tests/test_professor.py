@@ -43,7 +43,7 @@ def test_le_os_diarios_com_paginacao_e_alunos_a_parte():
     assert '/api/ensino/diarios/502/alunos/' in pedidos
 
 
-def test_aluno_nao_tem_turmas_e_falha_do_suap_nao_atrapalha():
+def test_aluno_nao_tem_turmas_e_falha_do_suap_nao_atrapalha(app_cliente):
     from app.professor import atualizar_no_login
     pedidos = []
 
@@ -116,3 +116,32 @@ def test_organizacao_ve_todos_por_curso(app_cliente):
     r = app_cliente.get('/api/professor/painel').json()
     assert r['professor']['org'] is True
     assert any('20250100' in t['alunos'] for t in r['turmas'])
+
+
+def test_guarda_o_formato_das_respostas_sem_dados_pessoais(app_cliente):
+    from app.db import SessionLocal
+    from app.modelos import Pessoa, SuapFormato, TurmasProfessor
+    from app.professor import atualizar_no_login
+    from sqlalchemy import select
+    entrar(app_cliente, 'Prof. Formato', matricula='1888001')
+    with SessionLocal() as db:
+        pid = db.scalar(select(Pessoa.id).where(Pessoa.matricula == '1888001'))
+    eu = {'tipo_usuario': 'Servidor (Docente)', 'nome_usual': 'Prof. Formato', 'email': 'prof@teste', 'matricula': '1888001'}
+
+    async def rodar():
+        async with httpx.AsyncClient(transport=_suap([])) as h:
+            await atualizar_no_login(h, BASE, 'tk', eu, pid)
+    asyncio.run(rodar())
+    with SessionLocal() as db:
+        f = {r.endpoint: r for r in db.scalars(select(SuapFormato))}
+        assert db.get(TurmasProfessor, pid) is not None
+    assert set(f) == {'/api/rh/eu/', '/api/ensino/meus-diarios/', '/api/ensino/diarios/{n}/alunos/'}
+    diarios = f['/api/ensino/meus-diarios/']
+    assert diarios.status == {'200': 2} and diarios.vezes == 2
+    item = diarios.formato['results']['[lista]']
+    assert item['participantes']['[lista]']['nome'] == 'str' and item['participantes']['(ou)'] == 'null'
+    assert item['horarios']['[lista]'] == {'dia': 'str', 'horario': 'str'}
+    assert 'Programação Orientada a Objetos' in diarios.exemplos['componente_curricular'][0]
+    tudo = json.dumps([[r.formato, r.exemplos] for r in f.values()], ensure_ascii=False)
+    for pessoal in ('ANA CLARA', 'Bruno', '20250100', 'prof@teste', '1888001', 'Prof. Formato', '/media/a.jpg'):
+        assert pessoal not in tudo
