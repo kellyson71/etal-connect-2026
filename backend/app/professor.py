@@ -1,0 +1,354 @@
+"""Painel do professor: os alunos das turmas dele no SUAP e o que cada um fez no ETAL.
+
+No login com o SUAP, se a conta é de servidor, o servidor lê os diários do professor (/api/ensino/meus-diarios/, com os
+alunos de cada um) e guarda em turmas_professor. O painel cruza esses alunos com o app pela matrícula e com as listas de
+inscritos do SUAP (inscritos_suap) pelo nome.
+
+O veredito de cada presença parte da inscrição no SUAP: num minicurso, só quem estava inscrito pode ter a presença
+confirmada lá. Depois vêm os horários das leituras do QR, comparados com o horário da atividade e entre si:
+- entrada e saída quase juntas (leu o QR duas vezes seguidas);
+- entrada depois do fim da atividade, ou muito antes do começo (o QR vale o dia todo);
+- presença em duas atividades no mesmo horário;
+- QRs de atividades diferentes lidos em sequência, com poucos minutos entre eles.
+"""
+import re
+from collections import defaultdict
+from datetime import datetime, time, timedelta
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import formatos
+from .modelos import Agenda, Atividade, Avaliacao, InscritoSuap, Pessoa, Presenca, Publicacao, TurmasProfessor
+from .seguranca import agora
+from .suap_inscricoes import COM_INSCRICAO, AtividadeSuap, esta_na_lista, partes
+
+MAX_PAGINAS = 10
+MAX_DIARIOS_SEM_ALUNOS = 20  # diários sem a lista de alunos: cada um custa uma chamada a mais ao SUAP
+SEGUIDAS_MIN = 10  # entrada e saída com menos que isso entre elas
+ANTES_MIN = 30  # entrada mais cedo que isso antes do início
+ATRASO_MIN = 30
+SAIDA_CEDO_MIN = 30
+SEQUENCIA_MIN = 5  # QRs de atividades diferentes lidos com menos que isso entre eles
+TIPOS_PALESTRA = {'Palestra', 'Mesa-redonda', 'Roda de conversa'}
+
+
+# ----------------------------------------------------------------------------- leitura do SUAP
+
+def eh_servidor(eu: dict) -> bool:
+    """tipo_usuario do /api/rh/eu/: "Servidor (Docente)", "Servidor (Técnico-Administrativo)", "Aluno"..."""
+    return str(eu.get('tipo_usuario') or '').lower().startswith('servidor')
+
+
+async def _lista(h: httpx.AsyncClient, url: str, cab: dict) -> list:
+    """GET de uma lista do SUAP, com ou sem paginação ({results, next}). 404 (conta sem acesso) vira lista vazia."""
+    saida = []
+    for _ in range(MAX_PAGINAS):
+        r = await h.get(url, headers=cab)
+        if r.status_code in (403, 404):
+            return saida
+        r.raise_for_status()
+        dados = r.json()
+        if isinstance(dados, list):
+            return saida + dados
+        saida += dados.get('results') or []
+        url = dados.get('next')
+        if not url:
+            break
+    return saida
+
+
+def _foto(url: str | None, base: str) -> str | None:
+    if not url:
+        return None
+    return f'{base}{url}' if url.startswith('/') else url
+
+
+def _sigla(nome: str) -> str:
+    palavras = [p for p in re.split(r'[\s/-]+', nome) if p and p.lower() not in {'a', 'e', 'o', 'de', 'da', 'do', 'das', 'dos', 'em', 'com', 'para'}]
+    if len(palavras) == 1:
+        return palavras[0][:6]
+    return ''.join(p[0].upper() for p in palavras if p[0].isalnum())[:6]
+
+
+def _componente(texto: str) -> dict:
+    """ "TEC.0164 - Seminário de Orientação (Curso 405) - Graduação [30 h/40 Aulas]" → código, nome, curso e nível."""
+    texto = str(texto or '').strip()
+    codigo, _, resto = texto.partition(' - ')
+    if not resto:
+        codigo, resto = '', texto
+    resto = re.sub(r'\s*\[[^\]]*\]\s*$', '', resto)
+    curso = re.search(r'\(Curso ([^)]+)\)', resto)
+    nome, _, nivel = re.sub(r'\s*\(Curso [^)]+\)', '', resto).partition(' - ')
+    nome = nome.strip() or texto
+    return {'codigo': codigo.strip(), 'nome': nome, 'sigla': _sigla(nome), 'curso': curso[1] if curso else '',
+            'nivel': nivel.strip()}
+
+
+def _horarios(itens: list) -> list[str]:
+    """[{dia, horario: "13:00 - 13:45"}, ...] → ["Segunda 13:00 às 16:20"] (do começo da primeira à última aula do dia)."""
+    por_dia: dict[str, list[str]] = {}
+    for h in itens or []:
+        if not isinstance(h, dict):
+            continue
+        ini, _, fim = str(h.get('horario') or '').partition(' - ')
+        if h.get('dia') and ini:
+            por_dia.setdefault(h['dia'], []).extend([ini.strip(), (fim or ini).strip()])
+    return [f'{dia} {min(hs)} às {max(hs)}' for dia, hs in por_dia.items()]
+
+
+def turma_do_diario(d: dict, alunos: list, base: str) -> dict:
+    vistos, lista = set(), []
+    for a in alunos or []:
+        matricula = str(a.get('matricula') or '').strip()
+        if not matricula or matricula in vistos:
+            continue
+        vistos.add(matricula)
+        lista.append({'matricula': matricula, 'nome': a.get('nome_social') or a.get('nome') or matricula,
+                      'foto': _foto(a.get('foto') or a.get('url_foto_75x100'), base)})
+    return {'id': str(d.get('id')), **_componente(d.get('componente_curricular')),
+            'horarios': _horarios(d.get('horarios')), 'alunos': lista}
+
+
+async def ler_turmas(h: httpx.AsyncClient, base: str, token: str) -> list[dict]:
+    """Diários do professor com os alunos. Sem diário aberto, tenta os do período letivo mais recente."""
+    base = base.rstrip('/')
+    cab = {'Authorization': f'Bearer {token}'}
+    diarios = await _lista(h, f'{base}/api/ensino/meus-diarios/', cab)
+    if not diarios:
+        periodos = await _lista(h, f'{base}/api/ensino/meus-periodos-letivos/', cab)
+        atual = max(((int(p.get('ano_letivo') or 0), int(p.get('periodo_letivo') or 0)) for p in periodos if isinstance(p, dict)),
+                    default=(0, 0))
+        if atual[0] > 1000:
+            diarios = await _lista(h, f'{base}/api/ensino/meus-diarios/{atual[0]}/{atual[1]}/', cab)
+    turmas, sem_alunos = [], 0
+    for d in diarios:
+        if not isinstance(d, dict) or d.get('id') is None:
+            continue
+        alunos = d.get('participantes')
+        if alunos is None and sem_alunos < MAX_DIARIOS_SEM_ALUNOS:
+            sem_alunos += 1
+            alunos = await _lista(h, f'{base}/api/ensino/diarios/{d["id"]}/alunos/', cab)
+        turmas.append(turma_do_diario(d, alunos or [], base))
+    return turmas
+
+
+def guardar_turmas(db: Session, p: Pessoa, turmas: list[dict]) -> None:
+    t = db.get(TurmasProfessor, p.id) or TurmasProfessor(pessoa_id=p.id)
+    t.turmas, t.atualizado_em = turmas, agora()
+    db.add(t)
+    db.commit()
+
+
+async def atualizar_no_login(h: httpx.AsyncClient, base: str, token: str, eu: dict, pessoa_id: int,
+                             sem_tipo_tenta: bool = False) -> None:
+    """Chamado nas duas entradas com o SUAP. Uma falha aqui nunca impede o login: o painel fica com o que já tinha.
+    Só servidor tem diário. O /api/rh/eu/ (entrada com senha) sempre traz o tipo; o /api/eu/ antigo do OAuth nem
+    sempre: aí, com sem_tipo_tenta, pergunta mesmo assim (para aluno, o SUAP responde 404 e nada muda)."""
+    if not (eh_servidor(eu) or sem_tipo_tenta and eu.get('tipo_usuario') is None):
+        return
+    try:
+        turmas = await ler_turmas(h, base, token)
+    except Exception as erro:  # noqa: BLE001 (o login segue de qualquer jeito)
+        print(f'diários do SUAP indisponíveis: {erro!r}', flush=True)
+        return
+    from fastapi.concurrency import run_in_threadpool
+    from .db import SessionLocal
+
+    def salvar():
+        with SessionLocal() as db:
+            p = db.get(Pessoa, pessoa_id)
+            if p and (turmas or db.get(TurmasProfessor, p.id)):
+                guardar_turmas(db, p, turmas)
+    await run_in_threadpool(salvar)
+
+
+def turmas_de_teste(db: Session, eu: Pessoa) -> list[dict]:
+    """Só para o login de teste (ETAL_LOGIN_DEV): duas turmas com as pessoas cadastradas e um aluno que não usou o app."""
+    outros = [{'matricula': p.matricula, 'nome': p.nome_completo or p.nome, 'foto': None}
+              for p in db.scalars(select(Pessoa).where(Pessoa.id != eu.id, Pessoa.matricula.is_not(None)).order_by(Pessoa.id).limit(60))]
+    fora = {'matricula': 'teste-sem-app', 'nome': 'Aluno Que Não Usou o App', 'foto': None}
+    meio = (len(outros) + 1) // 2
+    return [{'id': 'teste-1', 'codigo': 'TEC.0001', 'nome': 'Programação Orientada a Objetos', 'sigla': 'POO', 'curso': '405',
+             'nivel': 'Graduação', 'horarios': ['Segunda 13:00 às 16:20'], 'alunos': outros[:meio] + [fora]},
+            {'id': 'teste-2', 'codigo': 'TEC.0002', 'nome': 'Banco de Dados', 'sigla': 'BD', 'curso': '405',
+             'nivel': 'Graduação', 'horarios': ['Quarta 07:00 às 10:20'], 'alunos': outros[meio:]}]
+
+
+# ----------------------------------------------------------------------------- análise
+
+def _momento(dia, hhmm: str) -> datetime:
+    return datetime.combine(dia, time.fromisoformat(hhmm))
+
+
+def _min(d: timedelta) -> int:
+    return round(d.total_seconds() / 60)
+
+
+def _duracao(m: int) -> str:
+    m = abs(m)
+    return f'{m} min' if m < 60 else f'{m // 60} h' + (f' {m % 60:02d}' if m % 60 else '')
+
+
+def analisar_presencas(itens: list[tuple[Presenca, Atividade]], inscritas: set[str]) -> list[dict]:
+    """Uma linha por presença, com os tempos e os alertas. Alerta forte pede revisão antes de confirmar."""
+    saida = []
+    for p, a in itens:
+        ini, fim = _momento(a.data, a.inicio), _momento(a.data, a.fim)
+        alertas = []
+        do_inicio = _min(p.em - ini)
+        if p.em > fim:
+            alertas.append(('depois-do-fim', True, f'Entrada {_duracao(_min(p.em - fim))} depois do fim'))
+        elif do_inicio > ATRASO_MIN:
+            alertas.append(('atraso', False, f'Entrada {_duracao(do_inicio)} depois do início'))
+        if do_inicio < -ANTES_MIN:
+            alertas.append(('antes-do-inicio', True, f'Entrada {_duracao(do_inicio)} antes do início'))
+        duracao = _min(p.saida_em - p.em) if p.saida_em else None
+        if duracao is not None and duracao < SEGUIDAS_MIN:
+            alertas.append(('seguidas', True, f'Entrada e saída com {_duracao(duracao)} de diferença'))
+        elif p.saida_em and _min(fim - p.saida_em) > SAIDA_CEDO_MIN:
+            alertas.append(('saiu-cedo', False, f'Saída {_duracao(_min(fim - p.saida_em))} antes do fim'))
+        for q, b in itens:
+            if q is p:
+                continue
+            if b.data == a.data and _momento(b.data, b.inicio) < fim and ini < _momento(b.data, b.fim):
+                alertas.append(('mesmo-horario', True, f'Presença também em {b.curto or b.titulo}, no mesmo horário'))
+            elif abs(_min(q.em - p.em)) < SEQUENCIA_MIN:
+                alertas.append(('em-sequencia', True, f'QR de {b.curto or b.titulo} lido às {q.em:%H:%M}, logo em seguida'))
+        if p.via == 'manual':
+            alertas.append(('manual', False, 'Registrada pela organização'))
+        elif p.via == 'qr-adiado':
+            alertas.append(('sem-internet', False, 'Lida sem internet e enviada depois'))
+        inscrito = a.id in inscritas
+        com_inscricao = a.tipo in COM_INSCRICAO
+        if com_inscricao and not inscrito:
+            veredito = 'sem-inscricao'
+        elif any(forte for _, forte, _ in alertas):
+            veredito = 'revisar'
+        else:
+            veredito = 'confirmar'
+        saida.append({'atividade': a.id, 'data': a.data.isoformat(), 'entrada': p.em.strftime('%H:%M'),
+                      'saida': p.saida_em.strftime('%H:%M') if p.saida_em else None, 'via': p.via,
+                      'minutosDoInicio': do_inicio, 'duracao': duracao, 'inscrito': inscrito, 'comInscricao': com_inscricao,
+                      'veredito': veredito,
+                      'alertas': [{'tipo': t, 'forte': f, 'texto': x} for t, f, x in alertas]})
+    return saida
+
+
+def favos(p: Pessoa, ativs: list[Atividade], avaliou: bool, publicou: bool, n_dias: int) -> list[str]:
+    """Os mesmos favos da colmeia do app (prototipo/app/10-colmeia.js, combGanhos)."""
+    got = set()
+    if p.credenciado_em:
+        got.add('cred')
+    got.update(a.id for a in ativs)
+    if any(a.tipo == 'Minicurso' for a in ativs):
+        got.add('minicurso')
+    if any(a.tipo in TIPOS_PALESTRA for a in ativs):
+        got.add('palestra')
+    if len({a.data for a in ativs}) >= min(2, n_dias or 2):
+        got.add('dois-dias')
+    if len(ativs) >= 3:
+        got.add('tres-atividades')
+    if avaliou:
+        got.add('rate')
+    if publicou:
+        got.add('publicou')
+    return sorted(got)
+
+
+def _horas(ativs: list[Atividade]) -> float:
+    """Tempo coberto pelas atividades, sem contar duas vezes as que acontecem no mesmo horário."""
+    total, fim_ate = 0, None
+    for ini, fim in sorted((_momento(a.data, a.inicio), _momento(a.data, a.fim)) for a in ativs):
+        if fim_ate and ini < fim_ate:
+            ini = fim_ate
+        if fim > ini:
+            total += _min(fim - ini)
+            fim_ate = fim
+    return total / 60
+
+
+ORDEM = {'sem-inscricao': 0, 'revisar': 1, 'confirmar': 2}
+
+
+def _perfil(p: Pessoa | None) -> dict:
+    """Do perfil que a pessoa montou no app, só o que ela publicou e serve ao professor: bio, áreas e linguagens.
+    Contatos ficam de fora."""
+    c = (p.cartao or {}) if p else {}
+    if c.get('publish') is False:
+        return {}
+    return {k: c[k] for k in ('bio', 'areas', 'langs') if c.get(k)}
+
+
+def painel(db: Session, turmas: list[dict]) -> dict:
+    """Alunos das turmas com presenças, inscrições, alertas e favos, e as atividades citadas."""
+    alunos_suap: dict[str, dict] = {}
+    for t in turmas:
+        for a in t['alunos']:
+            alunos_suap.setdefault(a['matricula'], a)
+    matriculas = list(alunos_suap)
+    pessoas = {p.matricula: p for p in db.scalars(select(Pessoa).where(Pessoa.matricula.in_(matriculas)))} if matriculas else {}
+    ids = [p.id for p in pessoas.values()]
+    ativs = {a.id: a for a in db.scalars(select(Atividade))}
+    n_dias = len({a.data for a in ativs.values() if a.tipo not in {'Intervalo'}})
+    pres = defaultdict(list)
+    agenda = defaultdict(set)
+    avaliou, publicou = set(), set()
+    if ids:
+        for pr in db.scalars(select(Presenca).where(Presenca.pessoa_id.in_(ids)).order_by(Presenca.em)):
+            if pr.atividade_id in ativs:
+                pres[pr.pessoa_id].append((pr, ativs[pr.atividade_id]))
+        for pid, aid in db.execute(select(Agenda.pessoa_id, Agenda.atividade_id).where(Agenda.pessoa_id.in_(ids))):
+            if aid in ativs and ativs[aid].tipo in COM_INSCRICAO:
+                agenda[pid].add(aid)  # minicurso só entra na agenda pela inscrição no SUAP
+        avaliou = set(db.scalars(select(Avaliacao.pessoa_id).where(Avaliacao.pessoa_id.in_(ids)).distinct()))
+        publicou = set(db.scalars(select(Publicacao.pessoa_id).where(
+            Publicacao.pessoa_id.in_(ids), Publicacao.tipo == 'post', Publicacao.oculta.is_(False)).distinct()))
+    listas: dict[str, AtividadeSuap] = {}
+    for aid, nome in db.execute(select(InscritoSuap.atividade_id, InscritoSuap.nome)):
+        lista = listas.setdefault(aid, AtividadeSuap('', aid, None, 0))
+        lista.nomes.add(partes(nome))
+        lista.participantes += 1
+    alunos, citadas = [], set()
+    for matricula, a in alunos_suap.items():
+        p = pessoas.get(matricula)
+        nomes = [a['nome']] + ([p.nome_completo, p.nome] if p else [])
+        inscritas = {aid for aid, lista in listas.items() if esta_na_lista(nomes, lista)}
+        if p:
+            inscritas |= agenda[p.id]
+        itens = pres[p.id] if p else []
+        presencas = analisar_presencas(itens, inscritas)
+        presentes = {x['atividade'] for x in presencas}
+        faltas = sorted(inscritas - presentes, key=lambda aid: (ativs[aid].data, ativs[aid].inicio) if aid in ativs else (0, ''))
+        citadas |= presentes | inscritas
+        vereditos = [x['veredito'] for x in presencas]
+        perfil = formatos.pessoa(p) if p else {}
+        alunos.append({
+            'matricula': matricula, 'nome': a['nome'], 'foto': perfil.get('photo') or a.get('foto'),
+            'usouApp': p is not None, 'curso': perfil.get('course'), 'credenciadoEm': perfil.get('credentialedAt'),
+            'perfil': _perfil(p),
+            'inscricoes': sorted(inscritas), 'faltas': faltas, 'presencas': presencas,
+            'favos': favos(p, [x for _, x in itens], p.id in avaliou, p.id in publicou, n_dias) if p else [],
+            'horas': round(_horas([x for _, x in itens]), 2),
+            'alertas': sum(1 for x in presencas for al in x['alertas'] if al['forte']),
+            'veredito': min(vereditos, key=ORDEM.get) if vereditos else ('faltou' if faltas else 'sem-presenca'),
+        })
+    alunos.sort(key=lambda x: x['nome'].lower())
+    atividades = {aid: {'titulo': ativs[aid].titulo, 'curto': ativs[aid].curto, 'tipo': ativs[aid].tipo,
+                        'data': ativs[aid].data.isoformat(), 'inicio': ativs[aid].inicio, 'fim': ativs[aid].fim,
+                        'sala': ativs[aid].sala, 'comInscricao': ativs[aid].tipo in COM_INSCRICAO}
+                  for aid in citadas if aid in ativs}
+    return {'alunos': alunos, 'atividades': atividades, 'listasSuap': len(listas)}
+
+
+def turmas_por_curso(db: Session) -> list[dict]:
+    """Para a organização: quem participou do evento (credenciou ou registrou presença), separado por curso."""
+    com_presenca = select(Presenca.pessoa_id).distinct()
+    q = select(Pessoa).where((Pessoa.credenciado_em.is_not(None)) | Pessoa.id.in_(com_presenca), Pessoa.matricula.is_not(None))
+    grupos: dict[str, list] = defaultdict(list)
+    for p in db.scalars(q):
+        chave = p.curso or ('Visitantes' if p.tipo == 'visitante' else 'Sem curso informado')
+        grupos[chave].append({'matricula': p.matricula, 'nome': p.nome_completo or p.nome, 'foto': None})
+    return [{'id': f'curso:{nome}', 'codigo': '', 'nome': nome, 'sigla': _sigla(nome), 'curso': '', 'nivel': '',
+             'horarios': [], 'alunos': alunos} for nome, alunos in sorted(grupos.items(), key=lambda x: (-len(x[1]), x[0]))]

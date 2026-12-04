@@ -16,7 +16,7 @@ O modelo está em backend/app/modelos.py, com SQLAlchemy 2. A apresentação mos
 | pessoas | 0 ou 1 autor por aviso | avisos | autor_id é anulável |
 | atividades | 0 ou 1 atividade por aviso | avisos | atividade_id é anulável; aviso pode ser geral |
 
-## As sete tabelas
+## Tabelas principais
 
 | Tabela | Guarda | Regra principal |
 |---|---|---|
@@ -29,6 +29,8 @@ O modelo está em backend/app/modelos.py, com SQLAlchemy 2. A apresentação mos
 | numeros_sala | Número personalizado por chave andar:zona | Não tem FK: zonas pertencem à planta no app |
 | avaliacoes | Nota de 1 a 5, comentários rápidos (JSON) e comentário aberto | Par pessoa_id + atividade_id é único; só existe depois da saída registrada em presencas.saida_em |
 | configuracoes | Chave e valor curtos mudados pelo painel | Hoje guarda a versão do link da planilha; trocar a versão invalida o link anterior |
+| inscritos_suap | Nome de cada inscrito numa atividade, como está no SUAP | Importar a lista de uma atividade substitui a anterior; só o nome, sem e-mail ou CPF |
+| turmas_professor | Diários do professor lidos do SUAP no login (JSON com disciplina, horários e alunos) | Uma linha por professor, refeita a cada entrada |
 
 Além das tabelas, duas colunas sustentam o perfil e a avaliação: pessoas.cartao (JSON com o perfil preenchido no app: NADIC, linguagens, interesses, o que a pessoa procura, contato, frase e fundo do crachá) e presencas.saida_em (hora da segunda leitura do QR da sala, no fim da atividade). As duas vieram na migração 0005.
 

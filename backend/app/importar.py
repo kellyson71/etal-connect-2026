@@ -17,10 +17,10 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from .db import SessionLocal, migrar
-from .modelos import Agenda, Atividade, Pessoa
+from .modelos import Agenda, Atividade, InscritoSuap, Pessoa
 
 CAMPOS = {'id', 'type', 'title', 'short', 'description', 'speaker', 'role', 'date', 'day', 'time', 'end', 'floor', 'zone', 'room', 'seats', 'taken'}
 
@@ -137,8 +137,9 @@ def inscricoes(atividade_id: str, arquivo: str | None = None, texto: str | None 
 
 def inscritos_por_nome(arquivo: str) -> tuple[int, int]:
     """Listas de inscritos baixadas do SUAP depois do fim das inscrições, em JSON: {"id-da-atividade": ["Nome", ...]}.
-    Cada nome é comparado com quem já entrou no app (como em app/suap_inscricoes.py) e a atividade vai para a agenda
-    dessa pessoa. Ninguém é criado e os nomes não ficam guardados. Devolve (inscrições achadas, inscrições novas)."""
+    A lista de cada atividade do arquivo substitui a guardada (inscritos_suap, usada pelo painel do professor). Cada
+    nome é comparado com quem já entrou no app (como em app/suap_inscricoes.py) e a atividade vai para a agenda dessa
+    pessoa; ninguém é criado. Devolve (inscrições achadas, inscrições novas na agenda)."""
     from .suap_inscricoes import AtividadeSuap, esta_na_lista, partes
     listas = json.loads(Path(arquivo).read_text(encoding='utf-8'))
     achadas = novas = 0
@@ -148,6 +149,8 @@ def inscritos_por_nome(arquivo: str) -> tuple[int, int]:
             if not db.get(Atividade, aid):
                 print(f'atividade desconhecida: {aid}')
                 continue
+            db.execute(delete(InscritoSuap).where(InscritoSuap.atividade_id == aid))
+            db.add_all(InscritoSuap(atividade_id=aid, nome=n.strip()[:200]) for n in nomes if n.strip())
             lista = AtividadeSuap('', aid, None, len(nomes), {partes(n) for n in nomes})
             for p in pessoas:
                 if not esta_na_lista([p.nome_completo, p.nome], lista):

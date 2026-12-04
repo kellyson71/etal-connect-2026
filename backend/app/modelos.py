@@ -239,3 +239,20 @@ class ResultadoJogo(Base):
     jogo: Mapped[str] = mapped_column(String(64), primary_key=True)
     versao: Mapped[int] = mapped_column(Integer)
     partidas: Mapped[dict] = mapped_column(JSON)
+
+
+class InscritoSuap(Base):
+    """Lista de inscritos de uma atividade, baixada do SUAP depois do fim das inscrições (python -m app.importar
+    inscritos-por-nome). Só o nome, como aparece no SUAP: é o que diz se a pessoa estava inscrita."""
+    __tablename__ = 'inscritos_suap'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    atividade_id: Mapped[str] = mapped_column(ForeignKey('atividades.id', ondelete='CASCADE'), index=True)
+    nome: Mapped[str] = mapped_column(String(200))
+
+
+class TurmasProfessor(Base):
+    """Diários do professor lidos do SUAP no login (app/professor.py): disciplina, horários e alunos de cada um."""
+    __tablename__ = 'turmas_professor'
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    turmas: Mapped[list] = mapped_column(JSON, default=list)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime)

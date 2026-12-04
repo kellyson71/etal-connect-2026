@@ -89,6 +89,11 @@ As variáveis ETAL_* estão em backend/app/config.py e deploy/.env.example: banc
 ```sh
 python -m app.importar programacao seed/programacao.json
 python -m app.importar inscritos inscritos.csv
+python -m app.importar inscritos-por-nome listas.json
 ```
 
-Importação de programação atualiza pelo id. Importação de inscritos cria pessoas novas por matrícula ou e-mail e, na coluna opcional `atividades` (IDs separados por espaço ou `|`), registra os minicursos em que cada pessoa se inscreveu no SUAP. Importar de novo não duplica. Com `ETAL_SUAP_INSCRICOES_URL` (padrão: a página de inscrição do VII ETAL), o servidor lê a página pública do evento no SUAP: `GET /api/eu` devolve `inscricoes` (atividades em que o nome da pessoa está na lista) e já as põe na agenda, e `GET /api/programacao` usa as vagas reais dos minicursos. Vazio desliga. Não substitui uma integração institucional de presença ou certificado.
+Importação de programação atualiza pelo id. Importação de inscritos cria pessoas novas por matrícula ou e-mail e, na coluna opcional `atividades` (IDs separados por espaço ou `|`), registra os minicursos em que cada pessoa se inscreveu no SUAP. Importar de novo não duplica. Com `ETAL_SUAP_INSCRICOES_URL` (padrão: a página de inscrição do VII ETAL), o servidor lê a página pública do evento no SUAP: `GET /api/eu` devolve `inscricoes` (atividades em que o nome da pessoa está na lista) e já as põe na agenda, e `GET /api/programacao` usa as vagas reais dos minicursos. Vazio desliga. Depois do fim das inscrições a página fica sem os nomes: aí a agenda não muda, e as listas baixadas do SUAP entram com `inscritos-por-nome` (ver 10-painel-do-professor.md). Não substitui uma integração institucional de presença ou certificado.
+
+## Painel do professor
+
+`GET /api/professor/painel` devolve as turmas do professor (lidas do SUAP no login) com os alunos, as presenças, os horários das leituras, os alertas, as inscrições no SUAP e os favos. Professor vê só os próprios alunos; a organização vê também os participantes por curso; outras contas recebem 403. `GET /api/eu` traz `teacher: true` para quem tem turmas. Detalhes em 10-painel-do-professor.md.
