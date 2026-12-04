@@ -2,6 +2,13 @@
 
 Página `professor.html` (em produção, `/professor`). Mostra ao professor os alunos dos diários dele no SUAP e o que cada um fez no ETAL: presenças, horários das leituras do QR, inscrição no SUAP, alertas e favos da colmeia. O objetivo é apoiar a confirmação de presença no SUAP, que continua sendo feita pela organização.
 
+## Na tela
+
+- À esquerda, "Todos os alunos" e as turmas do SUAP, com o número de alunos para revisar em cada uma.
+- No alto, quatro cartões que também filtram a lista: prontos para confirmar, revisar horários, sem inscrição no SUAP e inscritos que faltaram.
+- Cada aluno aparece com foto, matrícula, curso, situação, as atividades com a hora das leituras, o primeiro alerta e a colmeia. Ao abrir, cada presença mostra uma linha do tempo com o horário da atividade, a entrada e a saída.
+- A busca do topo procura em todas as turmas por nome, matrícula, curso, atividade ou turma, sem diferença de acento ou maiúscula, e destaca o trecho encontrado. Atalho: `/`. `Esc` limpa.
+
 ## Como as turmas chegam
 
 1. O professor entra com o SUAP (matrícula e senha, ou pela página do SUAP com `?volta=professor`).
