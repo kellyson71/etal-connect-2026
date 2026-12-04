@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.22.1 (2026-12-04)
+
+- O login de professores guarda o formato das respostas da API do SUAP (status, chaves e tipos, sem dados pessoais) para consulta: `python -m app.suap_formatos`.
+
 ## 0.22.0 (2026-12-04)
 
 - Painel do professor em `/professor`: os alunos das turmas do SUAP com foto, presenças, horários das leituras do QR, inscrição no SUAP, alertas de horário e colmeia. Busca em todas as turmas e filtros por situação.
