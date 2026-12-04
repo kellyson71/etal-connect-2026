@@ -28,7 +28,8 @@ def sincronizar_inscricoes(db: Session, p: Pessoa) -> set[str]:
     """Põe na agenda as atividades em que a pessoa está inscrita no SUAP. Nos minicursos a lista manda sozinha: o que
     saiu da lista sai da agenda (os que não estão na página ficam, como os da lista importada). Devolve as inscrições."""
     lidas = suap_inscricoes.atividades()
-    if not lidas:
+    # depois do fim das inscrições a página continua no ar, mas sem nomes: aí a agenda fica como está
+    if not lidas or not any(s.nomes for s in lidas):
         return set()
     ativs = db.scalars(select(Atividade)).all()
     mapa = suap_inscricoes.correspondencia(lidas, ativs)
