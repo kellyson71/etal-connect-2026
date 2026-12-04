@@ -10,13 +10,15 @@ function retroData(demo) {
     const dia = dayOf(s.day);
     if (dia && (demo || !API || !S.attendanceDays.size)) dias.add(dia.date || dia.day);
   }
-  const minicursos = list.filter((s) => s.type === 'Minicurso');
+  /* inscrição no SUAP: só se sabe com o servidor (lista do SUAP ou minicurso na agenda); na demonstração, tudo é inscrito */
+  const minicursos = list.filter((s) => s.type === 'Minicurso').map((s) => ({ ...s, inscrito: demo || inscrito(s) }));
   const q = Object.values(S.asked).reduce((n, a) => n + a.length, 0);
   return {
     demo,
     list,
     dias,
     minicursos,
+    sabeInscricao: demo || !!API,
     hours: list.reduce((n, x) => n + hoursOf(x), 0),
     learn: list.flatMap((x) => x.learn || []).slice(0, 5),
     people: list.filter((s) => s.speakerShort),
@@ -28,12 +30,16 @@ function retroData(demo) {
 function retroSlides(r) {
   const tag = '';
   const ganhos = new Set(combEarned());
-  const conquistas = r.demo ? D.combs : D.combs.filter((c) => ganhos.has(c.id));
+  const conquistas = r.demo ? D.combs : combLista().filter((c) => ganhos.has(c.id));
+  const inscricao = (s) =>
+    r.sabeInscricao
+      ? `<em class="re-insc ${s.inscrito ? 'ok' : ''}">${ic(s.inscrito ? 'check' : 'info')}${s.inscrito ? 'Com inscrição no SUAP' : 'Sem inscrição no SUAP'}</em>`
+      : '';
   const got = conquistas.length;
   const n = r.list.length;
   return [
     `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
-    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small></li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
+    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
