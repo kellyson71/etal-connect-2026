@@ -41,15 +41,23 @@ def eh_servidor(eu: dict) -> bool:
     return str(eu.get('tipo_usuario') or '').lower().startswith('servidor')
 
 
-async def _lista(h: httpx.AsyncClient, url: str, cab: dict) -> list:
-    """GET de uma lista do SUAP, com ou sem paginação ({results, next}). 404 (conta sem acesso) vira lista vazia."""
+async def _lista(h: httpx.AsyncClient, url: str, cab: dict, visto: list | None = None) -> list:
+    """GET de uma lista do SUAP, com ou sem paginação ({results, next}). 404 (conta sem acesso) vira lista vazia.
+    `visto` recebe (url, status, json) de cada resposta, para o registro do formato (app/suap_formatos.py)."""
     saida = []
     for _ in range(MAX_PAGINAS):
         r = await h.get(url, headers=cab)
+        try:
+            dados = r.json()
+        except ValueError:
+            dados = None
+        if visto is not None:
+            visto.append((url, r.status_code, dados))
         if r.status_code in (403, 404):
             return saida
         r.raise_for_status()
-        dados = r.json()
+        if dados is None:
+            raise ValueError(f'resposta do SUAP sem JSON em {url}')
         if isinstance(dados, list):
             return saida + dados
         saida += dados.get('results') or []
@@ -111,17 +119,17 @@ def turma_do_diario(d: dict, alunos: list, base: str) -> dict:
             'horarios': _horarios(d.get('horarios')), 'alunos': lista}
 
 
-async def ler_turmas(h: httpx.AsyncClient, base: str, token: str) -> list[dict]:
+async def ler_turmas(h: httpx.AsyncClient, base: str, token: str, visto: list | None = None) -> list[dict]:
     """Diários do professor com os alunos. Sem diário aberto, tenta os do período letivo mais recente."""
     base = base.rstrip('/')
     cab = {'Authorization': f'Bearer {token}'}
-    diarios = await _lista(h, f'{base}/api/ensino/meus-diarios/', cab)
+    diarios = await _lista(h, f'{base}/api/ensino/meus-diarios/', cab, visto)
     if not diarios:
-        periodos = await _lista(h, f'{base}/api/ensino/meus-periodos-letivos/', cab)
+        periodos = await _lista(h, f'{base}/api/ensino/meus-periodos-letivos/', cab, visto)
         atual = max(((int(p.get('ano_letivo') or 0), int(p.get('periodo_letivo') or 0)) for p in periodos if isinstance(p, dict)),
                     default=(0, 0))
         if atual[0] > 1000:
-            diarios = await _lista(h, f'{base}/api/ensino/meus-diarios/{atual[0]}/{atual[1]}/', cab)
+            diarios = await _lista(h, f'{base}/api/ensino/meus-diarios/{atual[0]}/{atual[1]}/', cab, visto)
     turmas, sem_alunos = [], 0
     for d in diarios:
         if not isinstance(d, dict) or d.get('id') is None:
@@ -129,7 +137,7 @@ async def ler_turmas(h: httpx.AsyncClient, base: str, token: str) -> list[dict]:
         alunos = d.get('participantes')
         if alunos is None and sem_alunos < MAX_DIARIOS_SEM_ALUNOS:
             sem_alunos += 1
-            alunos = await _lista(h, f'{base}/api/ensino/diarios/{d["id"]}/alunos/', cab)
+            alunos = await _lista(h, f'{base}/api/ensino/diarios/{d["id"]}/alunos/', cab, visto)
         turmas.append(turma_do_diario(d, alunos or [], base))
     return turmas
 
@@ -148,18 +156,27 @@ async def atualizar_no_login(h: httpx.AsyncClient, base: str, token: str, eu: di
     sempre: aí, com sem_tipo_tenta, pergunta mesmo assim (para aluno, o SUAP responde 404 e nada muda)."""
     if not (eh_servidor(eu) or sem_tipo_tenta and eu.get('tipo_usuario') is None):
         return
+    from fastapi.concurrency import run_in_threadpool
+    from . import suap_formatos
+    from .db import SessionLocal
+
+    visto: list = [('/api/rh/eu/' if 'tipo_usuario' in eu else '/api/eu/', 200, eu)] if eh_servidor(eu) else []
+    turmas = None
     try:
-        turmas = await ler_turmas(h, base, token)
+        turmas = await ler_turmas(h, base, token, visto)
     except Exception as erro:  # noqa: BLE001 (o login segue de qualquer jeito)
         print(f'diários do SUAP indisponíveis: {erro!r}', flush=True)
-        return
-    from fastapi.concurrency import run_in_threadpool
-    from .db import SessionLocal
 
     def salvar():
         with SessionLocal() as db:
+            try:
+                if any(s < 400 for _, s, _ in visto):  # aluno no OAuth antigo: só 404, nada a registrar
+                    suap_formatos.registrar(db, visto)
+            except Exception as erro:  # noqa: BLE001 (o registro é só para consulta)
+                db.rollback()
+                print(f'formato do SUAP não registrado: {erro!r}', flush=True)
             p = db.get(Pessoa, pessoa_id)
-            if p and (turmas or db.get(TurmasProfessor, p.id)):
+            if turmas is not None and p and (turmas or db.get(TurmasProfessor, p.id)):
                 guardar_turmas(db, p, turmas)
     await run_in_threadpool(salvar)
 
