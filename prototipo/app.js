@@ -2460,6 +2460,7 @@ Screens.home = () => {
         <div class="pad stack home">
           ${badge()}
           ${inscBanner()}
+          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${
