@@ -14,7 +14,7 @@ from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
 from ..limite import contar, limitar
-from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Pessoa, Presenca
+from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Pessoa, Presenca, TurmasProfessor
 from ..seguranca import agora, ler_qr, pessoa_atual
 
 rota = APIRouter(prefix='/api', tags=['participante'])
@@ -63,7 +63,8 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     notas = {v.atividade_id: formatos.avaliacao(v) for v in db.scalars(select(Avaliacao).where(Avaliacao.pessoa_id == p.id))}
     return {'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
             'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
-            'profileInviteSeen': bool(p.convite_perfil_em or p.cartao)}
+            'profileInviteSeen': bool(p.convite_perfil_em or p.cartao),
+            'teacher': db.get(TurmasProfessor, p.id) is not None}
 
 
 @rota.post('/eu/convite-perfil')
