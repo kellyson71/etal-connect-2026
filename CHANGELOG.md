@@ -2,6 +2,13 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.22.0 (2026-12-04)
+
+- Painel do professor em `/professor`: os alunos das turmas do SUAP com foto, presenças, horários das leituras do QR, inscrição no SUAP, alertas de horário e colmeia. Busca em todas as turmas e filtros por situação.
+- A colmeia é compartilhada como imagem. Quem não tem o favo do minicurso de agentes de IA ganha o favo "Foi a três atividades".
+- A retrospectiva mostra se cada minicurso frequentado tinha inscrição no SUAP.
+- Listas de inscritos do SUAP importadas por nome (`python -m app.importar inscritos-por-nome`).
+
 ## 0.21.18 (2026-12-03)
 
 - A retrospectiva mostra os dias de participação e os minicursos frequentados. O story pode ser salvo em PNG com foto, nome e conquistas da Colmeia.
