@@ -11929,6 +11929,9 @@ html.passeio-cheio .statusbar {
   color: #fff;
   text-align: left;
 }
+a.org-cta {
+  text-decoration: none;
+}
 .org-cta > .i:first-child {
   width: 24px;
   height: 24px;
