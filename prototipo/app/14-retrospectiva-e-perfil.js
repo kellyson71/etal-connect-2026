@@ -130,6 +130,7 @@ Screens.profile = () => ({
       <div class="pad stack">
         <section data-act="perfil-qr" class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button><button class="profile-edit-link" data-act="scan" data-mode="meu">${ic('qr')}Meu QR</button></section>
         ${taughtActivityCard(D.person)}
+        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
         ${orgDe() ? `<button class="org-cta st" ${st(1)} data-go="org">${ic('building')}<span><small>Você é da organização · ${esc(orgDe().papel)}</small><b>Painel da organização</b></span>${ic('chev')}</button>` : ''}
         <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ETAL</small></span>${ic('chev')}</button>
         <ul class="menu st" ${st(1)}>

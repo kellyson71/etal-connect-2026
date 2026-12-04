@@ -27,6 +27,7 @@ function apiState(me) {
   applyProfile(apiPerson(me.person));
   S.saved = new Set(me.saved);
   S.inscricoes = new Set(me.inscricoes || []);
+  S.professor = !!me.teacher;
   D.enrolled.length = 0;
   D.enrolled.push(...me.saved);
   S.present = { ...me.present };
