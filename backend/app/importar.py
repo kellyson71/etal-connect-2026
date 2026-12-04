@@ -3,6 +3,7 @@
   python -m app.importar programacao seed/programacao.json
   python -m app.importar inscritos inscritos.csv        # colunas: nome; matricula; email; atividades (separador ; ou ,)
   python -m app.importar inscricoes capture-the-flag respostas.csv   # respostas de um formulário de fora (Google Forms)
+  python -m app.importar inscritos-por-nome listas.json   # listas de inscritos do SUAP por atividade, casadas por nome
 
 Na coluna opcional `atividades` vão os IDs dos minicursos em que a pessoa se inscreveu no SUAP, separados por espaço ou
 `|` (ex.: `react-native|game-maker`). Minicurso tem vaga limitada e a inscrição é no SUAP: no app ele não se salva, e é
@@ -16,10 +17,10 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from .db import SessionLocal, migrar
-from .modelos import Agenda, Atividade, Pessoa
+from .modelos import Agenda, Atividade, InscritoSuap, Pessoa
 
 CAMPOS = {'id', 'type', 'title', 'short', 'description', 'speaker', 'role', 'date', 'day', 'time', 'end', 'floor', 'zone', 'room', 'seats', 'taken'}
 
@@ -134,6 +135,34 @@ def inscricoes(atividade_id: str, arquivo: str | None = None, texto: str | None 
     return n, ins
 
 
+def inscritos_por_nome(arquivo: str) -> tuple[int, int]:
+    """Listas de inscritos baixadas do SUAP depois do fim das inscrições, em JSON: {"id-da-atividade": ["Nome", ...]}.
+    A lista de cada atividade do arquivo substitui a guardada (inscritos_suap, usada pelo painel do professor). Cada
+    nome é comparado com quem já entrou no app (como em app/suap_inscricoes.py) e a atividade vai para a agenda dessa
+    pessoa; ninguém é criado. Devolve (inscrições achadas, inscrições novas na agenda)."""
+    from .suap_inscricoes import AtividadeSuap, esta_na_lista, partes
+    listas = json.loads(Path(arquivo).read_text(encoding='utf-8'))
+    achadas = novas = 0
+    with SessionLocal() as db:
+        pessoas = db.scalars(select(Pessoa)).all()
+        for aid, nomes in listas.items():
+            if not db.get(Atividade, aid):
+                print(f'atividade desconhecida: {aid}')
+                continue
+            db.execute(delete(InscritoSuap).where(InscritoSuap.atividade_id == aid))
+            db.add_all(InscritoSuap(atividade_id=aid, nome=n.strip()[:200]) for n in nomes if n.strip())
+            lista = AtividadeSuap('', aid, None, len(nomes), {partes(n) for n in nomes})
+            for p in pessoas:
+                if not esta_na_lista([p.nome_completo, p.nome], lista):
+                    continue
+                achadas += 1
+                if not db.scalar(select(Agenda).where(Agenda.pessoa_id == p.id, Agenda.atividade_id == aid)):
+                    db.add(Agenda(pessoa_id=p.id, atividade_id=aid))
+                    novas += 1
+        db.commit()
+    return achadas, novas
+
+
 if __name__ == '__main__':
     migrar()
     acao, arg = sys.argv[1], sys.argv[2]
@@ -146,5 +175,9 @@ if __name__ == '__main__':
         # python -m app.importar inscricoes capture-the-flag respostas.csv
         pessoas, novas = inscricoes(arg, sys.argv[3])
         print(f'{pessoas} pessoas novas, {novas} inscrições trazidas para o app')
+    elif acao == 'inscritos-por-nome':
+        # python -m app.importar inscritos-por-nome listas.json
+        achadas, novas = inscritos_por_nome(arg)
+        print(f'{achadas} inscrições de quem está no app, {novas} novas na agenda')
     else:
-        raise SystemExit('ação desconhecida: programacao | inscritos | inscricoes')
+        raise SystemExit('ação desconhecida: programacao | inscritos | inscricoes | inscritos-por-nome')

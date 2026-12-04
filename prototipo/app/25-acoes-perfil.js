@@ -55,14 +55,7 @@ ACOES['retrosalvar'] = async (botao) => {
       style: { position: 'relative', inset: 'auto', margin: '0' },
     });
     if (!imagem) throw new Error();
-    const url = URL.createObjectURL(imagem);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'minha-participacao-etal.png';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    baixarArquivo(imagem, 'minha-participacao-etal.png');
   } catch (_) {
     toast('Não foi possível salvar a imagem. Tente novamente.');
   } finally {
@@ -81,6 +74,33 @@ ACOES['retroshare'] = (el, e, a) => {
     navigator.clipboard.writeText(text).then(done, done);
   } catch (_) {
     done();
+  }
+};
+
+/* Compartilha a imagem da colmeia; onde o navegador não compartilha arquivos, a imagem é baixada. */
+ACOES['colmeia-compartilhar'] = async (botao) => {
+  if (botao.disabled) return;
+  botao.disabled = true;
+  const nome = 'minha-colmeia-etal.png';
+  let blob = null;
+  try {
+    blob = await colmeiaImagem();
+    const arquivo = new File([blob], nome, { type: 'image/png' });
+    const text = `Minha colmeia no ${D.event?.name || 'ETAL'}: ${combEarned().length} de ${combLista().length} favos.`;
+    if (navigator.canShare?.({ files: [arquivo] })) {
+      await navigator.share({ files: [arquivo], title: 'Minha colmeia no ETAL', text });
+    } else {
+      baixarArquivo(blob, nome);
+      toast('Imagem da colmeia salva');
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+    if (blob) {
+      baixarArquivo(blob, nome);
+      toast('Imagem da colmeia salva');
+    } else toast('Não foi possível gerar a imagem. Tente novamente.');
+  } finally {
+    botao.disabled = false;
   }
 };
 

@@ -11929,6 +11929,9 @@ html.passeio-cheio .statusbar {
   color: #fff;
   text-align: left;
 }
+a.org-cta {
+  text-decoration: none;
+}
 .org-cta > .i:first-child {
   width: 24px;
   height: 24px;
@@ -15880,6 +15883,29 @@ html.passeio-cheio .statusbar {
 .ps-medalha.bronze {
   background: #f7e1cf;
   color: #8f4f1d;
+}
+/* minicursos da retrospectiva: se havia inscrição no SUAP */
+.re-insc {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid #ffffff2e;
+  border-radius: 99px;
+  font: 600 11.5px var(--ui);
+  font-style: normal;
+  color: #dfe5f3;
+}
+.re-insc.ok {
+  border-color: #ffcf5866;
+  background: #ffcf581a;
+  color: #ffd977;
+}
+.re-insc .i {
+  width: 13px;
+  height: 13px;
 }
 
 /* ===== estilos/29-jogos-do-ano.css ===== */

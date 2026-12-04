@@ -99,3 +99,29 @@ def test_minicurso_de_jogos_renomeado_mantem_as_inscricoes():
     lidas = suap_inscricoes.ler_pagina(PAGINA)
     mapa = suap_inscricoes.correspondencia(lidas, [SimpleNamespace(id=jogos['id'], titulo=jogos['title'])])
     assert mapa['game-maker'] == lidas[1]
+
+
+def test_pagina_sem_nomes_nao_mexe_na_agenda(app_cliente, monkeypatch):
+    """Depois do fim das inscrições o SUAP mantém a página, mas sem nomes: ninguém perde o minicurso da agenda."""
+    _pagina(monkeypatch)
+    entrar(app_cliente, 'Ana Lima', matricula='20250103')
+    assert 'game-maker' in app_cliente.get('/api/eu').json()['saved']
+    from app import suap_inscricoes
+    vazia = [suap_inscricoes.AtividadeSuap(a.tipo, a.titulo, a.restantes, 0) for a in suap_inscricoes.ler_pagina(PAGINA)]
+    monkeypatch.setattr(suap_inscricoes, 'atividades', lambda: vazia)
+    assert sorted(app_cliente.get('/api/eu').json()['saved']) == ['game-maker', 'react-native', 'saude-mental']
+
+
+def test_listas_baixadas_do_suap_voltam_para_a_agenda(app_cliente, tmp_path):
+    entrar(app_cliente, 'Ana Lima', matricula='20250104')
+    entrar(app_cliente, 'Davi Moura', matricula='20250105')
+    import json
+    from app.importar import inscritos_por_nome
+    arquivo = tmp_path / 'listas.json'
+    arquivo.write_text(json.dumps({'game-maker': ['ANA CLARA DE SOUZA LIMA', 'Bruno Alves'], 'nao-existe': ['Ana Lima']}))
+    assert inscritos_por_nome(str(arquivo)) == (1, 1)
+    assert inscritos_por_nome(str(arquivo)) == (1, 0)  # rodar de novo não duplica
+    entrar(app_cliente, 'Ana Lima', matricula='20250104')
+    assert app_cliente.get('/api/eu').json()['saved'] == ['game-maker']
+    entrar(app_cliente, 'Davi Moura', matricula='20250105')
+    assert app_cliente.get('/api/eu').json()['saved'] == []

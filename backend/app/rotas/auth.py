@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import suap_portal
+from .. import professor, suap_portal
 from ..config import config
 from ..db import sessao
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
@@ -23,6 +23,8 @@ from ..seguranca import abrir_sessao, agora, eh_organizacao, fechar_sessao, hash
 
 rota = APIRouter(prefix='/api/auth', tags=['entrada'])
 ESTADO = 'etal_oauth_estado'
+VOLTA = 'etal_oauth_volta'  # para onde voltar depois do SUAP: o app ou o painel do professor
+VOLTAS = {'professor': '/professor.html'}
 
 
 def _papel(matricula, email, db) -> str:
@@ -30,7 +32,7 @@ def _papel(matricula, email, db) -> str:
 
 
 @rota.get('/suap')
-def suap_inicio(request: Request):
+def suap_inicio(request: Request, volta: str = Query('', description='Opcional: "professor" volta ao painel do professor.')):
     c = config()
     if not c.suap_client_id:
         return RedirectResponse(f'{publica(request)}/?login=suap-indisponivel', 302)
@@ -39,6 +41,8 @@ def suap_inicio(request: Request):
                    'redirect_uri': f'{publica(request)}/api/auth/suap/retorno', 'state': estado})
     resp = RedirectResponse(f'{c.suap_authorize_url}?{q}', 302)
     resp.set_cookie(ESTADO, estado, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
+    if volta in VOLTAS:
+        resp.set_cookie(VOLTA, volta, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
     return resp
 
 
@@ -84,7 +88,8 @@ async def suap_retorno(request: Request, code: str = Query('', description='Cód
                                                  'redirect_uri': f'{publica(request)}/api/auth/suap/retorno',
                                                  'client_id': c.suap_client_id, 'client_secret': c.suap_client_secret})
             tok.raise_for_status()
-            cab = {'Authorization': f'Bearer {tok.json()["access_token"]}'}
+            token = tok.json()["access_token"]
+            cab = {'Authorization': f'Bearer {token}'}
             eu = await h.get(c.suap_userinfo_url, headers=cab)
             if eu.status_code == 404:  # versões novas do SUAP: /api/rh/eu/
                 eu = await h.get(f'{c.suap_api_url.rstrip("/")}/api/rh/eu/', headers=cab)
@@ -98,8 +103,12 @@ async def suap_retorno(request: Request, code: str = Query('', description='Cód
     p = await run_in_threadpool(_pessoa_suap, d, db)
     if not p:
         return RedirectResponse(f'{publica(request)}/?login=erro', 302)
-    resp = RedirectResponse(f'{publica(request)}/?login=ok', 302)
+    async with httpx.AsyncClient(timeout=15) as h:
+        await professor.atualizar_no_login(h, c.suap_api_url, token, d, p.id, sem_tipo_tenta=True)
+    destino = VOLTAS.get(request.cookies.get(VOLTA, ''), '/')
+    resp = RedirectResponse(f'{publica(request)}{destino}?login=ok', 302)
     resp.delete_cookie(ESTADO, path='/api/auth')
+    resp.delete_cookie(VOLTA, path='/api/auth')
     abrir_sessao(resp, p)
     return resp
 
@@ -129,7 +138,8 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
                 anotar('suap-senha-errada-ip', ip)
                 raise HTTPException(401, 'Matrícula ou senha incorreta.')
             tok.raise_for_status()
-            eu = await h.get(f'{base}/api/rh/eu/', headers={'Authorization': f'Bearer {tok.json()["access"]}'})
+            token = tok.json()["access"]
+            eu = await h.get(f'{base}/api/rh/eu/', headers={'Authorization': f'Bearer {token}'})
             eu.raise_for_status()
             d = eu.json()
     except HTTPException:
@@ -140,6 +150,8 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
     p = await run_in_threadpool(_pessoa_suap, d, db)
     if not p:
         raise HTTPException(502, 'O SUAP não informou a matrícula.')
+    async with httpx.AsyncClient(timeout=15) as h:
+        await professor.atualizar_no_login(h, base, token, d, p.id)
     abrir_sessao(response, p)
     if config().suap_portal:
         portal_token = secrets.token_urlsafe(32)
@@ -225,6 +237,7 @@ class Dev(BaseModel):
     matricula: str | None = Field(default=None, description='Identificador opcional do cadastro de teste. Não autentica no SUAP.')
     organizacao: bool = Field(default=False, description='Concede acesso de organização no ambiente de teste.')
     codigo: str = Field(default='', description='Código ETAL_SENHA_HOMOLOGACAO, caso configurado pelo responsável.')
+    professor: bool = Field(default=False, description='Teste do painel do professor: turmas com as pessoas já cadastradas.')
 
 
 @rota.post('/dev')
@@ -240,6 +253,8 @@ def dev(d: Dev, request: Request, response: Response, db: Session = Depends(sess
     p.papel = 'organizacao' if d.organizacao else 'participante'
     db.add(p)
     db.commit()
+    if d.professor:
+        professor.guardar_turmas(db, p, professor.turmas_de_teste(db, p))
     abrir_sessao(response, p)
     return {'ok': True, 'id': p.id}
 
