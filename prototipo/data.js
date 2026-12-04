@@ -1152,8 +1152,20 @@ window.DATA.combs = [
     title: 'Agentes de IA',
     how: 'Registre presença no minicurso Entendendo e programando com agentes de IA',
     icon: 'laptop',
+    /* quem não foi a esse minicurso vê este favo no lugar, para a colmeia continuar completável */
+    troca: {
+      id: 'tres-atividades',
+      title: 'Foi a três atividades',
+      how: 'Registre presença em três atividades',
+      icon: 'list',
+    },
   },
-  { id: 'palestra', title: 'Foi a uma palestra', how: 'Registre presença numa palestra ou mesa-redonda', icon: 'mic' },
+  {
+    id: 'palestra',
+    title: 'Foi a uma palestra',
+    how: 'Registre presença numa palestra, mesa-redonda ou roda de conversa',
+    icon: 'mic',
+  },
   {
     id: 'dois-dias',
     title: 'Veio nos dois dias',
