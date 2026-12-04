@@ -75,10 +75,10 @@
   const situacao = (a) => (a.usouApp || a.faltas.length ? a.veredito : 'sem-app');
   const GRAVIDADE = ['sem-inscricao', 'revisar', 'confirmar', 'faltou', 'sem-presenca', 'sem-app'];
   const CARTOES = [
-    ['confirmar', 'Prontos para confirmar', 'Foram à atividade em que se inscreveram, nos horários certos'],
-    ['revisar', 'Revisar horários', 'Leram o QR fora do horário, duas vezes seguidas ou em salas diferentes'],
-    ['sem-inscricao', 'Sem inscrição no SUAP', 'Registraram presença num minicurso sem estar inscritos'],
-    ['faltou', 'Inscritos que faltaram', 'Estavam inscritos e não leram o QR da sala'],
+    ['confirmar', 'Confirmar', 'Foram à atividade em que se inscreveram, nos horários certos'],
+    ['revisar', 'Revisar', 'Leram o QR fora do horário, duas vezes seguidas ou em salas diferentes'],
+    ['sem-inscricao', 'Sem inscrição', 'Registraram presença num minicurso sem estar inscritos'],
+    ['faltou', 'Faltaram', 'Estavam inscritos e não leram o QR da sala'],
   ];
   const selo = (s, curto = false) => {
     const x = SIT[s] || SIT['sem-presenca'];
@@ -235,8 +235,8 @@
     const todos = Object.keys(porMatricula);
     return `<nav class="pf-turmas" aria-label="Turmas">
       <ul>${item('todos', '', 'Todos os alunos', '', todos.length, revisar(todos), 'pessoas')}</ul>
-      ${meus.length ? `<h2>${ic('livro')}Suas turmas no SUAP</h2><ul>${meus.map((t) => item(t.id, t.sigla, t.nome, t.horarios?.[0], t.alunos.length, revisar(t.alunos))).join('')}</ul>` : ''}
-      ${cursos.length ? `<h2>${ic('pessoas')}Participantes por curso</h2><ul>${cursos.map((t) => item(t.id, t.sigla, t.nome, '', t.alunos.length, revisar(t.alunos))).join('')}</ul>` : ''}
+      ${meus.length ? `<h2>${ic('livro')}Turmas</h2><ul>${meus.map((t) => item(t.id, t.sigla, t.nome, '', t.alunos.length, revisar(t.alunos))).join('')}</ul>` : ''}
+      ${cursos.length ? `<h2>${ic('pessoas')}Cursos</h2><ul>${cursos.map((t) => item(t.id, t.sigla, t.nome, '', t.alunos.length, revisar(t.alunos))).join('')}</ul>` : ''}
       ${!meus.length && !cursos.length ? `<p class="pf-vazio">${ic('info')}Nenhum diário seu foi encontrado no SUAP.</p>` : ''}
     </nav>`;
   }
@@ -262,9 +262,9 @@
           ${
             a.presencas.length || a.faltas.length
               ? `<span class="pf-ativs">${a.presencas.map(pilulaAtividade).join('')}${a.faltas.map((id) => `<span class="pf-ativ falta" title="${esc(atv(id).titulo)}: inscrito, não leu o QR">${ic('faltou')}<span class="pf-ativ-nome">${marcar(atv(id).curto)}</span><span class="pf-ativ-hora">faltou</span></span>`).join('')}</span>`
-              : `<span class="pf-meta fraco">${a.usouApp ? 'Entrou no app, sem presença em atividades' : 'Não entrou no ETAL Connect com esta matrícula'}</span>`
+              : ''
           }
-          ${alerta ? `<span class="pf-alerta-linha">${ic('alerta')}${esc(alerta.texto)} <em>em ${esc(atv(alerta.p.atividade).curto)}</em>${totalAlertas > 1 ? ` <em>· e mais ${totalAlertas - 1}</em>` : ''}</span>` : ''}
+          ${alerta ? `<span class="pf-alerta-linha">${ic('alerta')}${esc(alerta.texto)}${totalAlertas > 1 ? ` <em>+${totalAlertas - 1}</em>` : ''}</span>` : ''}
         </span>
         ${a.usouApp ? `<span class="pf-favos" title="${nFavos(a)} de ${favosDe(a).length} favos na colmeia">${colmeia(a, 'mini')}<b>${nFavos(a)}<small>/${favosDe(a).length}</small></b></span>` : '<span class="pf-favos"></span>'}
         ${ic('chev', 'i pf-seta')}
@@ -324,7 +324,7 @@
     const perfil = a.perfil || {};
     const tags = [...(perfil.areas || []), ...(perfil.langs || [])];
     return `<div class="pf-detalhe">
-      <div class="pf-cartoes">${cartoes.join('') || `<p class="pf-fraco">${ic('info')}${a.usouApp ? 'Entrou no app, mas não registrou presença em nenhuma atividade.' : 'Não entrou no ETAL Connect com esta matrícula.'}</p>`}</div>
+      <div class="pf-cartoes">${cartoes.join('') || `<p class="pf-fraco">${ic('info')}${a.usouApp ? 'Nenhuma presença registrada.' : 'Não usou o app.'}</p>`}</div>
       ${
         a.usouApp
           ? `<aside class="pf-lado">
@@ -349,7 +349,7 @@
     const conta = (s) => base.filter((a) => situacao(a) === s).length;
     const lista = visiveis();
     const titulo = buscando()
-      ? `<h1>${ic('busca')}Resultado da busca</h1><p>${base.length} ${base.length === 1 ? 'aluno encontrado' : 'alunos encontrados'} em todas as turmas para “${esc(estado.busca.trim())}”</p>`
+      ? `<h1>${base.length} ${base.length === 1 ? 'resultado' : 'resultados'} para “${esc(estado.busca.trim())}”</h1>`
       : `<h1>${esc(t ? t.nome : 'Todos os alunos')}</h1><p class="pf-cab-meta">${
           t
             ? [
@@ -360,15 +360,15 @@
               ]
                 .filter(Boolean)
                 .join('<span class="sep"></span>')
-            : `${ic('pessoas')}${base.length} alunos em ${dados.turmas.length} ${dados.turmas.length === 1 ? 'turma' : 'turmas'}`
+            : ''
         }</p>`;
     const semApp = conta('sem-app');
     return `<header class="pf-cab">${titulo}</header>
       <div class="pf-cartoes-resumo" role="group" aria-label="Filtrar pela situação">
-        ${CARTOES.map(([s, rot, dica]) => `<button class="pf-resumo-btn ${SIT[s].classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(SIT[s].icone)}</span><span><b class="num">${conta(s)}</b><strong>${rot}</strong><small>${dica}</small></span></button>`).join('')}
+        ${CARTOES.map(([s, rot, dica]) => `<button class="pf-resumo-btn ${SIT[s].classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" title="${dica}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(SIT[s].icone)}</span><b class="num">${conta(s)}</b><strong>${rot}</strong></button>`).join('')}
       </div>
       <div class="pf-barra-lista">
-        <p>${estado.filtro ? `<button class="pf-limpar" data-filtro="${estado.filtro}">${SIT[estado.filtro].rotulo}${ic('x')}</button>` : ''}Mostrando <b>${lista.length}</b> de ${base.length}${semApp && estado.filtro !== 'sem-app' ? ` · <button class="pf-link" data-filtro="sem-app">${semApp} não ${semApp === 1 ? 'usou' : 'usaram'} o app</button>` : ''}</p>
+        <p>${estado.filtro ? `<button class="pf-limpar" data-filtro="${estado.filtro}">${SIT[estado.filtro].rotulo} · ${lista.length}${ic('x')}</button>` : semApp ? `<button class="pf-link" data-filtro="sem-app">${ic('semApp')}${semApp} sem o app</button>` : ''}</p>
         <label class="pf-ordem">${ic('ordem')}<span class="sr">Ordenar</span><select id="ordem"><option value="nome" ${estado.ordem === 'nome' ? 'selected' : ''}>Por nome</option><option value="situacao" ${estado.ordem === 'situacao' ? 'selected' : ''}>Pendências primeiro</option></select></label>
       </div>
       ${
@@ -376,7 +376,7 @@
           ? `<ul class="pf-alunos">${lista.map(linhaAluno).join('')}</ul>`
           : `<div class="pf-vazio-grande">${ic(buscando() ? 'busca' : 'pessoas')}<p>${buscando() ? `Nenhum aluno encontrado para “${esc(estado.busca.trim())}”.` : base.length ? 'Nenhum aluno nesta situação.' : 'Esta turma não tem alunos no SUAP.'}</p>${buscando() || estado.filtro ? '<button class="pf-btn" data-act="limpar">Limpar busca e filtros</button>' : ''}</div>`
       }
-      ${dados.listasSuap ? '' : `<p class="pf-nota">${ic('info')}As listas de inscritos do SUAP ainda não foram carregadas: por enquanto, a inscrição só aparece para quem tem o minicurso na agenda do app.</p>`}`;
+      ${dados.listasSuap ? '' : `<p class="pf-nota">${ic('info')}Listas de inscritos do SUAP ainda não importadas.</p>`}`;
   }
 
   function renderTurmas() {
@@ -393,10 +393,9 @@
 
   /* ---------- topo ---------- */
   function topo() {
-    const quando = dados.atualizadoEm ? new Date(dados.atualizadoEm) : null;
     $('#topo-busca').hidden = false;
     $('#quem').innerHTML =
-      `<span class="pf-quem-tx"><b>${esc(dados.professor.nome)}</b>${quando ? `<small>Turmas do SUAP de ${quando.toLocaleDateString('pt-BR')}</small>` : ''}</span><button class="pf-btn fino" data-act="sair">${ic('sair')}<span>Sair</span></button>`;
+      `<span class="pf-quem-tx"><b>${esc(dados.professor.nome)}</b></span><button class="pf-btn fino" data-act="sair">${ic('sair')}<span>Sair</span></button>`;
   }
 
   /* ---------- entrada ---------- */
@@ -404,18 +403,15 @@
     $('#quem').innerHTML = '';
     $('#topo-busca').hidden = true;
     raiz.innerHTML = `<section class="pf-entrar">
-      <span class="pf-entrar-ic">${ic('pessoas')}</span>
+      <img class="pf-entrar-logo" src="assets/icon.svg" alt="" width="52" height="52">
       <h1>Painel do professor</h1>
-      <p>Veja os alunos das suas turmas do SUAP e o que cada um fez no ETAL: presenças, horários e inscrições.</p>
       <form id="entrar" class="pf-form">
-        <label>Matrícula do SUAP<input name="matricula" autocomplete="username" required inputmode="numeric" placeholder="Sua matrícula"></label>
-        <label>Senha<input name="senha" type="password" autocomplete="current-password" required placeholder="A mesma senha do SUAP"></label>
+        <label>Matrícula<input name="matricula" autocomplete="username" required inputmode="numeric"></label>
+        <label>Senha do SUAP<input name="senha" type="password" autocomplete="current-password" required></label>
         <p class="pf-erro" role="alert">${msg ? `${ic('erro')}${esc(msg)}` : ''}</p>
         <button class="pf-btn primario" type="submit">${ic('entrar')}Entrar</button>
       </form>
-      <div class="pf-ou"><span>ou</span></div>
-      <a class="pf-btn" href="${esc(API.url('/api/auth/suap?volta=professor'))}">Entrar pela página do SUAP</a>
-      <small>${ic('info')}A senha vai direto ao SUAP e não fica guardada. Suas turmas são lidas do SUAP a cada entrada.</small>
+      <a class="pf-link pf-entrar-alt" href="${esc(API.url('/api/auth/suap?volta=professor'))}">Entrar pela página do SUAP</a>
     </section>`;
   }
   function telaAviso(titulo, msg, botao) {

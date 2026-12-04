@@ -432,6 +432,9 @@ mark {
   margin-right: 4px;
   vertical-align: -2px;
 }
+.pf-cab-meta:empty {
+  display: none;
+}
 .pf-cab-meta .sep {
   width: 4px;
   height: 4px;
@@ -451,9 +454,9 @@ mark {
   --c-bg: var(--neutro-bg);
   --c-forte: var(--neutro-forte);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 14px;
+  padding: 12px 14px;
   border: 1.5px solid var(--line);
   border-radius: var(--raio);
   background: var(--card);
@@ -505,19 +508,14 @@ mark {
   width: 22px;
   height: 22px;
 }
-.pf-resumo-btn > span:last-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+
 .pf-resumo-btn .num {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1;
   color: var(--c);
 }
 .pf-resumo-btn strong {
-  margin-top: 5px;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -1224,6 +1222,23 @@ mark {
   background: var(--card);
   box-shadow: var(--sombra);
   text-align: center;
+}
+.pf-entrar-logo {
+  margin: 0 auto;
+  border-radius: 14px;
+}
+.pf-entrar-alt {
+  justify-self: center;
+  font-size: 14px;
+}
+.pf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pf-link .i {
+  width: 16px;
+  height: 16px;
 }
 .pf-entrar-ic {
   display: grid;
