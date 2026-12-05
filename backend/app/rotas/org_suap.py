@@ -1,8 +1,9 @@
 """Painel da organização: repasse das presenças ao SUAP (app/suap_sincronia.py)."""
+import io
 from collections import Counter
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 from .. import suap_sincronia as ss
 from ..db import sessao
 from ..limite import contar
-from ..modelos import Configuracao, Pessoa, SuapEnvio
+from ..modelos import Configuracao, Pessoa, SuapEnvio, SuapSituacao
 from ..seguranca import organizacao
 
 rota = APIRouter(prefix='/api/org/suap', tags=['organização'], dependencies=[Depends(organizacao)])
@@ -45,7 +46,48 @@ def situacao(db: Session = Depends(sessao)):
             'rodando': ss.estado['rodando'], 'ultima': ss.estado['ultima'], 'resumo': ss.estado['resumo'],
             'erro': ss.estado['erro'], 'problemas': ss.estado['problemas'],
             'pendentes': {'evento': len(pend['evento']), 'minicursos': sum(len(v) for v in pend['minicursos'].values())},
-            'enviados': {'evento': enviados.get('e', 0), 'minicursos': enviados.get('m', 0)}}
+            'enviados': {'evento': enviados.get('e', 0), 'minicursos': enviados.get('m', 0)},
+            'foraDoEvento': len(_fora_do_evento(db))}
+
+
+def _fora_do_evento(db: Session) -> list[Pessoa]:
+    """Credenciou no app e a última rodada não achou entre os participantes do evento no SUAP."""
+    ids = set(db.scalars(select(SuapSituacao.pessoa_id).where(SuapSituacao.situacao == 'fora-do-evento')))
+    if not ids:
+        return []
+    feitos = set(db.scalars(select(SuapEnvio.pessoa_id).where(SuapEnvio.alvo == 'evento')))
+    return [p for p in db.scalars(select(Pessoa).where(Pessoa.id.in_(ids)).order_by(Pessoa.nome)) if p.id not in feitos]
+
+
+def _perfil_suap(p: Pessoa) -> str:
+    """Perfis aceitos pela importação do SUAP: Aluno, Servidor, Público Externo, Empresário e Bolsista."""
+    if p.tipo != 'suap':
+        return 'Público Externo'
+    return 'Aluno' if len(p.matricula or '') >= 10 else 'Servidor'  # matrícula de aluno tem 14 dígitos; SIAPE, 7
+
+
+@rota.get('/importacao')
+def importacao(db: Session = Depends(sessao)):
+    """Planilha para Participantes → Importar, no evento do SUAP: quem credenciou no app e está fora do evento lá.
+    Sem cabeçalho, nas colunas que o SUAP pede: CPF, Nome, E-mail, Perfil e Telefone. O app não guarda CPF nem telefone:
+    a organização preenche a coluna A antes de importar. Depois da importação, "Enviar agora" confirma a presença."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Participantes'
+    for p in _fora_do_evento(db):
+        ws.append(['', p.nome_completo or p.nome, p.email or '', _perfil_suap(p), ''])
+    for col, largura in zip('ABCDE', (18, 42, 36, 16, 16)):
+        ws.column_dimensions[col].width = largura
+    for c in ws['A']:
+        c.number_format = '@'  # CPF como texto (zeros à esquerda)
+        c.font = Font(bold=True)
+    corpo = io.BytesIO()
+    wb.save(corpo)
+    return Response(corpo.getvalue(), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': 'attachment; filename="etal-importar-no-suap.xlsx"',
+                             'Cache-Control': 'no-store'})
 
 
 class Sessao(BaseModel):

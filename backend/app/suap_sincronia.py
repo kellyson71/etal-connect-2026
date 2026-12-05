@@ -8,9 +8,14 @@ de tempos em tempos, faz o que o organizador faria no navegador:
   (GET /eventos/confirmar_inscricao|confirmar_presenca/<evento>/<tipo>/<ids separados por _>/);
 - presença num minicurso no app → no SUAP, são enviados apenas os IDs a adicionar à lista da atividade (POST /eventos/lista_participantes/<evento>/<atividade>/).
 
-Depois de cada envio o SUAP é relido; só o que aparece confirmado lá vira registro em suap_envios. Nada é desmarcado,
-nenhum e-mail é disparado (certificado e QR do SUAP ficam com a organização). Quem não é achado no SUAP, ou não está
-inscrito no minicurso, aparece como pendência no painel.
+Presença em minicurso sem inscrição no SUAP: se a presença conta pelas regras do painel do professor (app/professor.py:
+não colecionou QRs de vários minicursos, nem outro minicurso do mesmo horário ficou no lugar), a pessoa é inscrita no minicurso
+pelo "Inscrever em atividades" do SUAP, mantendo as inscrições que já tinha. O SUAP recusa quando as vagas acabaram: aí
+fica como "vagas lotadas" (as vagas nunca são aumentadas) e as rodadas automáticas não tentam de novo.
+
+Depois de cada envio o SUAP é relido; só o que aparece confirmado lá vira registro em suap_envios. O motivo do que não
+deu certo fica em suap_situacoes (fora do evento, sem inscrição, vagas lotadas) e aparece no painel do professor. Nada
+é desmarcado, nenhum e-mail é disparado (certificado e QR do SUAP ficam com a organização).
 
 Sessão: se o cookie expirar e ETAL_SUAP_ORG_USUARIO/ETAL_SUAP_ORG_SENHA estiverem no .env do servidor, o servidor entra
 de novo sozinho pelo formulário do SUAP (com intervalo mínimo entre tentativas e parada depois de 3 falhas, para não
@@ -23,6 +28,7 @@ import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from types import SimpleNamespace
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -31,7 +37,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import config
-from .modelos import Configuracao, LinkAcesso, Pessoa, Presenca, SuapEnvio
+from .modelos import Atividade, Configuracao, LinkAcesso, Pessoa, Presenca, SuapEnvio, SuapSituacao
+from .professor import vale_no_suap
 from .seguranca import agora
 
 # Atividade do app → atividade (minicurso) no SUAP, evento 10301 (VIII ETAL).
@@ -209,6 +216,30 @@ class Suap:
             vistos.update(l.id for l in novos)
             paginas[pag] = (pag, csrf, linhas)
         return paginas
+
+    def inscrever(self, participante: int, atividade: int) -> str | None:
+        """Inscreve no minicurso pelo "Inscrever em atividades" do participante, mantendo as atividades já marcadas.
+        Devolve o erro que o SUAP mostrou (vagas lotadas, por exemplo) ou None."""
+        url = f'/eventos/informar_atividades/{participante}/'
+        pagina = BeautifulSoup(self.get(url).text, 'html.parser')
+        form = next((f for f in pagina.find_all('form') if f.find('input', attrs={'name': 'atividades'})), None)
+        if form is None:
+            return 'o SUAP não mostrou o formulário de atividades'
+        caixas = form.find_all('input', attrs={'name': 'atividades'})
+        if str(atividade) not in {c.get('value') for c in caixas}:
+            return 'o minicurso não aparece no formulário do participante'
+        marcadas = {c['value'] for c in caixas if c.has_attr('checked')} | {str(atividade)}
+        dados = [(i['name'], i.get('value', '')) for i in form.find_all('input', attrs={'type': 'hidden'}) if i.get('name')]
+        dados += [('atividades', v) for v in sorted(marcadas)]
+        botao = form.select_one('input[type=submit][name]')
+        if botao:
+            dados.append((botao['name'], botao.get('value') or 'Enviar'))
+        self._no_prazo()
+        r = self._ok(self.c.post(url, content=urlencode(dados),
+                                 headers={'Referer': self.base + url, 'Content-Type': 'application/x-www-form-urlencoded'}))
+        resposta = BeautifulSoup(r.text, 'html.parser')
+        erros = [e.get_text(' ', strip=True) for e in resposta.select('.errorlist, .errornote, .alert-danger')]
+        return ' '.join(erros)[:300] or None
 
     def marcar(self, atividade: int, pag: int, csrf: str, ids: set[int]) -> None:
         self._no_prazo()
@@ -432,6 +463,31 @@ def _falhou(pessoa_id: int, alvo: str) -> int:
 def _registrar(db: Session, pessoa_id: int, alvo: str, participante: int):
     if not db.get(SuapEnvio, (pessoa_id, alvo)):
         db.add(SuapEnvio(pessoa_id=pessoa_id, alvo=alvo, participante=participante, em=agora()))
+    sit = db.get(SuapSituacao, (pessoa_id, alvo))
+    if sit:
+        db.delete(sit)
+
+
+def _situacao(db: Session, pessoa_id: int, alvo: str, situacao: str):
+    s = db.get(SuapSituacao, (pessoa_id, alvo))
+    if s:
+        s.situacao, s.em = situacao, agora()
+    else:
+        db.add(SuapSituacao(pessoa_id=pessoa_id, alvo=alvo, situacao=situacao, em=agora()))
+
+
+def _presencas(db: Session, ids: set[int]) -> dict[int, list]:
+    """Cópia das presenças (com a atividade) de cada pessoa, para as regras do painel: soltas do banco, que a conexão
+    é liberada enquanto se conversa com o SUAP."""
+    ativs = {a.id: SimpleNamespace(id=a.id, tipo=a.tipo, data=a.data, inicio=a.inicio, fim=a.fim, curto=a.curto,
+                                   titulo=a.titulo) for a in db.scalars(select(Atividade))}
+    saida: dict[int, list] = {}
+    if ids:
+        for p in db.scalars(select(Presenca).where(Presenca.pessoa_id.in_(ids))):
+            if p.atividade_id in ativs:
+                copia = SimpleNamespace(em=p.em, saida_em=p.saida_em, via=p.via)
+                saida.setdefault(p.pessoa_id, []).append((copia, ativs[p.atividade_id]))
+    return saida
 
 
 def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = False, transporte=None,
@@ -443,7 +499,8 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
     estado['rodando'] = True
     suap = None
     resumo = {'ok': True, 'teste': teste, 'evento': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0},
-              'minicursos': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0}, 'problemas': []}
+              'minicursos': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0},
+              'inscricoes': {'feitas': 0, 'lotadas': 0}, 'problemas': []}
     problemas = resumo['problemas']
     if manual and not teste:
         estado['tentativas'].clear()
@@ -467,6 +524,9 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                     deixados += 1
                 else:
                     minis_pend.setdefault(atividade, []).append(_copia(p))
+        presencas = _presencas(db, {p.id for ps in minis_pend.values() for p in ps})
+        feitos = set(db.execute(select(SuapEnvio.pessoa_id, SuapEnvio.alvo)).all())
+        lotados = {(s.pessoa_id, s.alvo) for s in db.scalars(select(SuapSituacao).where(SuapSituacao.situacao == 'vagas-lotadas'))}
         db.rollback()  # solta a conexão enquanto conversa com o SUAP (pode levar minutos)
         if deixados:
             problemas.append({'pessoa': f'{deixados} envio(s)', 'motivo': f'pararam depois de {MAX_TENTATIVAS} tentativas; '
@@ -482,6 +542,7 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
             if part is None:
                 if not teste:
                     _falhou(pessoa.id, 'evento')
+                    _situacao(db, pessoa.id, 'evento', 'fora-do-evento')
                 problemas.append({'pessoa': pessoa.nome, 'motivo': 'não achada entre os participantes do evento no SUAP'})
             elif part.inscricao and part.presenca:
                 resumo['evento']['ja_estavam'] += 1
@@ -501,38 +562,89 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                 else:
                     resumo['evento']['falharam'] += 1
                     _falhou(pessoa.id, 'evento')
+                    _situacao(db, pessoa.id, 'evento', 'nao-confirmou')
                     problemas.append({'pessoa': pessoa.nome, 'motivo': 'o SUAP não mostrou a presença no evento confirmada'})
             indice = relidos
         elif alvos:
             resumo['evento']['confirmados'] = len(alvos)
         db.commit()
 
-        # presença no minicurso → lista de presença da atividade
+        # presença no minicurso → lista de presença da atividade (todas lidas antes: as regras olham os outros minicursos)
+        listas = {a: suap.lista(a) for a in minis_pend}
+
+        def onde_esta(paginas):
+            return {l.id: (pag, l) for pag, (_, _, linhas) in paginas.items() for l in linhas}
+        inscritos = {a: set(onde_esta(pgs)) for a, pgs in listas.items()}
+        por_suap = {v: k for k, v in ATIVIDADES.items()}
         for atividade, pessoas in minis_pend.items():
-            paginas = suap.lista(atividade)
-            onde = {l.id: (pag, l) for pag, (_, _, linhas) in paginas.items() for l in linhas}
+            alvo = f'm{atividade}'
+            onde = onde_esta(listas[atividade])
             marcar: dict[int, set[int]] = {}
             quem: dict[int, Alvo] = {}
+            inscrever: list[tuple[Alvo, Participante]] = []
             for pessoa in pessoas:
                 part = indice.achar(pessoa, visitantes_verificados)
-                if part is None or part.id not in onde:
+                if part is None:
                     if not teste:
-                        _falhou(pessoa.id, f'm{atividade}')
-                    problemas.append({'pessoa': pessoa.nome, 'motivo': f'não inscrita no minicurso {atividade} no SUAP'})
+                        _falhou(pessoa.id, alvo)
+                        _situacao(db, pessoa.id, alvo, 'fora-do-evento')
+                    problemas.append({'pessoa': pessoa.nome, 'motivo': f'fora do evento no SUAP (minicurso {atividade})'})
+                    continue
+                if part.id not in onde:
+                    preferidas = {aid for aid, n in ATIVIDADES.items()
+                                  if (pessoa.id, f'm{n}') in feitos or part.id in inscritos.get(n, ())}
+                    motivo = vale_no_suap(presencas.get(pessoa.id, []), por_suap[atividade], preferidas, bool(preferidas))
+                    if motivo is None and (manual or (pessoa.id, alvo) not in lotados):
+                        inscrever.append((pessoa, part))
+                        continue
+                    if not teste:
+                        _falhou(pessoa.id, alvo)
+                        if (pessoa.id, alvo) not in lotados:
+                            _situacao(db, pessoa.id, alvo, motivo or 'sem-inscricao')
+                    problemas.append({'pessoa': pessoa.nome, 'motivo': {
+                        'outro-no-horario': f'outro minicurso no mesmo horário ficou no lugar do {atividade}',
+                        'revisar': f'leu QRs de vários minicursos sem inscrição em nenhum (minicurso {atividade})',
+                    }.get(motivo, f'vagas lotadas no minicurso {atividade} no SUAP')})
                     continue
                 pag, linha = onde[part.id]
                 if linha.marcado:
                     resumo['minicursos']['ja_estavam'] += 1
                     if not teste:
-                        _registrar(db, pessoa.id, f'm{atividade}', part.id)
+                        _registrar(db, pessoa.id, alvo, part.id)
                     continue
                 marcar.setdefault(pag, set()).add(part.id)
                 quem[part.id] = pessoa
             if teste:
-                resumo['minicursos']['confirmados'] += sum(len(v) for v in marcar.values())
+                resumo['inscricoes']['feitas'] += len(inscrever)
+                resumo['minicursos']['confirmados'] += sum(len(v) for v in marcar.values()) + len(inscrever)
                 continue
+            novos: dict[int, Alvo] = {}
+            for pessoa, part in inscrever:
+                erro = suap.inscrever(part.id, atividade)
+                if erro is None:
+                    novos[part.id] = pessoa
+                    continue
+                _falhou(pessoa.id, alvo)
+                lotado = 'vaga' in erro.lower()
+                _situacao(db, pessoa.id, alvo, 'vagas-lotadas' if lotado else 'sem-inscricao')
+                resumo['inscricoes']['lotadas'] += lotado
+                problemas.append({'pessoa': pessoa.nome, 'motivo': f'vagas lotadas no minicurso {atividade} no SUAP' if lotado
+                                  else f'o SUAP recusou a inscrição no minicurso {atividade}: {erro}'})
+            if novos:
+                listas[atividade] = suap.lista(atividade)
+                onde = onde_esta(listas[atividade])
+                for pid, pessoa in novos.items():
+                    if pid in onde:
+                        resumo['inscricoes']['feitas'] += 1
+                        pag, linha = onde[pid]
+                        marcar.setdefault(pag, set()).add(pid)
+                        quem[pid] = pessoa
+                    else:
+                        _falhou(pessoa.id, alvo)
+                        _situacao(db, pessoa.id, alvo, 'sem-inscricao')
+                        problemas.append({'pessoa': pessoa.nome, 'motivo': f'o SUAP não mostrou a inscrição no minicurso {atividade}'})
             for pag, ids in marcar.items():
-                _, csrf, _ = paginas[pag]
+                _, csrf, _ = listas[atividade][pag]
                 suap.marcar(atividade, pag, csrf, ids)
             if marcar:
                 relida = {l.id: l.marcado for _, (_, _, linhas) in suap.lista(atividade).items() for l in linhas}
@@ -540,10 +652,11 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                     for pid in ids:
                         if relida.get(pid):
                             resumo['minicursos']['confirmados'] += 1
-                            _registrar(db, quem[pid].id, f'm{atividade}', pid)
+                            _registrar(db, quem[pid].id, alvo, pid)
                         else:
                             resumo['minicursos']['falharam'] += 1
-                            _falhou(quem[pid].id, f'm{atividade}')
+                            _falhou(quem[pid].id, alvo)
+                            _situacao(db, quem[pid].id, alvo, 'nao-confirmou')
                             problemas.append({'pessoa': quem[pid].nome,
                                               'motivo': f'o SUAP não mostrou a presença no minicurso {atividade}'})
             db.commit()

@@ -234,6 +234,17 @@ class SuapEnvio(Base):
     em: Mapped[datetime] = mapped_column(DateTime)
 
 
+class SuapSituacao(Base):
+    """Por que um envio ao SUAP ainda não foi confirmado, segundo a última rodada que tentou. Some quando o envio é
+    confirmado (vira suap_envios). situacao: fora-do-evento | sem-inscricao | vagas-lotadas | outro-no-horario |
+    nao-confirmou."""
+    __tablename__ = 'suap_situacoes'
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    alvo: Mapped[str] = mapped_column(String(24), primary_key=True)
+    situacao: Mapped[str] = mapped_column(String(24))
+    em: Mapped[datetime] = mapped_column(DateTime)
+
+
 class ResultadoJogo(Base):
     __tablename__ = 'resultados_jogos'
     jogo: Mapped[str] = mapped_column(String(64), primary_key=True)

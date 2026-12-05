@@ -72,16 +72,27 @@ def test_painel_do_professor(app_cliente, tmp_path):
     # Ana: inscrita no Game Maker, entrou no horário e saiu no fim
     _presenca('20250100', 'game-maker', datetime(2025, 11, 27, 8, 5), datetime(2025, 11, 27, 11, 58))
     _presenca('20250100', 'saude-mental', datetime(2025, 11, 28, 7, 35))
-    # Bruno: leu entrada e saída seguidas, e o QR de outro minicurso do mesmo horário logo depois; sem inscrição no OpenCV
+    # Bruno: leu o QR duas vezes seguidas e o de outro minicurso do mesmo horário logo depois; sem inscrição no OpenCV
     _presenca('20250101', 'game-maker', datetime(2025, 11, 27, 9, 0), datetime(2025, 11, 27, 9, 2))
     _presenca('20250101', 'opencv', datetime(2025, 11, 27, 9, 3))
-    # Carla: leu o QR depois do fim
-    _presenca('20250102', 'react-native', datetime(2025, 11, 26, 19, 10))
+    # Carla: leu o QR do minicurso 4 h 30 depois do fim: só um aviso discreto
+    _presenca('20250102', 'react-native', datetime(2025, 11, 26, 22, 30))
     from app.importar import inscritos_por_nome
     arquivo = tmp_path / 'listas.json'
     arquivo.write_text(json.dumps({'game-maker': ['ANA CLARA DE SOUZA LIMA', 'Bruno Alves'],
                                    'react-native': ['Carla Dias'], 'fastapi': ['Bruno Alves']}))
     inscritos_por_nome(str(arquivo))
+
+    from app.db import SessionLocal
+    from app.modelos import Pessoa, SuapEnvio, SuapSituacao
+    from sqlalchemy import select
+    with SessionLocal() as db:  # o que o envio ao SUAP deixou registrado
+        ana_id, bruno_id = (db.scalar(select(Pessoa.id).where(Pessoa.matricula == m)) for m in ('20250100', '20250101'))
+        db.get(Pessoa, bruno_id).credenciado_em = datetime(2025, 11, 27, 7, 50)
+        db.add(SuapEnvio(pessoa_id=ana_id, alvo='m9169', participante=1, em=datetime(2025, 11, 28)))
+        db.add(SuapSituacao(pessoa_id=bruno_id, alvo='evento', situacao='fora-do-evento', em=datetime(2025, 11, 28)))
+        db.add(SuapSituacao(pessoa_id=bruno_id, alvo='m9169', situacao='vagas-lotadas', em=datetime(2025, 11, 28)))
+        db.commit()
 
     assert app_cliente.get('/api/professor/painel').status_code == 403  # Carla, sem turmas
     app_cliente.post('/api/auth/dev', json={'nome': 'Prof. Teste', 'matricula': '1234567', 'professor': True})
@@ -94,16 +105,18 @@ def test_painel_do_professor(app_cliente, tmp_path):
     assert ana['veredito'] == 'confirmar' and ana['inscricoes'] == ['game-maker']
     gm = next(x for x in ana['presencas'] if x['atividade'] == 'game-maker')
     assert (gm['entrada'], gm['saida'], gm['minutosDoInicio'], gm['inscrito']) == ('08:05', '11:58', 5, True)
+    assert gm['suap'] == 'confirmado' and ana['suapEvento'] is None  # sem credenciamento no app
     assert {'minicurso', 'palestra', 'dois-dias'} <= set(ana['favos']) and ana['horas'] == 5
 
-    assert bruno['veredito'] == 'sem-inscricao'
-    tipos = {x['atividade']: {a['tipo'] for a in x['alertas']} for x in bruno['presencas']}
-    assert {'seguidas', 'mesmo-horario'} <= tipos['game-maker']
-    assert next(x for x in bruno['presencas'] if x['atividade'] == 'opencv')['veredito'] == 'sem-inscricao'
+    # QR lido duas vezes não é aviso; o OpenCV, do mesmo horário e sem inscrição, sai da lista
+    assert bruno['veredito'] == 'confirmar' and [x['atividade'] for x in bruno['presencas']] == ['game-maker']
+    assert bruno['presencas'][0]['alertas'] == []
+    assert bruno['presencas'][0]['suap'] == 'vagas-lotadas' and bruno['suapEvento'] == 'fora-do-evento'
     assert bruno['faltas'] == ['fastapi']  # inscrito, sem presença
 
-    assert carla['presencas'][0]['veredito'] == 'revisar'
-    assert carla['presencas'][0]['alertas'][0]['tipo'] == 'depois-do-fim'
+    assert carla['presencas'][0]['veredito'] == 'confirmar'
+    assert [(a['tipo'], a['forte']) for a in carla['presencas'][0]['alertas']] == [('depois-do-fim', False)]
+    assert carla['presencas'][0]['suap'] is None  # o React Native do teste não está no mapa do SUAP
     fora = alunos['teste-sem-app']
     assert (fora['usouApp'], fora['veredito'], fora['presencas']) == (False, 'sem-presenca', [])
     assert r['atividades']['game-maker']['comInscricao'] is True
@@ -161,10 +174,62 @@ def test_planilha_do_professor(app_cliente):
     assert wb.sheetnames == ['Resumo', 'POO', 'BD', 'Presenças']
     linhas = [[c.value for c in row] for row in wb['Presenças'].iter_rows(min_row=5)]
     ana = next(x for x in linhas if x[2] == '20250100')
-    assert 'Game Maker' in ana[3] and (ana[7], ana[8]) == ('09:00', '09:02') and ana[12] == 'Não inscrito no SUAP'
+    assert 'Game Maker' in ana[3] and (ana[6], ana[7]) == ('09:00', '09:02') and not ana[8]  # QR lido duas vezes: sem observação
+    poo = [[c.value for c in row] for row in wb['POO'].iter_rows(min_row=5)]
+    assert ['Ana Lima', '20250100', 'Sim'] == next(x for x in poo if x[1] == '20250100')[:3]
+    assert next(x for x in poo if x[1] == 'teste-sem-app')[2] == 'Não'
 
     so = app_cliente.get('/api/professor/planilha', params={'turma': 'teste-2'})
     assert load_workbook(io.BytesIO(so.content)).sheetnames == ['Resumo', 'BD', 'Presenças']
     z = zipfile.ZipFile(io.BytesIO(app_cliente.get('/api/professor/planilha', params={'separadas': True}).content))
     assert sorted(z.namelist()) == ['bd-banco-de-dados.xlsx', 'poo-programacao-orientada-a-objetos.xlsx']
     assert app_cliente.get('/api/professor/planilha', params={'turma': 'nao-existe'}).status_code == 404
+
+
+def test_regras_das_presencas():
+    """Combinadas com a organização: toda presença conta; só pede revisão quem, sem inscrição em nenhum minicurso, leu o
+    QR de vários minicursos ao mesmo tempo ou em sequência. Ler o mesmo QR duas vezes não é nada."""
+    from datetime import date
+    from types import SimpleNamespace as N
+    from app.professor import analisar_presencas, vale_no_suap
+    dia = date(2025, 11, 27)
+    gm = N(id='gm', tipo='Minicurso', data=dia, inicio='08:00', fim='12:00', curto='GM', titulo='GM', sala='Lab 1')
+    cv = N(id='cv', tipo='Minicurso', data=dia, inicio='08:00', fim='12:00', curto='CV', titulo='CV', sala='Lab 2')
+    rn = N(id='rn', tipo='Minicurso', data=dia, inicio='13:00', fim='17:00', curto='RN', titulo='RN', sala='Lab 3')
+    pa = N(id='pa', tipo='Palestra', data=dia, inicio='13:00', fim='14:00', curto='PA', titulo='PA', sala='Auditório')
+    pb = N(id='pb', tipo='Palestra', data=dia, inicio='14:00', fim='15:00', curto='PB', titulo='PB', sala='Auditório')
+    q = lambda h, m, sh=None, sm=0: N(em=datetime(2025, 11, 27, h, m), saida_em=datetime(2025, 11, 27, sh, sm) if sh else None, via='qr')
+    so = lambda r: [(x['atividade'], x['veredito'], [(a['tipo'], a['forte']) for a in x['alertas']]) for x in r]
+    # QR lido duas vezes, entrada tarde e palestras lidas juntas no auditório: nada
+    assert so(analisar_presencas([(q(8, 5, 8, 7), gm), (q(14, 50), pa), (q(14, 51), pb)], set())) == [
+        ('gm', 'confirmar', []), ('pa', 'confirmar', []), ('pb', 'confirmar', [])]
+    # minicurso lido mais de 3 h depois do fim, ou QR de outra sala logo em seguida: aviso discreto
+    assert so(analisar_presencas([(q(15, 10), gm)], set())) == [('gm', 'confirmar', [('depois-do-fim', False)])]
+    pc = N(id='pc', tipo='Palestra', data=dia, inicio='18:00', fim='19:00', curto='PC', titulo='PC', sala='Auditório')
+    assert so(analisar_presencas([(q(13, 0), rn), (q(13, 2), pc)], set()))[0] == ('rn', 'confirmar', [('em-sequencia', False)])
+    # mesmo horário com inscrição num deles: fica o inscrito, sem aviso
+    dois = [(q(8, 5, 9, 0), gm), (q(8, 10, 11, 50), cv)]
+    assert so(analisar_presencas(dois, {'gm'})) == [('gm', 'confirmar', [])]
+    assert vale_no_suap(dois, 'cv', {'gm'}) == 'outro-no-horario'
+    # sem inscrição em nenhum minicurso e QRs de vários: revisar, com todos à mostra
+    assert {x[1] for x in so(analisar_presencas(dois, set()))} == {'revisar'} and len(analisar_presencas(dois, set())) == 2
+    seguidos = [(q(8, 5), gm), (q(8, 7), rn)]  # um logo depois do outro, horários diferentes
+    assert {x[1] for x in so(analisar_presencas(seguidos, set()))} == {'revisar'}
+    assert so(analisar_presencas(seguidos, set(), inscrito_em_minicurso=True))[0][1] == 'confirmar'
+    assert vale_no_suap(dois, 'gm', set()) == 'revisar'
+
+
+def test_quem_ministrou_ganha_o_selo_e_a_organizacao_abre_o_painel(app_cliente, tmp_path):
+    from app.importar import ministrantes
+    entrar(app_cliente, 'Ana Lima', matricula='20250100')
+    arquivo = tmp_path / 'ministrantes.json'
+    arquivo.write_text(json.dumps({'game-maker': ['20250100'], 'opencv': []}))
+    assert ministrantes(str(arquivo)) == 1
+    entrar(app_cliente, 'Org', org=True, matricula='20250999')
+    assert app_cliente.get('/api/eu').json()['teacher'] is True  # cartão "Painel do professor" na home
+    r = app_cliente.get('/api/professor/painel').json()
+    ana = next(a for a in r['alunos'] if a['matricula'] == '20250100')
+    assert ana['ministrou'] == ['game-maker'] and ana['veredito'] == 'confirmar' and ana['horas'] == 4
+    assert 'game-maker' in r['atividades']
+    entrar(app_cliente, 'Bia Aluna', matricula='20250101')
+    assert app_cliente.get('/api/eu').json()['teacher'] is False
