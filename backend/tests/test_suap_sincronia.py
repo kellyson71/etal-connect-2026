@@ -208,6 +208,9 @@ def test_presenca_sem_inscricao_inscreve_no_minicurso_se_houver_vaga(app_cliente
     entra = lambda p, a, m, fica=None: db.add(Presenca(pessoa_id=p.id, atividade_id=a, em=inicio + timedelta(minutes=m),
                                                          saida_em=inicio + timedelta(minutes=fica) if fica else None))
     entra(ana, 'game-maker', 5, 200)       # vale: inscrita na vaga que sobra
+    db.add(Atividade(id='palestra-noite', tipo='Palestra', titulo='Noite', curto='Noite', data=gm.data, inicio='19:00',
+                     fim='20:00', sala='Auditório', extra={}))
+    entra(ana, 'palestra-noite', 7)        # QR de outra sala logo em seguida: só um aviso discreto, a presença vale
     entra(bia, 'game-maker', 40, 210)      # vale, mas a vaga já foi
     entra(caio, 'game-maker', 3, 230)      # inscrito no React, do mesmo horário: o React fica no lugar
     entra(caio, 'react-moderno', 6, 9)

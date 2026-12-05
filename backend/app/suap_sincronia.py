@@ -480,7 +480,7 @@ def _presencas(db: Session, ids: set[int]) -> dict[int, list]:
     """Cópia das presenças (com a atividade) de cada pessoa, para as regras do painel: soltas do banco, que a conexão
     é liberada enquanto se conversa com o SUAP."""
     ativs = {a.id: SimpleNamespace(id=a.id, tipo=a.tipo, data=a.data, inicio=a.inicio, fim=a.fim, curto=a.curto,
-                                   titulo=a.titulo) for a in db.scalars(select(Atividade))}
+                                   titulo=a.titulo, sala=a.sala) for a in db.scalars(select(Atividade))}
     saida: dict[int, list] = {}
     if ids:
         for p in db.scalars(select(Presenca).where(Presenca.pessoa_id.in_(ids))):
