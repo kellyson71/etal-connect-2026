@@ -1,11 +1,12 @@
 # Painel do professor
 
-Página `professor.html` (em produção, `/professor`). Mostra ao professor os alunos dos diários dele no SUAP e o que cada um fez no ETAL: presenças, horários das leituras do QR, inscrição no SUAP, alertas e favos da colmeia. O objetivo é apoiar a confirmação de presença no SUAP, que continua sendo feita pela organização.
+Página `professor.html` (em produção, `/professor`). Mostra ao professor os alunos dos diários dele no SUAP e o que cada um fez no ETAL: presenças, horários das leituras do QR, situação no SUAP, alertas e favos da colmeia. A planilha responde direto o que o professor precisa: quem foi ao ETAL e quantas horas fez.
 
 ## Na tela
 
 - À esquerda, "Todos os alunos" e as turmas do SUAP, com o número de alunos para revisar em cada uma.
-- No alto, quatro cartões que também filtram a lista: prontos para confirmar, revisar horários, sem inscrição no SUAP e inscritos que faltaram.
+- No alto, quatro cartões que também filtram a lista: Presentes, Revisar, Fora do SUAP e Faltaram.
+- Os selos são curtos (Presente, Revisar, Faltou, Não foi, Sem app; No SUAP, Fora do SUAP, Lotado, Sem inscrição, A enviar). O motivo aparece ao passar o mouse e, ao abrir o aluno, escrito ao lado do selo.
 - Cada aluno aparece com foto, matrícula, curso, situação, as atividades com a hora das leituras, o primeiro alerta e a colmeia. Ao abrir, cada presença mostra uma linha do tempo com o horário da atividade, a entrada e a saída.
 - A busca do topo procura em todas as turmas por nome, matrícula, curso, atividade ou turma, sem diferença de acento ou maiúscula, e destaca o trecho encontrado. Atalho: `/`. `Esc` limpa.
 
@@ -21,9 +22,11 @@ Conta de aluno não gera chamada aos diários. O token do SUAP não é guardado.
 
 O botão "Baixar planilha", no alto do painel, oferece três formatos (`GET /api/professor/planilha`):
 
-- Todas as turmas: um `.xlsx` com a aba Resumo (contagem por situação em cada turma e legenda), uma aba por turma (um aluno por linha, com a situação colorida) e a aba Presenças (uma linha por atividade de cada aluno, com horários, inscrição no SUAP, situação e alertas, pronta para filtrar e conferir no SUAP).
+- Todas as turmas: um `.xlsx` com a aba Resumo (quantos foram ao ETAL em cada turma e a média de horas), uma aba por turma e a aba Presenças.
 - Só a turma aberta (`?turma=<id>`).
 - Cada turma num arquivo (`?separadas=true`): um `.zip` com uma planilha por turma.
+
+A aba de cada turma tem um aluno por linha: Aluno, Matrícula, Foi ao ETAL (Sim ou Não), Dias, Horas e Atividades. "Foi ao ETAL" é Sim para quem credenciou na recepção ou leu o QR de alguma atividade; conta tudo o que o app registrou, sem pedir conferência. As horas somam a duração das atividades, sem contar duas vezes o mesmo horário. A aba Presenças traz uma linha por atividade com os horários das leituras e, só quando há, uma observação (QRs de salas diferentes em sequência, ou entrada mais de 3 h depois do fim).
 
 As abas têm cabeçalho fixo, filtros e impressão em paisagem ajustada à largura da folha.
 
@@ -35,36 +38,40 @@ A cada entrada de professor, o servidor guarda em `suap_formatos` o formato do q
 docker compose exec -T api python -m app.suap_formatos
 ```
 
-## Veredito
+## Regras das presenças
 
-O veredito parte da inscrição no SUAP: num minicurso, só quem estava inscrito pode ter a presença confirmada lá.
+As mesmas no painel, na planilha e no envio ao SUAP (`backend/app/professor.py`: `analisar_presencas`, `escondidas` e `vale_no_suap`). Usam a hora da entrada (`presencas.em`), da saída (`presencas.saida_em`) e o horário da atividade. Foram combinadas com a organização depois do VIII ETAL: minicurso atrasou, QR foi liberado depois do começo e houve quem lesse o QR duas vezes sem querer.
 
-| Veredito | Quando |
+| Situação | Regra | Pede revisão |
+|---|---|---|
+| Em sequência | QR de outra atividade lido com menos de 5 min de diferença | Sim |
+| Muito depois do fim | Entrada mais de 3 h depois do fim | Sim |
+| Depois do fim | Entrada até 3 h depois do fim | Não |
+| QR lido duas vezes | Menos de 10 min entre entrada e saída | Não |
+| Antes do início | Entrada mais de 30 min antes do início | Não |
+| Atraso / saída cedo | Mais de 30 min depois do início / antes do fim | Não |
+| Mesmo horário (outros tipos) | Presença em outra atividade sobreposta que não é minicurso | Não |
+| Sem internet | Leitura guardada no aparelho e enviada depois | Não |
+
+Minicursos no mesmo horário: fica um só. Ganha o que já vale no SUAP ou tem inscrição; sem isso, o de mais tempo entre entrada e saída. Os outros não aparecem no painel nem na planilha, e não vão ao SUAP.
+
+O veredito da presença é Presente ou Revisar; o do aluno é o pior entre as presenças. Sem presença, o aluno fica como Faltou (inscrito no SUAP), Não foi (usou o app) ou Sem app.
+
+## Situação no SUAP
+
+Cada presença em minicurso e o credenciamento mostram a situação do envio ao SUAP (`suap_envios` e `suap_situacoes`, gravados pela sincronia):
+
+| Selo | Quando |
 |---|---|
-| Pode confirmar | Presença com inscrição (ou atividade sem inscrição prévia) e nenhum alerta forte |
-| Revisar | Algum alerta forte |
-| Sem inscrição no SUAP | Presença num minicurso ou oficina sem inscrição |
-| Inscrição sem presença | Inscrito no SUAP, sem leitura do QR |
-| Sem presença / Não usou o app | Nada a confirmar |
+| No SUAP | Presença confirmada no SUAP |
+| Fora do SUAP | Não se inscreveu no evento pelo SUAP; credenciou no dia. O SUAP só adiciona participante com CPF: a organização baixa a lista no painel da organização (`GET /api/org/suap/importacao`), preenche o CPF e importa |
+| Lotado | Foi ao minicurso, mas as vagas no SUAP acabaram. As vagas nunca são aumentadas |
+| Sem inscrição | Está no evento, sem inscrição no minicurso, e a presença pede revisão |
+| A enviar | Ainda não enviado (ou o SUAP não confirmou; vai de novo na próxima rodada) |
 
-O veredito do aluno é o pior entre as presenças dele.
+Na sincronia, quem foi a um minicurso sem inscrição e tem a presença válida pelas regras acima é inscrito pelo "Inscrever em atividades" do SUAP, mantendo as inscrições que já tinha, e a presença é marcada em seguida. Se o SUAP recusa por falta de vaga, fica Lotado e as rodadas automáticas não tentam de novo; "Enviar agora" tenta.
 
 A inscrição vem de duas fontes: as listas de inscritos do SUAP guardadas em `inscritos_suap` (comparadas pelo nome, como na página pública do evento) e, para quem usa o app, os minicursos na agenda (que só entram pela inscrição).
-
-## Alertas
-
-Calculados em `backend/app/professor.py` (`analisar_presencas`) com a hora da entrada (`presencas.em`), da saída (`presencas.saida_em`) e o horário da atividade.
-
-| Alerta | Regra | Forte |
-|---|---|---|
-| Entrada e saída seguidas | Menos de 10 min entre as duas leituras | Sim |
-| Depois do fim | Entrada depois do fim da atividade | Sim |
-| Antes do início | Entrada mais de 30 min antes do início (o QR vale o dia todo) | Sim |
-| Mesmo horário | Presença em outra atividade com horário sobreposto | Sim |
-| Em sequência | QR de outra atividade lido com menos de 5 min de diferença | Sim |
-| Atraso | Entrada mais de 30 min depois do início | Não |
-| Saída cedo | Saída mais de 30 min antes do fim | Não |
-| Sem internet / manual | Leitura guardada no aparelho e enviada depois; presença registrada pela organização | Não |
 
 ## Quem vê o quê
 
