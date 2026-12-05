@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.23.1 (2026-12-05)
+
+- O envio ao SUAP voltou a rodar: as regras das presenças precisavam da sala de cada atividade.
+
 ## 0.23.0 (2026-12-05)
 
 - Presenças mais flexíveis, combinadas com a organização: toda presença conta. Só pede revisão quem, sem inscrição em nenhum minicurso, leu o QR de vários minicursos ao mesmo tempo ou em sequência. Minicursos no mesmo horário ficam um só.
