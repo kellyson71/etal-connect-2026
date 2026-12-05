@@ -17,6 +17,16 @@ Página `professor.html` (em produção, `/professor`). Mostra ao professor os a
 
 Conta de aluno não gera chamada aos diários. O token do SUAP não é guardado.
 
+## Planilha
+
+O botão "Baixar planilha", no alto do painel, oferece três formatos (`GET /api/professor/planilha`):
+
+- Todas as turmas: um `.xlsx` com a aba Resumo (contagem por situação em cada turma e legenda), uma aba por turma (um aluno por linha, com a situação colorida) e a aba Presenças (uma linha por atividade de cada aluno, com horários, inscrição no SUAP, situação e alertas, pronta para filtrar e conferir no SUAP).
+- Só a turma aberta (`?turma=<id>`).
+- Cada turma num arquivo (`?separadas=true`): um `.zip` com uma planilha por turma.
+
+As abas têm cabeçalho fixo, filtros e impressão em paisagem ajustada à largura da folha.
+
 ## Formato real das respostas do SUAP
 
 A cada entrada de professor, o servidor guarda em `suap_formatos` o formato do que o SUAP respondeu: uma linha por endpoint (`/api/rh/eu/`, `/api/ensino/meus-diarios/`, `/api/ensino/meus-periodos-letivos/`, `/api/ensino/diarios/{n}/alunos/`) com os status HTTP, as chaves, os tipos, os campos que às vezes vêm nulos ou faltam e o tamanho das listas. Os formatos de professores diferentes são somados. Valores não são guardados, só exemplos de campos que descrevem a turma (disciplina, horário, período, tipo de usuário). Serve de referência para outros projetos que usem a API do SUAP.
