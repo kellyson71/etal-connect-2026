@@ -45,6 +45,10 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
     ordem: '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
     atualizar: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+    baixar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    planilha: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+    pasta:
+      '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/>',
     mel: '<path d="M12 2.5 20.2 7.3v9.4L12 21.5l-8.2-4.8V7.3Z"/>',
     perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   };
@@ -363,7 +367,18 @@
             : ''
         }</p>`;
     const semApp = conta('sem-app');
-    return `<header class="pf-cab">${titulo}</header>
+    const minhas = dados.turmas.length;
+    const opcao = (modo, icone, rotulo, tipo) =>
+      `<button role="menuitem" data-act="baixar" data-modo="${modo}">${ic(icone)}<span>${rotulo}</span><em>${tipo}</em></button>`;
+    const baixar = `<details class="pf-baixar">
+        <summary class="pf-btn primario">${ic('baixar')}Baixar planilha</summary>
+        <div class="pf-menu" role="menu">
+          ${opcao('todas', 'planilha', minhas > 1 ? 'Todas as turmas, uma aba por turma' : 'Planilha da turma', '.xlsx')}
+          ${t && minhas > 1 ? opcao('turma', 'planilha', `Só ${esc(t.sigla || t.nome)}`, '.xlsx') : ''}
+          ${minhas > 1 ? opcao('separadas', 'pasta', 'Cada turma num arquivo', '.zip') : ''}
+        </div>
+      </details>`;
+    return `<header class="pf-cab"><div class="pf-cab-tx">${titulo}</div>${baixar}</header>
       <div class="pf-cartoes-resumo" role="group" aria-label="Filtrar pela situação">
         ${CARTOES.map(([s, rot, dica]) => `<button class="pf-resumo-btn ${SIT[s].classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" title="${dica}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(SIT[s].icone)}</span><b class="num">${conta(s)}</b><strong>${rot}</strong></button>`).join('')}
       </div>
@@ -489,10 +504,43 @@
       renderConteudo();
     }
   });
+  async function baixar(modo, botao) {
+    const t = turmaAtual();
+    const q = modo === 'turma' ? `?turma=${encodeURIComponent(t.id)}` : modo === 'separadas' ? '?separadas=true' : '';
+    const padrao =
+      modo === 'separadas'
+        ? 'etal-turmas.zip'
+        : modo === 'turma'
+          ? `etal-${semAcento(t.sigla || t.nome).replace(/[^a-z0-9]+/g, '-')}.xlsx`
+          : 'etal-todas-as-turmas.xlsx';
+    botao.disabled = true;
+    try {
+      const r = await fetch(API.url(`/api/professor/planilha${q}`), { credentials: 'include' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'Não foi possível gerar a planilha.');
+      const url = URL.createObjectURL(await r.blob());
+      const a = Object.assign(document.createElement('a'), {
+        href: url,
+        download: (r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || padrao,
+      });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast(modo === 'separadas' ? 'Planilhas baixadas' : 'Planilha baixada');
+    } catch (erro) {
+      toast(erro.message);
+    } finally {
+      botao.disabled = false;
+    }
+  }
   document.addEventListener('click', async (e) => {
+    if (!e.target.closest('.pf-baixar')) document.querySelectorAll('.pf-baixar[open]').forEach((d) => (d.open = false));
     const el = e.target.closest('[data-turma],[data-filtro],[data-aluno],[data-act],#limpar-busca');
     if (!el) return;
-    if (el.id === 'limpar-busca') {
+    if (el.dataset.act === 'baixar') {
+      el.closest('details').open = false;
+      baixar(el.dataset.modo, el);
+    } else if (el.id === 'limpar-busca') {
       campo.value = '';
       buscar('');
       campo.focus();
