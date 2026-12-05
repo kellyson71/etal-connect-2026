@@ -2,6 +2,14 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.23.0 (2026-12-05)
+
+- Presenças mais flexíveis, combinadas com a organização: toda presença conta. Só pede revisão quem, sem inscrição em nenhum minicurso, leu o QR de vários minicursos ao mesmo tempo ou em sequência. Minicursos no mesmo horário ficam um só.
+- Painel do professor com selos curtos (Presente, Revisar, Faltou, Não foi, Sem app) e a situação no SUAP (No SUAP, Fora do SUAP, Lotado, A enviar), com o motivo ao passar o mouse.
+- Planilha do professor direta: quem foi ao ETAL, dias, horas e atividades, uma aba por turma.
+- Selo "Ministrou" para quem deu minicurso (`python -m app.importar ministrantes`). A organização vê o atalho do painel do professor na home.
+- Envio ao SUAP: quem foi a um minicurso sem inscrição é inscrito se ainda houver vaga (as vagas não são aumentadas); o motivo de cada pendência fica guardado. A organização baixa a lista de quem está fora do evento no SUAP, no formato de importação.
+
 ## 0.22.3 (2026-12-05)
 
 - Painel do professor: botão "Baixar planilha" com todas as turmas (abas Resumo, uma por turma e Presenças), só a turma aberta ou um .zip com uma planilha por turma.
