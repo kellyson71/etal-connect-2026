@@ -442,6 +442,76 @@ mark {
   background: #c1c9da;
 }
 
+/* ---------- baixar planilha ---------- */
+.pf-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pf-cab-tx {
+  min-width: 0;
+}
+.pf-baixar {
+  position: relative;
+  flex: none;
+}
+.pf-baixar summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.pf-baixar summary::-webkit-details-marker {
+  display: none;
+}
+.pf-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 15;
+  display: grid;
+  gap: 2px;
+  width: 310px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(27, 45, 92, 0.18);
+}
+.pf-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  font-weight: 500;
+}
+.pf-menu button:hover,
+.pf-menu button:focus-visible {
+  background: var(--neutro-bg);
+}
+.pf-menu button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.pf-menu button > .i {
+  color: #2b7a1f;
+}
+.pf-menu span {
+  flex: 1;
+}
+.pf-menu em {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--line-2);
+  color: var(--muted);
+  font: 600 11.5px var(--display);
+  font-style: normal;
+}
+
 /* ---------- resumo (filtros) ---------- */
 .pf-cartoes-resumo {
   display: grid;
@@ -1433,6 +1503,18 @@ mark {
 @media (max-width: 640px) {
   .pf-quem-tx {
     display: none;
+  }
+  .pf-cab {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pf-baixar,
+  .pf-baixar summary {
+    width: 100%;
+  }
+  .pf-menu {
+    left: 0;
+    width: auto;
   }
   .pf-cartoes-resumo {
     gap: 8px;

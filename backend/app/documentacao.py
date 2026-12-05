@@ -36,6 +36,8 @@ As rotas protegidas (como `/api/eu`) usam o cookie automaticamente sem necessida
 '/api/auth/link': ('get', 'Entrar pelo link recebido por e-mail', '''Valida o token de acesso temporário recebido por e-mail, cria a sessão e redireciona ao app.'''),
 '/api/auth/dev': ('post', 'Entrar sem SUAP — somente em ambiente de teste', '''Cria sessão de teste local. Ativo somente com `ETAL_LOGIN_DEV=1`; caso contrário, retorna 404.'''),
 '/api/auth/sair': ('post', 'Sair e remover os cookies de acesso', '''Encerra a sessão e remove os cookies `etal_sessao` e `etal_suap_portal` deste navegador.'''),
+'/api/professor/painel': ('get', 'Ver os alunos das minhas turmas no SUAP', 'Turmas do professor (lidas do SUAP no login) com os alunos, presenças, horários das leituras do QR, alertas, inscrição no SUAP e favos. A organização vê também os participantes por curso. Outras contas recebem 403.'),
+'/api/professor/planilha': ('get', 'Baixar a planilha das minhas turmas', 'Arquivo .xlsx com as abas Resumo, uma por turma e Presenças. Com ?turma=<id>, só aquela turma; com ?separadas=true, um .zip com uma planilha por turma.'),
 '/api/eu': ('get', 'Ver meu perfil, agenda e presenças', '''Retorna os dados do usuário autenticado: perfil (`person`), IDs salvos na agenda (`saved`) e presenças registradas (`present`). Exige sessão ativa.'''),
 '/api/eu/agenda/{atividade_id}': ('post', 'Salvar uma atividade na minha agenda', '''Salva a atividade informada na agenda pessoal local do usuário.'''),
 '/api/presenca': ('post', 'Registrar credenciamento ou presença com um QR válido', '''O QR assinado da sala registra presença durante todo o dia da atividade no fuso do campus. O QR da recepção credencia nos dias com programação.'''),

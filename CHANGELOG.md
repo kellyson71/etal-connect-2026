@@ -2,6 +2,10 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.22.3 (2026-12-05)
+
+- Painel do professor: botão "Baixar planilha" com todas as turmas (abas Resumo, uma por turma e Presenças), só a turma aberta ou um .zip com uma planilha por turma.
+
 ## 0.22.2 (2026-12-04)
 
 - Professores com turmas lidas do SUAP veem na home um atalho para o painel do professor, que abre com a mesma sessão do app.
