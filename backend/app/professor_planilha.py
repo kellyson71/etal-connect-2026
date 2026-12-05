@@ -134,7 +134,7 @@ def _aba_turma(ws: Worksheet, t: dict, alunos: list[dict], ativs: dict) -> None:
 
 
 def _observacao(p: dict) -> str:
-    """Só o que pode mudar a decisão do professor: QRs de salas diferentes em sequência, ou lido muito depois do fim."""
+    """Só o que pode mudar a decisão do professor: QRs de vários minicursos sem inscrição em nenhum."""
     return '; '.join(al['texto'] for al in p['alertas'] if al['forte'])
 
 

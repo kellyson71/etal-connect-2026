@@ -9,7 +9,7 @@ de tempos em tempos, faz o que o organizador faria no navegador:
 - presença num minicurso no app → no SUAP, são enviados apenas os IDs a adicionar à lista da atividade (POST /eventos/lista_participantes/<evento>/<atividade>/).
 
 Presença em minicurso sem inscrição no SUAP: se a presença conta pelas regras do painel do professor (app/professor.py:
-sem QRs lidos em sequência, sem outro minicurso no mesmo horário ficando no lugar), a pessoa é inscrita no minicurso
+não colecionou QRs de vários minicursos, nem outro minicurso do mesmo horário ficou no lugar), a pessoa é inscrita no minicurso
 pelo "Inscrever em atividades" do SUAP, mantendo as inscrições que já tinha. O SUAP recusa quando as vagas acabaram: aí
 fica como "vagas lotadas" (as vagas nunca são aumentadas) e as rodadas automáticas não tentam de novo.
 
@@ -593,7 +593,7 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                 if part.id not in onde:
                     preferidas = {aid for aid, n in ATIVIDADES.items()
                                   if (pessoa.id, f'm{n}') in feitos or part.id in inscritos.get(n, ())}
-                    motivo = vale_no_suap(presencas.get(pessoa.id, []), por_suap[atividade], preferidas)
+                    motivo = vale_no_suap(presencas.get(pessoa.id, []), por_suap[atividade], preferidas, bool(preferidas))
                     if motivo is None and (manual or (pessoa.id, alvo) not in lotados):
                         inscrever.append((pessoa, part))
                         continue
@@ -603,7 +603,7 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                             _situacao(db, pessoa.id, alvo, motivo or 'sem-inscricao')
                     problemas.append({'pessoa': pessoa.nome, 'motivo': {
                         'outro-no-horario': f'outro minicurso no mesmo horário ficou no lugar do {atividade}',
-                        'revisar': f'presença no minicurso {atividade} pede revisão (QRs em sequência ou fora do horário)',
+                        'revisar': f'leu QRs de vários minicursos sem inscrição em nenhum (minicurso {atividade})',
                     }.get(motivo, f'vagas lotadas no minicurso {atividade} no SUAP')})
                     continue
                 pag, linha = onde[part.id]

@@ -4,12 +4,14 @@ No login com o SUAP, se a conta é de servidor, o servidor lê os diários do pr
 alunos de cada um) e guarda em turmas_professor. O painel cruza esses alunos com o app pela matrícula e com as listas de
 inscritos do SUAP (inscritos_suap) pelo nome.
 
-Regras das presenças (as mesmas do envio ao SUAP, app/suap_sincronia.py):
-- QRs de atividades diferentes lidos em sequência, com poucos minutos entre eles: pede revisão;
-- entrada mais de 3 h depois do fim: pede revisão. Até 3 h é só aviso (minicurso que atrasou, QR liberado depois);
-- entrada e saída quase juntas (QR lido duas vezes) e entrada muito antes do começo: só aviso;
-- minicursos no mesmo horário: fica um só, o que já vale no SUAP ou tem inscrição, senão o de mais tempo entre
-  entrada e saída. Os outros não aparecem.
+Regras das presenças (as mesmas do envio ao SUAP, app/suap_sincronia.py), combinadas com a organização para serem
+flexíveis: minicurso atrasou, QR foi liberado depois do começo, gente leu o mesmo QR duas vezes sem querer.
+- Toda presença conta. Só pede revisão quem, sem inscrição em nenhum minicurso, leu o QR de dois ou mais minicursos
+  no mesmo horário ou um logo depois do outro (o jeito de "colecionar" QRs para ganhar presença).
+- Fora isso, minicursos no mesmo horário: fica um só, o que já vale no SUAP ou tem inscrição, senão o de mais tempo
+  entre entrada e saída. Os outros não aparecem.
+- Em minicurso, um aviso discreto (não muda nada): QR de outra sala logo em seguida, ou lido mais de 3 h depois do fim.
+- Palestras, mesas, apresentações, competições: sem aviso.
 A inscrição no SUAP não decide se a presença vale: ela aparece à parte, com a situação do envio ao SUAP.
 """
 import re
@@ -28,11 +30,7 @@ from .suap_inscricoes import COM_INSCRICAO, AtividadeSuap, esta_na_lista, partes
 
 MAX_PAGINAS = 10
 MAX_DIARIOS_SEM_ALUNOS = 20  # diários sem a lista de alunos: cada um custa uma chamada a mais ao SUAP
-SEGUIDAS_MIN = 10  # entrada e saída com menos que isso entre elas
-ANTES_MIN = 30  # entrada mais cedo que isso antes do início
-DEPOIS_DO_FIM_MAX = 180  # entrada até isso depois do fim ainda vale (minicurso que atrasou, QR liberado depois)
-ATRASO_MIN = 30
-SAIDA_CEDO_MIN = 30
+DEPOIS_DO_FIM_MAX = 180  # minicurso lido até isso depois do fim nem ganha aviso (atrasou, QR liberado depois)
 SEQUENCIA_MIN = 5  # QRs de atividades diferentes lidos com menos que isso entre eles
 TIPOS_PALESTRA = {'Palestra', 'Mesa-redonda', 'Roda de conversa'}
 MINISTRANTES = 'ministrantes:'  # configuracoes: 'ministrantes:<atividade>' → matrículas de quem ministrou, separadas por vírgula
@@ -227,6 +225,17 @@ def _sobrepoe(a: Atividade, b: Atividade) -> bool:
             and _momento(a.data, a.inicio) < _momento(b.data, b.fim))
 
 
+def colecionou(itens: list[tuple[Presenca, Atividade]], inscrito_em_minicurso: bool) -> int:
+    """Sem inscrição em nenhum minicurso, leu o QR de 2 ou mais minicursos no mesmo horário ou um logo depois do outro:
+    devolve quantos minicursos (0 quando não é o caso). Ler o mesmo QR duas vezes não conta: é o mesmo minicurso."""
+    if inscrito_em_minicurso:
+        return 0
+    minis = [(p, a) for p, a in itens if a.tipo in COM_INSCRICAO]
+    juntos = {x.id for i, (p, a) in enumerate(minis) for q, b in minis[i + 1:]
+              for x in (a, b) if a.id != b.id and (_sobrepoe(a, b) or abs(_min(q.em - p.em)) < SEQUENCIA_MIN)}
+    return len(juntos) if len(juntos) >= 2 else 0
+
+
 def escondidas(itens: list[tuple[Presenca, Atividade]], preferidas: set[str]) -> set[str]:
     """Minicursos no mesmo horário: fica um só. Os preferidos (já valem no SUAP ou têm inscrição) ficam sempre; dos
     outros, o de mais tempo entre entrada e saída, e no empate o lido primeiro."""
@@ -246,53 +255,52 @@ def escondidas(itens: list[tuple[Presenca, Atividade]], preferidas: set[str]) ->
 
 
 def analisar_presencas(itens: list[tuple[Presenca, Atividade]], inscritas: set[str], preferidas: set[str] | None = None,
-                       suap: dict[str, str] | None = None) -> list[dict]:
-    """Uma linha por presença que conta, com os tempos e os alertas. Alerta forte pede revisão.
-    preferidas: minicursos que ganham no mesmo horário (padrão: os inscritos). suap: situação do envio por atividade."""
-    fora = escondidas(itens, inscritas if preferidas is None else preferidas)
-    itens = [(p, a) for p, a in itens if a.id not in fora]
+                       suap: dict[str, str] | None = None, inscrito_em_minicurso: bool | None = None) -> list[dict]:
+    """Uma linha por presença que conta, com os tempos e os avisos. Aviso forte pede revisão.
+    preferidas: minicursos que ganham no mesmo horário (padrão: os inscritos). suap: situação do envio por atividade.
+    inscrito_em_minicurso: se a pessoa tem inscrição em algum minicurso do evento (padrão: em algum dos que leu)."""
+    preferidas = inscritas if preferidas is None else preferidas
+    if inscrito_em_minicurso is None:
+        inscrito_em_minicurso = any(a.id in preferidas for _, a in itens if a.tipo in COM_INSCRICAO)
+    n = colecionou(itens, inscrito_em_minicurso)
+    if not n:  # quem colecionou QRs aparece com todos os minicursos, para o professor ver o padrão
+        fora = escondidas(itens, preferidas)
+        itens = [(p, a) for p, a in itens if a.id not in fora]
     saida = []
     for p, a in itens:
         ini, fim = _momento(a.data, a.inicio), _momento(a.data, a.fim)
+        mini = a.tipo in COM_INSCRICAO
         alertas = []
-        do_inicio = _min(p.em - ini)
-        if p.em > fim:
+        if mini and n:
+            alertas.append(('colecionou', True, f'Sem inscrição em nenhum minicurso, leu o QR de {n} minicursos ao mesmo '
+                                                'tempo ou em sequência'))
+        elif mini:
             depois = _min(p.em - fim)
-            alertas.append(('depois-do-fim', depois > DEPOIS_DO_FIM_MAX, f'Entrada {_duracao(depois)} depois do fim'))
-        elif do_inicio > ATRASO_MIN:
-            alertas.append(('atraso', False, f'Entrada {_duracao(do_inicio)} depois do início'))
-        if do_inicio < -ANTES_MIN:
-            alertas.append(('antes-do-inicio', False, f'Entrada {_duracao(do_inicio)} antes do início'))
+            if depois > DEPOIS_DO_FIM_MAX:
+                alertas.append(('depois-do-fim', False, f'QR lido {_duracao(depois)} depois do fim'))
+            for q, b in itens:
+                if q is not p and b.sala != a.sala and not _sobrepoe(a, b) and abs(_min(q.em - p.em)) < SEQUENCIA_MIN:
+                    alertas.append(('em-sequencia', False, f'QR de {b.curto or b.titulo} lido logo em seguida ({q.em:%H:%M})'))
+                    break
         duracao = _min(p.saida_em - p.em) if p.saida_em else None
-        if duracao is not None and duracao < SEGUIDAS_MIN:
-            alertas.append(('seguidas', False, f'QR lido duas vezes ({_duracao(duracao)} entre as leituras)'))
-        elif p.saida_em and _min(fim - p.saida_em) > SAIDA_CEDO_MIN:
-            alertas.append(('saiu-cedo', False, f'Saída {_duracao(_min(fim - p.saida_em))} antes do fim'))
-        for q, b in itens:
-            if q is p:
-                continue
-            if _sobrepoe(a, b):
-                alertas.append(('mesmo-horario', False, f'Mesmo horário que {b.curto or b.titulo}'))
-            elif abs(_min(q.em - p.em)) < SEQUENCIA_MIN:
-                alertas.append(('em-sequencia', True, f'QR de {b.curto or b.titulo} lido logo em seguida ({q.em:%H:%M})'))
-        if p.via == 'qr-adiado':
-            alertas.append(('sem-internet', False, 'Lida sem internet e enviada depois'))
         saida.append({'atividade': a.id, 'data': a.data.isoformat(), 'entrada': p.em.strftime('%H:%M'),
                       'saida': p.saida_em.strftime('%H:%M') if p.saida_em else None,
-                      'minutosDoInicio': do_inicio, 'duracao': duracao, 'inscrito': a.id in inscritas,
-                      'comInscricao': a.tipo in COM_INSCRICAO, 'suap': (suap or {}).get(a.id),
+                      'minutosDoInicio': _min(p.em - ini), 'duracao': duracao, 'inscrito': a.id in inscritas,
+                      'comInscricao': mini, 'suap': (suap or {}).get(a.id),
                       'veredito': 'revisar' if any(forte for _, forte, _ in alertas) else 'confirmar',
                       'alertas': [{'tipo': t, 'forte': f, 'texto': x} for t, f, x in alertas]})
     return saida
 
 
-def vale_no_suap(itens: list[tuple[Presenca, Atividade]], atividade: str, preferidas: set[str]) -> str | None:
+def vale_no_suap(itens: list[tuple[Presenca, Atividade]], atividade: str, preferidas: set[str],
+                 inscrito_em_minicurso: bool | None = None) -> str | None:
     """Situação de uma presença em minicurso para o SUAP: None se conta e não pede revisão (pode ir ao SUAP mesmo sem
     inscrição prévia), 'outro-no-horario' se outro minicurso do mesmo horário ficou no lugar, 'revisar' se pede revisão."""
-    if atividade in escondidas(itens, preferidas):
+    x = next((x for x in analisar_presencas(itens, set(), preferidas, inscrito_em_minicurso=inscrito_em_minicurso)
+              if x['atividade'] == atividade), None)
+    if x is None:
         return 'outro-no-horario'
-    x = next((x for x in analisar_presencas(itens, set(), preferidas) if x['atividade'] == atividade), None)
-    return None if x and x['veredito'] == 'confirmar' else 'revisar'
+    return None if x['veredito'] == 'confirmar' else 'revisar'
 
 
 def favos(p: Pessoa, ativs: list[Atividade], avaliou: bool, publicou: bool, n_dias: int) -> list[str]:
@@ -392,7 +400,8 @@ def painel(db: Session, turmas: list[dict]) -> dict:
             return {'outro-no-horario': 'sem-inscricao', 'revisar': 'sem-inscricao', 'nao-confirmou': 'pendente'}.get(sit, sit)
         suap = {x.id: no_suap(f'm{ATIVIDADES[x.id]}') for _, x in itens if x.id in ATIVIDADES}
         preferidas = inscritas | {aid for aid, sit in suap.items() if sit == 'confirmado'}
-        presencas = analisar_presencas(itens, inscritas, preferidas, suap)
+        presencas = analisar_presencas(itens, inscritas, preferidas, suap, inscrito_em_minicurso=any(
+            aid in ativs and ativs[aid].tipo in COM_INSCRICAO for aid in preferidas))
         presentes = {x.id for _, x in itens}
         validas = {x['atividade'] for x in presencas}
         itens = [(q, x) for q, x in itens if x.id in validas]

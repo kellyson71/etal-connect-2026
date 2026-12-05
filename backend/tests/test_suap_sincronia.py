@@ -211,8 +211,8 @@ def test_presenca_sem_inscricao_inscreve_no_minicurso_se_houver_vaga(app_cliente
     entra(bia, 'game-maker', 40, 210)      # vale, mas a vaga já foi
     entra(caio, 'game-maker', 3, 230)      # inscrito no React, do mesmo horário: o React fica no lugar
     entra(caio, 'react-moderno', 6, 9)
-    entra(duda, 'game-maker', 10)          # QR de outro minicurso lido logo em seguida: pede revisão
-    db.add(Presenca(pessoa_id=duda.id, atividade_id='saude-mental', em=inicio + timedelta(minutes=12)))
+    entra(duda, 'game-maker', 10)          # sem inscrição em nenhum, leu os QRs dos dois minicursos: pede revisão
+    entra(duda, 'react-moderno', 12)
     db.commit()
 
     teste = ss.sincronizar(db, teste=True)
@@ -225,7 +225,7 @@ def test_presenca_sem_inscricao_inscreve_no_minicurso_se_houver_vaga(app_cliente
     assert falso.listas[9170] == {702: True}, 'Caio continua no React e só nele'
     sit = {(s.pessoa_id, s.alvo): s.situacao for s in db.query(SuapSituacao)}
     assert sit == {(bia.id, 'm9169'): 'vagas-lotadas', (caio.id, 'm9169'): 'outro-no-horario',
-                   (duda.id, 'm9169'): 'revisar'}
+                   (duda.id, 'm9169'): 'revisar', (duda.id, 'm9170'): 'revisar'}
     assert db.get(SuapEnvio, (ana.id, 'm9169'))
 
     falso.chamadas.clear()

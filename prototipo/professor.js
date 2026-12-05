@@ -74,7 +74,7 @@
       rotulo: 'Revisar',
       classe: 'atencao',
       icone: 'alerta',
-      dica: 'Leu QRs de salas diferentes em sequência ou entrou mais de 3 h depois do fim',
+      dica: 'Sem inscrição em nenhum minicurso, leu o QR de vários ao mesmo tempo ou em sequência',
     },
     faltou: { rotulo: 'Faltou', classe: 'neutro', icone: 'faltou', dica: 'Inscrito no SUAP, não leu o QR da sala' },
     'sem-presenca': { rotulo: 'Não foi', classe: 'apagado', icone: 'nada', dica: 'Entrou no app e não leu nenhum QR' },

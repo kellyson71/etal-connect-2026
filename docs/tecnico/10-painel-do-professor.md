@@ -27,7 +27,7 @@ O botão "Baixar planilha", no alto do painel, oferece três formatos (`GET /api
 - Só a turma aberta (`?turma=<id>`).
 - Cada turma num arquivo (`?separadas=true`): um `.zip` com uma planilha por turma.
 
-A aba de cada turma tem um aluno por linha: Aluno, Matrícula, Foi ao ETAL (Sim ou Não), Dias, Horas e Atividades. "Foi ao ETAL" é Sim para quem credenciou na recepção ou leu o QR de alguma atividade; conta tudo o que o app registrou, sem pedir conferência. As horas somam a duração das atividades, sem contar duas vezes o mesmo horário. A aba Presenças traz uma linha por atividade com os horários das leituras e, só quando há, uma observação (QRs de salas diferentes em sequência, ou entrada mais de 3 h depois do fim).
+A aba de cada turma tem um aluno por linha: Aluno, Matrícula, Foi ao ETAL (Sim ou Não), Dias, Horas e Atividades. "Foi ao ETAL" é Sim para quem credenciou na recepção ou leu o QR de alguma atividade; conta tudo o que o app registrou, sem pedir conferência. As horas somam a duração das atividades, sem contar duas vezes o mesmo horário. A aba Presenças traz uma linha por atividade com os horários das leituras e, só quando há, uma observação (QRs de vários minicursos sem inscrição em nenhum).
 
 As abas têm cabeçalho fixo, filtros e impressão em paisagem ajustada à largura da folha.
 
@@ -41,20 +41,13 @@ docker compose exec -T api python -m app.suap_formatos
 
 ## Regras das presenças
 
-As mesmas no painel, na planilha e no envio ao SUAP (`backend/app/professor.py`: `analisar_presencas`, `escondidas` e `vale_no_suap`). Usam a hora da entrada (`presencas.em`), da saída (`presencas.saida_em`) e o horário da atividade. Foram combinadas com a organização depois do VIII ETAL: minicurso atrasou, QR foi liberado depois do começo e houve quem lesse o QR duas vezes sem querer.
+As mesmas no painel, na planilha e no envio ao SUAP (`backend/app/professor.py`: `analisar_presencas`, `colecionou`, `escondidas` e `vale_no_suap`). Foram combinadas com a organização depois do VIII ETAL, para serem flexíveis: minicurso atrasou, QR foi liberado depois do começo, houve quem lesse o mesmo QR duas vezes sem querer e quem não se inscreveu mas assistiu a um minicurso e às palestras.
 
-| Situação | Regra | Pede revisão |
-|---|---|---|
-| Em sequência | QR de outra atividade lido com menos de 5 min de diferença | Sim |
-| Muito depois do fim | Entrada mais de 3 h depois do fim | Sim |
-| Depois do fim | Entrada até 3 h depois do fim | Não |
-| QR lido duas vezes | Menos de 10 min entre entrada e saída | Não |
-| Antes do início | Entrada mais de 30 min antes do início | Não |
-| Atraso / saída cedo | Mais de 30 min depois do início / antes do fim | Não |
-| Mesmo horário (outros tipos) | Presença em outra atividade sobreposta que não é minicurso | Não |
-| Sem internet | Leitura guardada no aparelho e enviada depois | Não |
-
-Minicursos no mesmo horário: fica um só. Ganha o que já vale no SUAP ou tem inscrição; sem isso, o de mais tempo entre entrada e saída. Os outros não aparecem no painel nem na planilha, e não vão ao SUAP.
+- **Toda presença conta.**
+- **Revisar** só num caso: sem inscrição em nenhum minicurso, a pessoa leu o QR de dois ou mais minicursos no mesmo horário ou um logo depois do outro (menos de 5 min). É o jeito de colecionar QRs para ganhar presença. Esses minicursos aparecem todos, para o professor ver o padrão, e não vão ao SUAP. Ler o mesmo QR duas vezes não conta: é o mesmo minicurso.
+- **Mesmo horário**, fora desse caso: fica um minicurso só. Ganha o que já vale no SUAP ou tem inscrição; sem isso, o de mais tempo entre entrada e saída. Os outros não aparecem.
+- **Aviso discreto** (ⓘ, não muda nada), só em minicurso: QR de outra sala lido logo em seguida, ou QR lido mais de 3 h depois do fim.
+- Palestras, mesas, apresentações e competições não têm aviso.
 
 O veredito da presença é Presente ou Revisar; o do aluno é o pior entre as presenças. Sem presença, o aluno fica como Faltou (inscrito no SUAP), Não foi (usou o app) ou Sem app.
 
