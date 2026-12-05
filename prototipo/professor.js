@@ -1,6 +1,6 @@
 /* Painel do professor do ETAL Connect (professor.html).
    Os alunos dos diários do professor no SUAP (lidos no login) e o que cada um fez no evento: presenças com os horários
-   das leituras do QR, alertas, inscrição no SUAP e favos da colmeia. Tudo vem de /api/professor/painel
+   das leituras do QR, alertas, situação no SUAP e favos da colmeia. Tudo vem de /api/professor/painel
    (backend/app/professor.py); a página só organiza, busca e filtra. */
 (() => {
   'use strict';
@@ -69,24 +69,72 @@
 
   /* ---------- situações ---------- */
   const SIT = {
-    confirmar: { rotulo: 'Pode confirmar', curto: 'Confirmar', classe: 'ok', icone: 'ok' },
-    revisar: { rotulo: 'Revisar horários', curto: 'Revisar', classe: 'atencao', icone: 'alerta' },
-    'sem-inscricao': { rotulo: 'Não inscrito no SUAP', curto: 'Sem inscrição', classe: 'erro', icone: 'erro' },
-    faltou: { rotulo: 'Inscrito, faltou', curto: 'Faltou', classe: 'neutro', icone: 'faltou' },
-    'sem-presenca': { rotulo: 'Sem atividades', curto: 'Sem atividades', classe: 'apagado', icone: 'nada' },
-    'sem-app': { rotulo: 'Não usou o app', curto: 'Sem app', classe: 'apagado', icone: 'semApp' },
+    confirmar: { rotulo: 'Presente', classe: 'ok', icone: 'ok', dica: 'Leu o QR das atividades; a presença conta' },
+    revisar: {
+      rotulo: 'Revisar',
+      classe: 'atencao',
+      icone: 'alerta',
+      dica: 'Leu QRs de salas diferentes em sequência ou entrou mais de 3 h depois do fim',
+    },
+    faltou: { rotulo: 'Faltou', classe: 'neutro', icone: 'faltou', dica: 'Inscrito no SUAP, não leu o QR da sala' },
+    'sem-presenca': { rotulo: 'Não foi', classe: 'apagado', icone: 'nada', dica: 'Entrou no app e não leu nenhum QR' },
+    'sem-app': { rotulo: 'Sem app', classe: 'apagado', icone: 'semApp', dica: 'Não entrou no ETAL Connect' },
   };
   const situacao = (a) => (a.usouApp || a.faltas.length ? a.veredito : 'sem-app');
-  const GRAVIDADE = ['sem-inscricao', 'revisar', 'confirmar', 'faltou', 'sem-presenca', 'sem-app'];
-  const CARTOES = [
-    ['confirmar', 'Confirmar', 'Foram à atividade em que se inscreveram, nos horários certos'],
-    ['revisar', 'Revisar', 'Leram o QR fora do horário, duas vezes seguidas ou em salas diferentes'],
-    ['sem-inscricao', 'Sem inscrição', 'Registraram presença num minicurso sem estar inscritos'],
-    ['faltou', 'Faltaram', 'Estavam inscritos e não leram o QR da sala'],
-  ];
-  const selo = (s, curto = false) => {
+  const GRAVIDADE = ['revisar', 'confirmar', 'faltou', 'sem-presenca', 'sem-app'];
+  /* Situação no SUAP (envio feito pela organização): rótulo curto e o detalhe no ⓘ. */
+  const SUAP = {
+    confirmado: { rotulo: 'No SUAP', classe: 'ok', icone: 'ok', dica: 'Presença confirmada no SUAP' },
+    'fora-do-evento': {
+      rotulo: 'Fora do SUAP',
+      classe: 'erro',
+      icone: 'info',
+      dica: 'Não se inscreveu no evento pelo SUAP; credenciou no dia',
+    },
+    'vagas-lotadas': {
+      rotulo: 'Lotado',
+      classe: 'erro',
+      icone: 'info',
+      dica: 'Foi ao minicurso, mas as vagas no SUAP estavam lotadas',
+    },
+    'sem-inscricao': {
+      rotulo: 'Sem inscrição',
+      classe: 'erro',
+      icone: 'info',
+      dica: 'Sem inscrição neste minicurso no SUAP',
+    },
+    pendente: { rotulo: 'A enviar', classe: 'neutro', icone: 'relogio', dica: 'Ainda não enviado ao SUAP' },
+  };
+  const FORA = ['fora-do-evento', 'vagas-lotadas', 'sem-inscricao'];
+  /* A pior situação do aluno no SUAP, entre o credenciamento e as presenças em minicurso. */
+  const noSuap = (a) => {
+    const todas = [a.suapEvento, ...a.presencas.map((p) => p.suap)];
+    return [...FORA, 'pendente', 'confirmado'].find((s) => todas.includes(s)) || null;
+  };
+  const motivosSuap = (a) =>
+    [
+      ...(FORA.includes(a.suapEvento) ? [SUAP[a.suapEvento].dica] : []),
+      ...a.presencas.filter((p) => FORA.includes(p.suap)).map((p) => `${atv(p.atividade).curto}: ${SUAP[p.suap].dica}`),
+    ].join('\n');
+  const FILTROS = {
+    confirmar: { ...SIT.confirmar, rotulo: 'Presentes' },
+    revisar: SIT.revisar,
+    'fora-suap': {
+      rotulo: 'Fora do SUAP',
+      classe: 'erro',
+      icone: 'info',
+      dica: 'Presença que conta e não está no SUAP: fora do evento, sem inscrição ou com vagas lotadas',
+    },
+    faltou: { ...SIT.faltou, rotulo: 'Faltaram' },
+  };
+  const naSituacao = (a, f) => (f === 'fora-suap' ? FORA.includes(noSuap(a)) : situacao(a) === f);
+  const selo = (s) => {
     const x = SIT[s] || SIT['sem-presenca'];
-    return `<span class="pf-selo ${x.classe}">${ic(x.icone)}${curto ? x.curto : x.rotulo}</span>`;
+    return `<span class="pf-selo ${x.classe}" title="${esc(x.dica)}">${ic(x.icone)}${x.rotulo}</span>`;
+  };
+  const seloSuap = (s, dica = '') => {
+    const x = SUAP[s];
+    return x ? `<span class="pf-suap ${x.classe}" title="${esc(dica || x.dica)}">${ic(x.icone)}${x.rotulo}</span>` : '';
   };
 
   const estado = { turma: 'todos', filtro: null, busca: '', ordem: 'nome', aberto: null };
@@ -218,7 +266,7 @@
     const ts = termos();
     let lista = buscando() ? Object.values(porMatricula) : daTurma();
     if (ts.length) lista = lista.filter((a) => ts.every((t) => a._texto.includes(t)));
-    if (estado.filtro) lista = lista.filter((a) => situacao(a) === estado.filtro);
+    if (estado.filtro) lista = lista.filter((a) => naSituacao(a, estado.filtro));
     const porNome = (x, y) => x.nome.localeCompare(y.nome, 'pt-BR');
     return lista.sort(
       estado.ordem === 'situacao'
@@ -230,7 +278,7 @@
   function navTurmas() {
     const meus = dados.turmas.filter((t) => !t.id.startsWith('curso:'));
     const cursos = dados.turmas.filter((t) => t.id.startsWith('curso:'));
-    const revisar = (ms) => ms.filter((m) => ['revisar', 'sem-inscricao'].includes(porMatricula[m]?.veredito)).length;
+    const revisar = (ms) => ms.filter((m) => porMatricula[m]?.veredito === 'revisar').length;
     const item = (id, sigla, nome, sub, n, rev, icone) =>
       `<li><button class="pf-turma ${estado.turma === id && !buscando() ? 'on' : ''}" data-turma="${esc(id)}">
         <span class="pf-sigla">${icone ? ic(icone) : esc(sigla || '?')}</span>
@@ -249,7 +297,8 @@
   function pilulaAtividade(p) {
     const x = atv(p.atividade);
     const s = SIT[p.veredito];
-    return `<span class="pf-ativ ${s.classe}" title="${esc(`${x.titulo} · ${s.rotulo}`)}">${ic(iconeTipo(x.tipo))}<span class="pf-ativ-nome">${marcar(x.curto)}</span><span class="pf-ativ-hora">${p.entrada}${p.saida ? `–${p.saida}` : ''}</span></span>`;
+    const suap = SUAP[p.suap];
+    return `<span class="pf-ativ ${s.classe}" title="${esc([x.titulo, s.rotulo, suap?.rotulo].filter(Boolean).join(' · '))}">${ic(iconeTipo(x.tipo))}<span class="pf-ativ-nome">${marcar(x.curto)}</span><span class="pf-ativ-hora">${p.entrada}${p.saida ? `–${p.saida}` : ''}</span></span>`;
   }
   function linhaAluno(a) {
     const aberto = estado.aberto === a.matricula;
@@ -261,7 +310,7 @@
       <button class="pf-linha" data-aluno="${esc(a.matricula)}" aria-expanded="${aberto}">
         ${a.foto ? `<img class="pf-foto" src="${esc(a.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pf-foto pf-ini">${esc(iniciais(a.nome))}</span>`}
         <span class="pf-corpo">
-          <span class="pf-nome"><b>${marcar(nomeBonito(a.nome))}</b>${selo(sit)}</span>
+          <span class="pf-nome"><b>${marcar(nomeBonito(a.nome))}</b>${selo(sit)}${FORA.includes(noSuap(a)) ? seloSuap(noSuap(a), motivosSuap(a)) : ''}</span>
           <span class="pf-meta">${ic('cracha')}${marcar(a.matricula)}${a.curso ? `<span>·</span>${marcar(a.curso)}` : ''}${turmas.map((t) => `<span class="pf-tag">${esc(t.sigla)}</span>`).join('')}</span>
           ${
             a.presencas.length || a.faltas.length
@@ -300,13 +349,12 @@
   }
   function cartaoPresenca(p) {
     const x = atv(p.atividade);
-    const insc = p.inscrito
-      ? `<span class="pf-insc ok">${ic('ok')}Inscrito no SUAP</span>`
-      : x.comInscricao
-        ? `<span class="pf-insc erro">${ic('erro')}Não estava inscrito no SUAP</span>`
-        : `<span class="pf-insc">${ic('info')}Atividade sem inscrição prévia</span>`;
+    /* No celular não há "passar o mouse": no detalhe, o motivo aparece escrito ao lado do selo. */
+    const insc = p.suap
+      ? `<p class="pf-insc">${seloSuap(p.suap)}${FORA.includes(p.suap) ? `<small>${esc(SUAP[p.suap].dica)}</small>` : ''}</p>`
+      : '';
     return `<article class="pf-cartao ${SIT[p.veredito].classe}">
-      <header><span class="pf-cartao-ic">${ic(iconeTipo(x.tipo))}</span><div><h4>${esc(x.titulo)}</h4><p>${esc(x.tipo)} · ${dia(x.data)} · ${x.inicio} às ${x.fim}${x.sala ? ` · ${esc(x.sala)}` : ''}</p></div>${selo(p.veredito, true)}</header>
+      <header><span class="pf-cartao-ic">${ic(iconeTipo(x.tipo))}</span><div><h4>${esc(x.titulo)}</h4><p>${esc(x.tipo)} · ${dia(x.data)} · ${x.inicio} às ${x.fim}${x.sala ? ` · ${esc(x.sala)}` : ''}</p></div>${selo(p.veredito)}</header>
       ${barraTempo(p, x)}
       <dl class="pf-horas">
         <div><dt><i class="pf-bola ent"></i>Entrada</dt><dd><b>${p.entrada}</b>${doInicio(p.minutosDoInicio)}</dd></div>
@@ -321,7 +369,7 @@
       ...a.presencas.map(cartaoPresenca),
       ...a.faltas.map((id) => {
         const x = atv(id);
-        return `<article class="pf-cartao neutro"><header><span class="pf-cartao-ic">${ic(iconeTipo(x.tipo))}</span><div><h4>${esc(x.titulo)}</h4><p>${esc(x.tipo)} · ${dia(x.data)} · ${x.inicio} às ${x.fim}</p></div>${selo('faltou', true)}</header><span class="pf-insc ok">${ic('ok')}Inscrito no SUAP</span><p class="pf-fraco">Não leu o QR da sala.</p></article>`;
+        return `<article class="pf-cartao neutro"><header><span class="pf-cartao-ic">${ic(iconeTipo(x.tipo))}</span><div><h4>${esc(x.titulo)}</h4><p>${esc(x.tipo)} · ${dia(x.data)} · ${x.inicio} às ${x.fim}</p></div>${selo('faltou')}</header><p class="pf-fraco">Inscrito no SUAP, não leu o QR da sala.</p></article>`;
       }),
     ];
     const f = favosDe(a);
@@ -335,6 +383,7 @@
         <section><h3>${ic('mel')}Colmeia · ${nFavos(a)} de ${f.length}</h3><div class="pf-colmeia-box">${colmeia(a, 'grande')}<ul>${f.map((c) => `<li class="${c.on ? 'on' : ''}">${ic(c.on ? 'ok' : 'nada')}${esc(c.title)}</li>`).join('')}</ul></div></section>
         <section><h3>${ic('relogio')}No evento</h3><dl class="pf-resumo">
           <div><dt>Credenciamento</dt><dd>${a.credenciadoEm ? `${dia(a.credenciadoEm.slice(0, 10))}, ${a.credenciadoEm.slice(11, 16)}` : 'Não leu o QR da recepção'}</dd></div>
+          ${a.suapEvento ? `<div><dt>No evento do SUAP</dt><dd>${seloSuap(a.suapEvento)}${FORA.includes(a.suapEvento) ? `<small>${esc(SUAP[a.suapEvento].dica)}</small>` : ''}</dd></div>` : ''}
           <div><dt>Atividades</dt><dd>${a.presencas.length}</dd></div>
           <div><dt>Tempo em atividades</dt><dd>${horas(a.horas)}</dd></div></dl></section>
         ${perfil.bio || tags.length ? `<section><h3>${ic('perfil')}Perfil no app</h3>${perfil.bio ? `<p>${esc(perfil.bio)}</p>` : ''}${tags.length ? `<p class="pf-tags">${tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : ''}</section>` : ''}
@@ -350,7 +399,7 @@
     const base = buscando()
       ? Object.values(porMatricula).filter((a) => termos().every((x) => a._texto.includes(x)))
       : daTurma();
-    const conta = (s) => base.filter((a) => situacao(a) === s).length;
+    const conta = (s) => base.filter((a) => naSituacao(a, s)).length;
     const lista = visiveis();
     const titulo = buscando()
       ? `<h1>${base.length} ${base.length === 1 ? 'resultado' : 'resultados'} para “${esc(estado.busca.trim())}”</h1>`
@@ -380,18 +429,22 @@
       </details>`;
     return `<header class="pf-cab"><div class="pf-cab-tx">${titulo}</div>${baixar}</header>
       <div class="pf-cartoes-resumo" role="group" aria-label="Filtrar pela situação">
-        ${CARTOES.map(([s, rot, dica]) => `<button class="pf-resumo-btn ${SIT[s].classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" title="${dica}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(SIT[s].icone)}</span><b class="num">${conta(s)}</b><strong>${rot}</strong></button>`).join('')}
+        ${Object.entries(FILTROS)
+          .map(
+            ([s, f]) =>
+              `<button class="pf-resumo-btn ${f.classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" title="${esc(f.dica)}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(f.icone)}</span><b class="num">${conta(s)}</b><strong>${f.rotulo}</strong></button>`,
+          )
+          .join('')}
       </div>
       <div class="pf-barra-lista">
-        <p>${estado.filtro ? `<button class="pf-limpar" data-filtro="${estado.filtro}">${SIT[estado.filtro].rotulo} · ${lista.length}${ic('x')}</button>` : semApp ? `<button class="pf-link" data-filtro="sem-app">${ic('semApp')}${semApp} sem o app</button>` : ''}</p>
+        <p>${estado.filtro ? `<button class="pf-limpar" data-filtro="${estado.filtro}">${(FILTROS[estado.filtro] || SIT[estado.filtro]).rotulo} · ${lista.length}${ic('x')}</button>` : semApp ? `<button class="pf-link" data-filtro="sem-app">${ic('semApp')}${semApp} sem o app</button>` : ''}</p>
         <label class="pf-ordem">${ic('ordem')}<span class="sr">Ordenar</span><select id="ordem"><option value="nome" ${estado.ordem === 'nome' ? 'selected' : ''}>Por nome</option><option value="situacao" ${estado.ordem === 'situacao' ? 'selected' : ''}>Pendências primeiro</option></select></label>
       </div>
       ${
         lista.length
           ? `<ul class="pf-alunos">${lista.map(linhaAluno).join('')}</ul>`
           : `<div class="pf-vazio-grande">${ic(buscando() ? 'busca' : 'pessoas')}<p>${buscando() ? `Nenhum aluno encontrado para “${esc(estado.busca.trim())}”.` : base.length ? 'Nenhum aluno nesta situação.' : 'Esta turma não tem alunos no SUAP.'}</p>${buscando() || estado.filtro ? '<button class="pf-btn" data-act="limpar">Limpar busca e filtros</button>' : ''}</div>`
-      }
-      ${dados.listasSuap ? '' : `<p class="pf-nota">${ic('info')}Listas de inscritos do SUAP ainda não importadas.</p>`}`;
+      }`;
   }
 
   function renderTurmas() {

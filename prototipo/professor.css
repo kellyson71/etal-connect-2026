@@ -1567,3 +1567,44 @@ mark {
     padding: 24px 18px;
   }
 }
+
+/* situação no SUAP: rótulo curto, o motivo no ⓘ (title) e escrito no detalhe */
+.pf-suap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 6px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: help;
+}
+.pf-suap .i {
+  width: 14px;
+  height: 14px;
+}
+.pf-suap.ok {
+  color: var(--ok);
+}
+.pf-suap.erro {
+  color: var(--erro);
+  background: var(--erro-bg);
+}
+.pf-suap.neutro {
+  color: var(--neutro);
+}
+.pf-insc {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.pf-insc small,
+.pf-resumo dd small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pf-resumo dd small {
+  display: block;
+  margin-top: 4px;
+}
