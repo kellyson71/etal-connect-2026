@@ -163,6 +163,32 @@ def inscritos_por_nome(arquivo: str) -> tuple[int, int]:
     return achadas, novas
 
 
+def ministrantes(arquivo: str) -> int:
+    """Quem ministrou cada atividade, por matrícula, em JSON: {"id-da-atividade": ["matrícula", ...]}. Substitui o que
+    estava guardado para as atividades do arquivo (lista vazia apaga). Aparece como "Ministrou" no painel do professor."""
+    from .modelos import Configuracao
+    from .professor import MINISTRANTES
+    listas = json.loads(Path(arquivo).read_text(encoding='utf-8'))
+    n = 0
+    with SessionLocal() as db:
+        for aid, matriculas in listas.items():
+            if not db.get(Atividade, aid):
+                raise SystemExit(f'atividade desconhecida: {aid}')
+            valor = ','.join(str(m).strip() for m in matriculas if str(m).strip())
+            c = db.get(Configuracao, MINISTRANTES + aid)
+            if not valor:
+                if c:
+                    db.delete(c)
+                continue
+            if c:
+                c.valor = valor
+            else:
+                db.add(Configuracao(chave=MINISTRANTES + aid, valor=valor))
+            n += len(valor.split(','))
+        db.commit()
+    return n
+
+
 if __name__ == '__main__':
     migrar()
     acao, arg = sys.argv[1], sys.argv[2]
@@ -179,5 +205,8 @@ if __name__ == '__main__':
         # python -m app.importar inscritos-por-nome listas.json
         achadas, novas = inscritos_por_nome(arg)
         print(f'{achadas} inscrições de quem está no app, {novas} novas na agenda')
+    elif acao == 'ministrantes':
+        # python -m app.importar ministrantes ministrantes.json
+        print(f'{ministrantes(arg)} ministrantes guardados')
     else:
-        raise SystemExit('ação desconhecida: programacao | inscritos | inscricoes | inscritos-por-nome')
+        raise SystemExit('ação desconhecida: programacao | inscritos | inscricoes | inscritos-por-nome | ministrantes')

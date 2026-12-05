@@ -1073,7 +1073,14 @@
     if (!r.ok) return `<p class="sis-alerta">${esc(r.erro || 'A rodada falhou.')}</p>`;
     const n = (o) =>
       `${o.confirmados} ${r.teste ? 'a confirmar' : 'confirmadas agora'} · ${o.ja_estavam} já estavam · ${o.falharam} falharam`;
-    return `<table class="sis">${linhaSis('Credenciamento', n(r.evento), r.evento.falharam > 0)}${linhaSis('Minicursos', n(r.minicursos), r.minicursos.falharam > 0)}</table>`;
+    const insc = r.inscricoes
+      ? linhaSis(
+          'Inscrição em minicurso',
+          `${r.inscricoes.feitas} ${r.teste ? 'a inscrever' : 'inscritas agora'} · ${r.inscricoes.lotadas} com vagas lotadas`,
+          r.inscricoes.lotadas > 0,
+        )
+      : '';
+    return `<table class="sis">${linhaSis('Credenciamento', n(r.evento), r.evento.falharam > 0)}${linhaSis('Minicursos', n(r.minicursos), r.minicursos.falharam > 0)}${insc}</table>`;
   }
   /* Plano B (docs/contingencia.md): listas em papel para imprimir e o lançamento delas depois. */
   let papelResultado = '';
@@ -1175,7 +1182,7 @@
               <div class="acts"><button class="btn primary" type="submit">${ic('check')}Conferir e salvar</button>${s.sessao !== 'ausente' ? `<button class="btn ghost" type="button" data-act="suap-apagar">Apagar sessão</button>` : ''}</div>
             </form></section>
           <section class="card"><h2>Enviar</h2>
-            <p class="sub">Credenciamento no app → inscrição e presença confirmadas no evento. QR de minicurso → presença marcada na lista do minicurso. Depois de cada envio o SUAP é relido e só conta o que aparece confirmado lá. Nada é desmarcado e nenhum e-mail é disparado.</p>
+            <p class="sub">Credenciamento no app → inscrição e presença confirmadas no evento. QR de minicurso → presença marcada na lista do minicurso; quem foi sem inscrição é inscrito se ainda houver vaga. Depois de cada envio o SUAP é relido e só conta o que aparece confirmado lá. Nada é desmarcado e nenhum e-mail é disparado.</p>
             <div class="acts">
               <button class="btn soft" type="button" data-act="suap-rodar" data-teste="1" ${s.sessao === 'ausente' || s.rodando ? 'disabled' : ''}>Simular (só lê)</button>
               <button class="btn primary" type="button" data-act="suap-rodar" ${s.sessao === 'ausente' || s.rodando ? 'disabled' : ''}>Enviar agora</button>
@@ -1184,6 +1191,11 @@
             ${suapUltimo ? `<h3>${suapUltimo.teste ? 'Simulação' : 'Envio'} agora</h3>${suapResumo(suapUltimo)}` : s.resumo ? `<h3>Última rodada (${quando(s.ultima)})</h3>${suapResumo(s.resumo)}` : ''}
           </section>
         </div>
+        ${
+          s.foraDoEvento
+            ? `<section class="card mt"><h2>Fora do evento no SUAP <small>${s.foraDoEvento}</small></h2><p class="sub">Credenciaram no app e não se inscreveram no evento pelo SUAP. O SUAP só adiciona participante com CPF: baixe a lista, preencha a coluna A com o CPF e importe em Participantes → Importar. Depois, Enviar agora confirma a presença.</p><div class="acts"><a class="btn soft" href="${window.ETAL_API.url('/api/org/suap/importacao')}">${ic('download')}Baixar lista para importar</a></div></section>`
+            : ''
+        }
         ${
           s.problemas.length
             ? `<section class="card mt"><h2>Não deu para confirmar <small>${s.problemas.length}</small></h2><p class="sub">Resolva à mão no SUAP (inscrever no evento ou no minicurso) e a próxima rodada tenta de novo.</p><table class="sis">${s.problemas.map((p) => linhaSis(esc(p.pessoa), esc(p.motivo), true)).join('')}</table></section>`

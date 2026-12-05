@@ -32,6 +32,7 @@ class SuapFalso:
         self.chamadas = []
         self.captcha = False
         self.logins = 0
+        self.vagas = {}     # atividade → limite de inscritos
 
     def card(self, i, p):
         st = lambda ok, sim, nao: f'<span class="status status-{"success" if ok else "error"}">{sim if ok else nao}</span>'
@@ -77,6 +78,24 @@ class SuapFalso:
                     continue  # no SUAP a presença só vale com a inscrição confirmada
                 self.part[i][campo] = True
             return httpx.Response(302, headers={'Location': f'/eventos/participantes/{EV}/'})
+        if cam[1] == 'informar_atividades':
+            pid = int(cam[2])
+            if req.method == 'POST':
+                corpo = parse_qsl(req.content.decode())
+                assert ('csrfmiddlewaretoken', 'tok') in corpo and ('in_formaratividades_form', 'Enviar') in corpo
+                marcadas = {int(v) for k, v in corpo if k == 'atividades'}
+                assert {a for a, l in self.listas.items() if pid in l} <= marcadas, 'tirou uma inscrição que já existia'
+                for a in marcadas:
+                    if pid not in self.listas[a] and len(self.listas[a]) >= self.vagas.get(a, 999):
+                        return httpx.Response(200, text='<p class="errornote">Por favor, corrija os erros abaixo.</p>'
+                                              f'<ul class="errorlist"><li>Todas as vagas já foram preenchidas para atividade: {a}</li></ul>')
+                for a in marcadas:
+                    self.listas[a].setdefault(pid, False)
+                return httpx.Response(302, headers={'Location': str(req.url)})
+            caixas = ''.join(f'<input type="checkbox" name="atividades" value="{a}"{" checked" if pid in l else ""}>'
+                             for a, l in sorted(self.listas.items()))
+            return httpx.Response(200, text=f'<form method="POST"><input type="hidden" name="csrfmiddlewaretoken" value="tok">'
+                                  f'{caixas}<input type="submit" name="in_formaratividades_form" value="Enviar"></form>')
         if cam[1] == 'lista_participantes':
             lista = self.listas[int(cam[3])]
             ids = sorted(lista)[(pag - 1) * 25: pag * 25] or sorted(lista)[:25]
@@ -171,17 +190,50 @@ def test_sessao_expirada_para_sem_registrar(app_cliente, monkeypatch):
     assert db.query(SuapEnvio).count() == 0
 
 
-def test_inscrito_fora_do_minicurso_vira_pendencia(app_cliente, monkeypatch):
+def test_presenca_sem_inscricao_inscreve_no_minicurso_se_houver_vaga(app_cliente, monkeypatch):
+    from datetime import time, timedelta
+    from app.modelos import SuapSituacao
     falso = SuapFalso()
-    falso.part[700] = dict(nome='Ana', email='a@x.br', mat='77', insc=True, pres=True)
-    falso.listas[9169] = {}
+    for i, nome in ((700, 'Ana'), (701, 'Bia'), (702, 'Caio'), (703, 'Duda')):
+        falso.part[i] = dict(nome=nome, email=f'{i}@x.br', mat=str(i), insc=True, pres=True)
+    falso.listas = {9169: {}, 9170: {702: False}}
+    falso.vagas = {9169: 1}
     db = preparar(app_cliente, falso, monkeypatch)
-    ana = pessoa(db, 'Ana', mat='77')
-    db.add(Presenca(pessoa_id=ana.id, atividade_id='game-maker', em=datetime(2026, 12, 3, 7, 5)))
+    gm = db.get(Atividade, 'game-maker')
+    if not db.get(Atividade, 'react-moderno'):
+        db.add(Atividade(id='react-moderno', tipo='Minicurso', titulo='React', curto='React', data=gm.data,
+                         inicio=gm.inicio, fim=gm.fim, extra={}))
+    inicio = datetime.combine(gm.data, time.fromisoformat(gm.inicio))
+    ana, bia, caio, duda = (pessoa(db, n, mat=str(i)) for i, n in ((700, 'Ana'), (701, 'Bia'), (702, 'Caio'), (703, 'Duda')))
+    entra = lambda p, a, m, fica=None: db.add(Presenca(pessoa_id=p.id, atividade_id=a, em=inicio + timedelta(minutes=m),
+                                                         saida_em=inicio + timedelta(minutes=fica) if fica else None))
+    entra(ana, 'game-maker', 5, 200)       # vale: inscrita na vaga que sobra
+    entra(bia, 'game-maker', 40, 210)      # vale, mas a vaga já foi
+    entra(caio, 'game-maker', 3, 230)      # inscrito no React, do mesmo horário: o React fica no lugar
+    entra(caio, 'react-moderno', 6, 9)
+    entra(duda, 'game-maker', 10)          # sem inscrição em nenhum, leu os QRs dos dois minicursos: pede revisão
+    entra(duda, 'react-moderno', 12)
     db.commit()
+
+    teste = ss.sincronizar(db, teste=True)
+    assert teste['inscricoes'] == {'feitas': 2, 'lotadas': 0} and falso.listas[9169] == {}
+
     r = ss.sincronizar(db)
-    assert r['ok'] and r['minicursos']['confirmados'] == 0
-    assert r['problemas'] == [{'pessoa': 'Ana', 'motivo': 'não inscrita no minicurso 9169 no SUAP'}]
+    assert r['ok'], r
+    assert r['inscricoes'] == {'feitas': 1, 'lotadas': 1}
+    assert falso.listas[9169] == {700: True}, 'Ana inscrita e com a presença marcada; nenhuma vaga a mais'
+    assert falso.listas[9170] == {702: True}, 'Caio continua no React e só nele'
+    sit = {(s.pessoa_id, s.alvo): s.situacao for s in db.query(SuapSituacao)}
+    assert sit == {(bia.id, 'm9169'): 'vagas-lotadas', (caio.id, 'm9169'): 'outro-no-horario',
+                   (duda.id, 'm9169'): 'revisar', (duda.id, 'm9170'): 'revisar'}
+    assert db.get(SuapEnvio, (ana.id, 'm9169'))
+
+    falso.chamadas.clear()
+    ss.estado['tentativas'].clear()
+    ss.sincronizar(db)  # rodada automática: não insiste em quem achou as vagas lotadas
+    assert not any(c.startswith('/eventos/informar_atividades') for _, c in falso.chamadas)
+    ss.sincronizar(db, manual=True)  # "Enviar agora" tenta de novo
+    assert any(c == '/eventos/informar_atividades/701/' for _, c in falso.chamadas)
 
 
 def test_painel_exige_organizacao_e_nao_devolve_o_cookie(app_cliente, monkeypatch):
@@ -286,3 +338,22 @@ def test_enviar_agora_tem_limite_de_cliques(app_cliente, monkeypatch):
     monkeypatch.setattr(ss, 'sincronizar', lambda *a, **k: {'ok': True})
     codigos = [c.post('/api/org/suap/sincronizar', json={}).status_code for _ in range(8)]
     assert codigos[:6] == [200] * 6 and codigos[6] == 429
+
+
+def test_lista_para_importar_quem_esta_fora_do_evento(app_cliente, monkeypatch):
+    import io
+    from openpyxl import load_workbook
+    falso = SuapFalso()
+    falso.part[700] = dict(nome='Ana', email='a@x.br', mat='20250100000001', insc=True, pres=True)
+    db = preparar(app_cliente, falso, monkeypatch)
+    pessoa(db, 'Ana', mat='20250100000001')
+    pessoa(db, 'Bia Fora', mat='20250100000002', email='bia@x.br')
+    v = Pessoa(tipo='visitante', nome='Caio Visitante', email='caio@x.br', papel='participante', credenciado_em=datetime(2026, 12, 3, 8))
+    db.add(v)
+    db.commit()
+    assert ss.sincronizar(db)['ok']
+    entrar(app_cliente, 'Org', org=True, matricula='20250999')
+    assert app_cliente.get('/api/org/suap').json()['foraDoEvento'] == 2
+    r = app_cliente.get('/api/org/suap/importacao')
+    linhas = [[c.value for c in row] for row in load_workbook(io.BytesIO(r.content)).active.iter_rows()]
+    assert linhas == [[None, 'Bia Fora', 'bia@x.br', 'Aluno', None], [None, 'Caio Visitante', 'caio@x.br', 'Público Externo', None]]
