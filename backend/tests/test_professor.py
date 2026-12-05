@@ -145,3 +145,26 @@ def test_guarda_o_formato_das_respostas_sem_dados_pessoais(app_cliente):
     tudo = json.dumps([[r.formato, r.exemplos] for r in f.values()], ensure_ascii=False)
     for pessoal in ('ANA CLARA', 'Bruno', '20250100', 'prof@teste', '1888001', 'Prof. Formato', '/media/a.jpg'):
         assert pessoal not in tudo
+
+
+def test_planilha_do_professor(app_cliente):
+    import io
+    import zipfile
+    from openpyxl import load_workbook
+    entrar(app_cliente, 'Ana Lima', matricula='20250100')
+    _presenca('20250100', 'game-maker', datetime(2025, 11, 27, 9, 0), datetime(2025, 11, 27, 9, 2))
+    app_cliente.post('/api/auth/dev', json={'nome': 'Prof. Teste', 'matricula': '1234567', 'professor': True})
+
+    r = app_cliente.get('/api/professor/planilha')
+    assert r.status_code == 200 and 'todas-as-turmas' in r.headers['content-disposition']
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ['Resumo', 'POO', 'BD', 'Presenças']
+    linhas = [[c.value for c in row] for row in wb['Presenças'].iter_rows(min_row=5)]
+    ana = next(x for x in linhas if x[2] == '20250100')
+    assert 'Game Maker' in ana[3] and (ana[7], ana[8]) == ('09:00', '09:02') and ana[12] == 'Não inscrito no SUAP'
+
+    so = app_cliente.get('/api/professor/planilha', params={'turma': 'teste-2'})
+    assert load_workbook(io.BytesIO(so.content)).sheetnames == ['Resumo', 'BD', 'Presenças']
+    z = zipfile.ZipFile(io.BytesIO(app_cliente.get('/api/professor/planilha', params={'separadas': True}).content))
+    assert sorted(z.namelist()) == ['bd-banco-de-dados.xlsx', 'poo-programacao-orientada-a-objetos.xlsx']
+    assert app_cliente.get('/api/professor/planilha', params={'turma': 'nao-existe'}).status_code == 404
