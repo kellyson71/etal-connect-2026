@@ -1,7 +1,11 @@
 """Planilhas do painel do professor (.xlsx), com os mesmos dados de /api/professor/painel.
 
-- Todas as turmas: aba "Resumo" (contagens por turma e legenda), uma aba por turma (um aluno por linha) e a aba
-  "Presenças" (uma linha por presença ou falta, para conferir e confirmar no SUAP).
+Feitas para o professor usar sem conferir nada: uma linha por aluno dizendo se foi ao ETAL, quantas horas e em quais
+atividades. Conta tudo o que o app registrou (credenciamento e QRs das atividades); os horários das leituras ficam numa
+aba à parte, só para quem quiser ver.
+
+- Todas as turmas: aba "Resumo" (quantos foram, por turma), uma aba por turma e a aba "Presenças" (uma linha por
+  atividade de cada aluno, com os horários das leituras).
 - Uma turma: as mesmas abas, só com ela.
 - Uma planilha por turma: um .zip com um arquivo de cada turma.
 """
@@ -19,35 +23,25 @@ from openpyxl.worksheet.worksheet import Worksheet
 from .seguranca import agora
 
 AZUL = '1B2D5C'
-SITUACOES = {  # rótulo, fundo, texto (as cores do painel)
-    'confirmar': ('Pode confirmar', 'E7F4E2', '2B7A1F'),
-    'revisar': ('Revisar horários', 'FFF1D6', '8F5300'),
-    'sem-inscricao': ('Não inscrito no SUAP', 'FDE8E3', 'B0321D'),
-    'faltou': ('Inscrito, faltou', 'E8EEFB', '3559A8'),
-    'sem-presenca': ('Sem atividades', 'EEF1F6', '6B7690'),
-    'sem-app': ('Não usou o app', 'EEF1F6', '6B7690'),
-}
-EXPLICA = {
-    'confirmar': 'Foi à atividade em que se inscreveu, nos horários certos',
-    'revisar': 'Leu o QR fora do horário, duas vezes seguidas ou em atividades ao mesmo tempo',
-    'sem-inscricao': 'Registrou presença num minicurso sem estar inscrito no SUAP',
-    'faltou': 'Estava inscrito no SUAP e não leu o QR da sala',
-    'sem-presenca': 'Entrou no app e não registrou presença',
-    'sem-app': 'Não entrou no ETAL Connect com esta matrícula',
-}
-COLMEIA = ['cred', 'minicurso', ('agentes-de-ia', 'tres-atividades'), 'palestra', 'dois-dias', 'rate', 'publicou']
+CINZA = '6B7690'
+SIM = ('E7F4E2', '2B7A1F')
+NAO = ('F1F3F7', '8A93A8')
 SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 FINO = Side(style='thin', color='E2E7F0')
 BORDA = Border(bottom=FINO)
+_PARTICULAS = {'de', 'da', 'do', 'das', 'dos', 'e'}
 
 
-def situacao(a: dict) -> str:
-    return a['veredito'] if a['usouApp'] or a['faltas'] else 'sem-app'
+def foi(a: dict) -> bool:
+    """Foi ao ETAL: credenciou na recepção ou leu o QR de alguma atividade."""
+    return bool(a.get('credenciadoEm') or a['presencas'])
 
 
-def n_favos(a: dict) -> int:
-    got = set(a['favos'])
-    return sum(1 for f in COLMEIA if (got & set(f) if isinstance(f, tuple) else f in got))
+def nome(n: str) -> str:
+    """ "ANA CLARA DE SOUZA" → "Ana Clara de Souza" (nomes que o SUAP manda em maiúsculas)."""
+    if n != n.upper() and n != n.lower():
+        return n
+    return ' '.join(p if i and p in _PARTICULAS else p.capitalize() for i, p in enumerate(n.lower().split()))
 
 
 def _dia(iso: str) -> str:
@@ -55,8 +49,17 @@ def _dia(iso: str) -> str:
     return f'{SEMANA[d.weekday()]}, {d.day:02d}/{d.month:02d}'
 
 
-def _nome_aba(nome: str, usados: set) -> str:
-    base = re.sub(r'[\[\]:*?/\\]', ' ', nome).strip()[:28] or 'Turma'
+def _dias(a: dict) -> str:
+    dias = {p['data'] for p in a['presencas']} | ({a['credenciadoEm'][:10]} if a.get('credenciadoEm') else set())
+    return ', '.join(SEMANA[date.fromisoformat(d).weekday()] for d in sorted(dias))
+
+
+def _horas(h: float) -> float | None:
+    return round(h, 1) if h else None
+
+
+def _nome_aba(texto: str, usados: set) -> str:
+    base = re.sub(r'[\[\]:*?/\\]', ' ', texto).strip()[:28] or 'Turma'
     aba, n = base, 2
     while aba.lower() in usados:
         aba, n = f'{base[:25]} {n}', n + 1
@@ -64,20 +67,20 @@ def _nome_aba(nome: str, usados: set) -> str:
     return aba
 
 
-def _cabecalho(ws: Worksheet, titulo: str, sub: str, colunas: list[tuple[str, int]], linha: int = 4) -> int:
+def _pagina(ws: Worksheet, titulo: str, sub: str, colunas: list[tuple[str, int]], linha: int = 4) -> int:
     ws.sheet_view.showGridLines = False
     ws['A1'] = titulo
     ws['A1'].font = Font(bold=True, size=15, color=AZUL)
     ws['A2'] = sub
-    ws['A2'].font = Font(size=10, color='66738F')
-    for i, (nome, largura) in enumerate(colunas, 1):
-        c = ws.cell(linha, i, nome)
+    ws['A2'].font = Font(size=11, color=CINZA)
+    for i, (rotulo, largura) in enumerate(colunas, 1):
+        c = ws.cell(linha, i, rotulo)
         c.font = Font(bold=True, color='FFFFFF')
         c.fill = PatternFill('solid', fgColor=AZUL)
-        c.alignment = Alignment(vertical='center', wrap_text=True)
+        c.alignment = Alignment(vertical='center')
         ws.column_dimensions[get_column_letter(i)].width = largura
-    ws.row_dimensions[linha].height = 30
-    ws.freeze_panes = ws.cell(linha + 1, 2)
+    ws.row_dimensions[linha].height = 24
+    ws.freeze_panes = ws.cell(linha + 1, 1)
     ws.print_title_rows = f'{linha}:{linha}'
     ws.page_setup.orientation = 'landscape'
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
@@ -86,16 +89,21 @@ def _cabecalho(ws: Worksheet, titulo: str, sub: str, colunas: list[tuple[str, in
     return linha + 1
 
 
-def _linha(ws: Worksheet, r: int, valores: list, sit: str | None = None, col_sit: int | None = None) -> None:
+def _linha(ws: Worksheet, r: int, valores: list) -> None:
+    ws.row_dimensions[r].height = 20
     for i, v in enumerate(valores, 1):
         c = ws.cell(r, i, v)
-        c.alignment = Alignment(vertical='top', wrap_text=isinstance(v, str) and len(v) > 30)
+        c.alignment = Alignment(vertical='center')
         c.border = BORDA
-    if sit and col_sit:
-        rot, fundo, cor = SITUACOES[sit]
-        c = ws.cell(r, col_sit)
-        c.fill = PatternFill('solid', fgColor=fundo)
-        c.font = Font(bold=True, color=cor)
+        if isinstance(v, float):
+            c.number_format = '0.0'
+
+
+def _sim_nao(ws: Worksheet, r: int, col: int, sim: bool) -> None:
+    fundo, cor = SIM if sim else NAO
+    c = ws.cell(r, col)
+    c.fill, c.font = PatternFill('solid', fgColor=fundo), Font(bold=True, color=cor)
+    c.alignment = Alignment(horizontal='center', vertical='center')
 
 
 def _filtro(ws: Worksheet, primeira: int, ultima: int, colunas: int) -> None:
@@ -104,81 +112,71 @@ def _filtro(ws: Worksheet, primeira: int, ultima: int, colunas: int) -> None:
 
 
 def _aba_turma(ws: Worksheet, t: dict, alunos: list[dict], ativs: dict) -> None:
-    cols = [('Aluno', 34), ('Matrícula', 16), ('Curso', 26), ('Situação', 20), ('Atividades', 11),
-            ('Presenças (entrada–saída)', 52), ('Alertas', 48), ('Inscrito e faltou', 30), ('Favos da colmeia', 12),
-            ('Horas em atividades', 12), ('Credenciamento', 16)]
-    sub = ' · '.join(x for x in [t.get('codigo'), t.get('nivel'), *(t.get('horarios') or []), f'{len(alunos)} alunos'] if x)
-    r0 = r = _cabecalho(ws, t['nome'], sub, cols)
+    cols = [('Aluno', 34), ('Matrícula', 17), ('Foi ao ETAL', 12), ('Dias', 11), ('Horas', 8), ('Atividades', 80)]
+    n = sum(1 for a in alunos if foi(a))
+    sub = f'{n} de {len(alunos)} alunos foram ao ETAL' + (f" · {t['codigo']}" if t.get('codigo') else '')
+    r0 = r = _pagina(ws, t['nome'], sub, cols)
     for a in alunos:
-        sit = situacao(a)
-        pres = '\n'.join(f"{ativs.get(p['atividade'], {}).get('curto', p['atividade'])} ({p['entrada']}"
-                         f"{'–' + p['saida'] if p['saida'] else ''})" for p in a['presencas'])
-        alertas = '\n'.join(f"{al['texto']} ({ativs.get(p['atividade'], {}).get('curto', p['atividade'])})"
-                            for p in a['presencas'] for al in p['alertas'] if al['forte'])
-        faltas = '\n'.join(ativs.get(x, {}).get('curto', x) for x in a['faltas'])
-        cred = a.get('credenciadoEm')
-        _linha(ws, r, [a['nome'], a['matricula'], a.get('curso') or '', SITUACOES[sit][0], len(a['presencas']), pres,
-                       alertas, faltas, f'{n_favos(a)}/7' if a['usouApp'] else '', a['horas'] if a['usouApp'] else '',
-                       f'{_dia(cred[:10])}, {cred[11:16]}' if cred else ''], sit, 4)
+        sim = foi(a)
+        nomes = [ativs.get(p['atividade'], {}).get('curto') or p['atividade'] for p in a['presencas']]
+        atividades = ', '.join(nomes) if nomes else ('Só o credenciamento' if sim else '')
+        _linha(ws, r, [nome(a['nome']), a['matricula'], 'Sim' if sim else 'Não', _dias(a) if sim else '',
+                       _horas(a['horas']) if sim else None, atividades])
+        _sim_nao(ws, r, 3, sim)
+        ws.cell(r, 5).alignment = Alignment(horizontal='center', vertical='center')
+        ws.cell(r, 6).alignment = Alignment(vertical='center', indent=1)
         r += 1
+    for col in (3, 5):
+        ws.cell(r0 - 1, col).alignment = Alignment(horizontal='center', vertical='center')
+    ws.cell(r0 - 1, 6).alignment = Alignment(vertical='center', indent=1)
     _filtro(ws, r0, r - 1, len(cols))
 
 
+def _observacao(p: dict) -> str:
+    """Só o que pode mudar a decisão do professor: QRs de salas diferentes em sequência, ou lido muito depois do fim."""
+    return '; '.join(al['texto'] for al in p['alertas'] if al['forte'])
+
+
 def _aba_presencas(ws: Worksheet, grupos: list[tuple[dict, list[dict]]], ativs: dict) -> None:
-    cols = [('Turma', 12), ('Aluno', 32), ('Matrícula', 16), ('Atividade', 40), ('Tipo', 14), ('Dia', 11),
-            ('Horário', 13), ('Entrada', 9), ('Saída', 9), ('Min. do início', 10), ('Min. até a saída', 10),
-            ('Inscrição no SUAP', 18), ('Situação', 20), ('Alertas', 50)]
-    r0 = r = _cabecalho(ws, 'Presenças', 'Uma linha por atividade de cada aluno. Use os filtros do cabeçalho para '
-                        'separar por atividade ou situação.', cols)
+    cols = [('Turma', 9), ('Aluno', 30), ('Matrícula', 17), ('Atividade', 36), ('Dia', 11), ('Horário', 13),
+            ('Entrada', 9), ('Saída', 9), ('Observação', 44)]
+    r0 = r = _pagina(ws, 'Presenças', 'Uma linha por atividade, com os horários em que o aluno leu o QR da sala.', cols)
     for t, alunos in grupos:
         for a in alunos:
-            itens = [(p['atividade'], p) for p in a['presencas']] + [(x, None) for x in a['faltas']]
-            for aid, p in sorted(itens, key=lambda x: (ativs.get(x[0], {}).get('data', ''), ativs.get(x[0], {}).get('inicio', ''))):
-                x = ativs.get(aid, {'titulo': aid, 'tipo': '', 'data': '', 'inicio': '', 'fim': ''})
-                sit = p['veredito'] if p else 'faltou'
-                insc = 'Inscrito' if (p is None or p['inscrito']) else ('Não inscrito' if x.get('comInscricao') else 'Sem inscrição prévia')
-                alertas = '\n'.join(al['texto'] for al in p['alertas']) if p else 'Não leu o QR da sala'
-                _linha(ws, r, [t.get('sigla') or '', a['nome'], a['matricula'], x['titulo'], x['tipo'],
-                               _dia(x['data']) if x['data'] else '', f"{x['inicio']}–{x['fim']}",
-                               p['entrada'] if p else '', (p['saida'] or '') if p else '',
-                               p['minutosDoInicio'] if p else '', p['duracao'] if p and p['saida'] else '',
-                               insc, SITUACOES[sit][0], alertas], sit, 13)
+            for p in sorted(a['presencas'], key=lambda p: (p['data'], p['entrada'])):
+                x = ativs.get(p['atividade'], {})
+                _linha(ws, r, [t.get('sigla') or '', nome(a['nome']), a['matricula'],
+                               x.get('curto') or x.get('titulo') or p['atividade'], _dia(p['data']),
+                               f"{x.get('inicio', '')}–{x.get('fim', '')}", p['entrada'], p['saida'] or '', _observacao(p)])
+                if _observacao(p):
+                    ws.cell(r, 9).font = Font(color='8F5300')
                 r += 1
     _filtro(ws, r0, r - 1, len(cols))
 
 
 def _aba_resumo(ws: Worksheet, professor: str, grupos: list[tuple[dict, list[dict]]]) -> None:
-    ordem = ['confirmar', 'revisar', 'sem-inscricao', 'faltou', 'sem-presenca', 'sem-app']
-    cols = [('Turma', 40), ('Código', 14), ('Alunos', 9)] + [(SITUACOES[s][0], 14) for s in ordem]
+    cols = [('Turma', 42), ('Alunos', 9), ('Foram ao ETAL', 15), ('Não foram', 12), ('Horas, em média', 16)]
     quando = agora().strftime('%d/%m/%Y %H:%M')
-    r = _cabecalho(ws, 'Painel do professor · VIII ETAL', f'{professor} · gerada em {quando} · ETAL Connect', cols)
+    r = _pagina(ws, 'Alunos no VIII ETAL', f'{professor} · gerada em {quando} pelo ETAL Connect', cols)
     for t, alunos in grupos:
-        conta = [sum(1 for a in alunos if situacao(a) == s) for s in ordem]
-        _linha(ws, r, [t['nome'], t.get('codigo') or '', len(alunos), *conta])
-        for i, s in enumerate(ordem):
-            if conta[i]:
-                _, fundo, cor = SITUACOES[s]
-                c = ws.cell(r, 4 + i)
-                c.fill, c.font = PatternFill('solid', fgColor=fundo), Font(bold=True, color=cor)
+        foram = [a for a in alunos if foi(a)]
+        media = sum(a['horas'] for a in foram) / len(foram) if foram else 0
+        _linha(ws, r, [t['nome'], len(alunos), len(foram), len(alunos) - len(foram), _horas(media)])
+        _sim_nao(ws, r, 3, True)
         r += 1
     r += 2
-    ws.cell(r, 1, 'O que cada situação quer dizer').font = Font(bold=True, color=AZUL)
-    for s in ordem:
+    for texto in ('Foi ao ETAL: credenciou na recepção ou leu o QR de alguma atividade no app.',
+                  'Horas: a duração das atividades em que o aluno leu o QR, sem contar duas vezes o mesmo horário.',
+                  'Cada turma tem a sua aba. A aba Presenças traz os horários de cada leitura.'):
+        ws.cell(r, 1, texto).font = Font(size=10, color=CINZA)
         r += 1
-        rot, fundo, cor = SITUACOES[s]
-        c = ws.cell(r, 1, rot)
-        c.fill, c.font = PatternFill('solid', fgColor=fundo), Font(bold=True, color=cor)
-        ws.cell(r, 2, EXPLICA[s]).font = Font(color='3D4B6B')
-    r += 2
-    ws.cell(r, 1, 'A inscrição vem das listas de inscritos do SUAP. A confirmação de presença continua sendo feita no '
-            'SUAP.').font = Font(italic=True, size=9, color='66738F')
 
 
 def planilha(professor: str, turmas: list[dict], dados: dict) -> bytes:
     """turmas: as do painel (com 'alunos' como lista de matrículas); dados: a saída de professor.painel()."""
     por_mat = {a['matricula']: a for a in dados['alunos']}
     ativs = dados['atividades']
-    grupos = [(t, sorted((por_mat[m] for m in t['alunos'] if m in por_mat), key=lambda a: a['nome'].lower()))
+    grupos = [(t, sorted((por_mat[m] for m in t['alunos'] if m in por_mat), key=lambda a: nome(a['nome']).lower()))
               for t in turmas]
     wb = Workbook()
     _aba_resumo(wb.active, professor, grupos)
@@ -192,8 +190,8 @@ def planilha(professor: str, turmas: list[dict], dados: dict) -> bytes:
     return saida.getvalue()
 
 
-def arquivo(nome: str) -> str:
-    sem_acento = unicodedata.normalize('NFD', nome.lower()).encode('ascii', 'ignore').decode()
+def arquivo(texto: str) -> str:
+    sem_acento = unicodedata.normalize('NFD', texto.lower()).encode('ascii', 'ignore').decode()
     return re.sub(r'[^a-z0-9]+', '-', sem_acento).strip('-') or 'turma'
 
 
@@ -202,9 +200,9 @@ def zip_por_turma(professor: str, turmas: list[dict], dados: dict) -> bytes:
     usados: set = set()
     with zipfile.ZipFile(saida, 'w', zipfile.ZIP_DEFLATED) as z:
         for t in turmas:
-            nome = arquivo(f"{t.get('sigla') or ''} {t['nome']}")
-            while nome in usados:
-                nome += '-2'
-            usados.add(nome)
-            z.writestr(f'{nome}.xlsx', planilha(professor, [t], dados))
+            nome_arq = arquivo(f"{t.get('sigla') or ''} {t['nome']}")
+            while nome_arq in usados:
+                nome_arq += '-2'
+            usados.add(nome_arq)
+            z.writestr(f'{nome_arq}.xlsx', planilha(professor, [t], dados))
     return saida.getvalue()
