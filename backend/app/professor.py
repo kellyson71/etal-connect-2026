@@ -4,12 +4,13 @@ No login com o SUAP, se a conta é de servidor, o servidor lê os diários do pr
 alunos de cada um) e guarda em turmas_professor. O painel cruza esses alunos com o app pela matrícula e com as listas de
 inscritos do SUAP (inscritos_suap) pelo nome.
 
-O veredito de cada presença parte da inscrição no SUAP: num minicurso, só quem estava inscrito pode ter a presença
-confirmada lá. Depois vêm os horários das leituras do QR, comparados com o horário da atividade e entre si:
-- entrada e saída quase juntas (leu o QR duas vezes seguidas);
-- entrada depois do fim da atividade, ou muito antes do começo (o QR vale o dia todo);
-- presença em duas atividades no mesmo horário;
-- QRs de atividades diferentes lidos em sequência, com poucos minutos entre eles.
+Regras das presenças (as mesmas do envio ao SUAP, app/suap_sincronia.py):
+- QRs de atividades diferentes lidos em sequência, com poucos minutos entre eles: pede revisão;
+- entrada mais de 3 h depois do fim: pede revisão. Até 3 h é só aviso (minicurso que atrasou, QR liberado depois);
+- entrada e saída quase juntas (QR lido duas vezes) e entrada muito antes do começo: só aviso;
+- minicursos no mesmo horário: fica um só, o que já vale no SUAP ou tem inscrição, senão o de mais tempo entre
+  entrada e saída. Os outros não aparecem.
+A inscrição no SUAP não decide se a presença vale: ela aparece à parte, com a situação do envio ao SUAP.
 """
 import re
 from collections import defaultdict
@@ -20,7 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import formatos
-from .modelos import Agenda, Atividade, Avaliacao, InscritoSuap, Pessoa, Presenca, Publicacao, TurmasProfessor
+from .modelos import (Agenda, Atividade, Avaliacao, InscritoSuap, Pessoa, Presenca, Publicacao, SuapEnvio, SuapSituacao,
+                      TurmasProfessor)
 from .seguranca import agora
 from .suap_inscricoes import COM_INSCRICAO, AtividadeSuap, esta_na_lista, partes
 
@@ -28,6 +30,7 @@ MAX_PAGINAS = 10
 MAX_DIARIOS_SEM_ALUNOS = 20  # diários sem a lista de alunos: cada um custa uma chamada a mais ao SUAP
 SEGUIDAS_MIN = 10  # entrada e saída com menos que isso entre elas
 ANTES_MIN = 30  # entrada mais cedo que isso antes do início
+DEPOIS_DO_FIM_MAX = 180  # entrada até isso depois do fim ainda vale (minicurso que atrasou, QR liberado depois)
 ATRASO_MIN = 30
 SAIDA_CEDO_MIN = 30
 SEQUENCIA_MIN = 5  # QRs de atividades diferentes lidos com menos que isso entre eles
@@ -208,49 +211,77 @@ def _duracao(m: int) -> str:
     return f'{m} min' if m < 60 else f'{m // 60} h' + (f' {m % 60:02d}' if m % 60 else '')
 
 
-def analisar_presencas(itens: list[tuple[Presenca, Atividade]], inscritas: set[str]) -> list[dict]:
-    """Uma linha por presença, com os tempos e os alertas. Alerta forte pede revisão antes de confirmar."""
+def _sobrepoe(a: Atividade, b: Atividade) -> bool:
+    return (a.data == b.data and _momento(b.data, b.inicio) < _momento(a.data, a.fim)
+            and _momento(a.data, a.inicio) < _momento(b.data, b.fim))
+
+
+def escondidas(itens: list[tuple[Presenca, Atividade]], preferidas: set[str]) -> set[str]:
+    """Minicursos no mesmo horário: fica um só. Os preferidos (já valem no SUAP ou têm inscrição) ficam sempre; dos
+    outros, o de mais tempo entre entrada e saída, e no empate o lido primeiro."""
+    minis = [(p, a) for p, a in itens if a.tipo in COM_INSCRICAO]
+
+    def peso(x):
+        p, a = x
+        return (a.id in preferidas, (p.saida_em - p.em).total_seconds() if p.saida_em else -1, -p.em.timestamp())
+    ficam: list[Atividade] = []
+    fora = set()
+    for _, a in sorted(minis, key=peso, reverse=True):
+        if a.id in preferidas or not any(_sobrepoe(a, b) for b in ficam):
+            ficam.append(a)
+        else:
+            fora.add(a.id)
+    return fora
+
+
+def analisar_presencas(itens: list[tuple[Presenca, Atividade]], inscritas: set[str], preferidas: set[str] | None = None,
+                       suap: dict[str, str] | None = None) -> list[dict]:
+    """Uma linha por presença que conta, com os tempos e os alertas. Alerta forte pede revisão.
+    preferidas: minicursos que ganham no mesmo horário (padrão: os inscritos). suap: situação do envio por atividade."""
+    fora = escondidas(itens, inscritas if preferidas is None else preferidas)
+    itens = [(p, a) for p, a in itens if a.id not in fora]
     saida = []
     for p, a in itens:
         ini, fim = _momento(a.data, a.inicio), _momento(a.data, a.fim)
         alertas = []
         do_inicio = _min(p.em - ini)
         if p.em > fim:
-            alertas.append(('depois-do-fim', True, f'Entrada {_duracao(_min(p.em - fim))} depois do fim'))
+            depois = _min(p.em - fim)
+            alertas.append(('depois-do-fim', depois > DEPOIS_DO_FIM_MAX, f'Entrada {_duracao(depois)} depois do fim'))
         elif do_inicio > ATRASO_MIN:
             alertas.append(('atraso', False, f'Entrada {_duracao(do_inicio)} depois do início'))
         if do_inicio < -ANTES_MIN:
-            alertas.append(('antes-do-inicio', True, f'Entrada {_duracao(do_inicio)} antes do início'))
+            alertas.append(('antes-do-inicio', False, f'Entrada {_duracao(do_inicio)} antes do início'))
         duracao = _min(p.saida_em - p.em) if p.saida_em else None
         if duracao is not None and duracao < SEGUIDAS_MIN:
-            alertas.append(('seguidas', True, f'Entrada e saída com {_duracao(duracao)} de diferença'))
+            alertas.append(('seguidas', False, f'QR lido duas vezes ({_duracao(duracao)} entre as leituras)'))
         elif p.saida_em and _min(fim - p.saida_em) > SAIDA_CEDO_MIN:
             alertas.append(('saiu-cedo', False, f'Saída {_duracao(_min(fim - p.saida_em))} antes do fim'))
         for q, b in itens:
             if q is p:
                 continue
-            if b.data == a.data and _momento(b.data, b.inicio) < fim and ini < _momento(b.data, b.fim):
-                alertas.append(('mesmo-horario', True, f'Presença também em {b.curto or b.titulo}, no mesmo horário'))
+            if _sobrepoe(a, b):
+                alertas.append(('mesmo-horario', False, f'Mesmo horário que {b.curto or b.titulo}'))
             elif abs(_min(q.em - p.em)) < SEQUENCIA_MIN:
-                alertas.append(('em-sequencia', True, f'QR de {b.curto or b.titulo} lido às {q.em:%H:%M}, logo em seguida'))
-        if p.via == 'manual':
-            alertas.append(('manual', False, 'Registrada pela organização'))
-        elif p.via == 'qr-adiado':
+                alertas.append(('em-sequencia', True, f'QR de {b.curto or b.titulo} lido logo em seguida ({q.em:%H:%M})'))
+        if p.via == 'qr-adiado':
             alertas.append(('sem-internet', False, 'Lida sem internet e enviada depois'))
-        inscrito = a.id in inscritas
-        com_inscricao = a.tipo in COM_INSCRICAO
-        if com_inscricao and not inscrito:
-            veredito = 'sem-inscricao'
-        elif any(forte for _, forte, _ in alertas):
-            veredito = 'revisar'
-        else:
-            veredito = 'confirmar'
         saida.append({'atividade': a.id, 'data': a.data.isoformat(), 'entrada': p.em.strftime('%H:%M'),
-                      'saida': p.saida_em.strftime('%H:%M') if p.saida_em else None, 'via': p.via,
-                      'minutosDoInicio': do_inicio, 'duracao': duracao, 'inscrito': inscrito, 'comInscricao': com_inscricao,
-                      'veredito': veredito,
+                      'saida': p.saida_em.strftime('%H:%M') if p.saida_em else None,
+                      'minutosDoInicio': do_inicio, 'duracao': duracao, 'inscrito': a.id in inscritas,
+                      'comInscricao': a.tipo in COM_INSCRICAO, 'suap': (suap or {}).get(a.id),
+                      'veredito': 'revisar' if any(forte for _, forte, _ in alertas) else 'confirmar',
                       'alertas': [{'tipo': t, 'forte': f, 'texto': x} for t, f, x in alertas]})
     return saida
+
+
+def vale_no_suap(itens: list[tuple[Presenca, Atividade]], atividade: str, preferidas: set[str]) -> str | None:
+    """Situação de uma presença em minicurso para o SUAP: None se conta e não pede revisão (pode ir ao SUAP mesmo sem
+    inscrição prévia), 'outro-no-horario' se outro minicurso do mesmo horário ficou no lugar, 'revisar' se pede revisão."""
+    if atividade in escondidas(itens, preferidas):
+        return 'outro-no-horario'
+    x = next((x for x in analisar_presencas(itens, set(), preferidas) if x['atividade'] == atividade), None)
+    return None if x and x['veredito'] == 'confirmar' else 'revisar'
 
 
 def favos(p: Pessoa, ativs: list[Atividade], avaliou: bool, publicou: bool, n_dias: int) -> list[str]:
@@ -286,7 +317,7 @@ def _horas(ativs: list[Atividade]) -> float:
     return total / 60
 
 
-ORDEM = {'sem-inscricao': 0, 'revisar': 1, 'confirmar': 2}
+ORDEM = {'revisar': 0, 'confirmar': 1}
 
 
 def _perfil(p: Pessoa | None) -> dict:
@@ -300,6 +331,7 @@ def _perfil(p: Pessoa | None) -> dict:
 
 def painel(db: Session, turmas: list[dict]) -> dict:
     """Alunos das turmas com presenças, inscrições, alertas e favos, e as atividades citadas."""
+    from .suap_sincronia import ATIVIDADES  # aqui dentro: a sincronia importa este módulo
     alunos_suap: dict[str, dict] = {}
     for t in turmas:
         for a in t['alunos']:
@@ -312,7 +344,11 @@ def painel(db: Session, turmas: list[dict]) -> dict:
     pres = defaultdict(list)
     agenda = defaultdict(set)
     avaliou, publicou = set(), set()
+    envios, situacoes = set(), {}
     if ids:
+        envios = set(db.execute(select(SuapEnvio.pessoa_id, SuapEnvio.alvo).where(SuapEnvio.pessoa_id.in_(ids))).all())
+        situacoes = {(s.pessoa_id, s.alvo): s.situacao
+                     for s in db.scalars(select(SuapSituacao).where(SuapSituacao.pessoa_id.in_(ids)))}
         for pr in db.scalars(select(Presenca).where(Presenca.pessoa_id.in_(ids)).order_by(Presenca.em)):
             if pr.atividade_id in ativs:
                 pres[pr.pessoa_id].append((pr, ativs[pr.atividade_id]))
@@ -335,16 +371,28 @@ def painel(db: Session, turmas: list[dict]) -> dict:
         if p:
             inscritas |= agenda[p.id]
         itens = pres[p.id] if p else []
-        presencas = analisar_presencas(itens, inscritas)
-        presentes = {x['atividade'] for x in presencas}
+
+        def no_suap(alvo: str) -> str:
+            """confirmado | fora-do-evento | vagas-lotadas | sem-inscricao | pendente"""
+            if (p.id, alvo) in envios:
+                return 'confirmado'
+            sit = situacoes.get((p.id, alvo), 'pendente')
+            return {'outro-no-horario': 'sem-inscricao', 'revisar': 'sem-inscricao', 'nao-confirmou': 'pendente'}.get(sit, sit)
+        suap = {x.id: no_suap(f'm{ATIVIDADES[x.id]}') for _, x in itens if x.id in ATIVIDADES}
+        preferidas = inscritas | {aid for aid, sit in suap.items() if sit == 'confirmado'}
+        presencas = analisar_presencas(itens, inscritas, preferidas, suap)
+        presentes = {x.id for _, x in itens}
+        validas = {x['atividade'] for x in presencas}
+        itens = [(q, x) for q, x in itens if x.id in validas]
         faltas = sorted(inscritas - presentes, key=lambda aid: (ativs[aid].data, ativs[aid].inicio) if aid in ativs else (0, ''))
-        citadas |= presentes | inscritas
+        citadas |= validas | inscritas
         vereditos = [x['veredito'] for x in presencas]
         perfil = formatos.pessoa(p) if p else {}
         alunos.append({
             'matricula': matricula, 'nome': a['nome'], 'foto': perfil.get('photo') or a.get('foto'),
             'usouApp': p is not None, 'curso': perfil.get('course'), 'credenciadoEm': perfil.get('credentialedAt'),
             'perfil': _perfil(p),
+            'suapEvento': no_suap('evento') if p and p.credenciado_em else None,
             'inscricoes': sorted(inscritas), 'faltas': faltas, 'presencas': presencas,
             'favos': favos(p, [x for _, x in itens], p.id in avaliou, p.id in publicou, n_dias) if p else [],
             'horas': round(_horas([x for _, x in itens]), 2),
