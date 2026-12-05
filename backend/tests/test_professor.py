@@ -208,3 +208,19 @@ def test_regras_das_presencas():
     assert [x['atividade'] for x in analisar_presencas(dois, set())] == ['cv']
     assert [x['atividade'] for x in analisar_presencas(dois, {'gm'})] == ['gm']
     assert vale_no_suap(dois, 'gm', set()) == 'outro-no-horario' and vale_no_suap(dois, 'cv', set()) is None
+
+
+def test_quem_ministrou_ganha_o_selo_e_a_organizacao_abre_o_painel(app_cliente, tmp_path):
+    from app.importar import ministrantes
+    entrar(app_cliente, 'Ana Lima', matricula='20250100')
+    arquivo = tmp_path / 'ministrantes.json'
+    arquivo.write_text(json.dumps({'game-maker': ['20250100'], 'opencv': []}))
+    assert ministrantes(str(arquivo)) == 1
+    entrar(app_cliente, 'Org', org=True, matricula='20250999')
+    assert app_cliente.get('/api/eu').json()['teacher'] is True  # cartão "Painel do professor" na home
+    r = app_cliente.get('/api/professor/painel').json()
+    ana = next(a for a in r['alunos'] if a['matricula'] == '20250100')
+    assert ana['ministrou'] == ['game-maker'] and ana['veredito'] == 'confirmar' and ana['horas'] == 4
+    assert 'game-maker' in r['atividades']
+    entrar(app_cliente, 'Bia Aluna', matricula='20250101')
+    assert app_cliente.get('/api/eu').json()['teacher'] is False

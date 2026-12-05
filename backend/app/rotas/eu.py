@@ -64,7 +64,8 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     return {'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
             'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
             'profileInviteSeen': bool(p.convite_perfil_em or p.cartao),
-            'teacher': db.get(TurmasProfessor, p.id) is not None}
+            # o painel do professor também abre para a organização (todos os participantes, por curso)
+            'teacher': p.papel == 'organizacao' or db.get(TurmasProfessor, p.id) is not None}
 
 
 @rota.post('/eu/convite-perfil')

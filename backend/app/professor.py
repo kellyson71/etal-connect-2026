@@ -21,8 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import formatos
-from .modelos import (Agenda, Atividade, Avaliacao, InscritoSuap, Pessoa, Presenca, Publicacao, SuapEnvio, SuapSituacao,
-                      TurmasProfessor)
+from .modelos import (Agenda, Atividade, Avaliacao, Configuracao, InscritoSuap, Pessoa, Presenca, Publicacao, SuapEnvio,
+                      SuapSituacao, TurmasProfessor)
 from .seguranca import agora
 from .suap_inscricoes import COM_INSCRICAO, AtividadeSuap, esta_na_lista, partes
 
@@ -35,6 +35,17 @@ ATRASO_MIN = 30
 SAIDA_CEDO_MIN = 30
 SEQUENCIA_MIN = 5  # QRs de atividades diferentes lidos com menos que isso entre eles
 TIPOS_PALESTRA = {'Palestra', 'Mesa-redonda', 'Roda de conversa'}
+MINISTRANTES = 'ministrantes:'  # configuracoes: 'ministrantes:<atividade>' → matrículas de quem ministrou, separadas por vírgula
+
+
+def ministrantes(db: Session) -> dict[str, list[str]]:
+    """Matrícula → atividades que a pessoa ministrou (python -m app.importar ministrantes). A programação só traz o nome,
+    que nem sempre bate com o do SUAP; a matrícula fica no banco e não vai para a programação pública."""
+    saida: dict[str, list[str]] = defaultdict(list)
+    for c in db.scalars(select(Configuracao).where(Configuracao.chave.startswith(MINISTRANTES))):
+        for m in filter(None, (x.strip() for x in c.valor.split(','))):
+            saida[m].append(c.chave[len(MINISTRANTES):])
+    return saida
 
 
 # ----------------------------------------------------------------------------- leitura do SUAP
@@ -338,6 +349,7 @@ def painel(db: Session, turmas: list[dict]) -> dict:
             alunos_suap.setdefault(a['matricula'], a)
     matriculas = list(alunos_suap)
     pessoas = {p.matricula: p for p in db.scalars(select(Pessoa).where(Pessoa.matricula.in_(matriculas)))} if matriculas else {}
+    deu = ministrantes(db)
     ids = [p.id for p in pessoas.values()]
     ativs = {a.id: a for a in db.scalars(select(Atividade))}
     n_dias = len({a.data for a in ativs.values() if a.tipo not in {'Intervalo'}})
@@ -385,7 +397,8 @@ def painel(db: Session, turmas: list[dict]) -> dict:
         validas = {x['atividade'] for x in presencas}
         itens = [(q, x) for q, x in itens if x.id in validas]
         faltas = sorted(inscritas - presentes, key=lambda aid: (ativs[aid].data, ativs[aid].inicio) if aid in ativs else (0, ''))
-        citadas |= validas | inscritas
+        ministrou = sorted(aid for aid in deu.get(matricula, []) if aid in ativs)
+        citadas |= validas | inscritas | set(ministrou)
         vereditos = [x['veredito'] for x in presencas]
         perfil = formatos.pessoa(p) if p else {}
         alunos.append({
@@ -393,11 +406,13 @@ def painel(db: Session, turmas: list[dict]) -> dict:
             'usouApp': p is not None, 'curso': perfil.get('course'), 'credenciadoEm': perfil.get('credentialedAt'),
             'perfil': _perfil(p),
             'suapEvento': no_suap('evento') if p and p.credenciado_em else None,
+            'ministrou': ministrou,
             'inscricoes': sorted(inscritas), 'faltas': faltas, 'presencas': presencas,
             'favos': favos(p, [x for _, x in itens], p.id in avaliou, p.id in publicou, n_dias) if p else [],
-            'horas': round(_horas([x for _, x in itens]), 2),
+            'horas': round(_horas([x for _, x in itens] + [ativs[aid] for aid in ministrou]), 2),
             'alertas': sum(1 for x in presencas for al in x['alertas'] if al['forte']),
-            'veredito': min(vereditos, key=ORDEM.get) if vereditos else ('faltou' if faltas else 'sem-presenca'),
+            'veredito': min(vereditos, key=ORDEM.get) if vereditos else (
+                'confirmar' if ministrou else 'faltou' if faltas else 'sem-presenca'),
         })
     alunos.sort(key=lambda x: x['nome'].lower())
     atividades = {aid: {'titulo': ativs[aid].titulo, 'curto': ativs[aid].curto, 'tipo': ativs[aid].tipo,
@@ -410,7 +425,8 @@ def painel(db: Session, turmas: list[dict]) -> dict:
 def turmas_por_curso(db: Session) -> list[dict]:
     """Para a organização: quem participou do evento (credenciou ou registrou presença), separado por curso."""
     com_presenca = select(Presenca.pessoa_id).distinct()
-    q = select(Pessoa).where((Pessoa.credenciado_em.is_not(None)) | Pessoa.id.in_(com_presenca), Pessoa.matricula.is_not(None))
+    q = select(Pessoa).where((Pessoa.credenciado_em.is_not(None)) | Pessoa.id.in_(com_presenca)
+                             | Pessoa.matricula.in_(list(ministrantes(db))), Pessoa.matricula.is_not(None))
     grupos: dict[str, list] = defaultdict(list)
     for p in db.scalars(q):
         chave = p.curso or ('Visitantes' if p.tipo == 'visitante' else 'Sem curso informado')

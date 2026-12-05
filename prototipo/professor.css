@@ -356,10 +356,13 @@ mark {
   flex: 1;
 }
 .pf-turma-tx b {
+  display: -webkit-box;
   overflow: hidden;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .pf-turma-tx small {
   display: flex;
@@ -1607,4 +1610,15 @@ mark {
 .pf-resumo dd small {
   display: block;
   margin-top: 4px;
+}
+
+/* conquista extra: ministrou um minicurso */
+.pf-selo.mel {
+  background: #fff3d1;
+  color: #8a5a00;
+  box-shadow: inset 0 0 0 1px #f2c14e;
+}
+.pf-colmeia-box li.extra {
+  color: #8a5a00;
+  font-weight: 600;
 }

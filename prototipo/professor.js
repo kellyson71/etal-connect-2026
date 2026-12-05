@@ -132,6 +132,11 @@
     const x = SIT[s] || SIT['sem-presenca'];
     return `<span class="pf-selo ${x.classe}" title="${esc(x.dica)}">${ic(x.icone)}${x.rotulo}</span>`;
   };
+  /* Conquista extra: quem ministrou um minicurso no ETAL. */
+  const seloMinistrou = (a) =>
+    a.ministrou?.length
+      ? `<span class="pf-selo mel" title="${esc(`Ministrou ${a.ministrou.map((id) => atv(id).titulo).join(' e ')}`)}">${ic('mic')}Ministrou</span>`
+      : '';
   const seloSuap = (s, dica = '') => {
     const x = SUAP[s];
     return x ? `<span class="pf-suap ${x.classe}" title="${esc(dica || x.dica)}">${ic(x.icone)}${x.rotulo}</span>` : '';
@@ -186,6 +191,7 @@
         ...a.presencas.flatMap((p) => [atv(p.atividade).curto, atv(p.atividade).titulo]),
         ...a.faltas.flatMap((id) => [atv(id).curto, atv(id).titulo]),
         ...(turmasDoAluno[a.matricula] || []).flatMap((t) => [t.sigla, t.nome]),
+        ...(a.ministrou || []).flatMap((id) => ['ministrou', atv(id).curto, atv(id).titulo]),
       ].join(' '),
     );
   /* Destaca os trechos buscados, mesmo com acento no texto e sem acento na busca. */
@@ -310,7 +316,7 @@
       <button class="pf-linha" data-aluno="${esc(a.matricula)}" aria-expanded="${aberto}">
         ${a.foto ? `<img class="pf-foto" src="${esc(a.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pf-foto pf-ini">${esc(iniciais(a.nome))}</span>`}
         <span class="pf-corpo">
-          <span class="pf-nome"><b>${marcar(nomeBonito(a.nome))}</b>${selo(sit)}${FORA.includes(noSuap(a)) ? seloSuap(noSuap(a), motivosSuap(a)) : ''}</span>
+          <span class="pf-nome"><b>${marcar(nomeBonito(a.nome))}</b>${seloMinistrou(a)}${selo(sit)}${FORA.includes(noSuap(a)) ? seloSuap(noSuap(a), motivosSuap(a)) : ''}</span>
           <span class="pf-meta">${ic('cracha')}${marcar(a.matricula)}${a.curso ? `<span>·</span>${marcar(a.curso)}` : ''}${turmas.map((t) => `<span class="pf-tag">${esc(t.sigla)}</span>`).join('')}</span>
           ${
             a.presencas.length || a.faltas.length
@@ -380,7 +386,7 @@
       ${
         a.usouApp
           ? `<aside class="pf-lado">
-        <section><h3>${ic('mel')}Colmeia · ${nFavos(a)} de ${f.length}</h3><div class="pf-colmeia-box">${colmeia(a, 'grande')}<ul>${f.map((c) => `<li class="${c.on ? 'on' : ''}">${ic(c.on ? 'ok' : 'nada')}${esc(c.title)}</li>`).join('')}</ul></div></section>
+        <section><h3>${ic('mel')}Colmeia · ${nFavos(a)} de ${f.length}</h3><div class="pf-colmeia-box">${colmeia(a, 'grande')}<ul>${(a.ministrou || []).map((id) => `<li class="on extra">${ic('mic')}Ministrou ${esc(atv(id).curto)}</li>`).join('')}${f.map((c) => `<li class="${c.on ? 'on' : ''}">${ic(c.on ? 'ok' : 'nada')}${esc(c.title)}</li>`).join('')}</ul></div></section>
         <section><h3>${ic('relogio')}No evento</h3><dl class="pf-resumo">
           <div><dt>Credenciamento</dt><dd>${a.credenciadoEm ? `${dia(a.credenciadoEm.slice(0, 10))}, ${a.credenciadoEm.slice(11, 16)}` : 'Não leu o QR da recepção'}</dd></div>
           ${a.suapEvento ? `<div><dt>No evento do SUAP</dt><dd>${seloSuap(a.suapEvento)}${FORA.includes(a.suapEvento) ? `<small>${esc(SUAP[a.suapEvento].dica)}</small>` : ''}</dd></div>` : ''}

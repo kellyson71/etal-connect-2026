@@ -33,8 +33,8 @@ _PARTICULAS = {'de', 'da', 'do', 'das', 'dos', 'e'}
 
 
 def foi(a: dict) -> bool:
-    """Foi ao ETAL: credenciou na recepção ou leu o QR de alguma atividade."""
-    return bool(a.get('credenciadoEm') or a['presencas'])
+    """Foi ao ETAL: credenciou na recepção, leu o QR de alguma atividade ou ministrou um minicurso."""
+    return bool(a.get('credenciadoEm') or a['presencas'] or a.get('ministrou'))
 
 
 def nome(n: str) -> str:
@@ -118,7 +118,8 @@ def _aba_turma(ws: Worksheet, t: dict, alunos: list[dict], ativs: dict) -> None:
     r0 = r = _pagina(ws, t['nome'], sub, cols)
     for a in alunos:
         sim = foi(a)
-        nomes = [ativs.get(p['atividade'], {}).get('curto') or p['atividade'] for p in a['presencas']]
+        nomes = [f"Ministrou {ativs.get(x, {}).get('curto') or x}" for x in a.get('ministrou', [])]
+        nomes += [ativs.get(p['atividade'], {}).get('curto') or p['atividade'] for p in a['presencas']]
         atividades = ', '.join(nomes) if nomes else ('Só o credenciamento' if sim else '')
         _linha(ws, r, [nome(a['nome']), a['matricula'], 'Sim' if sim else 'Não', _dias(a) if sim else '',
                        _horas(a['horas']) if sim else None, atividades])

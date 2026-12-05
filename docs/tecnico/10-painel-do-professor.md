@@ -8,6 +8,7 @@ Página `professor.html` (em produção, `/professor`). Mostra ao professor os a
 - No alto, quatro cartões que também filtram a lista: Presentes, Revisar, Fora do SUAP e Faltaram.
 - Os selos são curtos (Presente, Revisar, Faltou, Não foi, Sem app; No SUAP, Fora do SUAP, Lotado, Sem inscrição, A enviar). O motivo aparece ao passar o mouse e, ao abrir o aluno, escrito ao lado do selo.
 - Cada aluno aparece com foto, matrícula, curso, situação, as atividades com a hora das leituras, o primeiro alerta e a colmeia. Ao abrir, cada presença mostra uma linha do tempo com o horário da atividade, a entrada e a saída.
+- Quem ministrou um minicurso ganha o selo "Ministrou", uma conquista extra que também aparece na colmeia do detalhe e na planilha ("Ministrou ..." em Atividades, com as horas do minicurso). A lista é por matrícula, guardada no banco (`configuracoes`, chaves `ministrantes:<atividade>`), porque o nome da programação nem sempre bate com o do SUAP: `python -m app.importar ministrantes ministrantes.json`, com `{"id-da-atividade": ["matrícula"]}`.
 - A busca do topo procura em todas as turmas por nome, matrícula, curso, atividade ou turma, sem diferença de acento ou maiúscula, e destaca o trecho encontrado. Atalho: `/`. `Esc` limpa.
 
 ## Como as turmas chegam
