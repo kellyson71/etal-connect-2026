@@ -10,6 +10,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import arquivos, formatos, suap_inscricoes
+from .. import cadastro_evento
+from ..modelos import CadastroEventoSuap
 from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
@@ -61,7 +63,7 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
         if saida:
             saidas[a] = saida.strftime('%H:%M')
     notas = {v.atividade_id: formatos.avaliacao(v) for v in db.scalars(select(Avaliacao).where(Avaliacao.pessoa_id == p.id))}
-    return {'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
+    return {'cadastroSuap': cadastro_evento.estado(db, p), 'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
             'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
             'profileInviteSeen': bool(p.convite_perfil_em or p.cartao),
             # o painel do professor também abre para a organização (todos os participantes, por curso)
@@ -292,3 +294,18 @@ def abrir_arquivo(arquivo_id: str, baixar: bool = False, p: Pessoa = Depends(pes
     disp = 'attachment' if baixar else 'inline'
     return FileResponse(destino, media_type=arq.tipo, headers={'Content-Disposition': f"{disp}; filename*=UTF-8''{quote(arq.nome)}",
                                                               'Cache-Control': 'private, max-age=3600'})
+
+@rota.put('/eu/cadastro-evento-suap')
+def enviar_cadastro(dados: cadastro_evento.DadosCadastro, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
+    from sqlalchemy.exc import IntegrityError
+    if not cadastro_evento.estado(db, p):
+        raise HTTPException(409, 'Não há inscrição pendente para esta conta.')
+    if not db.get(CadastroEventoSuap, p.id):
+        db.add(CadastroEventoSuap(pessoa_id=p.id, **dados.normalizados()))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if not db.get(CadastroEventoSuap, p.id):
+                raise
+    return {'enviado': True}

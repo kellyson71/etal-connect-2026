@@ -278,3 +278,14 @@ class SuapFormato(Base):
     exemplos: Mapped[dict] = mapped_column(JSON, default=dict)
     vezes: Mapped[int] = mapped_column(Integer, default=0)
     em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class CadastroEventoSuap(Base):
+    """Dados privados para a importação de participantes do evento."""
+    __tablename__ = 'cadastros_evento_suap'
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    cpf: Mapped[str] = mapped_column(String(11))
+    nome: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(254))
+    perfil: Mapped[str] = mapped_column(String(32))
+    telefone: Mapped[str] = mapped_column(String(11))

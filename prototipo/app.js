@@ -2459,6 +2459,7 @@ Screens.home = () => {
         </section>
         <div class="pad stack home">
           ${badge()}
+          ${formularioEventoSuap()}
           ${inscBanner()}
           ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
@@ -2629,6 +2630,21 @@ Screens.agenda = () => {
 const GH = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 const YT = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/i;
 const matUrl = (u) => (u && u.startsWith('/api/') && API ? API.url(u) : u || '');
+
+function formularioEventoSuap() {
+  const cadastro = S.cadastroSuap;
+  if (!S.auth || !cadastro || cadastro.pessoa !== D.person.serverId) return '';
+  if (cadastro.enviado)
+    return '<section class="card"><b>Inscrição no SUAP</b><p>Dados enviados à organização. Aguarde a importação no SUAP.</p></section>';
+  return `<details class="card"><summary class="org-cta"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</summary>
+    <form class="stack" data-form="cadastro-evento-suap"><p>A organização usará estes dados para inscrever você no ETAL pelo SUAP.</p>
+    <label>Nome completo<input name="nome" required maxlength="200" autocomplete="name" value="${esc(cadastro.nome)}"></label>
+    <label>CPF<input name="cpf" required inputmode="numeric" maxlength="14"></label>
+    <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" value="${esc(cadastro.email)}"></label>
+    <label>Perfil no evento<select name="perfil" required><option value="">Selecione</option>${['Aluno', 'Servidor', 'Público Externo', 'Empresário', 'Bolsista'].map((v) => `<option>${v}</option>`).join('')}</select></label>
+    <label>Telefone com DDD (opcional)<input name="telefone" type="tel" maxlength="20" autocomplete="tel"></label>
+    <button class="btn primary" type="submit">Enviar para a organização</button><p role="status"></p></form></details>`;
+}
 
 /* ===== app/08-atividade.js ===== */
 /* app/08-atividade.js · atividade, palestrante, materiais e perguntas.
@@ -8409,6 +8425,26 @@ document.addEventListener('click', (e) => {
    (scripts/app/montar-app.mjs). */
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.dataset.form === 'cadastro-evento-suap') {
+    e.preventDefault();
+    const form = e.target;
+    const button = form.querySelector('button[type=submit]');
+    if (button.disabled) return;
+    button.disabled = true;
+    const cadastro = S.cadastroSuap;
+    try {
+      await API.put('/api/eu/cadastro-evento-suap', Object.fromEntries(new FormData(form)));
+      if (S.cadastroSuap === cadastro) {
+        cadastro.enviado = true;
+        rerender();
+      }
+    } catch (err) {
+      form.querySelector('[role=status]').textContent = err.message || 'Não foi possível enviar. Tente novamente.';
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   if (e.target.dataset.form === 'oq-manual') {
     e.preventDefault();
     const f = e.target,
@@ -9093,6 +9129,7 @@ function apiState(me) {
   applyProfile(apiPerson(me.person));
   S.saved = new Set(me.saved);
   S.inscricoes = new Set(me.inscricoes || []);
+  S.cadastroSuap = me.cadastroSuap ? { ...me.cadastroSuap, pessoa: me.person.id } : null;
   S.professor = !!me.teacher;
   D.enrolled.length = 0;
   D.enrolled.push(...me.saved);
