@@ -1,6 +1,4 @@
 import re
-from typing import Literal
-
 from fastapi import HTTPException
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
@@ -22,14 +20,19 @@ def estado(db, pessoa):
     return {'enviado': False, 'nome': pessoa.nome_completo or pessoa.nome, 'email': pessoa.email or ''}
 
 
-class DadosCadastro(BaseModel):
-    nome: str = Field(min_length=2, max_length=200)
-    email: EmailStr = Field(max_length=254)
-    cpf: str = Field(max_length=18)
-    perfil: Literal['Aluno', 'Servidor', 'Público Externo', 'Empresário', 'Bolsista']
-    telefone: str = Field(default='', max_length=20)
+def perfil_suap(p) -> str:
+    """Perfil para a importação do SUAP (Aluno, Servidor, Público Externo, Empresário ou Bolsista), deduzido da conta."""
+    if p.tipo != 'suap':
+        return 'Público Externo'
+    return 'Aluno' if len(p.matricula or '') >= 10 else 'Servidor'  # matrícula de aluno tem 14 dígitos; SIAPE, 7
 
-    def normalizados(self):
+
+class DadosCadastro(BaseModel):
+    """Só o CPF: nome, e-mail e perfil vêm da conta. O e-mail só é pedido quando a conta não tem um."""
+    cpf: str = Field(max_length=18)
+    email: EmailStr | None = Field(default=None, max_length=254)
+
+    def normalizados(self, pessoa):
         cpf = re.sub(r'[.\s-]', '', self.cpf)
         if not re.fullmatch(r'[0-9]{11}', cpf) or len(set(cpf)) == 1:
             raise HTTPException(422, 'Confira o CPF.')
@@ -37,10 +40,7 @@ class DadosCadastro(BaseModel):
             soma = sum(int(cpf[i]) * (tamanho + 1 - i) for i in range(tamanho))
             if (soma * 10 % 11) % 10 != int(cpf[tamanho]):
                 raise HTTPException(422, 'Confira o CPF.')
-        telefone = re.sub(r'[()\s-]', '', self.telefone)
-        if telefone and not re.fullmatch(r'[0-9]{10,11}', telefone):
-            raise HTTPException(422, 'Informe o telefone com DDD.')
-        nome = self.nome.strip()
-        if len(nome) < 2:
-            raise HTTPException(422, 'Informe o nome completo.')
-        return dict(nome=nome, cpf=cpf, email=str(self.email), perfil=self.perfil, telefone=telefone)
+        email = pessoa.email or (str(self.email) if self.email else '')
+        if not email:
+            raise HTTPException(422, 'Informe o e-mail.')
+        return dict(nome=pessoa.nome_completo or pessoa.nome, cpf=cpf, email=email, perfil=perfil_suap(pessoa), telefone='')

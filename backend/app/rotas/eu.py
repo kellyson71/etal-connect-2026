@@ -297,13 +297,13 @@ def abrir_arquivo(arquivo_id: str, baixar: bool = False, p: Pessoa = Depends(pes
 
 @rota.put('/eu/cadastro-evento-suap')
 def enviar_cadastro(dados: cadastro_evento.DadosCadastro, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
-    """Recebe os dados de quem está fora do evento no SUAP (nome, e-mail, CPF, perfil e telefone) para a organização
-    importar em Participantes → Importar. Só vale para inscrição pendente (409 sem pendência); enviar de novo não troca."""
+    """Recebe o CPF de quem está fora do evento no SUAP; nome, e-mail e perfil vêm da conta. A organização importa os dados
+    em Participantes → Importar. Só vale para inscrição pendente (409 sem pendência); enviar de novo não troca."""
     from sqlalchemy.exc import IntegrityError
     if not cadastro_evento.estado(db, p):
         raise HTTPException(409, 'Não há inscrição pendente para esta conta.')
     if not db.get(CadastroEventoSuap, p.id):
-        db.add(CadastroEventoSuap(pessoa_id=p.id, **dados.normalizados()))
+        db.add(CadastroEventoSuap(pessoa_id=p.id, **dados.normalizados(p)))
         try:
             db.commit()
         except IntegrityError:

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import suap_sincronia as ss
-from ..cadastro_evento import pendentes
+from ..cadastro_evento import pendentes, perfil_suap
 from ..modelos import CadastroEventoSuap
 from ..db import sessao
 from ..limite import contar
@@ -57,13 +57,6 @@ def _fora_do_evento(db: Session) -> list[Pessoa]:
     return list(db.scalars(select(Pessoa).where(Pessoa.id.in_(pendentes())).order_by(Pessoa.nome)))
 
 
-def _perfil_suap(p: Pessoa) -> str:
-    """Perfis aceitos pela importação do SUAP: Aluno, Servidor, Público Externo, Empresário e Bolsista."""
-    if p.tipo != 'suap':
-        return 'Público Externo'
-    return 'Aluno' if len(p.matricula or '') >= 10 else 'Servidor'  # matrícula de aluno tem 14 dígitos; SIAPE, 7
-
-
 @rota.get('/importacao')
 def importacao(db: Session = Depends(sessao)):
     """Planilha para Participantes → Importar, no evento do SUAP: quem credenciou no app e está fora do evento lá.
@@ -76,7 +69,7 @@ def importacao(db: Session = Depends(sessao)):
     for p in _fora_do_evento(db):
         cadastro = db.get(CadastroEventoSuap, p.id)
         valores = ([cadastro.cpf, cadastro.nome, cadastro.email, cadastro.perfil, cadastro.telefone] if cadastro else
-                   ['', p.nome_completo or p.nome, p.email or '', _perfil_suap(p), ''])
+                   ['', p.nome_completo or p.nome, p.email or '', perfil_suap(p), ''])
         ws.append(valores)
         for celula in ws[ws.max_row]:
             celula.data_type = 's'
