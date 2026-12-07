@@ -1193,7 +1193,7 @@
         </div>
         ${
           s.foraDoEvento
-            ? `<section class="card mt"><h2>Fora do evento no SUAP <small>${s.foraDoEvento}</small></h2><p class="sub">Credenciaram no app e não se inscreveram no evento pelo SUAP. O SUAP só adiciona participante com CPF: baixe a lista, preencha a coluna A com o CPF e importe em Participantes → Importar. Depois, Enviar agora confirma a presença.</p><div class="acts"><a class="btn soft" href="${window.ETAL_API.url('/api/org/suap/importacao')}">${ic('download')}Baixar lista para importar</a></div></section>`
+            ? `<section class="card mt"><h2>Fora do evento no SUAP <small>${s.foraDoEvento}</small></h2><p class="sub">Credenciaram no app e não se inscreveram no evento pelo SUAP. O formulário da home preenche os dados enviados pelo participante. Confira as linhas ainda sem CPF antes de importar em Participantes → Importar. Depois, Enviar agora confirma a presença.</p><div class="acts"><a class="btn soft" href="${window.ETAL_API.url('/api/org/suap/importacao')}">${ic('download')}Baixar lista para importar</a></div></section>`
             : ''
         }
         ${

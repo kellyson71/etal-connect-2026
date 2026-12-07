@@ -360,3 +360,32 @@ def test_lista_para_importar_quem_esta_fora_do_evento(app_cliente, monkeypatch):
     r = app_cliente.get('/api/org/suap/importacao')
     linhas = [[c.value for c in row] for row in load_workbook(io.BytesIO(r.content)).active.iter_rows()]
     assert linhas == [[None, 'Bia Fora', 'bia@x.br', 'Aluno', None], [None, 'Caio Visitante', 'caio@x.br', 'Público Externo', None]]
+
+
+def test_cadastro_do_participante_pendente(app_cliente):
+    import io
+    from openpyxl import load_workbook
+    from app.db import SessionLocal
+    from app.modelos import SuapSituacao
+    c = app_cliente
+    entrar(c, 'Lia', matricula='20250100000022')
+    me = c.get('/api/eu').json()
+    pid = me['person']['id']
+    url = '/api/eu/cadastro-evento-suap'
+    dados = dict(nome='Lia Teste', email='lia@example.com', cpf='012.345.678-90', perfil='Aluno', telefone='')
+    assert me['cadastroSuap'] is None
+    assert c.put(url, json=dados).status_code == 409
+    with SessionLocal.begin() as db:
+        db.add(SuapSituacao(pessoa_id=pid, alvo='evento', situacao='fora-do-evento', em=datetime.now()))
+    assert c.get('/api/eu').json()['cadastroSuap']['enviado'] is False
+    assert c.put(url, json={**dados, 'cpf': '11111111111'}).status_code == 422
+    assert c.put(url, json=dados).status_code == 200
+    assert c.put(url, json=dados).status_code == 200
+    assert c.get('/api/eu').json()['cadastroSuap'] == {'enviado': True}
+    entrar(c, 'Org', org=True, matricula='20250999')
+    planilha = load_workbook(io.BytesIO(c.get('/api/org/suap/importacao').content))
+    assert list(planilha.active.values) == [('01234567890', 'Lia Teste', 'lia@example.com', 'Aluno', None)]
+    with SessionLocal.begin() as db:
+        db.add(SuapEnvio(pessoa_id=pid, alvo='evento', em=datetime.now()))
+    entrar(c, 'Lia', matricula='20250100000022')
+    assert c.get('/api/eu').json()['cadastroSuap'] is None

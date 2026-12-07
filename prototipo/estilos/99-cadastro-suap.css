@@ -1,0 +1,149 @@
+.suap-modal {
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 480px);
+  max-width: 100%;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 8px 22px max(20px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+  color: #172b3e;
+  background: #fff;
+  box-shadow: 0 24px 90px #08182950;
+  text-align: left;
+  color-scheme: light;
+}
+.suap-modal::backdrop {
+  background: #0b172e94;
+  backdrop-filter: blur(4px);
+}
+.suap-modal header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.suap-modal header img {
+  width: 68px;
+  height: auto;
+}
+.suap-modal header button {
+  border: 0;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  background: #f1f4f7;
+  color: #475665;
+  font-size: 24px;
+  line-height: 1;
+}
+.suap-modal h2 {
+  margin: 12px 0 16px;
+  font-size: 25px;
+  letter-spacing: -0.7px;
+}
+.suap-modal form {
+  display: grid;
+  gap: 12px;
+}
+.suap-modal form p {
+  margin: 0 0 4px;
+  color: #566575;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.suap-modal label {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+.suap-modal label small {
+  font-weight: 400;
+  color: #566575;
+}
+.suap-modal input,
+.suap-modal select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid #dae0e8;
+  border-radius: 12px;
+  background: #f7f8fb;
+  color: #182a37;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+.suap-modal :is(input, select, button):focus-visible {
+  outline: 2px solid #246a55;
+  outline-offset: 2px;
+}
+.suap-modal button[type='submit'] {
+  min-height: 47px;
+  margin-top: 4px;
+  color: white;
+  background: #20376d;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.suap-modal [role='status']:empty {
+  display: none;
+}
+
+.suap-modal::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: #c9ced6;
+  margin: 0 auto 12px;
+}
+.suap-modal [data-par-suap] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.suap-modal [data-par-suap] label {
+  min-width: 0;
+}
+.suap-modal button[type='submit'] {
+  width: 100%;
+  min-height: 50px;
+}
+@media (max-width: 350px) {
+  .suap-modal [data-par-suap] {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .suap-modal[open] {
+    animation: subir-cadastro-suap 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .suap-modal[open]::backdrop {
+    animation: mostrar-fundo-suap 0.24s ease-out;
+  }
+}
+@keyframes subir-cadastro-suap {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes mostrar-fundo-suap {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

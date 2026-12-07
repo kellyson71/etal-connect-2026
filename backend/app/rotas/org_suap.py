@@ -10,6 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import suap_sincronia as ss
+from ..cadastro_evento import pendentes
+from ..modelos import CadastroEventoSuap
 from ..db import sessao
 from ..limite import contar
 from ..modelos import Configuracao, Pessoa, SuapEnvio, SuapSituacao
@@ -52,11 +54,7 @@ def situacao(db: Session = Depends(sessao)):
 
 def _fora_do_evento(db: Session) -> list[Pessoa]:
     """Credenciou no app e a última rodada não achou entre os participantes do evento no SUAP."""
-    ids = set(db.scalars(select(SuapSituacao.pessoa_id).where(SuapSituacao.situacao == 'fora-do-evento')))
-    if not ids:
-        return []
-    feitos = set(db.scalars(select(SuapEnvio.pessoa_id).where(SuapEnvio.alvo == 'evento')))
-    return [p for p in db.scalars(select(Pessoa).where(Pessoa.id.in_(ids)).order_by(Pessoa.nome)) if p.id not in feitos]
+    return list(db.scalars(select(Pessoa).where(Pessoa.id.in_(pendentes())).order_by(Pessoa.nome)))
 
 
 def _perfil_suap(p: Pessoa) -> str:
@@ -69,15 +67,19 @@ def _perfil_suap(p: Pessoa) -> str:
 @rota.get('/importacao')
 def importacao(db: Session = Depends(sessao)):
     """Planilha para Participantes → Importar, no evento do SUAP: quem credenciou no app e está fora do evento lá.
-    Sem cabeçalho, nas colunas que o SUAP pede: CPF, Nome, E-mail, Perfil e Telefone. O app não guarda CPF nem telefone:
-    a organização preenche a coluna A antes de importar. Depois da importação, "Enviar agora" confirma a presença."""
+    Sem cabeçalho, nas colunas que o SUAP pede: CPF, Nome, E-mail, Perfil e Telefone. Usa os dados enviados pelo participante quando disponíveis. Depois da importação, "Enviar agora" confirma a presença."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
     wb = Workbook()
     ws = wb.active
     ws.title = 'Participantes'
     for p in _fora_do_evento(db):
-        ws.append(['', p.nome_completo or p.nome, p.email or '', _perfil_suap(p), ''])
+        cadastro = db.get(CadastroEventoSuap, p.id)
+        valores = ([cadastro.cpf, cadastro.nome, cadastro.email, cadastro.perfil, cadastro.telefone] if cadastro else
+                   ['', p.nome_completo or p.nome, p.email or '', _perfil_suap(p), ''])
+        ws.append(valores)
+        for celula in ws[ws.max_row]:
+            celula.data_type = 's'
     for col, largura in zip('ABCDE', (18, 42, 36, 16, 16)):
         ws.column_dimensions[col].width = largura
     for c in ws['A']:
