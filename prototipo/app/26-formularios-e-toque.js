@@ -3,6 +3,26 @@
    (scripts/app/montar-app.mjs). */
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.dataset.form === 'cadastro-evento-suap') {
+    e.preventDefault();
+    const form = e.target;
+    const button = form.querySelector('button[type=submit]');
+    if (button.disabled) return;
+    button.disabled = true;
+    const cadastro = S.cadastroSuap;
+    try {
+      await API.put('/api/eu/cadastro-evento-suap', Object.fromEntries(new FormData(form)));
+      if (S.cadastroSuap === cadastro) {
+        cadastro.enviado = true;
+        rerender();
+      }
+    } catch (err) {
+      form.querySelector('[role=status]').textContent = err.message || 'Não foi possível enviar. Tente novamente.';
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   if (e.target.dataset.form === 'oq-manual') {
     e.preventDefault();
     const f = e.target,
