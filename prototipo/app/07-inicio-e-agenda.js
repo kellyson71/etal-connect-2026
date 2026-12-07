@@ -268,12 +268,21 @@ function formularioEventoSuap() {
   if (!S.auth || !cadastro || cadastro.pessoa !== D.person.serverId) return '';
   if (cadastro.enviado)
     return '<section class="card"><b>Inscrição no SUAP</b><p>Dados enviados à organização. Aguarde a importação no SUAP.</p></section>';
-  return `<details class="card"><summary class="org-cta"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</summary>
-    <form class="stack" data-form="cadastro-evento-suap"><p>A organização usará estes dados para inscrever você no ETAL pelo SUAP.</p>
+  return `<button type="button" class="org-cta" data-abrir-suap aria-haspopup="dialog"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</button><dialog class="suap-modal" aria-labelledby="suap-titulo">
+    <header><img src="assets/suap-logo.svg" alt="SUAP"><button type="button" data-fechar-suap aria-label="Fechar">×</button></header>
+    <h2 id="suap-titulo">Inscrição no ETAL</h2>
+    <form data-form="cadastro-evento-suap"><p>A organização usará estes dados para inscrever você no ETAL pelo SUAP.</p>
     <label>Nome completo<input name="nome" required maxlength="200" autocomplete="name" value="${esc(cadastro.nome)}"></label>
-    <label>CPF<input name="cpf" required inputmode="numeric" maxlength="14"></label>
+    <label>CPF<input placeholder="000.000.000-00" name="cpf" required inputmode="numeric" maxlength="14"></label>
     <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" value="${esc(cadastro.email)}"></label>
     <label>Perfil no evento<select name="perfil" required><option value="">Selecione</option>${['Aluno', 'Servidor', 'Público Externo', 'Empresário', 'Bolsista'].map((v) => `<option>${v}</option>`).join('')}</select></label>
-    <label>Telefone com DDD (opcional)<input name="telefone" type="tel" maxlength="20" autocomplete="tel"></label>
-    <button class="btn primary" type="submit">Enviar para a organização</button><p role="status"></p></form></details>`;
+    <label>Telefone <small>(opcional)</small><input placeholder="(84) 99999-9999" name="telefone" type="tel" maxlength="20" autocomplete="tel"></label>
+    <button class="btn primary" type="submit">Enviar para a organização</button><p role="status"></p></form></dialog>`;
 }
+
+document.addEventListener('click', (event) => {
+  const abrir = event.target.closest('[data-abrir-suap]');
+  if (abrir) abrir.nextElementSibling.showModal();
+  const fechar = event.target.closest('[data-fechar-suap]');
+  if (fechar) fechar.closest('dialog').close();
+});
