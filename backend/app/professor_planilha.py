@@ -32,9 +32,17 @@ BORDA = Border(bottom=FINO)
 _PARTICULAS = {'de', 'da', 'do', 'das', 'dos', 'e'}
 
 
+SITUACAO = {'confirmar': 'Vale', 'revisar': 'Revisar', 'nao-conta': 'Não vale'}
+
+
+def validas(a: dict) -> list[dict]:
+    """Presenças que valem: decididas pelo professor ou, sem decisão, confirmadas ou prováveis no painel."""
+    return [p for p in a['presencas'] if p.get('vale', True)]
+
+
 def foi(a: dict) -> bool:
-    """Foi ao ETAL: credenciou na recepção, leu o QR de alguma atividade ou ministrou um minicurso."""
-    return bool(a.get('credenciadoEm') or a['presencas'] or a.get('ministrou'))
+    """Foi ao ETAL: credenciou na recepção, tem presença que vale em alguma atividade ou ministrou um minicurso."""
+    return bool(a.get('credenciadoEm') or validas(a) or a.get('ministrou'))
 
 
 def nome(n: str) -> str:
@@ -50,7 +58,7 @@ def _dia(iso: str) -> str:
 
 
 def _dias(a: dict) -> str:
-    dias = {p['data'] for p in a['presencas']} | ({a['credenciadoEm'][:10]} if a.get('credenciadoEm') else set())
+    dias = {p['data'] for p in validas(a)} | ({a['credenciadoEm'][:10]} if a.get('credenciadoEm') else set())
     return ', '.join(SEMANA[date.fromisoformat(d).weekday()] for d in sorted(dias))
 
 
@@ -119,7 +127,7 @@ def _aba_turma(ws: Worksheet, t: dict, alunos: list[dict], ativs: dict) -> None:
     for a in alunos:
         sim = foi(a)
         nomes = [f"Ministrou {ativs.get(x, {}).get('curto') or x}" for x in a.get('ministrou', [])]
-        nomes += [ativs.get(p['atividade'], {}).get('curto') or p['atividade'] for p in a['presencas']]
+        nomes += [ativs.get(p['atividade'], {}).get('curto') or p['atividade'] for p in validas(a)]
         atividades = ', '.join(nomes) if nomes else ('Só o credenciamento' if sim else '')
         _linha(ws, r, [nome(a['nome']), a['matricula'], 'Sim' if sim else 'Não', _dias(a) if sim else '',
                        _horas(a['horas']) if sim else None, atividades])
@@ -134,13 +142,18 @@ def _aba_turma(ws: Worksheet, t: dict, alunos: list[dict], ativs: dict) -> None:
 
 
 def _observacao(p: dict) -> str:
-    """Só o que pode mudar a decisão do professor: QRs de vários minicursos sem inscrição em nenhum."""
-    return '; '.join(al['texto'] for al in p['alertas'] if al['forte'])
+    """Só o que pode mudar a decisão do professor: o motivo de uma presença em revisão ou que não conta."""
+    texto = '; '.join(al['texto'] for al in p['alertas'] if al['forte'])
+    if p.get('decisao'):
+        r = (p.get('revisoes') or [{}])[0]
+        por = f"por {nome(r['professor'])}" if r.get('professor') else 'pelo professor'
+        texto = f"{'Validada' if p['decisao'] == 'validado' else 'Recusada'} {por}" + (f'. {texto}' if texto else '')
+    return texto
 
 
 def _aba_presencas(ws: Worksheet, grupos: list[tuple[dict, list[dict]]], ativs: dict) -> None:
     cols = [('Turma', 9), ('Aluno', 30), ('Matrícula', 17), ('Atividade', 36), ('Dia', 11), ('Horário', 13),
-            ('Entrada', 9), ('Saída', 9), ('Observação', 44)]
+            ('Entrada', 9), ('Saída', 9), ('Situação', 11), ('Observação', 44)]
     r0 = r = _pagina(ws, 'Presenças', 'Uma linha por atividade, com os horários em que o aluno leu o QR da sala.', cols)
     for t, alunos in grupos:
         for a in alunos:
@@ -148,9 +161,11 @@ def _aba_presencas(ws: Worksheet, grupos: list[tuple[dict, list[dict]]], ativs: 
                 x = ativs.get(p['atividade'], {})
                 _linha(ws, r, [t.get('sigla') or '', nome(a['nome']), a['matricula'],
                                x.get('curto') or x.get('titulo') or p['atividade'], _dia(p['data']),
-                               f"{x.get('inicio', '')}–{x.get('fim', '')}", p['entrada'], p['saida'] or '', _observacao(p)])
+                               f"{x.get('inicio', '')}–{x.get('fim', '')}", p['entrada'], p['saida'] or '',
+                               SITUACAO.get(p.get('veredito'), 'Vale'), _observacao(p)])
+                _sim_nao(ws, r, 9, p.get('vale', True) is True)
                 if _observacao(p):
-                    ws.cell(r, 9).font = Font(color='8F5300')
+                    ws.cell(r, 10).font = Font(color='8F5300')
                 r += 1
     _filtro(ws, r0, r - 1, len(cols))
 
@@ -166,7 +181,8 @@ def _aba_resumo(ws: Worksheet, professor: str, grupos: list[tuple[dict, list[dic
         _sim_nao(ws, r, 3, True)
         r += 1
     r += 2
-    for texto in ('Foi ao ETAL: credenciou na recepção ou leu o QR de alguma atividade no app.',
+    for texto in ('Foi ao ETAL: credenciou na recepção ou tem presença que vale em alguma atividade.',
+                  'Vale: confirmada ou provável pelo horário das leituras, ou validada pelo professor no painel.',
                   'Horas: a duração das atividades em que o aluno leu o QR, sem contar duas vezes o mesmo horário.',
                   'Cada turma tem a sua aba. A aba Presenças traz os horários de cada leitura.'):
         ws.cell(r, 1, texto).font = Font(size=10, color=CINZA)

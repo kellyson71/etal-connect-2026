@@ -108,14 +108,21 @@ def test_painel_do_professor(app_cliente, tmp_path):
     assert gm['suap'] == 'confirmado' and ana['suapEvento'] is None  # sem credenciamento no app
     assert {'minicurso', 'palestra', 'dois-dias'} <= set(ana['favos']) and ana['horas'] == 5
 
-    # QR lido duas vezes não é aviso; o OpenCV, do mesmo horário e sem inscrição, sai da lista
-    assert bruno['veredito'] == 'confirmar' and [x['atividade'] for x in bruno['presencas']] == ['game-maker']
-    assert bruno['presencas'][0]['alertas'] == []
+    # o OpenCV, de outra sala, lido logo depois e sem inscrição, perde para o Game Maker: é um extra, riscado, não
+    # vale e não pesa. Só o Game Maker, lido em rajada, fica em dúvida, e o "Foi" rápido o valida
+    assert bruno['veredito'] == 'revisar' and [x['atividade'] for x in bruno['presencas']] == ['game-maker', 'opencv']
+    gm_b, cv_b = bruno['presencas']
+    assert (gm_b['classe'], gm_b['vale'], cv_b['classe'], cv_b['vale']) == ('provavel', True, 'nao-conta', False)
+    assert gm_b['extra'] is None and cv_b['extra'] == r['atividades']['game-maker']['curto']
+    assert (gm_b['pendente'], cv_b['pendente'], bruno['pendentes']) == (True, False, 1)
+    assert gm_b['seFoi'] == 'validado' and 'seFoi' not in cv_b
+    assert bruno['suspeita'] == 10 and bruno['horas'] == 4 and bruno['revisores'] == []
     assert bruno['presencas'][0]['suap'] == 'vagas-lotadas' and bruno['suapEvento'] == 'fora-do-evento'
     assert bruno['faltas'] == ['fastapi']  # inscrito, sem presença
 
-    assert carla['presencas'][0]['veredito'] == 'confirmar'
-    assert [(a['tipo'], a['forte']) for a in carla['presencas'][0]['alertas']] == [('depois-do-fim', False)]
+    # QR do minicurso lido às 22h30, fora do campus: não conta, e a aluna fica para revisar até alguém conferir
+    assert (carla['presencas'][0]['veredito'], carla['veredito'], carla['nivelSuspeita']) == ('nao-conta', 'revisar', 'media')
+    assert [(a['tipo'], a['forte']) for a in carla['presencas'][0]['alertas']] == [('noite', True)]
     assert carla['presencas'][0]['suap'] is None  # o React Native do teste não está no mapa do SUAP
     fora = alunos['teste-sem-app']
     assert (fora['usouApp'], fora['veredito'], fora['presencas']) == (False, 'sem-presenca', [])
@@ -174,7 +181,7 @@ def test_planilha_do_professor(app_cliente):
     assert wb.sheetnames == ['Resumo', 'POO', 'BD', 'Presenças']
     linhas = [[c.value for c in row] for row in wb['Presenças'].iter_rows(min_row=5)]
     ana = next(x for x in linhas if x[2] == '20250100')
-    assert 'Game Maker' in ana[3] and (ana[6], ana[7]) == ('09:00', '09:02') and not ana[8]  # QR lido duas vezes: sem observação
+    assert 'Game Maker' in ana[3] and (ana[6], ana[7], ana[8]) == ('09:00', '09:02', 'Vale') and not ana[9]  # leu duas vezes
     poo = [[c.value for c in row] for row in wb['POO'].iter_rows(min_row=5)]
     assert ['Ana Lima', '20250100', 'Sim'] == next(x for x in poo if x[1] == '20250100')[:3]
     assert next(x for x in poo if x[1] == 'teste-sem-app')[2] == 'Não'
@@ -233,3 +240,60 @@ def test_quem_ministrou_ganha_o_selo_e_a_organizacao_abre_o_painel(app_cliente, 
     assert 'game-maker' in r['atividades']
     entrar(app_cliente, 'Bia Aluna', matricula='20250101')
     assert app_cliente.get('/api/eu').json()['teacher'] is False
+
+
+def test_professor_decide_por_cima_da_sugestao(app_cliente):
+    """Revisar fica pendente até o professor decidir; validado vale, recusado não. Desfazer volta à sugestão."""
+    entrar(app_cliente, 'Ana Lima', matricula='20250100')
+    entrar(app_cliente, 'Bruno Alves', matricula='20250101')
+    # Ana: QR da palestra lido fora do meio período (revisar); Bruno: QR do minicurso lido às 22h30 (não conta)
+    _presenca('20250100', 'saude-mental', datetime(2025, 11, 28, 14, 10))
+    _presenca('20250101', 'react-native', datetime(2025, 11, 26, 22, 30))
+    app_cliente.post('/api/auth/dev', json={'nome': 'Prof. Teste', 'matricula': '1234567', 'professor': True})
+    alunos = lambda: {a['matricula']: a for a in app_cliente.get('/api/professor/painel').json()['alunos']}
+    ana, bruno = alunos()['20250100'], alunos()['20250101']
+    assert (ana['presencas'][0]['classe'], ana['presencas'][0]['vale'], ana['veredito']) == ('revisar', None, 'revisar')
+    assert (bruno['veredito'], bruno['presencas'][0]['vale']) == ('revisar', False)
+
+    decidir = lambda *itens: app_cliente.post('/api/professor/decisoes', json={'itens': [
+        {'matricula': m, 'atividade': a, 'decisao': d} for m, a, d in itens]})
+    assert decidir(('20250100', 'saude-mental', 'recusado'), ('20250101', 'react-native', 'validado')).status_code == 200
+    ana, bruno = alunos()['20250100'], alunos()['20250101']
+    assert (ana['presencas'][0]['decisao'], ana['presencas'][0]['vale'], ana['veredito']) == ('recusado', False, 'nao-conta')
+    assert (bruno['presencas'][0]['vale'], bruno['veredito'], bruno['decididas']) == (True, 'confirmar', 1)
+    assert decidir(('20250100', 'saude-mental', None)).status_code == 200
+    assert alunos()['20250100']['veredito'] == 'revisar'
+    assert decidir(('99999999', 'saude-mental', 'validado')).status_code == 404  # fora das turmas do professor
+
+    # para outro professor, a decisão do primeiro é sugestão: o aluno continua em Revisar até ele decidir
+    app_cliente.post('/api/auth/dev', json={'nome': 'Prof. Outra', 'matricula': '7654321', 'professor': True})
+    bruno = alunos()['20250101']
+    assert (bruno['veredito'], bruno['presencas'][0]['decisao'], bruno['presencas'][0]['pendente']) == ('revisar', None, True)
+    assert bruno['presencas'][0]['sugestao'] == {'professor': 'Prof. Teste', 'foto': None, 'decisao': 'validado'}
+    assert bruno['revisores'] == [{'professor': 'Prof. Teste', 'foto': None, 'eu': False, 'resumo': 'foi', 'recusou': {}}]
+    assert decidir(('20250101', 'react-native', 'recusado')).status_code == 200  # a dele passa na frente
+    bruno = alunos()['20250101']
+    assert (bruno['veredito'], [r['professor'] for r in bruno['presencas'][0]['revisoes']]) == ('nao-conta', ['Prof. Outra', 'Prof. Teste'])
+    assert [r['resumo'] for r in bruno['revisores']] == ['nao-foi', 'foi']
+
+
+def test_parecer_do_professor(app_cliente):
+    """O professor escreve um parecer curto sobre o aluno; outro professor vê com o nome de quem escreveu."""
+    entrar(app_cliente, 'Ana Lima', matricula='20250100')
+    _presenca('20250100', 'saude-mental', datetime(2025, 11, 28, 14, 10))
+    app_cliente.post('/api/auth/dev', json={'nome': 'Prof. Teste', 'matricula': '1234567', 'professor': True})
+    ana = lambda: {a['matricula']: a for a in app_cliente.get('/api/professor/painel').json()['alunos']}['20250100']
+    assert ana()['pareceres'] == []
+    opinar = lambda m, t: app_cliente.post('/api/professor/pareceres', json={'matricula': m, 'texto': t})
+    assert opinar('20250100', '  Veio nos dois dias,\n mas não ficou na palestra. ').status_code == 200
+    p = ana()['pareceres']
+    assert [(x['professor'], x['eu'], x['texto']) for x in p] == [('Prof. Teste', True, 'Veio nos dois dias, mas não ficou na palestra.')]
+    assert opinar('99999999', 'Oi').status_code == 404
+    assert opinar('20250100', 'x' * 601).status_code == 422
+
+    app_cliente.post('/api/auth/dev', json={'nome': 'Prof. Outra', 'matricula': '7654321', 'professor': True})
+    assert [(x['professor'], x['eu']) for x in ana()['pareceres']] == [('Prof. Teste', False)]
+    assert opinar('20250100', 'Confere.').status_code == 200
+    assert [x['professor'] for x in ana()['pareceres']] == ['Prof. Outra', 'Prof. Teste']  # o seu primeiro
+    assert opinar('20250100', '').status_code == 200
+    assert [x['professor'] for x in ana()['pareceres']] == ['Prof. Teste']
