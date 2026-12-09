@@ -106,22 +106,27 @@
   background: #c9ced6;
   margin: 0 auto 12px;
 }
-.suap-modal [data-par-suap] {
+.suap-modal .suap-conta {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f1f4f7;
+  font-size: 14px;
 }
-.suap-modal [data-par-suap] label {
-  min-width: 0;
+.suap-modal .suap-conta dt {
+  color: #566575;
+}
+.suap-modal .suap-conta dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .suap-modal button[type='submit'] {
   width: 100%;
   min-height: 50px;
-}
-@media (max-width: 350px) {
-  .suap-modal [data-par-suap] {
-    grid-template-columns: 1fr;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .suap-modal[open] {

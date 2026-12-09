@@ -271,11 +271,10 @@ function formularioEventoSuap() {
   return `<button type="button" class="org-cta" data-abrir-suap aria-haspopup="dialog"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</button><dialog class="suap-modal" aria-labelledby="suap-titulo">
     <header><img src="assets/suap-logo.svg" alt="SUAP"><button type="button" data-fechar-suap aria-label="Fechar">×</button></header>
     <h2 id="suap-titulo">Complete sua inscrição</h2>
-    <form data-form="cadastro-evento-suap"><p>A equipe do ETAL vai enviar seus dados ao SUAP.</p>
-    <label>Nome completo<input name="nome" required maxlength="200" autocomplete="name" value="${esc(cadastro.nome)}"></label>
-    <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" value="${esc(cadastro.email)}"></label>
-    <div data-par-suap><label>CPF<input placeholder="000.000.000-00" name="cpf" required inputmode="numeric" maxlength="14"></label><label>Telefone <small>(opcional)</small><input placeholder="(84) 99999-9999" name="telefone" type="tel" maxlength="20" autocomplete="tel"></label></div>
-    <label>Perfil no evento<select name="perfil" required><option value="">Selecione</option>${['Aluno', 'Servidor', 'Público Externo', 'Empresário', 'Bolsista'].map((v) => `<option>${v}</option>`).join('')}</select></label>
+    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ETAL envia seus dados ao SUAP.</p>
+    <dl class="suap-conta"><dt>Nome</dt><dd>${esc(cadastro.nome)}</dd>${cadastro.email ? `<dt>E-mail</dt><dd>${esc(cadastro.email)}</dd>` : ''}</dl>
+    <label>CPF<input placeholder="000.000.000-00" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off"></label>
+    ${cadastro.email ? '' : '<label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email"></label>'}
     <button class="btn primary" type="submit">Enviar para a organização</button><p role="status"></p></form></dialog>`;
 }
 

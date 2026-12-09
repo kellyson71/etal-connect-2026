@@ -372,19 +372,23 @@ def test_cadastro_do_participante_pendente(app_cliente):
     me = c.get('/api/eu').json()
     pid = me['person']['id']
     url = '/api/eu/cadastro-evento-suap'
-    dados = dict(nome='Lia Teste', email='lia@example.com', cpf='012.345.678-90', perfil='Aluno', telefone='')
+    dados = dict(cpf='012.345.678-90')
     assert me['cadastroSuap'] is None
     assert c.put(url, json=dados).status_code == 409
     with SessionLocal.begin() as db:
         db.add(SuapSituacao(pessoa_id=pid, alvo='evento', situacao='fora-do-evento', em=datetime.now()))
     assert c.get('/api/eu').json()['cadastroSuap']['enviado'] is False
     assert c.put(url, json={**dados, 'cpf': '11111111111'}).status_code == 422
+    assert c.put(url, json=dados).status_code == 422  # conta sem e-mail: precisa informar
+    with SessionLocal.begin() as db:
+        p = db.get(Pessoa, pid)
+        p.tipo, p.email, p.nome_completo = 'suap', 'lia@example.com', 'Lia Teste da Silva'
     assert c.put(url, json=dados).status_code == 200
     assert c.put(url, json=dados).status_code == 200
     assert c.get('/api/eu').json()['cadastroSuap'] == {'enviado': True}
     entrar(c, 'Org', org=True, matricula='20250999')
     planilha = load_workbook(io.BytesIO(c.get('/api/org/suap/importacao').content))
-    assert list(planilha.active.values) == [('01234567890', 'Lia Teste', 'lia@example.com', 'Aluno', None)]
+    assert list(planilha.active.values) == [('01234567890', 'Lia Teste da Silva', 'lia@example.com', 'Aluno', None)]
     with SessionLocal.begin() as db:
         db.add(SuapEnvio(pessoa_id=pid, alvo='evento', em=datetime.now()))
     entrar(c, 'Lia', matricula='20250100000022')
