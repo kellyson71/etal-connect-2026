@@ -13,6 +13,12 @@ flexíveis: minicurso atrasou, QR foi liberado depois do começo, gente leu o me
 - Em minicurso, um aviso discreto (não muda nada): QR de outra sala logo em seguida, ou lido mais de 3 h depois do fim.
 - Palestras, mesas, apresentações, competições: sem aviso.
 A inscrição no SUAP não decide se a presença vale: ela aparece à parte, com a situação do envio ao SUAP.
+
+No painel, cada presença ainda ganha uma classe de confiança (app/confianca.py: confirmado, provável, revisar, não conta)
+e o professor pode decidir por cima dela (decisoes_professor: validado ou recusado). Vale a decisão; sem decisão, vale
+o que é confirmado ou provável, não vale o que não conta, e o que está em revisão fica sem valer até alguém decidir.
+Toda leitura com sinal de suspeita fica pendente até um professor conferir: a do próprio professor vale primeiro; sem
+ela, a mais recente de outro professor. O painel mostra quem conferiu cada aluno.
 """
 import re
 from collections import defaultdict
@@ -22,9 +28,9 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import formatos
-from .modelos import (Agenda, Atividade, Avaliacao, Configuracao, InscritoSuap, Pessoa, Presenca, Publicacao, SuapEnvio,
-                      SuapSituacao, TurmasProfessor)
+from . import confianca, formatos
+from .modelos import (Agenda, Atividade, Avaliacao, Configuracao, DecisaoProfessor, InscritoSuap, ParecerProfessor, Pessoa,
+                      Presenca, Publicacao, SuapEnvio, SuapSituacao, TurmasProfessor)
 from .seguranca import agora
 from .suap_inscricoes import COM_INSCRICAO, AtividadeSuap, esta_na_lista, partes
 
@@ -33,6 +39,7 @@ MAX_DIARIOS_SEM_ALUNOS = 20  # diários sem a lista de alunos: cada um custa uma
 DEPOIS_DO_FIM_MAX = 180  # minicurso lido até isso depois do fim nem ganha aviso (atrasou, QR liberado depois)
 SEQUENCIA_MIN = 5  # QRs de atividades diferentes lidos com menos que isso entre eles
 TIPOS_PALESTRA = {'Palestra', 'Mesa-redonda', 'Roda de conversa'}
+CORTE_INSCRICAO_PREVIA = datetime(2026, 12, 5, 11, 0)  # até aqui o envio ao SUAP só marcava quem já estava inscrito
 MINISTRANTES = 'ministrantes:'  # configuracoes: 'ministrantes:<atividade>' → matrículas de quem ministrou, separadas por vírgula
 
 
@@ -336,7 +343,78 @@ def _horas(ativs: list[Atividade]) -> float:
     return total / 60
 
 
-ORDEM = {'revisar': 0, 'confirmar': 1}
+VEREDITO = {True: 'confirmar', None: 'revisar', False: 'nao-conta'}
+FORCA = {'confirmado': 3, 'provavel': 2, 'revisar': 1, 'nao-conta': 0}
+
+
+def _presenca(p: Presenca, a: Atividade, conf: dict, revisoes: list[dict], inscritas: set[str], suap: dict) -> dict:
+    """Uma presença no painel: horários, classe de confiança, decisões dos professores e se vale. revisoes: a do próprio
+    professor primeiro, depois as dos outros, mais recentes antes. Só a decisão do próprio professor vale para ele: a de
+    outro professor é sugestão (a leitura continua em dúvida até ele decidir)."""
+    ini = _momento(a.data, a.inicio)
+    decisao = revisoes[0]['decisao'] if revisoes and revisoes[0]['eu'] else None
+    sugestao = next((r for r in revisoes if not r['eu']), None)
+    vale = {'validado': True, 'recusado': False}.get(decisao, {'revisar': None, 'nao-conta': False}.get(conf['classe'], True))
+    # minicurso extra (leu o QR de outro do mesmo horário) não vale e não precisa de professor
+    duvida = not conf.get('extra') and (conf['classe'] in ('revisar', 'nao-conta') or bool(conf['sinais']))
+    return {'atividade': a.id, 'data': a.data.isoformat(), 'entrada': p.em.strftime('%H:%M'),
+            'saida': p.saida_em.strftime('%H:%M') if p.saida_em else None, 'minutosDoInicio': _min(p.em - ini),
+            'duracao': _min(p.saida_em - p.em) if p.saida_em else None, 'inscrito': a.id in inscritas,
+            'comInscricao': a.tipo in COM_INSCRICAO, 'suap': suap.get(a.id), 'classe': conf['classe'],
+            'motivo': conf['motivo'], 'ficou': conf['ficou'], 'extra': conf.get('extra'), 'decisao': decisao, 'revisoes': revisoes,
+            'sugestao': {k: sugestao[k] for k in ('professor', 'foto', 'decisao')} if sugestao else None,
+            'duvida': duvida, 'pendente': duvida and not decisao, 'vale': vale, 'veredito': VEREDITO[vale],
+            'alertas': [{'tipo': x['tipo'], 'forte': True, 'pontos': x['pontos'], 'texto': x['texto']} for x in conf['sinais']]
+            + [{'tipo': x['tipo'], 'forte': False, 'pontos': 0, 'texto': x['texto']} for x in conf['bons']]}
+
+
+def _plano_foi(presencas: list[dict], ativs: dict[str, Atividade]) -> None:
+    """O que o botão rápido "Foi" decide em cada leitura pendente (seFoi): vale tudo, menos minicursos do mesmo
+    horário, em que fica um só (o já validado, ou o inscrito, ou o de mais evidência) e os outros não valem, e o QR do
+    outro turno lido sem querer na mesma porta."""
+    turnos = defaultdict(list)
+    for x in presencas:
+        if x['pendente']:
+            tipos = {al['tipo'] for al in x['alertas']}
+            # QR do outro turno colado na mesma porta, lido fora do horário: foi à outra atividade, não a esta
+            x['seFoi'] = 'recusado' if {'mesma-porta', 'fora-do-horario'} <= tipos else 'validado'
+        if x['comInscricao'] and x.get('seFoi') != 'recusado' and (not x['extra'] or x['decisao'] == 'validado'):
+            a = ativs[x['atividade']]
+            turnos[(a.data, a.inicio)].append(x)
+    for g in turnos.values():
+        if len(g) < 2:
+            continue
+        fica = next((x for x in g if x['decisao'] == 'validado'), None) or max(g, key=lambda x: (
+            x['inscrito'], FORCA[x['classe']], x['ficou'], x['duracao'] or 0, -minutos_do_dia(x['entrada'])))
+        for x in g:
+            if x['pendente']:
+                x['seFoi'] = 'validado' if x is fica else 'recusado'
+
+
+def minutos_do_dia(hhmm: str) -> int:
+    h, m = hhmm.split(':')
+    return int(h) * 60 + int(m)
+
+
+def _grupo(a: Atividade) -> str:
+    return 'palestras' if a.tipo in TIPOS_PALESTRA else 'minicursos' if a.tipo in COM_INSCRICAO else 'outras'
+
+
+def _revisores(presencas: list[dict], ativs: dict[str, Atividade]) -> list[dict]:
+    """Quem conferiu o aluno e o que decidiu: foi (validou alguma leitura) ou nao-foi (só recusou), e o que recusou,
+    por grupo (minicursos, palestras, outras), para deixar claro que "não foi ao minicurso" não é "não foi ao evento".
+    Recusar um minicurso extra não entra: ele já não valia."""
+    por = {}
+    for x in presencas:
+        for r in x['revisoes']:
+            v = por.setdefault(r['professor'], {'professor': r['professor'], 'foto': r.get('foto'), 'eu': r['eu'],
+                                                'd': set(), 'recusou': defaultdict(int)})
+            v['d'].add(r['decisao'])
+            if r['decisao'] == 'recusado' and not x['extra'] and x['atividade'] in ativs:
+                v['recusou'][_grupo(ativs[x['atividade']])] += 1
+    return [{'professor': v['professor'], 'foto': v['foto'], 'eu': v['eu'],
+             'resumo': 'foi' if 'validado' in v['d'] else 'nao-foi', 'recusou': dict(v['recusou'])}
+            for v in sorted(por.values(), key=lambda v: (not v['eu'], v['professor']))]
 
 
 def _perfil(p: Pessoa | None) -> dict:
@@ -348,8 +426,9 @@ def _perfil(p: Pessoa | None) -> dict:
     return {k: c[k] for k in ('bio', 'areas', 'langs') if c.get(k)}
 
 
-def painel(db: Session, turmas: list[dict]) -> dict:
-    """Alunos das turmas com presenças, inscrições, alertas e favos, e as atividades citadas."""
+def painel(db: Session, turmas: list[dict], professor_id: int | None = None) -> dict:
+    """Alunos das turmas com presenças (classe de confiança e decisão do professor), inscrições, alertas e favos, e as
+    atividades citadas."""
     from .suap_sincronia import ATIVIDADES  # aqui dentro: a sincronia importa este módulo
     alunos_suap: dict[str, dict] = {}
     for t in turmas:
@@ -364,9 +443,38 @@ def painel(db: Session, turmas: list[dict]) -> dict:
     pres = defaultdict(list)
     agenda = defaultdict(set)
     avaliou, publicou = set(), set()
-    envios, situacoes = set(), {}
+    envios, situacoes, posts = {}, {}, defaultdict(lambda: defaultdict(list))
+    decisoes = defaultdict(list)
+    for d in db.scalars(select(DecisaoProfessor).where(DecisaoProfessor.matricula.in_(matriculas))) if matriculas else ():
+        decisoes[(d.matricula, d.atividade_id)].append(d)
+    pareceres = defaultdict(list)
+    for x in db.scalars(select(ParecerProfessor).where(ParecerProfessor.matricula.in_(matriculas))) if matriculas else ():
+        pareceres[x.matricula].append(x)
+    quem = {d.professor_id for v in decisoes.values() for d in v} | {x.professor_id for v in pareceres.values() for x in v}
+    # quem decide ou escreve parecer aparece com a foto do SUAP (a oficial); sem ela, a que escolheu no app
+    professores = {x.id: (x.nome_completo or x.nome, x.foto_url or formatos.foto_de(x))
+                   for x in db.scalars(select(Pessoa).where(Pessoa.id.in_(quem)))} if quem else {}
+
+    def revisoes(matricula: str, aid: str) -> list[dict]:
+        ds = sorted(decisoes.get((matricula, aid), []), key=lambda d: (d.professor_id != professor_id, -d.em.timestamp()))
+        return [{'professor': professores.get(d.professor_id, ('Professor', None))[0],
+                 'foto': professores.get(d.professor_id, ('Professor', None))[1], 'eu': d.professor_id == professor_id,
+                 'decisao': d.decisao, 'em': d.em.isoformat(timespec='minutes')} for d in ds]
+
+    def do_professor(x) -> dict:
+        nome, foto = professores.get(x.professor_id, ('Professor', None))
+        return {'professor': nome, 'foto': foto, 'eu': x.professor_id == professor_id}
+
+    def opinioes(matricula: str) -> list[dict]:
+        """Pareceres sobre o aluno: o seu primeiro, depois os mais recentes."""
+        xs = sorted(pareceres.get(matricula, []), key=lambda x: (x.professor_id != professor_id, -x.em.timestamp()))
+        return [{**do_professor(x), 'texto': x.texto, 'em': x.em.isoformat(timespec='minutes')} for x in xs]
     if ids:
-        envios = set(db.execute(select(SuapEnvio.pessoa_id, SuapEnvio.alvo).where(SuapEnvio.pessoa_id.in_(ids))).all())
+        envios = {(pid, alvo): em for pid, alvo, em in db.execute(
+            select(SuapEnvio.pessoa_id, SuapEnvio.alvo, SuapEnvio.em).where(SuapEnvio.pessoa_id.in_(ids)))}
+        for pid, aid, em in db.execute(select(Publicacao.pessoa_id, Publicacao.atividade_id, Publicacao.criada_em).where(
+                Publicacao.pessoa_id.in_(ids), Publicacao.tipo == 'post', Publicacao.atividade_id.is_not(None))):
+            posts[pid][aid].append(em)
         situacoes = {(s.pessoa_id, s.alvo): s.situacao
                      for s in db.scalars(select(SuapSituacao).where(SuapSituacao.pessoa_id.in_(ids)))}
         for pr in db.scalars(select(Presenca).where(Presenca.pessoa_id.in_(ids)).order_by(Presenca.em)):
@@ -399,17 +507,24 @@ def painel(db: Session, turmas: list[dict]) -> dict:
             sit = situacoes.get((p.id, alvo), 'pendente')
             return {'outro-no-horario': 'sem-inscricao', 'revisar': 'sem-inscricao', 'nao-confirmou': 'pendente'}.get(sit, sit)
         suap = {x.id: no_suap(f'm{ATIVIDADES[x.id]}') for _, x in itens if x.id in ATIVIDADES}
-        preferidas = inscritas | {aid for aid, sit in suap.items() if sit == 'confirmado'}
-        presencas = analisar_presencas(itens, inscritas, preferidas, suap, inscrito_em_minicurso=any(
-            aid in ativs and ativs[aid].tipo in COM_INSCRICAO for aid in preferidas))
+        previas = inscritas | {x.id for _, x in itens if x.id in ATIVIDADES
+                               and envios.get((p.id, f'm{ATIVIDADES[x.id]}'), CORTE_INSCRICAO_PREVIA) < CORTE_INSCRICAO_PREVIA}
+        conf, suspeita = confianca.classificar(itens, previas, posts[p.id] if p else None)
+        presencas = [_presenca(q, x, conf[x.id], revisoes(matricula, x.id), previas, suap) for q, x in itens]
+        _plano_foi(presencas, ativs)
         presentes = {x.id for _, x in itens}
-        validas = {x['atividade'] for x in presencas}
+        validas = {x['atividade'] for x in presencas if x['vale']}
         itens = [(q, x) for q, x in itens if x.id in validas]
         faltas = sorted(inscritas - presentes, key=lambda aid: (ativs[aid].data, ativs[aid].inicio) if aid in ativs else (0, ''))
         ministrou = sorted(aid for aid in deu.get(matricula, []) if aid in ativs)
-        citadas |= validas | inscritas | set(ministrou)
-        vereditos = [x['veredito'] for x in presencas]
+        citadas |= presentes | inscritas | set(ministrou)
         perfil = formatos.pessoa(p) if p else {}
+        if any(x['pendente'] for x in presencas):
+            veredito = 'revisar'
+        elif validas or ministrou:
+            veredito = 'confirmar'
+        else:
+            veredito = 'nao-conta' if presencas else 'faltou' if faltas else 'sem-presenca'
         alunos.append({
             'matricula': matricula, 'nome': a['nome'], 'foto': perfil.get('photo') or a.get('foto'),
             'usouApp': p is not None, 'curso': perfil.get('course'), 'credenciadoEm': perfil.get('credentialedAt'),
@@ -420,15 +535,26 @@ def painel(db: Session, turmas: list[dict]) -> dict:
             'favos': favos(p, [x for _, x in itens], p.id in avaliou, p.id in publicou, n_dias) if p else [],
             'horas': round(_horas([x for _, x in itens] + [ativs[aid] for aid in ministrou]), 2),
             'alertas': sum(1 for x in presencas for al in x['alertas'] if al['forte']),
-            'veredito': min(vereditos, key=ORDEM.get) if vereditos else (
-                'confirmar' if ministrou else 'faltou' if faltas else 'sem-presenca'),
+            'suspeita': suspeita, 'nivelSuspeita': confianca.nivel(suspeita),
+            'classes': confianca.contagem([x['classe'] for x in presencas]),
+            'decididas': sum(1 for x in presencas if x['decisao']), 'pendentes': sum(1 for x in presencas if x['pendente']),
+            'revisores': _revisores(presencas, ativs), 'pareceres': opinioes(matricula), 'veredito': veredito,
         })
     alunos.sort(key=lambda x: x['nome'].lower())
     atividades = {aid: {'titulo': ativs[aid].titulo, 'curto': ativs[aid].curto, 'tipo': ativs[aid].tipo,
                         'data': ativs[aid].data.isoformat(), 'inicio': ativs[aid].inicio, 'fim': ativs[aid].fim,
                         'sala': ativs[aid].sala, 'comInscricao': ativs[aid].tipo in COM_INSCRICAO}
                   for aid in citadas if aid in ativs}
-    return {'alunos': alunos, 'atividades': atividades, 'listasSuap': len(listas)}
+    grupos = defaultdict(int)
+    for x in ativs.values():
+        grupos[_grupo(x)] += 1
+    turnos = defaultdict(int)
+    for x in ativs.values():
+        if x.tipo in COM_INSCRICAO:
+            turnos[f'{x.data.isoformat()} {x.inicio}'] += 1
+    evento = {**grupos, 'dias': sorted({x.data.isoformat() for x in ativs.values() if x.tipo != 'Intervalo'}),
+              'minicursosPorHorario': dict(turnos)}
+    return {'alunos': alunos, 'atividades': atividades, 'listasSuap': len(listas), 'evento': evento}
 
 
 def turmas_por_curso(db: Session) -> list[dict]:
