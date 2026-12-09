@@ -1,7 +1,9 @@
 /* Painel do professor do ETAL Connect (professor.html).
    Os alunos dos diários do professor no SUAP (lidos no login) e o que cada um fez no evento: presenças com os horários
    das leituras do QR, alertas, situação no SUAP e favos da colmeia. Tudo vem de /api/professor/painel
-   (backend/app/professor.py); a página só organiza, busca e filtra. */
+   (backend/app/professor.py); a página organiza, busca e filtra. Cada leitura tem uma classe de confiança
+   (backend/app/confianca.py) e o professor pode decidir por cima dela: vale ou não vale (/api/professor/decisoes).
+   Quem tem sinal de suspeita fica em Revisar, com o grau no alerta, até um professor conferir; o painel mostra quem. */
 (() => {
   'use strict';
   const API = window.ETAL_API;
@@ -51,6 +53,8 @@
       '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/>',
     mel: '<path d="M12 2.5 20.2 7.3v9.4L12 21.5l-8.2-4.8V7.3Z"/>',
     perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    lapis: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-4"/>',
   };
   const ic = (n, cls = 'i') =>
     `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.cal}</svg>`;
@@ -70,36 +74,109 @@
   /* ---------- situações ---------- */
   const SIT = {
     confirmar: { rotulo: 'Presente', classe: 'ok', icone: 'ok', dica: 'Leu o QR das atividades; a presença conta' },
+    conferido: {
+      rotulo: 'Conferido',
+      classe: 'conferido',
+      icone: 'ok',
+      dica: 'Um professor conferiu e a presença conta',
+    },
     revisar: {
       rotulo: 'Revisar',
       classe: 'atencao',
       icone: 'alerta',
-      dica: 'Sem inscrição em nenhum minicurso, leu o QR de vários ao mesmo tempo ou em sequência',
+      dica: 'Tem leitura com sinal de suspeita: QRs de salas diferentes em poucos minutos, vários minicursos no mesmo horário ou leitura fora do horário',
+    },
+    'nao-conta': {
+      rotulo: 'Não vale',
+      classe: 'erro',
+      icone: 'erro',
+      dica: 'Leu QRs, mas nenhuma leitura vale: à noite, fora do turno ou em várias salas ao mesmo tempo',
     },
     faltou: { rotulo: 'Faltou', classe: 'neutro', icone: 'faltou', dica: 'Inscrito no SUAP, não leu o QR da sala' },
     'sem-presenca': { rotulo: 'Não foi', classe: 'apagado', icone: 'nada', dica: 'Entrou no app e não leu nenhum QR' },
     'sem-app': { rotulo: 'Sem app', classe: 'apagado', icone: 'semApp', dica: 'Não entrou no ETAL Connect' },
   };
-  const situacao = (a) => (a.usouApp || a.faltas.length ? a.veredito : 'sem-app');
-  const GRAVIDADE = ['revisar', 'confirmar', 'faltou', 'sem-presenca', 'sem-app'];
+  const situacao = (a) =>
+    !a.usouApp && !a.faltas.length
+      ? 'sem-app'
+      : a.veredito === 'confirmar' && a.revisores?.length
+        ? 'conferido'
+        : a.veredito;
+  const GRAVIDADE = ['revisar', 'nao-conta', 'confirmar', 'conferido', 'faltou', 'sem-presenca', 'sem-app'];
+  /* Confiança de cada leitura (sugestão do painel) e a decisão do professor por cima dela. */
+  const CLASSE = {
+    confirmado: {
+      rotulo: 'Confirmado',
+      classe: 'ok',
+      icone: 'ok',
+      dica: 'Ficou até o fim ou publicou foto da atividade',
+    },
+    provavel: {
+      rotulo: 'Provável',
+      classe: 'neutro',
+      icone: 'relogio',
+      dica: 'Leu o QR no horário, sem a saída no fim',
+    },
+    revisar: { rotulo: 'Em dúvida', classe: 'atencao', icone: 'alerta', dica: 'Leitura em dúvida: confira e decida' },
+    'nao-conta': {
+      rotulo: 'Improvável',
+      classe: 'erro',
+      icone: 'erro',
+      dica: 'Leitura que não vale pelo horário ou pela sala',
+    },
+    validado: { rotulo: 'Vale', classe: 'conferido', icone: 'ok', dica: 'Um professor validou esta leitura' },
+    recusado: { rotulo: 'Não vale', classe: 'erro', icone: 'erro', dica: 'Um professor recusou esta leitura' },
+  };
+  const estadoLeitura = (p) => CLASSE[p.decisao || p.classe] || CLASSE.provavel;
+  const pendentes = (a) => a.presencas.filter((p) => p.pendente);
+  /* Grau de suspeita do aluno: os pontos (0 a 100) somados dos sinais das leituras. Todos ficam em Revisar até alguém
+     conferir; o grau só muda o alerta. */
+  const GRAU = {
+    baixa: {
+      rotulo: 'Suspeita leve',
+      tag: 'Suspeita leve',
+      curto: 'Leves',
+      dica: 'Um sinal fraco: leitura fora do horário, saída à noite',
+    },
+    media: {
+      rotulo: 'Suspeito',
+      tag: 'Suspeito',
+      curto: 'Suspeitos',
+      dica: 'Sinais que pedem atenção: QRs em sequência, minicursos juntos',
+    },
+    alta: {
+      rotulo: 'Quase certeza de burla',
+      tag: 'Quase certeza',
+      curto: 'Quase certeza',
+      dica: 'Vários sinais juntos: muitos minicursos do mesmo horário, QRs de várias salas em minutos, leitura à noite',
+    },
+  };
+  const grau = (a) => GRAU[a.nivelSuspeita] || GRAU.baixa;
+  const nivel = (a) => (GRAU[a.nivelSuspeita] ? a.nivelSuspeita : 'baixa');
+  const primeiroNome = (n) => {
+    const p = nomeBonito(String(n)).split(/\s+/);
+    return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0];
+  };
+  const quemConferiu = (r) => (r.eu ? 'Você' : primeiroNome(r.professor));
+  /* "Não foi" recusa só as leituras em dúvida: o aluno pode continuar com outras que valem. */
   /* Situação no SUAP (envio feito pela organização): rótulo curto e o detalhe no ⓘ. */
   const SUAP = {
     confirmado: { rotulo: 'No SUAP', classe: 'ok', icone: 'ok', dica: 'Presença confirmada no SUAP' },
     'fora-do-evento': {
       rotulo: 'Fora do SUAP',
-      classe: 'erro',
+      classe: 'apagado',
       icone: 'info',
       dica: 'Não se inscreveu no evento pelo SUAP; credenciou no dia',
     },
     'vagas-lotadas': {
       rotulo: 'Lotado',
-      classe: 'erro',
+      classe: 'apagado',
       icone: 'info',
       dica: 'Foi ao minicurso, mas as vagas no SUAP estavam lotadas',
     },
     'sem-inscricao': {
       rotulo: 'Sem inscrição',
-      classe: 'erro',
+      classe: 'apagado',
       icone: 'info',
       dica: 'Sem inscrição neste minicurso no SUAP',
     },
@@ -116,18 +193,14 @@
       ...(FORA.includes(a.suapEvento) ? [SUAP[a.suapEvento].dica] : []),
       ...a.presencas.filter((p) => FORA.includes(p.suap)).map((p) => `${atv(p.atividade).curto}: ${SUAP[p.suap].dica}`),
     ].join('\n');
+  /* Cartões do topo: as três situações que o professor decide. "Fora do SUAP" continua no selo de cada aluno. */
   const FILTROS = {
-    confirmar: { ...SIT.confirmar, rotulo: 'Presentes' },
-    revisar: SIT.revisar,
-    'fora-suap': {
-      rotulo: 'Fora do SUAP',
-      classe: 'erro',
-      icone: 'info',
-      dica: 'Presença que conta e não está no SUAP: fora do evento, sem inscrição ou com vagas lotadas',
-    },
-    faltou: { ...SIT.faltou, rotulo: 'Faltaram' },
+    revisar: { ...SIT.revisar, rotulo: 'Revisar' },
+    'nao-conta': { ...SIT['nao-conta'], rotulo: 'Recusados', dica: 'Nenhuma leitura vale: recusadas por um professor' },
+    confirmar: { ...SIT.confirmar, rotulo: 'Aprovados', dica: 'Têm leitura que vale e nada em dúvida' },
   };
-  const naSituacao = (a, f) => (f === 'fora-suap' ? FORA.includes(noSuap(a)) : situacao(a) === f);
+  const naSituacao = (a, f) =>
+    f === 'confirmar' ? ['confirmar', 'conferido'].includes(situacao(a)) : situacao(a) === f;
   const selo = (s) => {
     const x = SIT[s] || SIT['sem-presenca'];
     return `<span class="pf-selo ${x.classe}" title="${esc(x.dica)}">${ic(x.icone)}${x.rotulo}</span>`;
@@ -142,7 +215,16 @@
     return x ? `<span class="pf-suap ${x.classe}" title="${esc(dica || x.dica)}">${ic(x.icone)}${x.rotulo}</span>` : '';
   };
 
-  const estado = { turma: 'todos', filtro: null, busca: '', ordem: 'nome', aberto: null };
+  const estado = {
+    turma: 'todos',
+    filtro: null,
+    grau: null,
+    busca: '',
+    ordem: 'situacao',
+    aberto: null,
+    recusar: false,
+    parecer: null, // matrícula do aluno cujo parecer está sendo escrito
+  };
   let dados = null;
   let porMatricula = {};
   let turmasDoAluno = {};
@@ -160,23 +242,25 @@
   const doInicio = (m) =>
     Math.abs(m) <= 2 ? 'no início' : m > 0 ? `${dur(m)} depois do início` : `${dur(m)} antes do início`;
   const horas = (h) => `${String(Math.round(h * 10) / 10).replace('.', ',')} h`;
-  const minutos = (hhmm) => {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
-  };
   const iniciais = (nome) => {
     const p = String(nome).trim().split(/\s+/);
     return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
   };
   const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
-  const nomeBonito = (n) =>
-    n === n.toUpperCase() || n === n.toLowerCase()
-      ? n
-          .toLowerCase()
-          .split(/\s+/)
-          .map((p, i) => (i && PARTICULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
-          .join(' ')
-      : n;
+  /* Nome em caixa alta, em caixa baixa ou com a inicial minúscula (como vem às vezes do SUAP): iniciais maiúsculas,
+     menos nas partículas (da, de, dos). */
+  const nomeBonito = (n) => {
+    const igual = n === n.toUpperCase() || n === n.toLowerCase();
+    return n
+      .split(/\s+/)
+      .map((p, i) => {
+        const q = igual ? p.toLowerCase() : p;
+        return i && PARTICULAS.has(q.toLowerCase()) ? q.toLowerCase() : q.charAt(0).toUpperCase() + q.slice(1);
+      })
+      .join(' ');
+  };
+  /* Foto guardada pela API (/api/...): no mesmo endereço da API, que pode não ser o da página. */
+  const urlFoto = (u) => (u && u.startsWith('/') && API ? API.url(u) : u);
   const atv = (id) => dados.atividades[id] || { curto: id, titulo: id, tipo: '' };
 
   /* ---------- busca: sem acento, sem caixa, todas as palavras ---------- */
@@ -192,6 +276,7 @@
         ...a.faltas.flatMap((id) => [atv(id).curto, atv(id).titulo]),
         ...(turmasDoAluno[a.matricula] || []).flatMap((t) => [t.sigla, t.nome]),
         ...(a.ministrou || []).flatMap((id) => ['ministrou', atv(id).curto, atv(id).titulo]),
+        ...(a.pareceres || []).map((x) => x.texto),
       ].join(' '),
     );
   /* Destaca os trechos buscados, mesmo com acento no texto e sem acento na busca. */
@@ -273,11 +358,17 @@
     let lista = buscando() ? Object.values(porMatricula) : daTurma();
     if (ts.length) lista = lista.filter((a) => ts.every((t) => a._texto.includes(t)));
     if (estado.filtro) lista = lista.filter((a) => naSituacao(a, estado.filtro));
+    if (estado.filtro === 'revisar' && estado.grau) lista = lista.filter((a) => nivel(a) === estado.grau);
     const porNome = (x, y) => x.nome.localeCompare(y.nome, 'pt-BR');
+    const suspeitaSeRevisar = (x, y) =>
+      situacao(x) === 'revisar' && situacao(y) === 'revisar' ? (y.suspeita || 0) - (x.suspeita || 0) : 0;
     return lista.sort(
       estado.ordem === 'situacao'
-        ? (x, y) => GRAVIDADE.indexOf(situacao(x)) - GRAVIDADE.indexOf(situacao(y)) || porNome(x, y)
-        : porNome,
+        ? (x, y) =>
+            GRAVIDADE.indexOf(situacao(x)) - GRAVIDADE.indexOf(situacao(y)) || suspeitaSeRevisar(x, y) || porNome(x, y)
+        : estado.ordem === 'suspeita'
+          ? (x, y) => (y.suspeita || 0) - (x.suspeita || 0) || porNome(x, y)
+          : porNome,
     );
   }
 
@@ -300,89 +391,320 @@
   }
 
   /* ---------- linha do aluno ---------- */
-  function pilulaAtividade(p) {
-    const x = atv(p.atividade);
-    const s = SIT[p.veredito];
-    const suap = SUAP[p.suap];
-    return `<span class="pf-ativ ${s.classe}" title="${esc([x.titulo, s.rotulo, suap?.rotulo].filter(Boolean).join(' · '))}">${ic(iconeTipo(x.tipo))}<span class="pf-ativ-nome">${marcar(x.curto)}</span><span class="pf-ativ-hora">${p.entrada}${p.saida ? `–${p.saida}` : ''}</span></span>`;
+  const PALESTRAS = new Set(['Palestra', 'Mesa-redonda', 'Roda de conversa']);
+  const FORA_DO_RESUMO = new Set(['Credenciamento', 'Intervalo']);
+  /* Uma leitura entra no resumo se vale ou se ainda está em dúvida; recusada não entra. */
+  const conta = (p) => p.vale === true || p.pendente;
+  /* O sinal que mais pesa numa leitura (ou num aluno). */
+  const peso = (al) => al.pontos || 0;
+  const sinalDe = (ps) =>
+    ps
+      .flatMap((p) => (p.pendente || p.decisao ? p.alertas.filter((al) => al.forte) : []))
+      .sort((x, y) => peso(y) - peso(x))[0];
+  const chip = (icone, texto, ps, extra = '', dica = '') => {
+    const s = ps.some((p) => p.pendente) && sinalDe(ps.filter((p) => p.pendente));
+    const titulo = [dica, s ? `⚠ ${s.texto}` : ''].filter(Boolean).join('\n');
+    return `<span class="pf-chip ${extra}${s ? ' suspeita' : ''}"${titulo ? ` title="${esc(titulo)}"` : ''}>${ic(icone)}${texto}${s ? ic('alerta', 'i pf-chip-alerta') : ''}</span>`;
+  };
+  /* O que o aluno fez, em poucas fichas: os minicursos (o inscrito em destaque), as palestras, o resto e os dias. Ficha
+     com leitura em dúvida ganha o ⚠; o porquê fica no detalhe. */
+  function resumoAluno(a) {
+    const ev = dados.evento || {};
+    const ps = a.presencas.filter(conta);
+    const fichas = [];
+    /* Minicursos: um por horário (o principal). Se não foi, fica riscado; os outros QRs lidos no mesmo horário viram
+       uma pílula apagada ao lado, só com o número. */
+    for (const { p, extras } of horariosDeMinicurso(a)) {
+      const x = atv(p.atividade);
+      const nao = p.vale === false;
+      fichas.push(
+        chip(
+          nao ? 'erro' : 'laptop',
+          `<span class="pf-chip-nome">${marcar(x.curto)}</span>${p.inscrito ? '<em>inscrito</em>' : ''}`,
+          [p],
+          `mini${p.inscrito && !nao ? ' destaque' : ''}${nao ? ' nao-foi' : ''}`,
+          `${x.titulo}${nao ? '\nNão foi a este minicurso' : ''}`,
+        ) + pilulaExtras(extras),
+      );
+    }
+    /* recusadas por um professor: um ✗ com o número, no fim da ficha */
+    const recusadas = (f) => {
+      const n = a.presencas.filter((p) => p.decisao === 'recusado' && !p.extra && f(atv(p.atividade))).length;
+      return n
+        ? `<small class="pf-chip-nao" title="${n} recusada${n > 1 ? 's' : ''} por um professor">${ic('erro')}${n}</small>`
+        : '';
+    };
+    const pal = ps.filter((p) => PALESTRAS.has(atv(p.atividade).tipo));
+    if (pal.length) {
+      const todas = pal.length >= (ev.palestras || 99);
+      fichas.push(
+        chip(
+          'mic',
+          `${todas ? 'Todas as palestras' : `${pal.length} de ${ev.palestras || pal.length} palestras`}${recusadas((x) => PALESTRAS.has(x.tipo))}`,
+          pal,
+          todas ? 'mel' : '',
+          pal.map((p) => atv(p.atividade).titulo).join('\n'),
+        ),
+      );
+    }
+    const outras = ps.filter((p) => {
+      const t = atv(p.atividade).tipo;
+      return !p.comInscricao && !PALESTRAS.has(t) && !FORA_DO_RESUMO.has(t);
+    });
+    if (outras.length)
+      fichas.push(
+        chip(
+          'trofeu',
+          `${outras.length} ${outras.length === 1 ? 'outra atividade' : 'outras atividades'}${recusadas((x) => !x.comInscricao && !PALESTRAS.has(x.tipo) && !FORA_DO_RESUMO.has(x.tipo))}`,
+          outras,
+          '',
+          outras.map((p) => atv(p.atividade).titulo).join('\n'),
+        ),
+      );
+    const porDia = {};
+    for (const p of ps) (porDia[p.data] ||= []).push(p);
+    if (a.credenciadoEm) porDia[a.credenciadoEm.slice(0, 10)] ||= [];
+    const dias = Object.keys(porDia).filter((d) => !(ev.dias || []).length || ev.dias.includes(d));
+    /* Um dia só "suspeito" se tudo o que o aluno fez nele está em dúvida. */
+    const soDuvida = dias
+      .filter((d) => porDia[d].length && porDia[d].every((p) => p.pendente))
+      .flatMap((d) => porDia[d]);
+    if (dias.length)
+      fichas.push(
+        chip(
+          'cal',
+          `${dias.length > 1 && dias.length >= (ev.dias || []).length ? `Nos ${dias.length} dias` : `Só ${dia(dias.sort()[0])}`}${a.horas ? ` · ${horas(a.horas)}` : ''}`,
+          soDuvida,
+          dias.length > 1 ? 'dias' : '',
+        ),
+      );
+    for (const id of a.faltas)
+      fichas.push(chip('faltou', `${marcar(atv(id).curto)} <small>faltou</small>`, [], 'falta', atv(id).titulo));
+    return fichas.length ? `<span class="pf-chips">${fichas.join('')}</span>` : '';
+  }
+  /* Os minicursos do aluno por horário: o principal (o que vale, o que está em dúvida ou o recusado que não é extra) e
+     os extras, QRs de outros minicursos do mesmo horário lidos só pela conquista. */
+  function horariosDeMinicurso(a) {
+    const g = {};
+    for (const p of a.presencas.filter((q) => q.comInscricao))
+      (g[`${p.data} ${atv(p.atividade).inicio}`] ||= []).push(p);
+    return Object.entries(g)
+      .sort(([x], [y]) => x.localeCompare(y))
+      .map(([chave, ps]) => {
+        const p =
+          ps.find((q) => q.vale === true) ||
+          ps.find((q) => q.pendente) ||
+          ps.find((q) => !q.extra) ||
+          [...ps].sort((x, y) => x.entrada.localeCompare(y.entrada))[0];
+        return { chave, p, extras: ps.filter((q) => q !== p).sort((x, y) => x.entrada.localeCompare(y.entrada)) };
+      });
+  }
+  const pilulaExtras = (extras) =>
+    extras.length
+      ? `<span class="pf-extras" title="${esc(`Leu também o QR de ${extras.length === 1 ? 'outro minicurso' : `mais ${extras.length} minicursos`} do mesmo horário (não valem):\n${extras.map((q) => `${atv(q.atividade).curto} · ${q.entrada}`).join('\n')}`)}">${ic('qr')}+${extras.length}</span>`
+      : '';
+  const seloGrau = (a) => {
+    const s = sinalDe(a.presencas.filter((p) => p.pendente));
+    return `<span class="pf-selo g-${nivel(a)}" title="${esc([grau(a).dica, s?.texto].filter(Boolean).join('\n'))}">${ic('alerta')}${grau(a).tag} <b>${a.suspeita || 0}%</b></span>`;
+  };
+  /* Foto do professor que decidiu (ou as iniciais). */
+  const avatar = (r, cls = '') =>
+    r.foto
+      ? `<img class="pf-av ${cls}" src="${esc(urlFoto(r.foto))}" alt="" title="${esc(nomeBonito(r.professor))}" data-ini="${esc(iniciais(r.professor))}" loading="lazy" referrerpolicy="no-referrer">`
+      : `<span class="pf-av ${cls}" title="${esc(nomeBonito(r.professor))}">${esc(iniciais(r.professor))}</span>`;
+  /* Foto (do professor ou do aluno) que não carrega (SUAP fora do ar, link vencido): fica com as iniciais. */
+  document.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.matches('.pf-av, .pf-foto')) return;
+      const span = Object.assign(document.createElement('span'), { className: img.className, title: img.title });
+      if (img.classList.contains('pf-foto')) span.classList.add('pf-ini');
+      span.textContent = img.dataset.ini || '';
+      img.replaceWith(span);
+    },
+    true,
+  );
+  /* Quem conferiu o aluno, com foto: "Ana aprovou", "Bruno recusou". Professores que discordam aparecem em âmbar:
+     vale a sua decisão ou, sem ela, a mais recente. */
+  /* A decisão de outro professor é só sugestão: a pílula dele fica discreta (sem fundo, borda tracejada). */
+  /* Pílula de um professor: foto, nome e o que decidiu, em partes: "foi" (verde) e o que recusou (vermelho, por grupo),
+     para "não foi ao minicurso" não parecer "não foi ao evento". Só recusou e o aluno não tem nada que vale: "não foi". */
+  const GRUPO = {
+    minicursos: ['minicurso', 'minicursos'],
+    palestras: ['palestra', 'palestras'],
+    outras: ['atividade', 'atividades'],
+  };
+  function revisor(r, foiAoEvento) {
+    const nao = Object.entries(r.recusou || {}).filter(([, n]) => n);
+    const foi = r.resumo === 'foi' || (foiAoEvento && nao.length);
+    const partes = [
+      foi ? `<i class="r-sim">${ic('ok')}foi</i>` : '',
+      ...nao.map(([g, n]) => `<i class="r-nao">${ic('erro')}${n > 1 ? `${n} ${GRUPO[g][1]}` : GRUPO[g][0]}</i>`),
+      !foi && !nao.length ? `<i class="r-nao">${ic('erro')}não foi</i>` : '',
+    ].filter(Boolean);
+    const dica = `${r.eu ? 'Você' : `Sugestão de ${nomeBonito(r.professor)}`}: ${foi ? 'foi ao evento' : 'não foi'}${nao.length ? `; não foi a ${nao.map(([g, n]) => `${n} ${GRUPO[g][n > 1 ? 1 : 0]}`).join(', ')}` : ''}${r.eu ? '' : '. Só a sua decisão vale para você.'}`;
+    return `<span class="pf-revisor${r.eu ? '' : ' sugere'}" title="${esc(dica)}">${avatar(r)}<b>${esc(quemConferiu(r))}${r.eu ? '' : ' sugere'}</b>${partes.join('')}</span>`;
+  }
+  const conferidoPor = (a) => {
+    if (!a.revisores?.length) return '';
+    const diverge = new Set(a.revisores.map((r) => r.resumo)).size > 1;
+    const foiAoEvento = a.veredito === 'confirmar' || a.presencas.some((p) => p.vale === true);
+    return `<span class="pf-conferido${diverge ? ' diverge' : ''}"${diverge ? ' title="Os professores discordam: para você, vale só a sua decisão"' : ''}>${diverge ? ic('alerta') : ''}${a.revisores.map((r) => revisor(r, foiAoEvento)).join('')}</span>`;
+  };
+  /* Parecer do professor: um balão com a leitura que fez das presenças e a foto de quem escreveu no canto. No card, só
+     o primeiro (o seu ou o mais recente), em duas linhas; no detalhe, todos, inteiros. */
+  const balao = (x, inteiro = false) =>
+    `<span class="pf-parecer${inteiro ? ' inteiro' : ''}${x.eu ? '' : ' sugere'}" title="${esc(`${x.eu ? 'Seu parecer' : `Parecer de ${nomeBonito(x.professor)}`}: ${x.texto}`)}"><span class="pf-parecer-tx">${esc(x.texto)}</span>${inteiro ? `<small>— ${esc(quemConferiu(x))}</small>` : ''}${avatar(x, 'canto')}</span>`;
+  const parecerCurto = (a) => (a.pareceres?.length ? balao(a.pareceres[0]) : '');
+  function pareceres(a) {
+    if (estado.parecer === a.matricula) {
+      const meu = a.pareceres?.find((x) => x.eu);
+      return `<form class="pf-parecer-form" data-parecer="${esc(a.matricula)}">
+        <label for="parecer-texto">${ic('lapis')}Seu parecer sobre ${esc(nomeBonito(a.nome).split(' ')[0])}</label>
+        <textarea id="parecer-texto" name="texto" maxlength="600" rows="3" placeholder="Ex.: Veio nos dois dias, mas não ficou no minicurso.">${esc(meu?.texto || '')}</textarea>
+        <span><button class="pf-btn" type="submit">Salvar</button><button class="pf-link" type="button" data-act="parecer-cancelar">Cancelar</button></span>
+      </form>`;
+    }
+    const meu = a.pareceres?.some((x) => x.eu);
+    const botao = `<button class="pf-link" data-act="parecer" data-mat="${esc(a.matricula)}">${ic('lapis')}${meu ? 'Editar o seu parecer' : 'Escrever parecer'}</button>`;
+    return `<div class="pf-pareceres">${(a.pareceres || []).map((x) => balao(x, true)).join('')}${botao}</div>`;
+  }
+  /* Foi / Não foi direto na linha, para quem está em Revisar. "Foi" valida as leituras em dúvida, menos os minicursos
+     do mesmo horário: fica um (o inscrito ou o de mais evidência). */
+  function acoesLinha(a) {
+    const pend = pendentes(a);
+    if (!pend.length) return '';
+    const vale = pend.filter((p) => p.seFoi === 'validado').map((p) => atv(p.atividade).curto);
+    const nao = pend.filter((p) => p.seFoi === 'recusado').map((p) => atv(p.atividade).curto);
+    const dicaFoi = [
+      'Foi:',
+      vale.length ? `vale ${vale.join(', ')}` : '',
+      nao.length ? `não vale ${nao.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return `<div class="pf-acoes">
+      <button class="pf-dec sim" data-rapido="foi" data-mat="${esc(a.matricula)}" title="${esc(dicaFoi)}">${ic('ok')}Foi</button>
+      <button class="pf-dec nao" data-rapido="nao-foi" data-mat="${esc(a.matricula)}" title="Não foi: nenhuma leitura em dúvida vale">${ic('erro')}Não foi</button>
+    </div>`;
   }
   function linhaAluno(a) {
     const aberto = estado.aberto === a.matricula;
     const sit = situacao(a);
-    const alerta = a.presencas.flatMap((p) => p.alertas.filter((al) => al.forte).map((al) => ({ ...al, p })))[0];
-    const totalAlertas = a.presencas.reduce((n, p) => n + p.alertas.filter((al) => al.forte).length, 0);
     const turmas = buscando() ? (turmasDoAluno[a.matricula] || []).filter((t) => !t.id.startsWith('curso:')) : [];
-    return `<li class="pf-aluno ${aberto ? 'aberto' : ''} s-${SIT[sit].classe}">
+    const cor = sit === 'revisar' ? `g-${nivel(a)}` : `s-${SIT[sit].classe}`;
+    return `<li class="pf-aluno ${aberto ? 'aberto' : ''} ${cor}">
+      <div class="pf-aluno-topo">
       <button class="pf-linha" data-aluno="${esc(a.matricula)}" aria-expanded="${aberto}">
-        ${a.foto ? `<img class="pf-foto" src="${esc(a.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pf-foto pf-ini">${esc(iniciais(a.nome))}</span>`}
+        ${a.foto ? `<img class="pf-foto" data-ini="${esc(iniciais(a.nome))}" src="${esc(urlFoto(a.foto))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pf-foto pf-ini">${esc(iniciais(a.nome))}</span>`}
         <span class="pf-corpo">
-          <span class="pf-nome"><b>${marcar(nomeBonito(a.nome))}</b>${seloMinistrou(a)}${selo(sit)}${FORA.includes(noSuap(a)) ? seloSuap(noSuap(a), motivosSuap(a)) : ''}</span>
+          <span class="pf-nome"><b>${marcar(nomeBonito(a.nome))}</b>${seloMinistrou(a)}${sit === 'revisar' ? seloGrau(a) : selo(sit)}${FORA.includes(noSuap(a)) ? seloSuap(noSuap(a), motivosSuap(a)) : ''}</span>
           <span class="pf-meta">${ic('cracha')}${marcar(a.matricula)}${a.curso ? `<span>·</span>${marcar(a.curso)}` : ''}${turmas.map((t) => `<span class="pf-tag">${esc(t.sigla)}</span>`).join('')}</span>
-          ${
-            a.presencas.length || a.faltas.length
-              ? `<span class="pf-ativs">${a.presencas.map(pilulaAtividade).join('')}${a.faltas.map((id) => `<span class="pf-ativ falta" title="${esc(atv(id).titulo)}: inscrito, não leu o QR">${ic('faltou')}<span class="pf-ativ-nome">${marcar(atv(id).curto)}</span><span class="pf-ativ-hora">faltou</span></span>`).join('')}</span>`
-              : ''
-          }
-          ${alerta ? `<span class="pf-alerta-linha">${ic('alerta')}${esc(alerta.texto)}${totalAlertas > 1 ? ` <em>+${totalAlertas - 1}</em>` : ''}</span>` : ''}
+          ${resumoAluno(a)}
+          ${conferidoPor(a)}
+          ${aberto ? '' : parecerCurto(a)}
         </span>
         ${a.usouApp ? `<span class="pf-favos" title="${nFavos(a)} de ${favosDe(a).length} favos na colmeia">${colmeia(a, 'mini')}<b>${nFavos(a)}<small>/${favosDe(a).length}</small></b></span>` : '<span class="pf-favos"></span>'}
         ${ic('chev', 'i pf-seta')}
       </button>
+      ${acoesLinha(a)}
+      </div>
       ${aberto ? detalhe(a) : ''}
     </li>`;
   }
 
   /* ---------- detalhe ---------- */
-  /* Barra do tempo: o horário da atividade e onde caíram a entrada e a saída. */
-  function barraTempo(p, x) {
-    /* Posições em minutos desde o início da atividade (a leitura pode ser de outro dia). Fora de uma margem de 2 h,
-       o marco fica na ponta da barra. */
-    const fim = minutos(x.fim) - minutos(x.inicio);
-    const ent = p.minutosDoInicio;
-    const sai = p.saida ? ent + p.duracao : null;
-    const margem = 120;
-    const de = Math.max(-margem, Math.min(0, ent)) - 15;
-    const ate = Math.min(fim + margem, Math.max(fim, ent, sai ?? ent)) + 15;
-    const lim = (m) => Math.min(ate - 6, Math.max(de + 6, m));
-    const pos = (m) => `${(((lim(m) - de) / (ate - de)) * 100).toFixed(2)}%`;
-    const fora = (m) => (m < de + 6 || m > ate - 6 ? ' fora' : '');
-    return `<div class="pf-barra" aria-hidden="true">
-      <span class="pf-barra-ativ" style="left:${pos(0)};right:calc(100% - ${pos(fim)})"><small class="l">${x.inicio}</small><small class="r">${x.fim}</small></span>
-      ${sai !== null ? `<span class="pf-barra-ficou" style="left:${pos(ent)};right:calc(100% - ${pos(sai)})"></span>` : ''}
-      <span class="pf-marco ent${fora(ent)}" style="left:${pos(ent)}" title="Entrada ${p.entrada}"></span>
-      ${sai !== null ? `<span class="pf-marco sai${fora(sai)}" style="left:${pos(sai)}" title="Saída ${p.saida}"></span>` : ''}
-    </div>`;
-  }
-  function cartaoPresenca(p) {
+  /* Botões ✓ / ✗ de uma leitura em dúvida (ou já decidida) e o selo da situação, com quem decidiu. */
+  const botoes = (p, a) => {
+    if (!p.duvida && !p.decisao) return '';
+    const meu = !!p.revisoes?.[0]?.eu;
+    const b = (v, icone, rotulo) =>
+      `<button class="pf-mini ${v === 'validado' ? 'sim' : 'nao'}" data-decidir="${v}" data-mat="${esc(a.matricula)}" data-atv="${esc(p.atividade)}" aria-pressed="${p.decisao === v && meu}" title="${rotulo}" aria-label="${rotulo}: ${esc(atv(p.atividade).curto)}">${ic(icone)}</button>`;
+    return b('validado', 'ok', 'Vale') + b('recusado', 'erro', 'Não vale');
+  };
+  const seloLeitura = (p) => {
+    const s = estadoLeitura(p);
+    const quem = p.revisoes?.[0];
+    return `<span class="pf-leit-sit"><span class="pf-selo ${s.classe}" title="${esc(quem ? r(quem) : s.dica)}">${ic(s.icone)}${s.rotulo}</span>${quem ? avatar(quem, `mini${quem.eu ? '' : ` sugere ${quem.decisao}`}`) : ''}</span>`;
+  };
+  const dicaHora = (p, extra = []) =>
+    [
+      `Entrada ${p.entrada}, ${doInicio(p.minutosDoInicio)}`,
+      p.saida ? `Saída ${p.saida}, ${dur(p.duracao)} depois` : 'Sem leitura na saída',
+      ...extra,
+    ].join('\n');
+  /* Uma leitura numa linha: atividade, horário lido e situação. Em dúvida, só o motivo principal, em uma frase, e os
+     botões ✓ / ✗. O resto (outros sinais, observações) fica no ⓘ. Num minicurso, os outros QRs lidos no mesmo horário
+     vêm embaixo, em pílulas riscadas: em destaque fica o que o aluno fez de fato. */
+  function leitura(p, a, juntos = []) {
     const x = atv(p.atividade);
-    /* No celular não há "passar o mouse": no detalhe, o motivo aparece escrito ao lado do selo. */
-    const insc = p.suap
-      ? `<p class="pf-insc">${seloSuap(p.suap)}${FORA.includes(p.suap) ? `<small>${esc(SUAP[p.suap].dica)}</small>` : ''}</p>`
-      : '';
-    return `<article class="pf-cartao ${SIT[p.veredito].classe}">
-      <header><span class="pf-cartao-ic">${ic(iconeTipo(x.tipo))}</span><div><h4>${esc(x.titulo)}</h4><p>${esc(x.tipo)} · ${dia(x.data)} · ${x.inicio} às ${x.fim}${x.sala ? ` · ${esc(x.sala)}` : ''}</p></div>${selo(p.veredito)}</header>
-      ${barraTempo(p, x)}
-      <dl class="pf-horas">
-        <div><dt><i class="pf-bola ent"></i>Entrada</dt><dd><b>${p.entrada}</b>${doInicio(p.minutosDoInicio)}</dd></div>
-        <div><dt><i class="pf-bola sai"></i>Saída</dt><dd>${p.saida ? `<b>${p.saida}</b>${dur(p.duracao)} depois da entrada` : '<b>—</b>não leu o QR na saída'}</dd></div>
-      </dl>
-      ${insc}
-      ${p.alertas.length ? `<ul class="pf-alertas">${p.alertas.map((al) => `<li class="${al.forte ? 'forte' : ''}">${ic(al.forte ? 'alerta' : 'info')}${esc(al.texto)}</li>`).join('')}</ul>` : ''}
-    </article>`;
+    const s = estadoLeitura(p);
+    const sinal = p.pendente || p.decisao ? sinalDe([p]) : null;
+    const outros = p.alertas.filter((al) => al.texto !== sinal?.texto).map((al) => al.texto);
+    return `<li class="pf-leit ${s.classe}">
+      <span class="pf-leit-ic">${ic(iconeTipo(x.tipo))}</span>
+      <span class="pf-leit-tx"><b class="${p.vale === false ? 'riscado' : ''}">${esc(x.curto || x.titulo)}</b>${p.inscrito ? '<em class="pf-inscrito">inscrito</em>' : ''}
+        <small>${x.inicio}–${x.fim}${x.sala ? ` · ${esc(x.sala)}` : ''}</small>
+        ${sinal ? `<span class="pf-leit-motivo">${ic('alerta')}${esc(sinal.texto)}</span>` : ''}</span>
+      <span class="pf-leit-hora" title="${esc(dicaHora(p, outros))}">${p.entrada}${p.saida ? `–${p.saida}` : ''}</span>
+      ${seloLeitura(p)}
+      <span class="pf-leit-dec">${botoes(p, a)}</span>
+      ${
+        juntos.length
+          ? `<div class="pf-juntos" title="Leu também estes QRs no mesmo horário: não valem">${ic('qr')}${juntos
+              .map(
+                (q) =>
+                  `<span class="pf-junto${q.vale === true ? ' vale' : ''}" title="${esc(dicaHora(q))}">${esc(atv(q.atividade).curto)}<small>${q.entrada}</small></span>`,
+              )
+              .join('')}</div>`
+          : ''
+      }
+    </li>`;
+  }
+  const r = (q) =>
+    `${q.eu ? 'Você decidiu' : `${nomeBonito(q.professor)} sugere`}: ${q.decisao === 'validado' ? 'vale' : 'não vale'}`;
+  /* Topo do detalhe de quem tem algo em dúvida ou já foi conferido: uma frase com o porquê e quem conferiu. */
+  function porque(a) {
+    const s = sinalDe(a.presencas);
+    const meu = a.presencas.some((p) => p.revisoes?.[0]?.eu);
+    const seguir = pendentes(a).some((p) => p.sugestao);
+    if (!s && !a.revisores?.length) return '';
+    return `<p class="pf-porque">${s ? `${ic('alerta')}<span class="pf-porque-tx">${esc(s.texto)}</span>` : ''}${conferidoPor(a)}${seguir ? `<button class="pf-link" data-act="seguir" data-mat="${esc(a.matricula)}">Seguir a sugestão</button>` : ''}${meu ? `<button class="pf-link" data-desfazer data-mat="${esc(a.matricula)}">Desfazer a minha</button>` : ''}</p>`;
   }
   function detalhe(a) {
-    const cartoes = [
-      ...a.presencas.map(cartaoPresenca),
-      ...a.faltas.map((id) => {
-        const x = atv(id);
-        return `<article class="pf-cartao neutro"><header><span class="pf-cartao-ic">${ic(iconeTipo(x.tipo))}</span><div><h4>${esc(x.titulo)}</h4><p>${esc(x.tipo)} · ${dia(x.data)} · ${x.inicio} às ${x.fim}</p></div>${selo('faltou')}</header><p class="pf-fraco">Inscrito no SUAP, não leu o QR da sala.</p></article>`;
-      }),
-    ];
+    const porDia = {};
+    /* Os minicursos ficam num bloco por horário (só houve manhã e tarde), no lugar do horário de início: o principal e,
+       embaixo, os extras. O resto, pela hora da leitura. */
+    const itens = a.presencas
+      .filter((p) => !p.comInscricao)
+      .map((p) => ({ k: p.data + p.entrada, d: p.data, html: leitura(p, a) }));
+    for (const { p, extras } of horariosDeMinicurso(a)) {
+      const x = atv(p.atividade);
+      const turno = x.inicio < '12:00' ? 'manhã' : 'tarde';
+      itens.push({
+        k: p.data + x.inicio,
+        d: p.data,
+        html: `<li class="pf-turno"><p class="pf-turno-tit">${ic('laptop')}Minicurso da ${turno}<small>${x.inicio}–${x.fim}</small></p><ul>${leitura(p, a, extras)}</ul></li>`,
+      });
+    }
+    for (const { d, html } of itens.sort((x, y) => x.k.localeCompare(y.k))) (porDia[d] ||= []).push(html);
+    for (const id of a.faltas) {
+      const x = atv(id);
+      (porDia[x.data] ||= []).push(
+        `<li class="pf-leit neutro"><span class="pf-leit-ic">${ic(iconeTipo(x.tipo))}</span><span class="pf-leit-tx"><b>${esc(x.curto || x.titulo)}</b><small>${x.inicio}–${x.fim}</small></span><span class="pf-leit-hora">—</span>${selo('faltou')}<span class="pf-leit-dec"></span></li>`,
+      );
+    }
+    const dias = Object.keys(porDia).sort();
     const f = favosDe(a);
     const perfil = a.perfil || {};
     const tags = [...(perfil.areas || []), ...(perfil.langs || [])];
     return `<div class="pf-detalhe">
-      <div class="pf-cartoes">${cartoes.join('') || `<p class="pf-fraco">${ic('info')}${a.usouApp ? 'Nenhuma presença registrada.' : 'Não usou o app.'}</p>`}</div>
+      <div class="pf-leituras">${porque(a)}${pareceres(a)}${
+        dias.length
+          ? dias.map((d) => `<h3>${ic('cal')}${dia(d)}</h3><ul>${porDia[d].join('')}</ul>`).join('')
+          : `<p class="pf-fraco">${ic('info')}${a.usouApp ? 'Nenhuma presença registrada.' : 'Não usou o app.'}</p>`
+      }</div>
       ${
         a.usouApp
           ? `<aside class="pf-lado">
@@ -406,6 +728,9 @@
       ? Object.values(porMatricula).filter((a) => termos().every((x) => a._texto.includes(x)))
       : daTurma();
     const conta = (s) => base.filter((a) => naSituacao(a, s)).length;
+    const revisar = base.filter((a) => naSituacao(a, 'revisar'));
+    const graus = { alta: 0, media: 0, baixa: 0 };
+    revisar.forEach((a) => graus[nivel(a)]++);
     const lista = visiveis();
     const titulo = buscando()
       ? `<h1>${base.length} ${base.length === 1 ? 'resultado' : 'resultados'} para “${esc(estado.busca.trim())}”</h1>`
@@ -422,6 +747,10 @@
             : ''
         }</p>`;
     const semApp = conta('sem-app');
+    const pend = base.flatMap((a) => pendentes(a).map((p) => [a, p]));
+    const recusar = pend.length
+      ? `<button class="pf-btn ${estado.recusar ? 'perigo' : ''}" data-act="recusar">${ic('erro')}${estado.recusar ? `Confirmar: recusar ${pend.length} ${pend.length === 1 ? 'leitura' : 'leituras'}` : `Recusar as ${pend.length} em dúvida`}</button>${estado.recusar ? '<button class="pf-link" data-act="cancelar-recusa">Cancelar</button>' : ''}`
+      : '';
     const minhas = dados.turmas.length;
     const opcao = (modo, icone, rotulo, tipo) =>
       `<button role="menuitem" data-act="baixar" data-modo="${modo}">${ic(icone)}<span>${rotulo}</span><em>${tipo}</em></button>`;
@@ -438,13 +767,37 @@
         ${Object.entries(FILTROS)
           .map(
             ([s, f]) =>
-              `<button class="pf-resumo-btn ${f.classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" title="${esc(f.dica)}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(f.icone)}</span><b class="num">${conta(s)}</b><strong>${f.rotulo}</strong></button>`,
+              `<button class="pf-resumo-btn ${f.classe} ${estado.filtro === s ? 'on' : ''}" data-filtro="${s}" title="${esc(f.dica)}" aria-pressed="${estado.filtro === s}"><span class="pf-resumo-ic">${ic(f.icone)}</span><span class="pf-resumo-tx"><b class="num">${conta(s)}</b><strong>${f.rotulo}</strong>${s === 'revisar' && graus.alta + graus.media ? `<small>${[graus.alta && `${graus.alta} quase certeza`, graus.media && `${graus.media} suspeitos`].filter(Boolean).join(' · ')}</small>` : ''}</span></button>`,
           )
           .join('')}
       </div>
+      ${
+        estado.filtro === 'revisar'
+          ? `<div class="pf-graus" role="group" aria-label="Grau de suspeita">${[
+              [null, 'Todos', revisar.length],
+              ...['alta', 'media', 'baixa'].map((n) => [n, GRAU[n].curto, graus[n]]),
+            ]
+              .map(
+                ([n, r, q]) =>
+                  `<button class="pf-grau-btn ${n ? `g-${n}` : ''} ${estado.grau === n ? 'on' : ''}" data-grau="${n || ''}" aria-pressed="${estado.grau === n}">${r}<b>${q}</b></button>`,
+              )
+              .join('')}</div>`
+          : ''
+      }
+      <details class="pf-como"><summary>${ic('info')}Como a situação de cada aluno é decidida</summary>
+        <ul>
+          <li><span class="pf-selo ok">${ic('ok')}Presente</span>Leu o QR no horário e nada nas leituras levanta suspeita. Quem ficou até o fim ou publicou foto da atividade tem a leitura confirmada.</li>
+          <li><span class="pf-selo g-baixa">${ic('alerta')}Suspeita leve</span>Um sinal fraco: leitura um pouco fora do horário, saída lida à noite.</li>
+          <li><span class="pf-selo g-media">${ic('alerta')}Suspeito</span>QRs de salas diferentes em poucos minutos, saídas juntas ou dois minicursos do mesmo horário sem um claro.</li>
+          <li><span class="pf-selo g-alta">${ic('alerta')}Quase certeza</span>Vários sinais juntos: QR de 3 ou mais minicursos que aconteciam ao mesmo tempo, leitura à noite, rajada de salas.</li>
+          <li><span class="pf-selo conferido">${ic('ok')}Conferido</span>Um professor já decidiu. A decisão de um vale para todos; a sua passa na frente da dos outros.</li>
+        </ul>
+        <p>A porcentagem soma os sinais de suspeita do aluno (até 100). Todo aluno com algum sinal fica em Revisar até alguém conferir. “Foi” valida as leituras em dúvida, mas de minicursos no mesmo horário fica só um: o inscrito ou o de mais evidência. “Não foi” recusa as leituras em dúvida. Leituras sem dúvida continuam valendo.</p>
+      </details>
       <div class="pf-barra-lista">
+        ${recusar ? `<p class="pf-recusar">${recusar}</p>` : ''}
         <p>${estado.filtro ? `<button class="pf-limpar" data-filtro="${estado.filtro}">${(FILTROS[estado.filtro] || SIT[estado.filtro]).rotulo} · ${lista.length}${ic('x')}</button>` : semApp ? `<button class="pf-link" data-filtro="sem-app">${ic('semApp')}${semApp} sem o app</button>` : ''}</p>
-        <label class="pf-ordem">${ic('ordem')}<span class="sr">Ordenar</span><select id="ordem"><option value="nome" ${estado.ordem === 'nome' ? 'selected' : ''}>Por nome</option><option value="situacao" ${estado.ordem === 'situacao' ? 'selected' : ''}>Pendências primeiro</option></select></label>
+        <label class="pf-ordem">${ic('ordem')}<span class="sr">Ordenar</span><select id="ordem"><option value="nome" ${estado.ordem === 'nome' ? 'selected' : ''}>Por nome</option><option value="situacao" ${estado.ordem === 'situacao' ? 'selected' : ''}>Revisar primeiro, mais suspeitos no topo</option><option value="suspeita" ${estado.ordem === 'suspeita' ? 'selected' : ''}>Mais suspeitos primeiro</option></select></label>
       </div>
       ${
         lista.length
@@ -492,6 +845,27 @@
     raiz.innerHTML = `<section class="pf-entrar"><span class="pf-entrar-ic">${ic('info')}</span><h1>${esc(titulo)}</h1><p>${esc(msg)}</p>${botao}</section>`;
   }
 
+  function preparar() {
+    porMatricula = Object.fromEntries(dados.alunos.map((a) => [a.matricula, a]));
+    turmasDoAluno = {};
+    dados.turmas.forEach((t) => t.alunos.forEach((m) => (turmasDoAluno[m] ||= []).push(t)));
+    dados.alunos.forEach((a) => (a._texto = textoDoAluno(a)));
+  }
+  /* Grava as decisões e relê o painel (horas, favos e situação vêm do servidor). */
+  async function decidir(itens, aviso) {
+    if (!itens.length) return;
+    try {
+      await API.post('/api/professor/decisoes', { itens });
+      dados = await API.get('/api/professor/painel');
+      preparar();
+      renderTurmas();
+      renderConteudo();
+      if (aviso) toast(aviso);
+    } catch (erro) {
+      toast(erro.message || 'Não foi possível salvar a decisão.');
+    }
+  }
+
   async function carregar() {
     if (!API)
       return telaAviso(
@@ -516,10 +890,7 @@
         `<button class="pf-btn" data-act="recarregar">${ic('atualizar')}Tentar de novo</button>`,
       );
     }
-    porMatricula = Object.fromEntries(dados.alunos.map((a) => [a.matricula, a]));
-    turmasDoAluno = {};
-    dados.turmas.forEach((t) => t.alunos.forEach((m) => (turmasDoAluno[m] ||= []).push(t)));
-    dados.alunos.forEach((a) => (a._texto = textoDoAluno(a)));
+    preparar();
     if (estado.turma !== 'todos' && !dados.turmas.some((t) => t.id === estado.turma)) estado.turma = 'todos';
     if (estado.turma === 'todos' && dados.turmas.length === 1) estado.turma = dados.turmas[0].id;
     topo();
@@ -594,9 +965,64 @@
   }
   document.addEventListener('click', async (e) => {
     if (!e.target.closest('.pf-baixar')) document.querySelectorAll('.pf-baixar[open]').forEach((d) => (d.open = false));
-    const el = e.target.closest('[data-turma],[data-filtro],[data-aluno],[data-act],#limpar-busca');
+    const el = e.target.closest(
+      '[data-decidir],[data-rapido],[data-desfazer],[data-grau],[data-turma],[data-filtro],[data-aluno],[data-act],#limpar-busca',
+    );
     if (!el) return;
-    if (el.dataset.act === 'baixar') {
+    if (el.dataset.rapido) {
+      const a = porMatricula[el.dataset.mat];
+      const foi = el.dataset.rapido === 'foi';
+      el.disabled = true;
+      await decidir(
+        pendentes(a).map((p) => ({
+          matricula: a.matricula,
+          atividade: p.atividade,
+          decisao: foi ? p.seFoi || 'validado' : 'recusado',
+        })),
+        `${nomeBonito(a.nome).split(' ')[0]}: ${foi ? 'foi' : 'não foi'}`,
+      );
+    } else if ('desfazer' in el.dataset) {
+      const a = porMatricula[el.dataset.mat];
+      await decidir(
+        a.presencas
+          .filter((p) => p.revisoes?.[0]?.eu)
+          .map((p) => ({ matricula: a.matricula, atividade: p.atividade, decisao: null })),
+        'Sua conferência foi desfeita',
+      );
+    } else if ('grau' in el.dataset) {
+      estado.grau = el.dataset.grau || null;
+      renderConteudo();
+    } else if ('decidir' in el.dataset) {
+      const a = porMatricula[el.dataset.mat];
+      const v = el.dataset.decidir || null;
+      const alvo = el.dataset.atv ? a.presencas.filter((p) => p.atividade === el.dataset.atv) : pendentes(a);
+      const ja = el.dataset.atv && alvo[0]?.decisao === v && alvo[0]?.revisoes?.[0]?.eu;
+      el.disabled = true;
+      await decidir(
+        alvo.map((p) => ({ matricula: a.matricula, atividade: p.atividade, decisao: ja ? null : v })),
+        v === 'validado'
+          ? 'Marcado como presente'
+          : v === 'recusado'
+            ? 'Marcado como não vale'
+            : 'Voltou à sugestão do painel',
+      );
+    } else if (el.dataset.act === 'recusar') {
+      if (!estado.recusar) {
+        estado.recusar = true;
+        return renderConteudo();
+      }
+      estado.recusar = false;
+      const base = buscando()
+        ? Object.values(porMatricula).filter((a) => termos().every((x) => a._texto.includes(x)))
+        : daTurma();
+      const itens = base.flatMap((a) =>
+        pendentes(a).map((p) => ({ matricula: a.matricula, atividade: p.atividade, decisao: 'recusado' })),
+      );
+      await decidir(itens, `${itens.length} ${itens.length === 1 ? 'leitura recusada' : 'leituras recusadas'}`);
+    } else if (el.dataset.act === 'cancelar-recusa') {
+      estado.recusar = false;
+      renderConteudo();
+    } else if (el.dataset.act === 'baixar') {
       el.closest('details').open = false;
       baixar(el.dataset.modo, el);
     } else if (el.id === 'limpar-busca') {
@@ -617,10 +1043,12 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (el.dataset.filtro) {
       estado.filtro = estado.filtro === el.dataset.filtro ? null : el.dataset.filtro;
+      estado.grau = null;
       estado.aberto = null;
       renderConteudo();
     } else if (el.dataset.aluno) {
       estado.aberto = estado.aberto === el.dataset.aluno ? null : el.dataset.aluno;
+      estado.parecer = null;
       renderConteudo();
       $(`[data-aluno="${CSS.escape(el.dataset.aluno)}"]`)?.focus({ preventScroll: true });
     } else if (el.dataset.act === 'sair') {
@@ -631,9 +1059,45 @@
       estado.filtro = null;
       campo.value = '';
       buscar('');
+    } else if (el.dataset.act === 'seguir') {
+      const a = porMatricula[el.dataset.mat];
+      el.disabled = true;
+      await decidir(
+        pendentes(a)
+          .filter((p) => p.sugestao)
+          .map((p) => ({ matricula: a.matricula, atividade: p.atividade, decisao: p.sugestao.decisao })),
+        'Sugestão seguida: agora é a sua decisão',
+      );
+    } else if (el.dataset.act === 'parecer') {
+      estado.parecer = el.dataset.mat;
+      renderConteudo();
+      $('#parecer-texto')?.focus();
+    } else if (el.dataset.act === 'parecer-cancelar') {
+      estado.parecer = null;
+      renderConteudo();
     } else if (el.dataset.act === 'recarregar') carregar();
   });
   document.addEventListener('submit', async (e) => {
+    if (e.target.dataset.parecer) {
+      e.preventDefault();
+      const botao = e.target.querySelector('[type=submit]');
+      botao.disabled = true;
+      try {
+        await API.post('/api/professor/pareceres', {
+          matricula: e.target.dataset.parecer,
+          texto: new FormData(e.target).get('texto'),
+        });
+        estado.parecer = null;
+        dados = await API.get('/api/professor/painel');
+        preparar();
+        renderConteudo();
+        toast('Parecer salvo');
+      } catch (erro) {
+        botao.disabled = false;
+        toast(erro.message || 'Não foi possível salvar o parecer.');
+      }
+      return;
+    }
     if (e.target.id !== 'entrar') return;
     e.preventDefault();
     const f = new FormData(e.target);

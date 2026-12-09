@@ -2,6 +2,12 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## 0.25.0 (2026-12-09)
+
+- O painel do professor mostra a confiança de cada leitura do QR (confirmada, provável, revisar ou não conta) e separa o minicurso principal de cada horário dos extras.
+- O professor decide se cada leitura em dúvida vale e escreve um parecer curto sobre o aluno, com a sua foto do SUAP. A decisão de outro professor aparece como sugestão, e só a do próprio professor vale para ele.
+- A planilha conta só as presenças que valem e mostra a situação de cada leitura.
+
 ## 0.24.0 (2026-12-07)
 
 - Participantes com inscrição pendente no SUAP podem preencher os dados na home. A organização recebe esses dados na planilha de importação.

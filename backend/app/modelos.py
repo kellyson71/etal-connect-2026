@@ -269,6 +269,27 @@ class TurmasProfessor(Base):
     atualizado_em: Mapped[datetime] = mapped_column(DateTime)
 
 
+class DecisaoProfessor(Base):
+    """Decisão do professor sobre uma presença de um aluno no painel (app/professor.py): validado (vale, mesmo que o
+    painel sugira revisar ou não contar) ou recusado (não vale). Cada professor decide pelos próprios alunos."""
+    __tablename__ = 'decisoes_professor'
+    professor_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    matricula: Mapped[str] = mapped_column(String(32), primary_key=True)
+    atividade_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    decisao: Mapped[str] = mapped_column(String(12))  # validado | recusado
+    em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ParecerProfessor(Base):
+    """Parecer do professor sobre um aluno, em poucas linhas: como leu as presenças ("veio nos dois dias, mas não ficou
+    no minicurso"). Aparece no painel com a foto de quem escreveu."""
+    __tablename__ = 'pareceres_professor'
+    professor_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    matricula: Mapped[str] = mapped_column(String(32), primary_key=True)
+    texto: Mapped[str] = mapped_column(Text)
+    em: Mapped[datetime] = mapped_column(DateTime)
+
+
 class SuapFormato(Base):
     """Formato das respostas da API do SUAP vistas no login de professores (só estrutura; ver app/suap_formatos.py)."""
     __tablename__ = 'suap_formatos'
