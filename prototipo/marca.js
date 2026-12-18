@@ -8,14 +8,8 @@ window.MARCA = {
     "descricao": "Programação, crachá e mapa do Encontro de Tecnologia do Alto Oeste Potiguar.",
     "url": "https://etal-app.nadic.com.br/",
     "imagem": "assets/og-etal.jpg",
-    "cor": "#22386f",
-    "cores": {
-      "clara": "#2c4785",
-      "escura": "#1b2d5c",
-      "noite": "#3f64b5",
-      "tintaNoite": "#c3d6ff"
-    },
-    "corNome": "Azul do NADIC",
+    "cor": "#0f7a5a",
+    "corNome": "Verde",
     "simbolo": "hexagonos"
   },
   "evento": {
