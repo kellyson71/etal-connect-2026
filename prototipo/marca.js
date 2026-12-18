@@ -152,5 +152,10 @@ window.MARCA = {
       ]
     ],
     "fonte": "Fonte: site oficial do NADIC, versão de abril de 2025."
+  },
+  "presenca": {
+    "qr": "muda",
+    "passo": 15,
+    "semInternet": "revisar"
   }
 };

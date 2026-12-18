@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tela de QR</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Tela da sala: fundo branco e cor sólida, para ler bem no projetor. Sem degradê nem transparência. */
+:root{--ink:#14203d;--muted:#5b6782;--line:#dfe4ee;--brand:#22386f;--brand-50:#e9edf6;--bg:#ffffff;--warn:#8a5a00;--warn-50:#fff4dc}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Onest,system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header .marca{font:700 16px Geologica,system-ui,sans-serif;color:var(--brand);margin-right:auto}
+select,button{font:600 15px Onest,system-ui,sans-serif;border-radius:10px;padding:10px 14px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+button.primario{background:var(--brand);border-color:var(--brand);color:#fff;cursor:pointer}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);gap:40px;align-items:center;padding:24px 48px;max-width:1500px;margin:0 auto;width:100%}
+.qr{background:#fff;border:2px solid var(--line);border-radius:20px;padding:16px;aspect-ratio:1;max-height:calc(100vh - 140px);justify-self:center;width:100%;max-width:calc(100vh - 140px)}
+.qr svg{width:100%;height:100%;display:block}
+.lado h1{font:700 clamp(28px,4vw,52px)/1.1 Geologica,system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.01em}
+.lado .onde{font-size:clamp(18px,2vw,26px);color:var(--muted);margin:0 0 28px}
+.lado ol{margin:0 0 28px;padding-left:1.2em;font-size:clamp(17px,1.6vw,22px)}
+.lado li{margin:4px 0}
+.tempo{height:12px;border-radius:99px;background:var(--brand-50);overflow:hidden}
+.tempo i{display:block;height:100%;background:var(--brand);width:100%}
+.legenda{display:flex;justify-content:space-between;color:var(--muted);font-size:15px;margin-top:8px}
+.aviso{background:var(--warn-50);color:var(--warn);border-radius:12px;padding:10px 14px;margin-top:20px;font-size:15px}
+body.cheia header{display:none}
+@media (max-width:760px){main{grid-template-columns:1fr;padding:16px;gap:20px}.qr{max-height:none;max-width:none}}
+</style>
+</head>
+<body>
+<header>
+  <span class="marca" id="marca">Tela de QR</span>
+  <label><select id="atividade" aria-label="Atividade"></select></label>
+  <button class="primario" id="cheia" type="button">Tela cheia</button>
+</header>
+<main>
+  <div class="qr" id="qr" role="img" aria-label="QR da presença"></div>
+  <section class="lado">
+    <h1 id="titulo">Carregando…</h1>
+    <p class="onde" id="onde"></p>
+    <ol id="passos"></ol>
+    <div class="tempo" aria-hidden="true"><i id="barra"></i></div>
+    <div class="legenda"><span id="troca">O QR troca a cada 15 s</span><span id="resta"></span></div>
+    <p class="aviso" id="aviso" hidden></p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="marca.js"></script>
+<script src="api.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="telao.js"></script>
+</body>
+</html>

@@ -25,7 +25,7 @@ from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Aviso, Configuracao, MembroEquipe, NumeroSala, Pessoa, Presenca, Publicacao
-from ..seguranca import agora, eh_organizacao, organizacao, publica, token_qr
+from ..seguranca import agora, eh_organizacao, janela_qr, organizacao, publica, qr_agora, token_qr
 
 rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
 
@@ -458,6 +458,12 @@ def credenciados_csv(db: Session = Depends(sessao)):
 def qrs(request: Request, db: Session = Depends(sessao)):
     """Página para imprimir: um QR do credenciamento e um por atividade com sala."""
     base = publica(request)
+    if config().qr_modo == 'muda':
+        return (f'<!doctype html><meta charset="utf-8"><title>QRs do {marca.evento()}</title>'
+                '<style>body{font:18px system-ui;margin:0;display:grid;place-items:center;min-height:95vh;text-align:center}'
+                'a{color:#22386f}</style><main><h1>Neste evento o QR muda na tela</h1>'
+                '<p>QR impresso não registra presença. Abra a tela de QR na sala, no telão, no computador ou no celular.</p>'
+                f'<p><a href="{base}/telao.html">Abrir a tela de QR</a></p></main>')
     itens = [(f'Credenciamento no {marca.evento()}', 'Recepção e entrada', token_qr(None))]
     itens += [(a.titulo, f'{a.sala or ""} · {a.data.strftime("%d/%m")} · {a.inicio}–{a.fim}', token_qr(a.id))
               for a in db.scalars(select(Atividade).where(Atividade.andar.is_not(None)).order_by(Atividade.data, Atividade.inicio))]
@@ -472,12 +478,33 @@ def qrs(request: Request, db: Session = Depends(sessao)):
 @rota.get('/qrs/lista')
 def qrs_lista(db: Session = Depends(sessao)):
     """QRs assinados para a equipe mostrar no celular quando o QR impresso rasga ou não lê."""
-    itens = [{'id': None, 'title': 'Credenciamento', 'where': 'Recepção', 'day': None, 'time': None, 'token': token_qr(None)}]
+    itens = [{'id': None, 'title': 'Credenciamento', 'where': 'Recepção', 'day': None, 'time': None, 'token': qr_agora(None)}]
     for a in db.scalars(select(Atividade).order_by(Atividade.data, Atividade.inicio)):
         if a.id == 'credenciamento':
             continue
-        itens.append({'id': a.id, 'title': a.titulo, 'where': a.sala or '', 'day': a.data.day, 'time': a.inicio, 'token': token_qr(a.id)})
+        itens.append({'id': a.id, 'title': a.titulo, 'where': a.sala or '', 'day': a.data.day, 'time': a.inicio, 'token': qr_agora(a.id)})
     return itens
+
+
+TELAO_MIN = 10  # minutos de QRs que a tela leva de uma vez: segue mostrando o QR certo se a internet cair
+
+
+@rota.get('/telao')
+def telao(request: Request, atividade: str | None = None, db: Session = Depends(sessao)):
+    """QRs que mudam, para a tela da sala (telão, computador ou celular da equipe). Cada QR vale só na sua janela de
+    `passo` segundos; a tela recebe os dos próximos minutos e troca sozinha, pelo relógio do servidor (`agora`)."""
+    a = None
+    if atividade:
+        a = db.get(Atividade, atividade)
+        if not a:
+            raise HTTPException(404, 'Atividade não encontrada.')
+    import time as _t
+    c, base = config(), publica(request)
+    j0 = janela_qr(agora())
+    qrs = [{'janela': j, 'url': f'{base}/q/{token_qr(a.id if a else None, j)}'} for j in range(j0, j0 + TELAO_MIN * 60 // c.qr_passo + 1)]
+    return {'activity': a.id if a else None, 'title': a.titulo if a else f'Credenciamento no {marca.evento()}',
+            'where': (a.sala or '') if a else 'Recepção', 'passo': c.qr_passo, 'modo': c.qr_modo,
+            'agora': int(_t.time() * 1000), 'qrs': qrs}
 
 
 @rota.get('/debug/qrs')
@@ -486,10 +513,10 @@ def debug_qrs(request: Request, db: Session = Depends(sessao)):
     if not config().demo:
         raise HTTPException(404)
     base = publica(request)
-    rows = [{'id': None, 'title': 'Credenciamento', 'url': f'{base}/q/{token_qr(None)}'}]
+    rows = [{'id': None, 'title': 'Credenciamento', 'url': f'{base}/q/{qr_agora(None)}'}]
     for activity in db.scalars(select(Atividade).order_by(Atividade.data, Atividade.inicio)):
         if activity.id != 'credenciamento':
-            rows.append({'id': activity.id, 'title': activity.titulo, 'url': f'{base}/q/{token_qr(activity.id)}'})
+            rows.append({'id': activity.id, 'title': activity.titulo, 'url': f'{base}/q/{qr_agora(activity.id)}'})
     return rows
 
 
