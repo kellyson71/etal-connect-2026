@@ -1,6 +1,9 @@
 // Monta prototipo/app.js e prototipo/app.css a partir das partes em prototipo/app/ e prototipo/estilos/
 // (na ordem dos números; as partes do JS rodam no mesmo escopo). Os dois arquivos são gerados: edite as partes.
+// Também aplica a marca do evento (backend/app/marca.json, ou o arquivo em MARCA=) ao marca.js, ao manifest e aos
+// trechos <!-- marca:… --> das páginas. Ver docs/white-label.md.
 // Uso: node scripts/app/montar-app.mjs [--verificar]
+//      MARCA=caminho/marca.json node scripts/app/montar-app.mjs   (outro evento ou outra instituição)
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -12,6 +15,84 @@ const partes = (dir, ext) =>
     .filter((f) => f.endsWith(ext))
     .sort();
 const ler = (dir, f) => fs.readFileSync(path.join(proto, dir, f), 'utf8');
+
+/* Marca do evento: nomes, instituição, login, grupo que realiza e cores. Uma fonte só para o app, o painel e a API. */
+export const arquivoMarca = () => path.resolve(process.env.MARCA || path.join(raiz, 'backend/app/marca.json'));
+export const lerMarca = () => JSON.parse(fs.readFileSync(arquivoMarca(), 'utf8'));
+const escHtml = (t) =>
+  String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const absoluto = (url, base) =>
+  /^https?:\/\//.test(url) ? url : new URL(url, base || 'https://exemplo.invalid/').href;
+
+export function montarMarcaJs(m = lerMarca()) {
+  return (
+    '/* Marca do evento. GERADO por scripts/app/montar-app.mjs a partir de backend/app/marca.json: não editar aqui. */\n' +
+    `window.MARCA = ${JSON.stringify(m, null, 2)};\n`
+  );
+}
+
+export function montarManifest(m = lerMarca()) {
+  const icone = { src: 'assets/pwa/icon-192.png', sizes: '192x192' };
+  const manifest = {
+    name: m.app.nome,
+    short_name: m.app.curto,
+    description: m.app.descricao,
+    lang: 'pt-BR',
+    start_url: './?origem=app',
+    scope: './',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: m.app.cor,
+    theme_color: m.app.cor,
+    categories: ['education', 'events'],
+    icons: [
+      { src: 'assets/pwa/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: 'assets/pwa/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: 'assets/pwa/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+    shortcuts: [
+      { name: 'Minha agenda', url: './?tela=agenda', icons: [icone] },
+      { name: `Mapa do ${m.instituicao.lugar}`, url: './?tela=mapa', icons: [icone] },
+    ],
+  };
+  return JSON.stringify(manifest, null, 2) + '\n';
+}
+
+/* Trechos das páginas que dependem da marca, entre <!-- marca:nome --> e <!-- /marca:nome -->. */
+export function trechosMarca(m = lerMarca()) {
+  const a = m.app,
+    e = m.evento,
+    i = m.instituicao;
+  const evAno = `${e.sigla} ${e.ano}`;
+  const img = absoluto(a.imagem, a.url);
+  return {
+    cabecalho: [
+      `<title>${escHtml(a.nome)}</title>`,
+      `<meta name="apple-mobile-web-app-title" content="${escHtml(a.curto)}">`,
+      `<meta name="description" content="${escHtml(`Programação, crachá com QR e mapa do ${i.lugar} do ${evAno}, o ${e.nome}.`)}">`,
+      `<meta name="theme-color" content="${escHtml(a.cor)}">`,
+      `<meta property="og:site_name" content="${escHtml(a.nome)}">`,
+      `<meta property="og:title" content="${escHtml(`${a.nome} · ${evAno}`)}">`,
+      `<meta property="og:description" content="${escHtml(`Programação, crachá com QR e mapa do ${i.lugar}. ${e.periodo}, ${i.nome}.`)}">`,
+      `<meta property="og:url" content="${escHtml(a.url)}">`,
+      `<meta property="og:image" content="${escHtml(img)}">`,
+      `<meta property="og:image:alt" content="${escHtml(`${a.nome}: ${evAno}, ${e.periodo}, ${i.nome}`)}">`,
+    ].join('\n'),
+    rodape: `<p class="stage-note">${escHtml(`${a.nome} · ${e.edicao}`)}</p>`,
+    'titulo-painel': `<title>Painel da organização · ${escHtml(a.nome)}</title>`,
+    'titulo-professor': `<title>Painel do professor · ${escHtml(a.nome)}</title>`,
+    'titulo-homologacao': `<title>Homologação · ${escHtml(a.nome)}</title>`,
+    'titulo-qrs': `<title>QR Codes de teste · ${escHtml(a.nome)}</title>`,
+  };
+}
+
+export function aplicarMarca(html, m = lerMarca()) {
+  const trechos = trechosMarca(m);
+  return html.replace(/<!-- marca:([a-z-]+) -->\n[\s\S]*?\n<!-- \/marca:\1 -->/g, (todo, nome) =>
+    nome in trechos ? `<!-- marca:${nome} -->\n${trechos[nome]}\n<!-- /marca:${nome} -->` : todo,
+  );
+}
+const comMarca = (pagina) => () => aplicarMarca(fs.readFileSync(path.join(proto, pagina), 'utf8'));
 
 export function montarJs() {
   let out =
@@ -41,6 +122,9 @@ const SAIDAS = [
   ],
   ['app.js', montarJs],
   ['app.css', montarCss],
+  ['marca.js', () => montarMarcaJs()],
+  ['manifest.webmanifest', () => montarManifest()],
+  ...['index.html', 'admin.html', 'professor.html', 'homologacao.html', 'qrs.html'].map((p) => [p, comMarca(p)]),
 ];
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
@@ -60,5 +144,5 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     }
   }
   if (!ok) process.exit(1);
-  if (process.argv.includes('--verificar')) console.log('prototipo/app.js e app.css em dia');
+  if (process.argv.includes('--verificar')) console.log('prototipo/app.js, app.css e a marca em dia');
 }

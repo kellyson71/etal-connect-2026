@@ -10,6 +10,7 @@ import base64
 import json
 import os
 import subprocess
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,9 +32,12 @@ API = os.environ.get('ETAL_API', '').strip().rstrip('/')
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
          '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.webmanifest': 'application/manifest+json'}
-PUBLIC = {'index.html', 'homologacao.html', 'homologacao.js', 'qrs.html', 'professor.html', 'professor.js', 'professor.css', 'vendor/qrcode.js', 'vendor/html-to-image.js', 'vendor/jsQR.js', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm', 'config.js', 'api.js', 'admin.html', 'admin.js', 'admin.css', 'app.js', 'app.css', 'community.js', 'community.css', 'data.js', 'chaves-2026.js', 'resultados.js', 'plan-data.js', 'campus-data.js', 'campus-fundo.js', 'campus-limpo.js', 'campus-entorno.js', 'campus-verde.js', 'sprites.js', 'campus3d.js', 'sw.js', 'manifest.webmanifest', 'admin.html', 'admin.js', 'admin.css'}
+PUBLIC = {'index.html', 'homologacao.html', 'homologacao.js', 'qrs.html', 'professor.html', 'professor.js', 'professor.css', 'vendor/qrcode.js', 'vendor/html-to-image.js', 'vendor/jsQR.js', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm', 'config.js', 'marca.js', 'api.js', 'admin.html', 'admin.js', 'admin.css', 'app.js', 'app.css', 'community.js', 'community.css', 'data.js', 'chaves-2026.js', 'resultados.js', 'plan-data.js', 'campus-data.js', 'campus-fundo.js', 'campus-limpo.js', 'campus-entorno.js', 'campus-verde.js', 'sprites.js', 'campus3d.js', 'sw.js', 'manifest.webmanifest', 'admin.html', 'admin.js', 'admin.css'}
 PREFIXES = ('Tecnologia em ', 'Técnico Integrado em ', 'Técnico Subsequente em ', 'Técnico em ', 'Bacharelado em ', 'Licenciatura em ')
 CAMPUS = {'PF': 'Campus Pau dos Ferros'}
+# Marca do evento (backend/app/marca.json, ou o arquivo em MARCA=): de onde vem a foto do perfil no login.
+MARCA = json.loads(Path(os.environ.get('MARCA') or ROOT.parent / 'backend/app/marca.json').read_text(encoding='utf-8'))
+SUAP_HOST = urllib.parse.urlsplit(MARCA['login']['url']).netloc
 
 
 def montar_se_preciso():
@@ -50,7 +54,7 @@ def montar_se_preciso():
 
 def photo_data_uri(url):
     """Baixa a foto do perfil e devolve data URI, só de hosts do SUAP e com limite de tamanho."""
-    if not url or not url.startswith(('https://suap.ifrn.edu.br/', 'https://cdn.suap.ifrn.edu.br/')):
+    if not url or not url.startswith((f'https://{SUAP_HOST}/', f'https://cdn.{SUAP_HOST}/')):
         return None
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'etal-connect-prototipo'})
