@@ -179,9 +179,9 @@ window.MARCA = {
     "semInternet": "revisar"
   },
   "modulos": {
-    "mapa": true,
-    "campeonatos": true,
-    "publicacoes": true,
+    "mapa": false,
+    "campeonatos": false,
+    "publicacoes": false,
     "avaliacoes": true,
     "suap": true
   }
