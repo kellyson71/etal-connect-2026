@@ -38,14 +38,14 @@ function retroSlides(r) {
   const got = conquistas.length;
   const n = r.list.length;
   return [
-    `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
-    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
+    `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ${EVT}</h1><p>${esc(D.event?.name || M.evento.edicao)}, ${periodoEvento(true)}, em ${INST.cidade}.</p><strong>${esc(D.person.name)}</strong></div>`,
+    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia' : 'dias'} no ${EVT}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
     `<div class="re-c">${tag}<small>Sua colmeia</small><div class="re-comb">${comb('big', r.demo)}</div><p>${got} de ${D.combs.length} favos.</p></div>`,
-    `<div class="re-c">${tag}<small>O que é o ETAL</small><p class="re-long">${D.etal.about}</p><ol class="re-time">${D.etal.editions.map(([y, nm]) => `<li class="${y === String(D.event?.year || 2025) ? 'on' : ''}"><time>${y}</time>${nm}</li>`).join('')}</ol></div>`,
-    `<div class="re-c re-end">${mark('mark re-mark')}${tag}<h1>Até o próximo ETAL</h1><p>${horasTxt(r.hours)} ${r.hours === 1 ? 'hora' : 'horas'}, ${n} ${n === 1 ? 'atividade' : 'atividades'} e ${got} ${got === 1 ? 'favo' : 'favos'}.</p><div class="re-actions"><button class="btn big re-primary" data-act="retroshare">${ic('share')}Compartilhar</button><button class="btn big re-ghost" data-act="retroclose">Fechar</button></div></div>`,
+    `<div class="re-c">${tag}<small>O que é o ${EVT}</small><p class="re-long">${D.etal.about}</p><ol class="re-time">${D.etal.editions.map(([y, nm]) => `<li class="${y === String(D.event?.year || 2025) ? 'on' : ''}"><time>${y}</time>${nm}</li>`).join('')}</ol></div>`,
+    `<div class="re-c re-end">${mark('mark re-mark')}${tag}<h1>Até o próximo ${EVT}</h1><p>${horasTxt(r.hours)} ${r.hours === 1 ? 'hora' : 'horas'}, ${n} ${n === 1 ? 'atividade' : 'atividades'} e ${got} ${got === 1 ? 'favo' : 'favos'}.</p><div class="re-actions"><button class="btn big re-primary" data-act="retroshare">${ic('share')}Compartilhar</button><button class="btn big re-ghost" data-act="retroclose">Fechar</button></div></div>`,
   ];
 }
 let retro = null;
@@ -93,7 +93,7 @@ function retroOpen(demo) {
     i: 0,
     slides: retroSlides(data),
     t: 0,
-    text: `Meu ETAL: ${horasTxt(data.hours)} horas em ${data.list.length} atividades e ${demo ? D.combs.length : combEarned().length} favos na colmeia.`,
+    text: `Meu ${EVT}: ${horasTxt(data.hours)} horas em ${data.list.length} atividades e ${demo ? D.combs.length : combEarned().length} favos na colmeia.`,
   };
   openOverlay(Overlays.retro(retro.slides.length), 'retro');
   retroShow(0);
@@ -105,7 +105,7 @@ Screens.mais = () => ({
         <div class="sec st" ${st(0)}><h2>Aplicativo</h2></div>
         <ul class="menu st" ${st(1)}>
           <li data-go="personalizar">${ic('moon')}<span>Personalizar</span><em>${(THEMES[UI.theme] || THEMES.etal).name}</em>${ic('chev', 'i chev')}</li>
-          ${standalone() ? '' : `<li data-act="install">${ic('download')}<span>Instalar o ETAL Connect</span><em>Sem internet</em>${ic('chev', 'i chev')}</li>`}
+          ${standalone() ? '' : `<li data-act="install">${ic('download')}<span>Instalar o ${M.app.nome}</span><em>Sem internet</em>${ic('chev', 'i chev')}</li>`}
         </ul>
         ${
           orgDe()
@@ -117,10 +117,10 @@ Screens.mais = () => ({
         }
         <div class="sec st" ${st(4)}><h2>Sobre</h2></div>
         <ul class="menu st" ${st(5)}>
-          <li data-go="etal">${ic('info')}<span>O que é o ETAL</span>${ic('chev', 'i chev')}</li>
+          <li data-go="etal">${ic('info')}<span>O que é o ${EVT}</span>${ic('chev', 'i chev')}</li>
           <li data-go="sobre">${ic('list')}<span>Sobre o aplicativo</span>${ic('chev', 'i chev')}</li>
-          <li data-go="nadic">${ic('info')}<span>Sobre o NADIC</span>${ic('chev', 'i chev')}</li>
-          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>IFRN Pau dos Ferros</span></li>
+          ${GRUPO ? `<li data-go="nadic">${ic('info')}<span>Sobre o ${GRUPO.sigla}</span>${ic('chev', 'i chev')}</li>` : ''}
+          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>${INST.curto.replace(' · ', ' ')}</span></li>
         </ul>
         <a class="dev-credito st" ${st(6)} href="https://github.com/kellyson71" target="_blank" rel="noopener"><img src="${esc(assetUrl('assets/credito/kellyson71.jpg'))}" alt="" loading="lazy"><span><small>Desenvolvido por</small><b>Kellyson Raphael</b><em>${ic('github')}kellyson71</em></span>${ic('open', 'i dc-ir')}</a>
       </div>`,
@@ -130,9 +130,9 @@ Screens.profile = () => ({
       <div class="pad stack">
         <section data-act="perfil-qr" class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button><button class="profile-edit-link" data-act="scan" data-mode="meu">${ic('qr')}Meu QR</button></section>
         ${taughtActivityCard(D.person)}
-        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
+        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
         ${orgDe() ? `<button class="org-cta st" ${st(1)} data-go="org">${ic('building')}<span><small>Você é da organização · ${esc(orgDe().papel)}</small><b>Painel da organização</b></span>${ic('chev')}</button>` : ''}
-        <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ETAL</small></span>${ic('chev')}</button>
+        <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ${EVT}</small></span>${ic('chev')}</button>
         <ul class="menu st" ${st(1)}>
           <li data-go="credential">${ic('id')}<span>Minha credencial</span><em>${S.credAt ? 'Ativa' : 'Pendente'}</em>${ic('chev', 'i chev')}</li>
           <li data-act="mine">${ic('list')}<span>Minha agenda</span><em>${S.saved.size}</em>${ic('chev', 'i chev')}</li>

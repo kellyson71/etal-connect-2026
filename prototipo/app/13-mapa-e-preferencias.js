@@ -17,11 +17,12 @@ Screens.map = () => {
 
 Screens.nadic = () => {
   const n = D.nadic;
+  if (!n) return Screens.etal();
   return {
-    html: `${header('NADIC')}<div class="pad stack about">
+    html: `${header(GRUPO.sigla)}<div class="pad stack about">
         <section class="ab-hero st" ${st(0)}>
           <svg class="ab-pins" viewBox="0 0 200 120" aria-hidden="true"><path d="M150 120V70M170 120V50M190 120V70M0 34H96l14 14h40"/><circle cx="150" cy="64" r="5"/><circle cx="170" cy="44" r="5"/><circle cx="190" cy="64" r="5"/><circle cx="156" cy="48" r="5"/></svg>
-          <img src="assets/nadic-logo.svg" alt="NADIC" width="170" height="74">
+          <img src="${GRUPO.logo}" alt="${GRUPO.sigla}" width="170" height="74">
           <h1>${n.full}</h1>
           <p>${n.motto}</p>
         </section>
@@ -37,7 +38,7 @@ Screens.nadic = () => {
           <li><b>E-mail</b><small class="sel">${n.email}</small></li>
           <li><b>Endereço</b><small>${n.address}</small></li>
         </ul>
-        <a class="btn primary big st" ${st(8)} href="${n.url}" target="_blank" rel="noopener">Abrir o site do NADIC ${ic('open')}</a>
+        <a class="btn primary big st" ${st(8)} href="${n.url}" target="_blank" rel="noopener">Abrir o site do ${GRUPO.sigla} ${ic('open')}</a>
         <p class="nadic-src st" ${st(9)}>${n.source}</p>
       </div>`,
   };
@@ -46,15 +47,15 @@ Screens.nadic = () => {
 Screens.etal = () => {
   const e = D.etal;
   return {
-    html: `${header('O que é o ETAL')}<div class="pad stack about">
-        <div class="ab-logo st" ${st(0)}><img src="assets/etal-logo.png" alt="ETAL"></div>
+    html: `${header(`O que é o ${EVT}`)}<div class="pad stack about">
+        <div class="ab-logo st" ${st(0)}><img src="${M.evento.logo}" alt="${EVT}"></div>
         <h1 class="title-lg st" ${st(1)}>${e.full}</h1>
         <p class="desc st" ${st(2)}>${e.about}</p>
         <ul class="ab-tags st" ${st(3)}>${e.areas.map((f) => `<li>${f}</li>`).join('')}</ul>
         <ul class="ab-list st" ${st(4)}><li><b>Como acontece</b><small>${e.formats}</small></li><li><b>Onde</b><small>${e.place}</small></li></ul>
         <h2 class="h st" ${st(5)}>Edições</h2>
         <ol class="ab-time st" ${st(6)}>${e.editions.map(([y, n, d]) => `<li><time>${y}</time><span><b>${n}</b><small>${d}</small></span></li>`).join('')}</ol>
-        <div class="ab-btns st" ${st(7)}><a class="btn primary" href="${e.site}" target="_blank" rel="noopener">Site do evento ${ic('open')}</a><a class="btn soft" href="${e.portal}" target="_blank" rel="noopener">Página no IFRN ${ic('open')}</a></div>
+        <div class="ab-btns st" ${st(7)}><a class="btn primary" href="${e.site}" target="_blank" rel="noopener">Site do evento ${ic('open')}</a><a class="btn soft" href="${e.portal}" target="_blank" rel="noopener">Página no ${INST.sigla} ${ic('open')}</a></div>
         <p class="nadic-src st" ${st(8)}>${e.source}</p>
       </div>`,
   };

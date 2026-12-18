@@ -45,7 +45,7 @@ Overlays.scan = (mode = 'ler') => {
           <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${API ? 'Aponte para o QR do ETAL' : scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
       </div>
       <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
@@ -69,7 +69,7 @@ Overlays.welcome = (c = null) => `<div class="wl">
       <div class="w-top">${hxBadge('big')}
         <p class="w-kick">Credenciamento</p>
         <h1>Participação confirmada</h1>
-        <p class="w-sub">Boas-vindas ao ETAL, ${esc(D.person.first)}!</p>
+        <p class="w-sub">Boas-vindas ao ${EVT}, ${esc(D.person.first)}!</p>
       </div>
       <div class="w-ticket">
         <div class="wt-head">${meAv('av')}<span><b>${esc(D.person.name)}</b><small>${esc(D.person.course || '')}</small></span><span class="wt-ok">${ic('check')}Confirmado</span></div>
@@ -179,7 +179,7 @@ function peerResult(p, { again, c }) {
       ${c ? combRow(c) : ''}
       <div class="sr-actions"><button class="btn primary big" data-act="scanopen" data-q="colega">Ver meus contatos</button><button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button></div>`;
   return `<div class="sr-hero"><span class="sr-peer"><b>${esc(p.initials)}</b><i>${ic('check')}</i></span><div><small class="sr-kick">${again ? 'Vocês já são contatos' : 'Contato adicionado'}</small><h2>${esc(p.name)}</h2><p>${esc(p.course)}</p></div></div>
-      <div class="sr-tags"><span>${ic('star')}Interesse em ${esc(p.interest)}</span>${p.nadic ? `<span>${ic('flag')}Bolsista do NADIC</span>` : ''}${(p.langs || []).map((l) => `<span>${ic('code')}${esc(l)}</span>`).join('')}<span>${ic('contact')}Contato trocado agora</span></div>
+      <div class="sr-tags"><span>${ic('star')}Interesse em ${esc(p.interest)}</span>${p.nadic && GRUPO ? `<span>${ic('flag')}Bolsista do ${GRUPO.sigla}</span>` : ''}${(p.langs || []).map((l) => `<span>${ic('code')}${esc(l)}</span>`).join('')}<span>${ic('contact')}Contato trocado agora</span></div>
       ${c ? combRow(c) : ''}
       <div class="sr-actions"><button class="btn primary big" data-act="scanopen" data-q="colega">Ver meus contatos</button><button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button></div>`;
 }

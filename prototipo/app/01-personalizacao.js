@@ -3,7 +3,7 @@
    (scripts/app/montar-app.mjs). */
 /* ---------------- personalização ---------------- */
 const THEMES = {
-  etal: { name: 'ETAL', desc: 'Azul do NADIC', accent: '#22386f', hue: null },
+  etal: { name: EVT, desc: M.app.corNome || 'Cor do evento', accent: M.app.cor, hue: null },
   mel: { name: 'Mel', desc: 'Da apicultura', accent: '#8a5300', hue: 38 },
   mandacaru: { name: 'Mandacaru', desc: 'Verde da caatinga', accent: '#22633a', hue: 140 },
   sertao: { name: 'Sertão', desc: 'Terra e telha', accent: '#9c3f1f', hue: 18 },

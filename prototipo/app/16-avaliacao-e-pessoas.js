@@ -163,16 +163,22 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p),
   const av = p.photo
     ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista do NADIC' : c.nadic === 'ex' ? 'Ex-bolsista do NADIC' : '';
+  const nadic = !GRUPO
+    ? ''
+    : c.nadic === 'bolsista'
+      ? `Bolsista do ${GRUPO.sigla}`
+      : c.nadic === 'ex'
+        ? `Ex-bolsista do ${GRUPO.sigla}`
+        : '';
   const tags = [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
       <i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span><i class="bx-holo"></i></div>
+      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
         <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
         <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
-        ${nadic ? `<span class="cr-nadic"><img src="assets/nadic-logo.svg" alt="">${nadic}</span>` : ''}
+        ${nadic ? `<span class="cr-nadic"><img src="${GRUPO.logo}" alt="">${nadic}</span>` : ''}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}
         ${qrHtml ? `<span class="cr-qr">${qrHtml}</span>` : ''}
         ${legenda ? `<small class="cr-leg">${legenda}</small>` : ''}
@@ -218,7 +224,7 @@ function colocacao(t, pessoa) {
 const pessoaItem = (p) => {
   const c = p.card || {};
   const tags = c.publish === false ? [] : [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
-  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${c.nadic === 'bolsista' ? ' · NADIC' : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
+  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${GRUPO && c.nadic === 'bolsista' ? ` · ${GRUPO.sigla}` : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
 };
 Screens.pessoas = () => ({
   html: `${header('Encontrar pessoas')}<div class="pad stack pessoas">
@@ -333,7 +339,7 @@ function pessoaConteudo(p, extra = {}) {
         ),
       )}
       ${semEntrada.length ? `<details class="ps-bloco"><summary>Atividades sem leitura de entrada (${semEntrada.length})</summary><ul class="splist">${semEntrada.map(linha).join('')}</ul></details>` : ''}
-      ${nada ? `<p class="note">${API ? 'Ainda sem presenças registradas no ETAL.' : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
+      ${nada ? `<p class="note">${API ? `Ainda sem presenças registradas no ${EVT}.` : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
       }`;
 }
 Screens.pessoa = ({ id }) => {

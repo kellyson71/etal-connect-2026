@@ -24,7 +24,7 @@ function campusSheet() {
       <div class="sh-btns">
         ${!window.Campus3D.hasRoute(id) ? '' : `<button class="btn ${p.floors || p.link || p.plan ? 'soft' : 'primary'}" data-act="placeroute" data-id="${id}">${ic('route')}${on ? 'Rota no mapa' : 'Como chegar'}</button>`}
         ${p.floors ? `<button class="btn primary" data-act="enterbloco">${ic('building')}Ver os andares</button>` : ''}
-        ${p.link ? `<button class="btn primary" data-go="${p.link}">Sobre o NADIC</button>` : ''}
+        ${p.link && GRUPO ? `<button class="btn primary" data-go="${p.link}">Sobre o ${GRUPO.sigla}</button>` : ''}
         ${p.plan ? `<button class="btn primary" data-act="openmap" data-floor="${p.plan[0]}" data-zone="${p.plan[1]}">${ic('building')}Ver na planta</button>` : ''}
       </div>
     </div>`;
@@ -282,7 +282,7 @@ Screens.campus = () =>
     ? telaMapaNovo()
     : {
         html: `<div class="map-screen campus">
-      <canvas class="campus3d" tabindex="0" role="application" aria-label="Mapa do campus IFRN Pau dos Ferros, com a área do evento em destaque. Arraste para mover e use os botões para aproximar."></canvas>
+      <canvas class="campus3d" tabindex="0" role="application" aria-label="Mapa do ${INST.lugar} ${INST.nome}, com a área do evento em destaque. Arraste para mover e use os botões para aproximar."></canvas>
       ${fpsHud()}
       ${mapBottom(campusSheet())}
     </div>`,

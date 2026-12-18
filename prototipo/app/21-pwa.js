@@ -66,7 +66,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   medir('pwa_instalado');
   PWA.prompt = null;
-  toast('ETAL Connect instalado');
+  toast(`${M.app.nome} instalado`);
 });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);

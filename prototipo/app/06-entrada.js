@@ -28,12 +28,22 @@ function suapFields() {
         <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
         <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
       </div>`;
-  return `<form class="login-form" data-form="login" novalidate>
-        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do SUAP" required></label>
-        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do SUAP" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
+  /* Como quem é da instituição entra (login.modo na marca): "senha_e_pagina" mostra a matrícula e a senha e, abaixo,
+     o botão que abre a página de login do SUAP (OAuth); "pagina" só o botão; "senha" só a matrícula e a senha.
+     Sem servidor não há página do SUAP para abrir, então fica a matrícula e a senha. */
+  const modo = LOGIN.modo || 'senha_e_pagina';
+  const pagina = `Entrar pela página do ${LOGIN.nome}`;
+  if (API && modo === 'pagina')
+    return `<div class="login-form">
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
-        <button class="btn primary big" type="submit"><span>Entrar com o SUAP</span><i class="spin"></i></button>
-        ${API ? `<button class="btn ghost" type="button" data-act="suapoauth">Entrar pela página do SUAP</button>` : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        <button class="btn primary big" type="button" data-act="suapoauth"><span>${pagina}</span></button>
+      </div>`;
+  return `<form class="login-form" data-form="login" novalidate>
+        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do ${LOGIN.nome}" required></label>
+        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do ${LOGIN.nome}" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        <button class="btn primary big" type="submit"><span>Entrar com o ${LOGIN.nome}</span><i class="spin"></i></button>
+        ${API ? (modo === 'senha' ? '' : `<button class="btn ghost" type="button" data-act="suapoauth">${pagina}</button>`) : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
       </form>`;
 }
 function guestFields() {
@@ -47,8 +57,8 @@ function guestFields() {
           <label class="field" for="ginst"><span>Instituição</span><input id="ginst" autocomplete="organization" placeholder="Opcional"></label>
           <label class="field" for="gcity"><span>Cidade</span><input id="gcity" list="gcities" autocomplete="address-level2" placeholder="Sua cidade" required></label>
         </div>
-        <datalist id="gcities">${['Pau dos Ferros', 'Mossoró', 'São Miguel', 'Alexandria', 'Encanto', 'Rafael Fernandes', 'Portalegre', 'Marcelino Vieira', 'Cajazeiras', 'Natal'].map((c) => `<option value="${c}">`).join('')}</datalist>
-        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ETAL use estes dados só para o credenciamento e os certificados.</span></label>
+        <datalist id="gcities">${(INST.cidades || []).map((c) => `<option value="${c}">`).join('')}</datalist>
+        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ${EVT} use estes dados só para o credenciamento e os certificados.</span></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Criar conta</span><i class="spin"></i></button>
       </form>`;
@@ -65,7 +75,7 @@ function badgeFace(p) {
       : `<span class="bx-av ini">${esc(p.initials)}</span>`;
   const role = blank ? ['ph', 'Credencial'] : p.source === 'visitante' ? ['guest', 'Visitante'] : ['', 'Participante'];
   return `<i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
+      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
       <span class="bx-photo">${av}${blank ? '' : `<button class="badge-photo-edit" data-act="profile-edit" aria-label="Editar nome e foto do crachá">${ic('pencil')}</button>`}</span>
       <div class="bx-body">
         ${
@@ -82,7 +92,7 @@ function badgeFace(p) {
       <div class="bx-role ${role[0]}"><b>${role[1]}</b><span>${periodoEvento()}</span></div>
       <i class="bx-sheen"></i>`;
 }
-const yardText = 'ETAL · CONNECT · '.repeat(16);
+const yardText = `${M.app.palavra} · ${M.app.complemento} · `.toUpperCase().repeat(16);
 
 Screens.login = () => {
   const guest = S.lgMode === 'guest';
@@ -90,7 +100,7 @@ Screens.login = () => {
     chrome: false,
     mount: (el) => mountBadgeLogin(el),
     html: `<div class="login lx lx-cracha${guest ? ' guest-mode' : ''}">
-        <header class="lx-brand dark">${mark('mark xs')}<b>etal</b><span>connect</span></header>
+        <header class="lx-brand dark">${mark('mark xs')}${wordmark()}</header>
         <div class="lx-hang" id="lxhang">
           <svg class="lx-yard" aria-hidden="true">${['lyA', 'lyB'].map((id) => `<g class="ly"><path class="ly-e"/><path class="ly-m" id="${id}"/><text dy="2.600"><textPath href="#${id}">${yardText}</textPath></text></g>`).join('')}</svg>
           <div class="lx-card" aria-hidden="true"><div class="bx">${bxClip}<div class="bx-flip"><div class="bx-face blank">${badgeFace(null)}</div><div class="bx-face filled"></div></div></div></div>
@@ -99,15 +109,15 @@ Screens.login = () => {
         <div class="lx-bottom">
           <div class="lx-start">
             <div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
-              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">Sou do IFRN</button>
-              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">Vim de fora</button>
+              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">${LOGIN.membros}</button>
+              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">${LOGIN.visitantes}</button>
             </div>
             <div class="lx-form">${guest ? guestFields() : suapFields()}</div>
           </div>
           <div class="lx-done" role="status">
             <h2 class="lx-q" data-live="hello">Tudo certo!</h2>
             <button class="btn ghost badge-edit" data-act="profile-edit" type="button">${ic('pencil')}Editar nome e foto</button>
-            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ETAL</button>
+            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ${EVT}</button>
             <button class="btn ghost" data-act="lgredo" type="button">Não sou eu</button>
           </div>
         </div>

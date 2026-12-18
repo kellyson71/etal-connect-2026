@@ -1070,7 +1070,7 @@ window.JOGOS = {
     { name: 'Theo Dias', initials: 'TD', course: 'ADS · 3º período', interest: 'Back-end', langs: ['Python', 'Go'] },
     { name: 'Luna Reis', initials: 'LR', course: 'Informática · 2º ano', interest: 'Design', langs: ['JavaScript'] },
   ];
-  window.DATA.venue = 'IFRN Campus Pau dos Ferros';
+  window.DATA.venue = window.MARCA.instituicao.nome;
 })();
 
 /* Lugares do campus: nomes do levantamento; descrição do que o participante encontra. */
@@ -1127,20 +1127,18 @@ window.DATA.placeOrder = [
 /* Imagens do autor para os banners; informações do NADIC vindas do site oficial. */
 // As quatro modalidades usam suas próprias artes locais.
 
-window.DATA.nadic = {
-  full: 'Núcleo de Análise de Dados e Inteligência Computacional',
-  motto: 'Trazendo avanços tecnológicos para o Alto Oeste Potiguar',
-  about:
-    'Grupo de pesquisadores e desenvolvedores do IFRN Campus Pau dos Ferros que trabalha com inteligência artificial e pesquisa aplicada, levando os projetos do campus ao contexto nacional.',
-  stats: [
-    ['6', 'projetos de pesquisa'],
-    ['4', 'registros de software'],
-    ['8', 'parceiros'],
-  ],
-  lead: 'Aluisio Igor Rego Fontes',
-  url: 'https://nadic.ifrn.edu.br/',
-  source: 'Fonte: site oficial do NADIC, versão de abril de 2025.',
-};
+/* Grupo que realiza o app (na marca, "grupo"); sem grupo na marca, as telas e o selo dele somem. */
+window.DATA.nadic = window.MARCA.grupo
+  ? {
+      full: window.MARCA.grupo.nome,
+      motto: window.MARCA.grupo.lema,
+      about: window.MARCA.grupo.sobre,
+      stats: window.MARCA.grupo.numeros || [],
+      lead: window.MARCA.grupo.coordenacao,
+      url: window.MARCA.grupo.site,
+      source: window.MARCA.grupo.fonte,
+    }
+  : null;
 
 /* Colmeia de conquistas: cada favo depende de algo feito no app. */
 window.DATA.combs = [
@@ -1278,42 +1276,27 @@ window.DATA.places.auditorio = {
   plan: [0, 'auditorio'],
 };
 
-/* O que é o ETAL: descrição e edições registradas no SUAP. */
+/* O que é o evento: descrição e edições, da marca (backend/app/marca.json). */
 window.DATA.etal = {
-  full: 'Encontro de Tecnologia do Alto Oeste Potiguar',
-  about:
-    'O ETAL dissemina tecnologias de sistemas de informação, sistemas inteligentes e sistemas embarcados, e promove a troca de experiências entre a comunidade acadêmica e as empresas.',
-  areas: ['Sistemas de informação', 'Sistemas inteligentes', 'Sistemas embarcados'],
-  formats: 'Palestras, mesas-redondas, oficinas e minicursos',
-  place: 'IFRN Campus Pau dos Ferros',
-  editions: [
-    ['2018', '3º ETAL', '10 de dezembro'],
-    ['2021', 'Edição online', '10 de dezembro'],
-    ['2023', 'V ETAL', '29 de novembro a 1º de dezembro'],
-    ['2024', 'VI ETAL', '27 a 29 de novembro'],
-    ['2025', 'VII ETAL', '26 a 28 de novembro'],
-    ['2026', 'VIII ETAL', '3 e 4 de dezembro'],
-  ],
-  site: 'https://etal.nadic.com.br/',
-  portal: 'https://portal.ifrn.edu.br/eventos/10301/',
-  inscricao: 'https://suap.ifrn.edu.br/eventos/inscricao/1/10301/',
-  source: 'Fonte: eventos registrados no SUAP. A lista traz só as edições encontradas lá.',
+  full: window.MARCA.evento.nome,
+  about: window.MARCA.evento.sobre,
+  areas: window.MARCA.evento.areas || [],
+  formats: window.MARCA.evento.formatos,
+  place: window.MARCA.instituicao.nome,
+  editions: window.MARCA.evento.edicoes || [],
+  site: window.MARCA.evento.site,
+  portal: window.MARCA.evento.portal,
+  inscricao: window.MARCA.evento.inscricao,
+  source: window.MARCA.evento.fonte,
 };
-window.DATA.ifrnUrl = 'https://portal.ifrn.edu.br/campus/paudosferros/';
-Object.assign(window.DATA.nadic, {
-  email: 'nadicifrn@gmail.com',
-  address: 'BR-405, Pau dos Ferros, RN',
-  fields: ['Inteligência artificial', 'Análise de dados', 'Pesquisa aplicada'],
-  projects: [
-    ['Placas automotivas', 'Classificação automática para gestão de espaços veiculares'],
-    ['Infovia Potiguar', 'Rede de dados em fibra óptica para o RN'],
-    ['Pechinchou', 'Comunidade de preços baixos e promoções'],
-    ['IA em licitações', 'Automação do processo licitatório'],
-    ['Metalicitação', 'Classificação automática de licitações públicas'],
-    ['ASRV', 'Síntese e reconhecimento de voz'],
-    ['Self-checkout', 'Identificação de objetos por inteligência artificial'],
-  ],
-});
+window.DATA.ifrnUrl = window.MARCA.instituicao.site;
+if (window.DATA.nadic)
+  Object.assign(window.DATA.nadic, {
+    email: window.MARCA.grupo.email,
+    address: window.MARCA.grupo.endereco,
+    fields: window.MARCA.grupo.areas || [],
+    projects: window.MARCA.grupo.projetos || [],
+  });
 
 window.DATA.places.obelisco = {
   name: 'Obelisco do IFRN',
