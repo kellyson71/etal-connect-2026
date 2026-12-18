@@ -3220,6 +3220,26 @@ svg.swap {
   background: #fff;
   box-shadow: 0 0 0 1px rgba(20, 36, 83, 0.12);
 }
+/* Instituição (login.outras) e entrada com o Google (login.metodos.google) */
+.field select {
+  font: inherit;
+  width: 100%;
+  border: 1px solid var(--line, #e2e7f0);
+  background: #f5f7fb;
+  border-radius: calc(15px * var(--rk, 1));
+  padding: 12px 13px;
+  color: #1f2f57;
+}
+.lg-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  background: #fff;
+  color: #1f2f57;
+  border: 1px solid var(--line, #e2e7f0);
+}
 
 /* ===== estilos/09-agenda-atividade-e-telas.css ===== */
 /* estilos/09-agenda-atividade-e-telas.css · agenda, atividade e telas do perfil.

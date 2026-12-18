@@ -460,7 +460,11 @@ document.addEventListener('submit', async (e) => {
       const desde = Date.now();
       for (;;) {
         try {
-          await API.post('/api/auth/suap/senha', { matricula: mat, senha: pwd });
+          await API.post('/api/auth/suap/senha', {
+            matricula: mat,
+            senha: pwd,
+            instituicao: $('#linst')?.value || null,
+          });
           break;
         } catch (x) {
           if (x.status === 503 && x.retryAfter && Date.now() - desde < 240000) {

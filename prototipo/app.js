@@ -13,6 +13,8 @@ const M = window.MARCA;
 const EVT = M.evento.sigla;
 const INST = M.instituicao;
 const LOGIN = M.login;
+/* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metodos || {}) };
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;
 const SEM_GRUPO = GRUPO ? 0 : 1;
@@ -1935,17 +1937,30 @@ function suapFields() {
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="button" data-act="suapoauth"><span>${pagina}</span></button>
       </div>`;
+  /* Outras instituições com SUAP (login.outras): a pessoa escolhe de onde é antes da matrícula. */
+  const outras = LOGIN.outras || [];
+  const onde = outras.length
+    ? `<label class="field" for="linst"><span>Instituição</span><select id="linst">${[{ sigla: INST.sigla, nome: INST.nome }, ...outras].map((o) => `<option value="${esc(o.sigla)}">${esc(o.nome || o.sigla)}</option>`).join('')}</select></label>`
+    : '';
   return `<form class="login-form" data-form="login" novalidate>
-        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do ${LOGIN.nome}" required></label>
+        ${onde}<label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do ${LOGIN.nome}" required></label>
         <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do ${LOGIN.nome}" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Entrar com o ${LOGIN.nome}</span><i class="spin"></i></button>
         ${API ? (modo === 'senha' ? '' : `<button class="btn ghost" type="button" data-act="suapoauth">${pagina}</button>`) : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
       </form>`;
 }
+/* Entrada com o Google (login.metodos.google), no lado de quem vem de fora. */
+const googleBtn = () =>
+  API && METODOS.google
+    ? `<button class="btn ghost big lg-google" type="button" data-act="googleoauth"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg><span>Entrar com o Google</span></button>`
+    : '';
 function guestFields() {
   const saved = guestSaved();
-  return `${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
+  if (!METODOS.email)
+    return `<div class="login-form">${googleBtn()}<p class="lg-err" id="lgerr" role="alert" hidden></p></div>`;
+  const google = googleBtn();
+  return `${google ? `${google}<p class="lx-or">ou crie uma conta com seu e-mail</p>` : ''}${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
       <form class="login-form guest-form" data-form="guest" novalidate>
         <label class="field" for="gname"><span>Nome completo</span><input id="gname" autocomplete="name" placeholder="Como vai aparecer no crachá" required></label>
         <label class="field" for="gmail"><span>E-mail</span><input id="gmail" type="email" inputmode="email" autocomplete="email" placeholder="Para receber o certificado" required></label>
@@ -1992,7 +2007,10 @@ function badgeFace(p) {
 const yardText = `${M.app.palavra} · ${M.app.complemento} · `.toUpperCase().repeat(16);
 
 Screens.login = () => {
-  const guest = S.lgMode === 'guest';
+  /* Lado "de fora" existe com e-mail ou Google; lado da instituição, com o SUAP. Só um ligado: sem as abas. */
+  const fora = METODOS.email || (API && METODOS.google);
+  const guest = (S.lgMode === 'guest' && fora) || !METODOS.instituicao;
+  const abas = METODOS.instituicao && fora;
   return {
     chrome: false,
     mount: (el) => mountBadgeLogin(el),
@@ -2005,10 +2023,14 @@ Screens.login = () => {
         <p class="lx-pull" aria-hidden="true"><span class="lx-arrow">${ic('chev')}</span><span class="t1">Puxe o crachá para baixo</span><span class="t2">Solte para abrir</span></p>
         <div class="lx-bottom">
           <div class="lx-start">
-            <div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
+            ${
+              abas
+                ? `<div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
               <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">${LOGIN.membros}</button>
               <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">${LOGIN.visitantes}</button>
-            </div>
+            </div>`
+                : ''
+            }
             <div class="lx-form">${guest ? guestFields() : suapFields()}</div>
           </div>
           <div class="lx-done" role="status">
@@ -7685,6 +7707,11 @@ ACOES['suapoauth'] = (el, e, a) => {
   location.href = API.url('/api/auth/suap');
 };
 
+ACOES['googleoauth'] = (el, e, a) => {
+  el.classList.add('loading');
+  location.href = API.url('/api/auth/google');
+};
+
 ACOES['lgmode'] = (el, e, a) => {
   if ((el.dataset.v === 'guest') !== (S.lgMode === 'guest')) lgSwap(el.dataset.v === 'guest' ? 'guest' : null);
 };
@@ -8963,7 +8990,11 @@ document.addEventListener('submit', async (e) => {
       const desde = Date.now();
       for (;;) {
         try {
-          await API.post('/api/auth/suap/senha', { matricula: mat, senha: pwd });
+          await API.post('/api/auth/suap/senha', {
+            matricula: mat,
+            senha: pwd,
+            instituicao: $('#linst')?.value || null,
+          });
           break;
         } catch (x) {
           if (x.status === 503 && x.retryAfter && Date.now() - desde < 240000) {
@@ -9994,6 +10025,8 @@ async function apiStart() {
         'suap-indisponivel': 'O SUAP não respondeu. Tente de novo.',
         'suap-ocupado': 'Muita gente entrando agora. Toque em entrar de novo em instantes.',
         'link-expirado': 'Esse link expirou. Peça outro.',
+        'google-indisponivel': 'A entrada com o Google não está disponível agora.',
+        'google-recusado': 'Esta conta do Google não entra neste evento.',
       }[login] || 'Não foi possível entrar.',
     );
   if (!me) {

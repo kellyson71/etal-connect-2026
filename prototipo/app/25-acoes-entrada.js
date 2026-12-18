@@ -6,6 +6,11 @@ ACOES['suapoauth'] = (el, e, a) => {
   location.href = API.url('/api/auth/suap');
 };
 
+ACOES['googleoauth'] = (el, e, a) => {
+  el.classList.add('loading');
+  location.href = API.url('/api/auth/google');
+};
+
 ACOES['lgmode'] = (el, e, a) => {
   if ((el.dataset.v === 'guest') !== (S.lgMode === 'guest')) lgSwap(el.dataset.v === 'guest' ? 'guest' : null);
 };

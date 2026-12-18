@@ -7,6 +7,8 @@ const M = window.MARCA;
 const EVT = M.evento.sigla;
 const INST = M.instituicao;
 const LOGIN = M.login;
+/* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metodos || {}) };
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;
 const SEM_GRUPO = GRUPO ? 0 : 1;

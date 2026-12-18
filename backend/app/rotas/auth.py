@@ -27,6 +27,12 @@ VOLTA = 'etal_oauth_volta'  # para onde voltar depois do SUAP: o app ou o painel
 VOLTAS = {'professor': '/professor.html'}
 
 
+def _ligado(metodo: str) -> None:
+    """Barra uma forma de entrar que a instituição desligou (marca.json, login.metodos)."""
+    if not marca.metodos().get(metodo):
+        raise HTTPException(403, 'Esta forma de entrar está desligada neste evento.')
+
+
 def _papel(matricula, email, db) -> str:
     return 'organizacao' if eh_organizacao(matricula, email, db) else 'participante'
 
@@ -34,7 +40,7 @@ def _papel(matricula, email, db) -> str:
 @rota.get('/suap')
 def suap_inicio(request: Request, volta: str = Query('', description='Opcional: "professor" volta ao painel do professor.')):
     c = config()
-    if not c.suap_client_id:
+    if not c.suap_client_id or not marca.metodos()['instituicao']:
         return RedirectResponse(f'{publica(request)}/?login=suap-indisponivel', 302)
     estado = secrets.token_urlsafe(24)
     q = urlencode({'response_type': 'code', 'client_id': c.suap_client_id, 'scope': c.suap_escopo,
@@ -54,11 +60,14 @@ def _nome_bonito(nome: str) -> str:
     return ' '.join(w if w in _MINUSCULAS or not w[:1].islower() else w[:1].upper() + w[1:] for w in str(nome).split())
 
 
-def _pessoa_suap(d: dict, db: Session) -> Pessoa | None:
-    """Cria ou atualiza a pessoa a partir dos dados do SUAP (OAuth2 /api/eu/ ou /api/rh/eu/ do JWT)."""
+def _pessoa_suap(d: dict, db: Session, outra: dict | None = None) -> Pessoa | None:
+    """Cria ou atualiza a pessoa a partir dos dados do SUAP (OAuth2 /api/eu/ ou /api/rh/eu/ do JWT).
+    outra: instituição de login.outras; a matrícula ganha a sigla na frente ("IFPB-2023...") para não colidir."""
     matricula = str(d.get('identificacao') or d.get('matricula') or '').strip()
     if not matricula:
         return None
+    if outra:
+        matricula = f"{outra['sigla']}-{matricula}"
     email = (d.get('email') or d.get('email_academico') or d.get('email_preferencial') or '').lower() or None
     p = db.scalar(select(Pessoa).where(Pessoa.matricula == matricula))
     if not p:
@@ -68,9 +77,11 @@ def _pessoa_suap(d: dict, db: Session) -> Pessoa | None:
     p.nome_completo = d.get('nome_social') or d.get('nome_registro') or d.get('nome') or p.nome_completo
     p.email = p.email or (email if email and not db.scalar(select(Pessoa).where(Pessoa.email == email, Pessoa.id != p.id)) else None)
     p.campus = d.get('campus') or p.campus
+    if outra:
+        p.instituicao = outra.get('nome') or outra['sigla']
     foto = d.get('foto') or d.get('url_foto_150x200') or ''
     if foto.startswith('/'):
-        foto = config().suap_api_url.rstrip('/') + foto
+        foto = (outra['url'] if outra else config().suap_api_url).rstrip('/') + foto
     p.foto_url = foto or p.foto_url
     p.papel = _papel(matricula, email, db)
     db.commit()
@@ -116,6 +127,7 @@ async def suap_retorno(request: Request, code: str = Query('', description='Cód
 class LoginSuap(BaseModel):
     matricula: str = Field(min_length=3, max_length=40, description='Sua matrícula do SUAP. Substitua o exemplo antes de executar.', examples=['SUA_MATRICULA'])
     senha: str = Field(min_length=1, max_length=200, description='Senha atual do SUAP. Usada apenas durante a autenticação; não é gravada no banco.', examples=['SUA_SENHA'], json_schema_extra={'format':'password'})
+    instituicao: str | None = Field(default=None, max_length=20, description='Sigla de outra instituição com SUAP (marca.json, login.outras). Vazio: a instituição do evento.')
 
 
 @rota.post('/suap/senha', dependencies=[Depends(limitar('suap-senha-ip'))])
@@ -124,12 +136,18 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
     A senha e os tokens só passam por aqui; nada é guardado. Limite de tentativas por matrícula; as chamadas ao SUAP
     esperam a vez numa fila curta (app/suap_fila.py). Os limites contam as senhas erradas: 6 por matrícula e
     ETAL_TETO_REDE_SENHA_ERRADA por rede, por minuto; quem esperou na fila e tenta de novo não gasta tentativa."""
+    _ligado('instituicao')
+    outra = None
+    if l.instituicao and l.instituicao != marca.instituicao():
+        outra = next((o for o in marca.outras() if o['sigla'].lower() == l.instituicao.lower()), None)
+        if not outra:
+            raise HTTPException(400, 'Instituição não atendida neste evento.')
     matricula = l.matricula.strip()
     ip = ip_de(request)
     barrar_se_passou('suap-senha', matricula.lower(), 6, msg='Muitas tentativas com esta matrícula. Espere um minuto.')
     barrar_se_passou('suap-senha-errada-ip', ip, config().teto_rede_senha_errada,
                      msg='Muitas senhas erradas a partir desta rede. Espere um minuto.')
-    base = config().suap_api_url.rstrip('/')
+    base = (outra['url'] if outra else config().suap_api_url).rstrip('/')
     try:
         async with vez_no_suap(), httpx.AsyncClient(timeout=20) as h:
             tok = await h.post(f'{base}/api/token/pair', json={'username': matricula, 'password': l.senha})
@@ -147,13 +165,14 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
     except (httpx.HTTPError, KeyError, ValueError) as erro:
         print(f'login SUAP (senha) falhou: {erro!r}', flush=True)
         raise HTTPException(503, 'O SUAP não respondeu. Tente de novo em instantes.') from None
-    p = await run_in_threadpool(_pessoa_suap, d, db)
+    p = await run_in_threadpool(_pessoa_suap, d, db, outra)
     if not p:
         raise HTTPException(502, 'O SUAP não informou a matrícula.')
-    async with httpx.AsyncClient(timeout=15) as h:
-        await professor.atualizar_no_login(h, base, token, d, p.id)
+    if not outra:
+        async with httpx.AsyncClient(timeout=15) as h:
+            await professor.atualizar_no_login(h, base, token, d, p.id)
     abrir_sessao(response, p)
-    if config().suap_portal:
+    if config().suap_portal and not outra:
         portal_token = secrets.token_urlsafe(32)
         try:
             async with vez_no_suap():
@@ -193,6 +212,7 @@ def _enviar_link(email: str, nome: str, url: str) -> bool:
 def visitante(v: Visitante, request: Request, response: Response, db: Session = Depends(sessao)):
     """Com SMTP, manda um link de entrada para o e-mail. Sem SMTP, o visitante entra direto, sem confirmar o e-mail:
     por isso essa entrada nunca dá acesso à organização nem a uma conta do SUAP com o mesmo e-mail."""
+    _ligado('email')
     email = v.email.lower()
     smtp = bool(config().smtp_host)
     if smtp:
@@ -230,6 +250,84 @@ def link(request: Request, t: str = Query('', description='Token do link enviado
     resp = RedirectResponse(f'{publica(request)}/?login=ok', 302)
     abrir_sessao(resp, db.get(Pessoa, la.pessoa_id))
     return resp
+
+
+GOOGLE_AUTORIZAR = 'https://accounts.google.com/o/oauth2/v2/auth'
+GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token'
+GOOGLE_EU = 'https://openidconnect.googleapis.com/v1/userinfo'
+
+
+@rota.get('/google')
+def google_inicio(request: Request):
+    """Entrada com a conta Google (marca.json, login.metodos.google). Só aceita e-mail confirmado pelo Google."""
+    c = config()
+    if not c.google_client_id or not marca.metodos()['google']:
+        return RedirectResponse(f'{publica(request)}/?login=google-indisponivel', 302)
+    estado = secrets.token_urlsafe(24)
+    q = {'response_type': 'code', 'client_id': c.google_client_id, 'scope': 'openid email profile', 'state': estado,
+         'redirect_uri': f'{publica(request)}/api/auth/google/retorno', 'prompt': 'select_account'}
+    dominios = marca.marca()['login'].get('google', {}).get('dominios') or []
+    if len(dominios) == 1:
+        q['hd'] = dominios[0]  # só sugere a conta do domínio; quem decide é o retorno
+    resp = RedirectResponse(f'{GOOGLE_AUTORIZAR}?{urlencode(q)}', 302)
+    resp.set_cookie(ESTADO, estado, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
+    return resp
+
+
+def _pessoa_google(d: dict, db: Session) -> Pessoa | None:
+    """E-mail confirmado pelo Google: entra na conta com esse e-mail, ou cria uma de visitante."""
+    email = str(d.get('email') or '').lower()
+    if not email or d.get('email_verified') is not True:
+        return None
+    dominios = [x.lower() for x in marca.marca()['login'].get('google', {}).get('dominios') or []]
+    if dominios and email.rsplit('@', 1)[-1] not in dominios:
+        return None
+    p = db.scalar(select(Pessoa).where(Pessoa.email == email))
+    if not p:
+        p = Pessoa(tipo='visitante', email=email, nome=_nome_bonito(d.get('name') or email.split('@')[0]),
+                   papel=_papel(None, email, db))
+        db.add(p)
+    p.foto_url = p.foto_url or d.get('picture') or None
+    db.commit()
+    return p
+
+
+@rota.get('/google/retorno')
+async def google_retorno(request: Request, code: str = Query('', description='Código do Google. Não preencher manualmente.'),
+                         state: str = Query('', description='Estado do início do fluxo.'), db: Session = Depends(sessao)):
+    """Volta do Google: troca o código pelo perfil, confere o e-mail confirmado e o domínio, e abre a sessão."""
+    c = config()
+    if not code or not state or state != request.cookies.get(ESTADO) or not marca.metodos()['google']:
+        return RedirectResponse(f'{publica(request)}/?login=erro', 302)
+    try:
+        async with httpx.AsyncClient(timeout=15) as h:
+            tok = await h.post(GOOGLE_TOKEN, data={'grant_type': 'authorization_code', 'code': code,
+                                                   'redirect_uri': f'{publica(request)}/api/auth/google/retorno',
+                                                   'client_id': c.google_client_id, 'client_secret': c.google_client_secret})
+            tok.raise_for_status()
+            eu = await h.get(GOOGLE_EU, headers={'Authorization': f'Bearer {tok.json()["access_token"]}'})
+            eu.raise_for_status()
+            d = eu.json()
+    except (httpx.HTTPError, KeyError, ValueError) as erro:
+        print(f'login Google falhou: {erro!r}', flush=True)
+        return RedirectResponse(f'{publica(request)}/?login=google-indisponivel', 302)
+    p = await run_in_threadpool(_pessoa_google, d, db)
+    if not p:
+        return RedirectResponse(f'{publica(request)}/?login=google-recusado', 302)
+    resp = RedirectResponse(f'{publica(request)}/?login=ok', 302)
+    resp.delete_cookie(ESTADO, path='/api/auth')
+    abrir_sessao(resp, p)
+    return resp
+
+
+@rota.get('/metodos')
+def metodos():
+    """Formas de entrar ligadas neste evento, para o app montar a tela de entrada."""
+    c = config()
+    m = marca.metodos()
+    return {'instituicao': m['instituicao'], 'pagina': m['instituicao'] and bool(c.suap_client_id), 'email': m['email'],
+            'google': m['google'] and bool(c.google_client_id),
+            'outras': [{'sigla': o['sigla'], 'nome': o.get('nome') or o['sigla']} for o in marca.outras()]}
 
 
 class Dev(BaseModel):

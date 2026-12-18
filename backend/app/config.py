@@ -34,6 +34,10 @@ class Config(BaseSettings):
     suap_token_url: str = ''
     suap_userinfo_url: str = ''
     suap_escopo: str = 'identificacao email'
+    # Entrada com o Google (marca.json, login.metodos.google). Credenciais de um cliente OAuth do Google Cloud, com o
+    # retorno em <url_publica>/api/auth/google/retorno.
+    google_client_id: str = ''
+    google_client_secret: str = ''
     # Endereço do SUAP da instituição (padrão: login.url da marca). Serve à entrada com matrícula e senha (token JWT da
     # API do SUAP), à foto do perfil e, se os endereços acima ficarem vazios, à entrada pela página do SUAP (OAuth2).
     suap_api_url: str = marca()['login']['url']

@@ -40,3 +40,13 @@ def instituicao() -> str:
 def login() -> str:
     """Nome do sistema de login da instituição, como "SUAP"."""
     return marca()['login']['nome']
+
+
+def metodos() -> dict:
+    """Formas de entrar ligadas para esta instituição: instituicao (SUAP), email (link) e google."""
+    return {'instituicao': True, 'email': True, 'google': False} | marca()['login'].get('metodos', {})
+
+
+def outras() -> list[dict]:
+    """Outras instituições com SUAP que entram com matrícula e senha (sigla, nome, url)."""
+    return marca()['login'].get('outras', [])

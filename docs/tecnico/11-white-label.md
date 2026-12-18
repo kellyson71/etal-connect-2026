@@ -27,6 +27,18 @@ A entrada pela página do SUAP precisa de uma aplicação OAuth2 registrada pela
 de autorização, token e perfil saem de `ETAL_SUAP_API_URL` (padrão: `login.url` da marca); só é preciso definir
 `ETAL_SUAP_AUTHORIZE_URL`, `ETAL_SUAP_TOKEN_URL` ou `ETAL_SUAP_USERINFO_URL` se o SUAP da instituição usar outros caminhos.
 
+## Formas de entrar
+
+`login.metodos` liga ou desliga cada forma de entrar no evento: `instituicao` (SUAP), `email` (conta com e-mail e senha)
+e `google`. Uma forma desligada some da tela e a API recusa com 403.
+
+- Google: precisa de `ETAL_GOOGLE_CLIENT_ID` e `ETAL_GOOGLE_CLIENT_SECRET`. `login.google.dominios` limita a contas de
+  alguns domínios (ex.: `["ifrn.edu.br"]`); vazio aceita qualquer conta Google verificada. Quem entra pelo Google entra
+  como visitante, ou na conta que já tem aquele e-mail.
+- Outras instituições com SUAP: `login.outras` é uma lista de `{"sigla": "IFPB", "nome": "IFPB", "url": "https://suap.ifpb.edu.br"}`.
+  A tela mostra um campo Instituição e a matrícula fica salva como `IFPB-20231234`, para não colidir com a da casa.
+  Nesse caso troque `login.membros` por algo como "Tenho SUAP".
+
 ## Trocar de evento
 
 1. Copie `backend/app/marca.json`, troque os textos e ponha as logos em `prototipo/assets/`.
