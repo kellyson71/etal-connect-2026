@@ -101,7 +101,7 @@ function questionsOf(id) {
 }
 
 /* Prévia em 3D: uma imagem parada do andar, com a sala em destaque. Lugar ainda sem marcação no mapa: sem prévia. */
-const semMapa = (x) => !x.place && x.zone == null;
+const semMapa = (x) => !MOD.mapa || (!x.place && x.zone == null);
 const thumb = (x, i) =>
   semMapa(x)
     ? ''
@@ -137,7 +137,7 @@ function taughtShow(x) {
           <p class="mc-desc">${esc(x.description)}</p>
           ${req.length ? `<h4>Pré-requisitos</h4><ul class="mc-req">${req.map((r) => `<li>${ic('check')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
           ${x.learn?.length ? `<h4>O que você vai fazer</h4><ol class="mc-learn">${x.learn.map((l, i) => `<li><b>${i + 1}</b><span>${esc(l)}</span></li>`).join('')}</ol>` : ''}
-          <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button><button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button></div>
+          <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button>${semMapa(x) ? '' : `<button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button>`}</div>
         </div></article>`;
 }
 /* Todos os palestrantes e ministrantes ("Ver todos" e o atalho do Início), na ordem em que se apresentam. */
@@ -210,7 +210,7 @@ Screens.activity = ({ id }) => {
           ${thumb(s, 3)}
           <p class="desc st" ${st(4)}>${s.description}</p>
         </div>
-        <div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`,
+        ${semMapa(s) ? '' : `<div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`}`,
     };
   }
   if (here) {

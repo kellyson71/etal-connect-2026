@@ -14,6 +14,8 @@ const EVT = M.evento.sigla;
 const INST = M.instituicao;
 const LOGIN = M.login;
 /* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+/* Módulos que o evento usa. Desligado some da navegação (app e painel). */
+const MOD = { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(M.modulos || {}) };
 const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metodos || {}) };
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;
@@ -2499,8 +2501,8 @@ Screens.home = () => {
     ['file', 'Materiais', 'data-go="materials"'],
     ['award', 'Certificados', 'data-go="certificates"'],
     ['contact', 'Contatos', 'data-go="network"'],
-    ['trophy', 'Campeonatos', 'data-go="games"'],
-  ];
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'data-go="games"'],
+  ].filter(Boolean);
   return {
     sky: UI.sky,
     mount: mountHome,
@@ -2813,7 +2815,7 @@ function questionsOf(id) {
 }
 
 /* Prévia em 3D: uma imagem parada do andar, com a sala em destaque. Lugar ainda sem marcação no mapa: sem prévia. */
-const semMapa = (x) => !x.place && x.zone == null;
+const semMapa = (x) => !MOD.mapa || (!x.place && x.zone == null);
 const thumb = (x, i) =>
   semMapa(x)
     ? ''
@@ -2849,7 +2851,7 @@ function taughtShow(x) {
           <p class="mc-desc">${esc(x.description)}</p>
           ${req.length ? `<h4>Pré-requisitos</h4><ul class="mc-req">${req.map((r) => `<li>${ic('check')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
           ${x.learn?.length ? `<h4>O que você vai fazer</h4><ol class="mc-learn">${x.learn.map((l, i) => `<li><b>${i + 1}</b><span>${esc(l)}</span></li>`).join('')}</ol>` : ''}
-          <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button><button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button></div>
+          <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button>${semMapa(x) ? '' : `<button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button>`}</div>
         </div></article>`;
 }
 /* Todos os palestrantes e ministrantes ("Ver todos" e o atalho do Início), na ordem em que se apresentam. */
@@ -2922,7 +2924,7 @@ Screens.activity = ({ id }) => {
           ${thumb(s, 3)}
           <p class="desc st" ${st(4)}>${s.description}</p>
         </div>
-        <div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`,
+        ${semMapa(s) ? '' : `<div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`}`,
     };
   }
   if (here) {
@@ -4534,7 +4536,7 @@ Screens.org = () => {
   const todas = [
     ['bell', 'Enviar aviso', 'Para todo mundo, na hora', 'orgAviso'],
     ['route', 'Trocar sala', 'E avisar os inscritos', 'orgSala'],
-    ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
     ['id', 'Credenciar', 'Cadastro manual de quem não consegue', 'orgCred'],
     [
       'users',
@@ -4544,9 +4546,9 @@ Screens.org = () => {
         : `${organizadores().length} matrículas na organização`,
       'orgEquipe',
     ],
-    ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
+    MOD.publicacoes && ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
-  ];
+  ].filter(Boolean);
   const ferramentas = orgComServidor()
     ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe', 'orgJogos'].includes(go))
     : todas;
@@ -6414,6 +6416,10 @@ function soonRoute() {
 }
 function switchTab(t, reset = false) {
   if (busy) return;
+  if ((t === 'map' && !MOD.mapa) || (t === 'community' && !MOD.publicacoes)) {
+    toast(t === 'map' ? 'Este evento não usa o mapa.' : 'Este evento não usa as publicações.');
+    return;
+  }
   /* O convite "Monte seu perfil" abre por cima do Início. Saindo dele pela barra de abas conta como "Agora não": ele sai
      da pilha, senão reaparecia toda vez que a pessoa voltava ao Início. */
   const h = S.stacks.home;
@@ -6431,13 +6437,16 @@ function switchTab(t, reset = false) {
   show(build(top()), 'fade');
 }
 function renderTabbar() {
-  const tabs = [
-    ['home', 'home', 'Início'],
-    ['agenda', 'cal', 'Programação'],
-    null,
-    ['map', 'map', 'Mapa'],
-    ['community', 'image', 'Publicações'],
-  ];
+  /* Mapa e Publicações só aparecem se o evento usa esses módulos (marca.json → modulos). Para o botão do QR
+     continuar no meio, o Perfil ocupa a vaga que sobrar; sem os dois, fica Início · QR · Programação. */
+  const direita = [MOD.mapa && ['map', 'map', 'Mapa'], MOD.publicacoes && ['community', 'image', 'Publicações']].filter(
+    Boolean,
+  );
+  if (direita.length === 1) direita.push(['profile', 'user', 'Perfil']);
+  const tabs = direita.length
+    ? [['home', 'home', 'Início'], ['agenda', 'cal', 'Programação'], null, ...direita]
+    : [['home', 'home', 'Início'], null, ['agenda', 'cal', 'Programação']];
+  tabbar.classList.toggle('t3', tabs.length === 3);
   tabbar.innerHTML = tabs
     .map((t) =>
       t

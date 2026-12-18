@@ -206,7 +206,7 @@ Screens.org = () => {
   const todas = [
     ['bell', 'Enviar aviso', 'Para todo mundo, na hora', 'orgAviso'],
     ['route', 'Trocar sala', 'E avisar os inscritos', 'orgSala'],
-    ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
     ['id', 'Credenciar', 'Cadastro manual de quem não consegue', 'orgCred'],
     [
       'users',
@@ -216,9 +216,9 @@ Screens.org = () => {
         : `${organizadores().length} matrículas na organização`,
       'orgEquipe',
     ],
-    ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
+    MOD.publicacoes && ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
-  ];
+  ].filter(Boolean);
   const ferramentas = orgComServidor()
     ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe', 'orgJogos'].includes(go))
     : todas;

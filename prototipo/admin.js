@@ -9,6 +9,24 @@
   const EVT = window.MARCA.evento.sigla,
     INST = window.MARCA.instituicao.sigla,
     GRUPO = window.MARCA.grupo?.sigla || '';
+  /* Módulos que o evento usa (marca.json → modulos). O que estiver desligado some do menu. */
+  const MOD = {
+    mapa: true,
+    campeonatos: true,
+    publicacoes: true,
+    avaliacoes: true,
+    suap: true,
+    ...(window.MARCA.modulos || {}),
+  };
+  if (window.MARCA.login?.metodos?.instituicao === false) MOD.suap = false;
+  const SECAO_MOD = {
+    planta: 'mapa',
+    salas: 'mapa',
+    campeonatos: 'campeonatos',
+    comunidade: 'publicacoes',
+    avaliacoes: 'avaliacoes',
+    suap: 'suap',
+  };
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -786,7 +804,7 @@
     ['suap', 'Presenças no SUAP', 'check'],
     ['equipe', 'Equipe e monitores', 'users'],
     ['sistema', 'Servidor', 'pulse'],
-  ];
+  ].filter(([id]) => !SECAO_MOD[id] || MOD[SECAO_MOD[id]]);
   const state = {
     day: D.now.day,
     ptype: 'todos',
@@ -807,7 +825,9 @@
   };
   const current = () => (SECTIONS.find(([k]) => `#${k}` === location.hash) || SECTIONS[0])[0];
   /* No celular a barra lateral vira uma barra de abas embaixo: as quatro seções do dia a dia e "Mais" (as outras). */
-  const PRINCIPAIS = ['visao', 'planta', 'programacao', 'participantes'];
+  const PRINCIPAIS = ['visao', 'planta', 'programacao', 'participantes'].filter((id) =>
+    SECTIONS.some(([k]) => k === id),
+  );
   const CURTO = { visao: 'Início', planta: 'Planta', programacao: 'Agenda', participantes: 'Pessoas' };
   function nav() {
     const k = current();
