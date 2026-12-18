@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from .config import config
-from . import documentacao
+from . import documentacao, marca
 from .db import migrar
 from .monitor import Monitor
 from .rotas import auth, contingencia, eu, homologacao, inscricoes, jogos, org, org_suap, pessoas, professor, publicacoes, publico, suap
@@ -27,7 +27,7 @@ async def ciclo(_app: FastAPI):
     parar.set()
 
 
-app = FastAPI(title='ETAL Connect', version='0.5.0', description=documentacao.introducao(), openapi_tags=documentacao.TAGS, lifespan=ciclo, docs_url='/api/docs', openapi_url='/api/openapi.json', swagger_ui_parameters={'deepLinking':True,'displayRequestDuration':True,'defaultModelsExpandDepth':0,'filter':True,'docExpansion':'list','withCredentials':True})
+app = FastAPI(title=marca.app(), version='0.5.0', description=documentacao.introducao(), openapi_tags=documentacao.TAGS, lifespan=ciclo, docs_url='/api/docs', openapi_url='/api/openapi.json', swagger_ui_parameters={'deepLinking':True,'displayRequestDuration':True,'defaultModelsExpandDepth':0,'filter':True,'docExpansion':'list','withCredentials':True})
 app.add_middleware(Monitor)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in config().origens.split(',') if o.strip()],
                    allow_credentials=True, allow_methods=['*'], allow_headers=['*'])

@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import professor, suap_portal
+from .. import marca, professor, suap_portal
 from ..config import config
 from ..db import sessao
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
@@ -70,7 +70,7 @@ def _pessoa_suap(d: dict, db: Session) -> Pessoa | None:
     p.campus = d.get('campus') or p.campus
     foto = d.get('foto') or d.get('url_foto_150x200') or ''
     if foto.startswith('/'):
-        foto = 'https://suap.ifrn.edu.br' + foto
+        foto = config().suap_api_url.rstrip('/') + foto
     p.foto_url = foto or p.foto_url
     p.papel = _papel(matricula, email, db)
     db.commit()
@@ -177,10 +177,10 @@ def _enviar_link(email: str, nome: str, url: str) -> bool:
     if not c.smtp_host:
         return False
     msg = EmailMessage()
-    msg['Subject'] = 'Seu acesso ao ETAL Connect'
+    msg['Subject'] = f'Seu acesso ao {marca.app()}'
     msg['From'] = c.smtp_remetente or c.smtp_usuario
     msg['To'] = email
-    msg.set_content(f'Olá, {nome.split()[0]}!\n\nToque no link para entrar no ETAL Connect (vale por 30 minutos):\n{url}\n\nSe não foi você, ignore este e-mail.')
+    msg.set_content(f'Olá, {nome.split()[0]}!\n\nToque no link para entrar no {marca.app()} (vale por 30 minutos):\n{url}\n\nSe não foi você, ignore este e-mail.')
     with smtplib.SMTP(c.smtp_host, c.smtp_porta, timeout=20) as s:
         s.starttls()
         if c.smtp_usuario:
@@ -199,7 +199,7 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
         contar('visitante', email, 3, janela=600, msg='Já mandamos o link para este e-mail. Confira a caixa de entrada e o spam.')
     p = db.scalar(select(Pessoa).where(Pessoa.email == email))
     if not smtp and p and p.tipo != 'visitante':
-        raise HTTPException(409, 'Este e-mail é de uma conta do IFRN. Entre pelo SUAP.')
+        raise HTTPException(409, f'Este e-mail é de uma conta do {marca.instituicao()}. Entre pelo {marca.login()}.')
     if not smtp and p and p.papel == 'organizacao':
         raise HTTPException(403, 'Esta conta é da organização e não entra por aqui.')
     if not p:

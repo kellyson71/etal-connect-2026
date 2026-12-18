@@ -19,6 +19,7 @@ O projeto cresceu por experimentação e ajustes no protótipo. Não houve reuni
 | Evidências e próximos passos | [Verificação](06-testes.md) |
 | Abertura com 700 pessoas | [Teste de carga](09-teste-de-carga.md) |
 | Alunos de cada professor, presenças e inscrição no SUAP | [Painel do professor](10-painel-do-professor.md) |
+| Outro evento ou outra instituição com o mesmo app | [Marca e white label](11-white-label.md) |
 | Plantas, satélite e lógica de localização | [Mapa e fontes](07-mapa-e-fontes.md) |
 | PWA, alternativa nativa e demos dos slides | [PWA e apresentação](08-pwa-e-apresentacao.md) |
 

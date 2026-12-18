@@ -62,10 +62,10 @@ const CARD_AREAS = [
 ];
 /* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
 const nadicSelo = (bolsista) =>
-  bolsista
-    ? '<img class="nadic-selo" src="assets/nadic-logo.svg" alt="Bolsista do NADIC" title="Bolsista do NADIC">'
+  bolsista && GRUPO
+    ? `<img class="nadic-selo" src="${GRUPO.logo}" alt="Bolsista do ${GRUPO.sigla}" title="Bolsista do ${GRUPO.sigla}">`
     : '';
-const souBolsista = () => cardGet()?.nadic === 'bolsista';
+const souBolsista = () => !!GRUPO && cardGet()?.nadic === 'bolsista';
 const CARD_OPEN = ['Estágio', 'Projetos de pesquisa', 'Grupo de estudo', 'Hackathons', 'Monitoria'];
 const CARD_NADIC = [
   ['bolsista', 'Sou bolsista'],
@@ -118,7 +118,7 @@ async function cardSave(v) {
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
 const CARD_PARTES = [
-  ['nadic', (c) => !!c.nadic],
+  ...(GRUPO ? [['nadic', (c) => !!c.nadic]] : []),
   ['areas', (c) => !!c.areas?.length],
   ['langs', (c) => !!c.langs?.length],
   ['open', (c) => !!c.open?.length],
@@ -128,7 +128,7 @@ const CARD_PARTES = [
 const cardProgresso = (c) => Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100);
 /* Fundos do crachá: o participante escolhe um e ele aparece quando mostra o crachá a alguém. */
 const CRACHA_TEMAS = [
-  ['', 'ETAL'],
+  ['', EVT],
   ['noite', 'Noite'],
   ['favo', 'Favo'],
   ['codigo', 'Código'],
@@ -149,12 +149,12 @@ function taughtActivity(person) {
 function taughtActivityCard(person) {
   const activity = taughtActivity(person);
   if (!activity) return '';
-  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ETAL</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
+  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ${EVT}</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
 }
 function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true } = {}) {
   const priv = !own && c.publish === false;
   if (priv) c = {};
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
+  const nadic = !GRUPO ? '' : c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
   const tags = [...(c.langs || []), ...(c.areas || [])];
   const rows = [
     ['phone', c.phone],
@@ -165,8 +165,8 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
-      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
-      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? 'Ministrante do ETAL' : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
+      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${GRUPO.logo}" alt="${GRUPO.sigla}">${nadic}</span>` : ''}</div>
+      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${EVT}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
         priv
           ? vazio('eye', 'Perfil privado', 'Esta pessoa preferiu não mostrar os detalhes')

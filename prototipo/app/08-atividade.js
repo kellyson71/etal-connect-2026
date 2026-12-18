@@ -129,7 +129,7 @@ function taughtShow(x) {
   const d = dayOf(x.day);
   const req = x.prerequisites || (x.requirements ? [x.requirements] : []);
   const vagas = x.seats && contagemReal(x) ? Math.max(0, x.seats - (x.taken || 0)) : null;
-  return `<h2 class="h st" ${st(1)}>Ministrando no ETAL</h2>
+  return `<h2 class="h st" ${st(1)}>Ministrando no ${EVT}</h2>
       <article class="mc-show st" ${st(2)}>
         <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(x.speakerPhoto)}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
         <div class="mc-body"><h3>${esc(x.title)}</h3>
@@ -180,7 +180,7 @@ Screens.speaker = ({ id }) => {
   return {
     html: `${header('')}<div class="pad stack speaker">
         ${base.self ? `<div class="sp-card st" ${st(0)}>${cardPreview(cardGet() || { publish: true }, D.person)}<span class="sp-badge">${ic('mic')}Palestrante</span></div>` : `<section class="sp-hero st" ${st(0)}>${spAv(base, true)}<h1>${base.speaker}</h1><p>${base.role}</p></section>`}
-        <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade no ETAL' : 'Atividades no ETAL'}</h2>
+        <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade' : 'Atividades'} no ${EVT}</h2>
         <ul class="splist st" ${st(2)}>${list.map((x) => `<li ${goOf(x)}><span class="date"><small>${dayOf(x.day).week}</small><b>${x.day}</b></span><span><b>${x.short}</b><small>${x.type}</small><em>${x.time} às ${x.end} · ${x.room}</em></span>${ic('chev', 'i chev')}</li>`).join('')}</ul>
         ${
           list.some((x) => x.learn.length)

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from .. import marca
 from ..db import sessao
 from ..modelos import Agenda, Atividade, Pessoa, Presenca
 from ..seguranca import agora, organizacao
@@ -51,14 +52,14 @@ def listas_papel(dia: int | None = None, atividade: str | None = None, db: Sessi
         raise HTTPException(404, 'Atividade não encontrada.')
     folhas = []
     if not atividade:
-        folhas.append(_folha('Credenciamento no ETAL', f'Recepção{f" · dia {dia}" if dia else ""}', [], LINHAS_CREDENCIAMENTO))
+        folhas.append(_folha(f'Credenciamento no {marca.evento()}', f'Recepção{f" · dia {dia}" if dia else ""}', [], LINHAS_CREDENCIAMENTO))
     for a in ativs:
         inscritos = db.execute(select(Pessoa.nome, Pessoa.matricula, Pessoa.email).join(Agenda, Agenda.pessoa_id == Pessoa.id)
                                .where(Agenda.atividade_id == a.id).order_by(Pessoa.nome)).all()
         onde = f'{a.sala or "sem sala"} · {a.data.strftime("%d/%m")} · {a.inicio}–{a.fim}'
         brancos = max(LINHAS_EM_BRANCO, (a.vagas or 0) - len(inscritos))
         folhas.append(_folha(a.titulo, onde, [(n, m or e or '') for n, m, e in inscritos], brancos))
-    return f'<!doctype html><meta charset="utf-8"><title>Listas em papel do ETAL</title>{_ESTILO}{"".join(folhas)}'
+    return f'<!doctype html><meta charset="utf-8"><title>Listas em papel do {marca.evento()}</title>{_ESTILO}{"".join(folhas)}'
 
 
 class ListaPapel(BaseModel):

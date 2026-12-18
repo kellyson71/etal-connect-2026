@@ -8,6 +8,7 @@
   'use strict';
   const API = window.ETAL_API;
   const D = window.DATA || {};
+  const APP = window.MARCA?.app.nome || 'ETAL Connect';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) =>
     String(s ?? '').replace(
@@ -94,7 +95,7 @@
     },
     faltou: { rotulo: 'Faltou', classe: 'neutro', icone: 'faltou', dica: 'Inscrito no SUAP, não leu o QR da sala' },
     'sem-presenca': { rotulo: 'Não foi', classe: 'apagado', icone: 'nada', dica: 'Entrou no app e não leu nenhum QR' },
-    'sem-app': { rotulo: 'Sem app', classe: 'apagado', icone: 'semApp', dica: 'Não entrou no ETAL Connect' },
+    'sem-app': { rotulo: 'Sem app', classe: 'apagado', icone: 'semApp', dica: `Não entrou no ${APP}` },
   };
   const situacao = (a) =>
     !a.usouApp && !a.faltas.length
@@ -870,7 +871,7 @@
     if (!API)
       return telaAviso(
         'Painel do professor',
-        'O painel precisa do servidor do ETAL Connect.',
+        `O painel precisa do servidor do ${APP}.`,
         '<a class="pf-btn" href="./">Voltar ao app</a>',
       );
     try {

@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- marca:cabecalho -->
 <title>ETAL Connect</title>
+<meta name="apple-mobile-web-app-title" content="ETAL">
+<meta name="description" content="Programação, crachá com QR e mapa do campus do ETAL 2026, o Encontro de Tecnologia do Alto Oeste Potiguar.">
+<meta name="theme-color" content="#22386f">
+<meta property="og:site_name" content="ETAL Connect">
+<meta property="og:title" content="ETAL Connect · ETAL 2026">
+<meta property="og:description" content="Programação, crachá com QR e mapa do campus. 3 e 4 de dezembro, IFRN Campus Pau dos Ferros.">
+<meta property="og:url" content="https://etal-app.nadic.com.br/">
+<meta property="og:image" content="https://etal-app.nadic.com.br/assets/og-etal.jpg">
+<meta property="og:image:alt" content="ETAL Connect: ETAL 2026, 3 e 4 de dezembro, IFRN Campus Pau dos Ferros">
+<!-- /marca:cabecalho -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -11,25 +22,17 @@
 <link rel="apple-touch-icon" href="assets/pwa/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ETAL">
-<meta name="description" content="Programação, crachá com QR e mapa do campus do ETAL 2026, o Encontro de Tecnologia do Alto Oeste Potiguar.">
-<meta name="theme-color" content="#22386f">
 <!-- prévia do link (WhatsApp, Telegram, Instagram, redes): os mensageiros só leem endereço absoluto -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="ETAL Connect">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="ETAL Connect · ETAL 2026">
-<meta property="og:description" content="Programação, crachá com QR e mapa do campus. 3 e 4 de dezembro, IFRN Campus Pau dos Ferros.">
-<meta property="og:url" content="https://etal-app.nadic.com.br/">
-<meta property="og:image" content="https://etal-app.nadic.com.br/assets/og-etal.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ETAL Connect: ETAL 2026, 3 e 4 de dezembro, IFRN Pau dos Ferros">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=Onest:wght@400;500;600;700&family=Anton&family=Source+Sans+3:wght@400&display=swap">
 <link rel="stylesheet" href="app.css">
 <script src="config.js"></script>
+<script src="marca.js"></script>
 <link rel="stylesheet" href="community.css">
 </head>
 <body>
@@ -57,7 +60,9 @@
   <aside class="palco" id="palco" hidden aria-label="Mapa do campus"></aside>
   <button class="moldura-btn" id="moldura-btn" type="button" hidden>Ver como celular</button>
   <label class="stage-sky" for="skyr">Horário do céu<input id="skyr" type="range" min="5" max="22" step="0.0834" value="14.03"><output id="skyo">14:02</output></label>
-  <p class="stage-note">ETAL Connect · VIII ETAL</p>
+<!-- marca:rodape -->
+<p class="stage-note">ETAL Connect · VIII ETAL</p>
+<!-- /marca:rodape -->
 </main>
 <script src="api.js"></script>
 <script src="plan-data.js"></script>

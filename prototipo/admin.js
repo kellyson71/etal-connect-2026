@@ -5,6 +5,10 @@
   'use strict';
   const D = window.DATA,
     P = window.PLAN;
+  /* Nomes do evento, da instituição e do grupo (backend/app/marca.json, gerada em marca.js). */
+  const EVT = window.MARCA.evento.sigla,
+    INST = window.MARCA.instituicao.sigla,
+    GRUPO = window.MARCA.grupo?.sigla || '';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -413,15 +417,19 @@
       )
       .join('')}</select></label>
       <label class="fld">Situação na atividade<select data-filtro="fsit" ${state.fativ ? '' : 'disabled'}>${SITUACOES.map(([k, t]) => opt(k, t, state.fsit)).join('')}</select></label>
-      <label class="fld">NADIC<select data-filtro="fnadic">${[
-        ['', 'Todos'],
-        ['bolsista', 'Bolsistas'],
-        ['ex', 'Ex-bolsistas'],
-        ['nao', 'Não são do NADIC'],
-        ['sem', 'Sem perfil preenchido'],
-      ]
-        .map(([v, t]) => opt(v, t, state.fnadic))
-        .join('')}</select></label>
+      ${
+        GRUPO
+          ? `<label class="fld">${GRUPO}<select data-filtro="fnadic">${[
+              ['', 'Todos'],
+              ['bolsista', 'Bolsistas'],
+              ['ex', 'Ex-bolsistas'],
+              ['nao', `Não são do ${GRUPO}`],
+              ['sem', 'Sem perfil preenchido'],
+            ]
+              .map(([v, t]) => opt(v, t, state.fnadic))
+              .join('')}</select></label>`
+          : ''
+      }
       <label class="fld">Curso<select data-filtro="fcurso"><option value="">Todos</option>${cursos.map((c) => opt(c, c, state.fcurso)).join('')}</select></label>
       <label class="fld">Interesse ou linguagem<select data-filtro="flang"><option value="">Todos</option>${langs.map((c) => opt(c, c, state.flang)).join('')}</select></label>`;
   }
@@ -967,11 +975,11 @@
       const a = list.filter((p) => p.ifrn).length,
         b = list.length - a;
       const pa = Math.round((a / list.length) * 100);
-      return `<div class="stack-row"><span>${label}</span><div class="stack" role="img" aria-label="${label}: ${a} do IFRN, ${b} visitantes">
-        <div style="flex:${a};background:var(--s-ifrn)" data-tip="${label} do IFRN: ${a} (${pa}%)" tabindex="0">${a} · ${pa}%</div>
+      return `<div class="stack-row"><span>${label}</span><div class="stack" role="img" aria-label="${label}: ${a} do ${INST}, ${b} visitantes">
+        <div style="flex:${a};background:var(--s-ifrn)" data-tip="${label} do ${INST}: ${a} (${pa}%)" tabindex="0">${a} · ${pa}%</div>
         <div style="flex:${b};background:var(--s-vis)" data-tip="${label} visitantes: ${b} (${100 - pa}%)" tabindex="0">${b}</div></div></div>`;
     };
-    return `<ul class="legend"><li><i style="background:var(--s-ifrn)"></i>IFRN</li><li><i style="background:var(--s-vis)"></i>Visitantes</li></ul>
+    return `<ul class="legend"><li><i style="background:var(--s-ifrn)"></i>${INST}</li><li><i style="background:var(--s-vis)"></i>Visitantes</li></ul>
       ${row(API ? 'No app' : 'Inscritos', pessoas())}${row('Credenciados', pessoas().filter(credOf))}`;
   }
   function cityBars() {
@@ -1435,11 +1443,11 @@
       };
       const perfilTxt = (p) =>
         p.profile
-          ? `${p.nadic === 'bolsista' ? '<span class="pill ifrn">NADIC</span> ' : p.nadic === 'ex' ? '<span class="pill vis">Ex-NADIC</span> ' : ''}<small>${esc([...(p.langs || []), ...(p.areas || [])].slice(0, 3).join(' · '))}</small>`
+          ? `${p.nadic === 'bolsista' ? `<span class="pill ifrn">${GRUPO}</span> ` : p.nadic === 'ex' ? `<span class="pill vis">Ex-${GRUPO}</span> ` : ''}<small>${esc([...(p.langs || []), ...(p.areas || [])].slice(0, 3).join(' · '))}</small>`
           : '<small class="muted">Sem perfil</small>';
       return `<section class="card"><div class="toolbar">${seg('ptype', [
         ['todos', 'Todos'],
-        ['ifrn', 'IFRN'],
+        ['ifrn', INST],
         ['vis', 'Visitantes'],
       ])}${seg('pstat', [
         ['todos', 'Todos'],
@@ -1458,7 +1466,7 @@
           .map((p) => {
             const c = credOf(p);
             return `<tr><td class="title"><b>${esc(p.name)}${p.here ? ' <span class="pill vis">neste aparelho</span>' : ''}</b><small>${esc(p.email)}</small></td>
-          <td>${p.ifrn ? `<span class="pill ifrn">IFRN</span> ${esc(p.course)}` : `<span class="pill vis">Visitante</span> ${esc(p.kind || '')}${p.city ? ` · ${esc(p.city)}` : ''}`}</td><td class="num">${esc(p.code || p.id)}</td>
+          <td>${p.ifrn ? `<span class="pill ifrn">${INST}</span> ${esc(p.course)}` : `<span class="pill vis">Visitante</span> ${esc(p.kind || '')}${p.city ? ` · ${esc(p.city)}` : ''}`}</td><td class="num">${esc(p.code || p.id)}</td>
           <td>${ativTxt(p)}</td><td>${perfilTxt(p)}</td>
           <td>${c ? `<span class="pill ok">${ic('check')}às ${c}</span>` : '<span class="pill wait">Pendente</span>'}</td>
           <td class="r">${API ? `<button class="btn soft sm" data-act="presenca-individual" data-id="${esc(p.id)}">Registrar presença</button>` : ''}${c ? '' : `<button class="btn soft sm" data-act="cred" data-id="${esc(p.id)}" type="button">Credenciar</button>`}</td></tr>`;
@@ -1477,9 +1485,9 @@
       const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0);
       const nadic = Object.fromEntries(d.nadic);
       return `<div class="grid g-kpi">
-          <section class="card kpi"><b>${d.pessoas}</b><span>pessoas no app</span><small>${d.ifrn} do IFRN · ${d.visitantes} visitantes</small></section>
+          <section class="card kpi"><b>${d.pessoas}</b><span>pessoas no app</span><small>${d.ifrn} do ${INST} · ${d.visitantes} visitantes</small></section>
           <section class="card kpi"><b>${pc(d.perfis, d.pessoas)}%</b><span>preencheram o perfil</span><span class="bar"><i style="width:${pc(d.perfis, d.pessoas)}%"></i></span><small>${d.perfis} perfis · ${d.perfisPublicos} visíveis</small></section>
-          <section class="card kpi"><b>${nadic.bolsista || 0}</b><span>bolsistas do NADIC</span><small>${nadic.ex || 0} ex-bolsistas · ${nadic.nao || 0} não são</small></section>
+          ${GRUPO ? `<section class="card kpi"><b>${nadic.bolsista || 0}</b><span>bolsistas do ${GRUPO}</span><small>${nadic.ex || 0} ex-bolsistas · ${nadic.nao || 0} não são</small></section>` : ''}
           <section class="card kpi"><b>${d.publicacoes.posts}</b><span>publicações</span><small>${d.publicacoes.comentarios} comentários · ${d.publicacoes.mensagens} mensagens no chat</small></section>
         </div>
         <div class="grid g-2 mt">
@@ -1668,7 +1676,7 @@
     if (API) {
       API.post('/api/org/avisos', {
         titulo: title,
-        texto: text || 'Aviso da organização do ETAL.',
+        texto: text || `Aviso da organização do ${EVT}.`,
         atividade: activity || null,
       })
         .then(() => toast('Aviso enviado para todos'))
@@ -1679,7 +1687,7 @@
       id: `n${Date.now()}`,
       time: stamp(),
       title,
-      text: text || 'Aviso da organização do ETAL.',
+      text: text || `Aviso da organização do ${EVT}.`,
       to: to || '',
     });
     save();
@@ -2053,7 +2061,7 @@
             ],
             ...filtrados().map((p) => [
               p.name,
-              p.ifrn ? 'IFRN' : 'Visitante',
+              p.ifrn ? INST : 'Visitante',
               p.ifrn ? p.course : p.city,
               p.code || p.id,
               p.email,
@@ -2683,7 +2691,7 @@
     if (!me.person.org) {
       $('#nav').innerHTML = '';
       $('#title').textContent = 'Painel da organização';
-      view.innerHTML = `<section class="card"><h2>Só para a organização do ETAL</h2><p class="sub">Você entrou como ${esc(me.person.name)}, que não está na lista da organização. Se deveria estar, peça para incluírem a sua matrícula ou o seu e-mail e entre de novo.</p><a class="btn primary" href="./">Voltar ao ETAL</a></section>`;
+      view.innerHTML = `<section class="card"><h2>Só para a organização do ${EVT}</h2><p class="sub">Você entrou como ${esc(me.person.name)}, que não está na lista da organização. Se deveria estar, peça para incluírem a sua matrícula ou o seu e-mail e entre de novo.</p><a class="btn primary" href="./">Voltar ao ETAL</a></section>`;
       return;
     }
     const sync = async () => {

@@ -48,7 +48,13 @@ async function demoProgramacao() {
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = window.etalCalendario(D, D.sessions);
     if (cal) {
-      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      D.event = {
+        ...D.event,
+        name: `${EVT} ${cal.ano}`,
+        year: cal.ano,
+        dates: cal.days.map((d) => d.date),
+        notice: '',
+      };
       /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */
       if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: '08:00', time: '08:00', demo: true });
       S.agendaDay = D.now.day;

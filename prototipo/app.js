@@ -8,6 +8,16 @@
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 const D = window.DATA;
+/* Marca do app: nomes do evento, da instituição, do login e do grupo (backend/app/marca.json, gerada em marca.js). */
+const M = window.MARCA;
+const EVT = M.evento.sigla;
+const INST = M.instituicao;
+const LOGIN = M.login;
+/* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
+const GRUPO = M.grupo || null;
+const SEM_GRUPO = GRUPO ? 0 : 1;
+/* Nome do app em duas partes, como no cabeçalho: "etal" em negrito e "connect" ao lado. */
+const wordmark = () => `<b>${M.app.palavra}</b><span>${M.app.complemento}</span>`;
 const P = window.PLAN;
 const $ = (s, el = document) => el.querySelector(s);
 const osReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,7 +133,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* Marca: três hexágonos do ETAL. O "E" em pixels fica no vermelho. */
 const hexPath = 'M0-15 13-7.500V7.500L0 15-13 7.500V-7.500Z';
-const mark = (cls = 'mark') => `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
+/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos. */
+const mark = (cls = 'mark') =>
+  M.app.simbolo !== 'hexagonos'
+    ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+    : `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
     <g class="hx hx1" transform="translate(16 36)"><path d="${hexPath}" fill="#d6332c"/><path d="M-5-7h10v2.800h-6.800v2.800h5.400v2.800h-5.400v2.800h6.800V7H-5Z" fill="#fff"/></g>
     <g class="hx hx2" transform="translate(30 13)"><path d="${hexPath}" fill="#65b32e"/><path d="M0-7a4.600 4.600 0 0 1 2.700 8.300V3h-5.400V1.300A4.600 4.600 0 0 1 0-7ZM-2 5.200h4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g>
     <g class="hx hx3" transform="translate(30 59)"><path d="${hexPath}" fill="#65b32e"/><rect x="-6.500" y="-5" width="13" height="9" rx="1.500" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M-1.600-2.800V1.800L2.400-.500Z" fill="#fff"/><path d="M-3 6.500h6" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g></svg>`;
@@ -374,7 +388,7 @@ const ACOES = Object.create(null);
    (scripts/app/montar-app.mjs). */
 /* ---------------- personalização ---------------- */
 const THEMES = {
-  etal: { name: 'ETAL', desc: 'Azul do NADIC', accent: '#22386f', hue: null },
+  etal: { name: EVT, desc: M.app.corNome || 'Cor do evento', accent: M.app.cor, hue: null },
   mel: { name: 'Mel', desc: 'Da apicultura', accent: '#8a5300', hue: 38 },
   mandacaru: { name: 'Mandacaru', desc: 'Verde da caatinga', accent: '#22633a', hue: 140 },
   sertao: { name: 'Sertão', desc: 'Terra e telha', accent: '#9c3f1f', hue: 18 },
@@ -810,10 +824,10 @@ const CARD_AREAS = [
 ];
 /* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
 const nadicSelo = (bolsista) =>
-  bolsista
-    ? '<img class="nadic-selo" src="assets/nadic-logo.svg" alt="Bolsista do NADIC" title="Bolsista do NADIC">'
+  bolsista && GRUPO
+    ? `<img class="nadic-selo" src="${GRUPO.logo}" alt="Bolsista do ${GRUPO.sigla}" title="Bolsista do ${GRUPO.sigla}">`
     : '';
-const souBolsista = () => cardGet()?.nadic === 'bolsista';
+const souBolsista = () => !!GRUPO && cardGet()?.nadic === 'bolsista';
 const CARD_OPEN = ['Estágio', 'Projetos de pesquisa', 'Grupo de estudo', 'Hackathons', 'Monitoria'];
 const CARD_NADIC = [
   ['bolsista', 'Sou bolsista'],
@@ -866,7 +880,7 @@ async function cardSave(v) {
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
 const CARD_PARTES = [
-  ['nadic', (c) => !!c.nadic],
+  ...(GRUPO ? [['nadic', (c) => !!c.nadic]] : []),
   ['areas', (c) => !!c.areas?.length],
   ['langs', (c) => !!c.langs?.length],
   ['open', (c) => !!c.open?.length],
@@ -876,7 +890,7 @@ const CARD_PARTES = [
 const cardProgresso = (c) => Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100);
 /* Fundos do crachá: o participante escolhe um e ele aparece quando mostra o crachá a alguém. */
 const CRACHA_TEMAS = [
-  ['', 'ETAL'],
+  ['', EVT],
   ['noite', 'Noite'],
   ['favo', 'Favo'],
   ['codigo', 'Código'],
@@ -897,12 +911,12 @@ function taughtActivity(person) {
 function taughtActivityCard(person) {
   const activity = taughtActivity(person);
   if (!activity) return '';
-  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ETAL</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
+  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ${EVT}</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
 }
 function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true } = {}) {
   const priv = !own && c.publish === false;
   if (priv) c = {};
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
+  const nadic = !GRUPO ? '' : c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
   const tags = [...(c.langs || []), ...(c.areas || [])];
   const rows = [
     ['phone', c.phone],
@@ -913,8 +927,8 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
-      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
-      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? 'Ministrante do ETAL' : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
+      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${GRUPO.logo}" alt="${GRUPO.sigla}">${nadic}</span>` : ''}</div>
+      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${EVT}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
         priv
           ? vazio('eye', 'Perfil privado', 'Esta pessoa preferiu não mostrar os detalhes')
@@ -1477,7 +1491,7 @@ Screens.communityCompose = () => {
       <div class="community-compose">${
         communityPode()
           ? `<form id="community-post-form" class="post-editor" data-form="community-post">
-        <div class="community-identity">${meAv()}<div><b>${esc(D.person.name)}</b><small>${esc(D.event?.name || 'ETAL')}</small></div></div>
+        <div class="community-identity">${meAv()}<div><b>${esc(D.person.name)}</b><small>${esc(D.event?.name || EVT)}</small></div></div>
         <details class="compose-context"><summary>${ic(activity ? 'pin' : 'cal')}<span><b>${esc(activity?.short || 'Adicionar atividade')}</b><small>${activity ? `${diaMes(activity.day)} · ${esc(activity.room)}` : 'Opcional'}${activity && communityDraft.contextReason === 'qr' ? ' · Check-in realizado' : activity && communityDraft.contextReason === 'agenda' ? ' · Na sua agenda agora' : ''}</small></span>${ic('chev')}</summary>
           <div class="compose-context-fields"><label>Atividade<select name="activity" data-community-draft="activity"><option value="">Sem atividade vinculada</option>${D.sessions
             .filter((a) => a.type !== 'Credenciamento')
@@ -1911,12 +1925,22 @@ function suapFields() {
         <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
         <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
       </div>`;
-  return `<form class="login-form" data-form="login" novalidate>
-        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do SUAP" required></label>
-        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do SUAP" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
+  /* Como quem é da instituição entra (login.modo na marca): "senha_e_pagina" mostra a matrícula e a senha e, abaixo,
+     o botão que abre a página de login do SUAP (OAuth); "pagina" só o botão; "senha" só a matrícula e a senha.
+     Sem servidor não há página do SUAP para abrir, então fica a matrícula e a senha. */
+  const modo = LOGIN.modo || 'senha_e_pagina';
+  const pagina = `Entrar pela página do ${LOGIN.nome}`;
+  if (API && modo === 'pagina')
+    return `<div class="login-form">
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
-        <button class="btn primary big" type="submit"><span>Entrar com o SUAP</span><i class="spin"></i></button>
-        ${API ? `<button class="btn ghost" type="button" data-act="suapoauth">Entrar pela página do SUAP</button>` : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        <button class="btn primary big" type="button" data-act="suapoauth"><span>${pagina}</span></button>
+      </div>`;
+  return `<form class="login-form" data-form="login" novalidate>
+        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do ${LOGIN.nome}" required></label>
+        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do ${LOGIN.nome}" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        <button class="btn primary big" type="submit"><span>Entrar com o ${LOGIN.nome}</span><i class="spin"></i></button>
+        ${API ? (modo === 'senha' ? '' : `<button class="btn ghost" type="button" data-act="suapoauth">${pagina}</button>`) : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
       </form>`;
 }
 function guestFields() {
@@ -1930,8 +1954,8 @@ function guestFields() {
           <label class="field" for="ginst"><span>Instituição</span><input id="ginst" autocomplete="organization" placeholder="Opcional"></label>
           <label class="field" for="gcity"><span>Cidade</span><input id="gcity" list="gcities" autocomplete="address-level2" placeholder="Sua cidade" required></label>
         </div>
-        <datalist id="gcities">${['Pau dos Ferros', 'Mossoró', 'São Miguel', 'Alexandria', 'Encanto', 'Rafael Fernandes', 'Portalegre', 'Marcelino Vieira', 'Cajazeiras', 'Natal'].map((c) => `<option value="${c}">`).join('')}</datalist>
-        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ETAL use estes dados só para o credenciamento e os certificados.</span></label>
+        <datalist id="gcities">${(INST.cidades || []).map((c) => `<option value="${c}">`).join('')}</datalist>
+        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ${EVT} use estes dados só para o credenciamento e os certificados.</span></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Criar conta</span><i class="spin"></i></button>
       </form>`;
@@ -1948,7 +1972,7 @@ function badgeFace(p) {
       : `<span class="bx-av ini">${esc(p.initials)}</span>`;
   const role = blank ? ['ph', 'Credencial'] : p.source === 'visitante' ? ['guest', 'Visitante'] : ['', 'Participante'];
   return `<i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
+      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
       <span class="bx-photo">${av}${blank ? '' : `<button class="badge-photo-edit" data-act="profile-edit" aria-label="Editar nome e foto do crachá">${ic('pencil')}</button>`}</span>
       <div class="bx-body">
         ${
@@ -1965,7 +1989,7 @@ function badgeFace(p) {
       <div class="bx-role ${role[0]}"><b>${role[1]}</b><span>${periodoEvento()}</span></div>
       <i class="bx-sheen"></i>`;
 }
-const yardText = 'ETAL · CONNECT · '.repeat(16);
+const yardText = `${M.app.palavra} · ${M.app.complemento} · `.toUpperCase().repeat(16);
 
 Screens.login = () => {
   const guest = S.lgMode === 'guest';
@@ -1973,7 +1997,7 @@ Screens.login = () => {
     chrome: false,
     mount: (el) => mountBadgeLogin(el),
     html: `<div class="login lx lx-cracha${guest ? ' guest-mode' : ''}">
-        <header class="lx-brand dark">${mark('mark xs')}<b>etal</b><span>connect</span></header>
+        <header class="lx-brand dark">${mark('mark xs')}${wordmark()}</header>
         <div class="lx-hang" id="lxhang">
           <svg class="lx-yard" aria-hidden="true">${['lyA', 'lyB'].map((id) => `<g class="ly"><path class="ly-e"/><path class="ly-m" id="${id}"/><text dy="2.600"><textPath href="#${id}">${yardText}</textPath></text></g>`).join('')}</svg>
           <div class="lx-card" aria-hidden="true"><div class="bx">${bxClip}<div class="bx-flip"><div class="bx-face blank">${badgeFace(null)}</div><div class="bx-face filled"></div></div></div></div>
@@ -1982,15 +2006,15 @@ Screens.login = () => {
         <div class="lx-bottom">
           <div class="lx-start">
             <div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
-              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">Sou do IFRN</button>
-              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">Vim de fora</button>
+              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">${LOGIN.membros}</button>
+              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">${LOGIN.visitantes}</button>
             </div>
             <div class="lx-form">${guest ? guestFields() : suapFields()}</div>
           </div>
           <div class="lx-done" role="status">
             <h2 class="lx-q" data-live="hello">Tudo certo!</h2>
             <button class="btn ghost badge-edit" data-act="profile-edit" type="button">${ic('pencil')}Editar nome e foto</button>
-            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ETAL</button>
+            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ${EVT}</button>
             <button class="btn ghost" data-act="lgredo" type="button">Não sou eu</button>
           </div>
         </div>
@@ -2389,7 +2413,13 @@ function destaqueHome() {
     validas[0];
   if (!s) return { s: null, titulo: '', minhas };
   const minha = minhas.includes(s);
-  const titulo = isNow(s) ? (minha ? 'Agora' : 'Agora no ETAL') : minha ? 'Sua próxima atividade' : 'A seguir no ETAL';
+  const titulo = isNow(s)
+    ? minha
+      ? 'Agora'
+      : `Agora no ${EVT}`
+    : minha
+      ? 'Sua próxima atividade'
+      : `A seguir no ${EVT}`;
   return { s, titulo, minhas: minhas.filter((x) => x !== s) };
 }
 /* Ao lado do título do Início: antes do evento, quanto falta; durante, o dia e a hora; depois, encerrado. */
@@ -2453,7 +2483,7 @@ Screens.home = () => {
     sky: UI.sky,
     mount: mountHome,
     html: `<section class="${UI.sky ? 'hm-sky' : 'hm-plain'}">${UI.sky ? skyArt() : ''}
-          <header class="apphead"><span class="wm ${UI.sky ? 'on-sky' : ''}">${mark('mark xs')}<b>etal</b><span>connect</span></span>
+          <header class="apphead"><span class="wm ${UI.sky ? 'on-sky' : ''}">${mark('mark xs')}${wordmark()}</span>
           <span class="hd-acts"><button class="iconbtn ${UI.sky ? 'on-sky' : ''}" data-act="tema" aria-label="${isDark() ? 'Usar o tema claro' : 'Usar o tema escuro'}">${ic(isDark() ? 'sun' : 'moon')}</button>
           <button class="iconbtn ${UI.sky ? 'on-sky' : ''}" data-go="notices" aria-label="Avisos, ${D.notices.filter((n) => n.fresh).length} novos">${ic('bell')}${D.notices.some((n) => n.fresh) ? `<u class="badge-num">${D.notices.filter((n) => n.fresh).length}</u>` : ''}</button>${profileShortcut()}</span></header>
         </section>
@@ -2461,7 +2491,7 @@ Screens.home = () => {
           ${badge()}
           ${formularioEventoSuap()}
           ${inscBanner()}
-          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
+          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${
@@ -2492,9 +2522,13 @@ Screens.home = () => {
           }
 
           <footer class="made rv">
-            <div><small>Desenvolvido por</small><button data-go="nadic" aria-label="Sobre o NADIC"><img src="assets/nadic-logo.svg" alt="NADIC" width="64" height="28"></button></div>
-            <i></i>
-            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="IFRN Campus Pau dos Ferros, abre em nova aba" class="made-ifrn">IFRN</a><button data-go="etal" aria-label="O que é o ETAL">${mark('mark xs')}<b>etal</b></button></span></div>
+            ${
+              GRUPO
+                ? `<div><small>Desenvolvido por</small><button data-go="nadic" aria-label="Sobre o ${GRUPO.sigla}"><img src="${GRUPO.logo}" alt="${GRUPO.sigla}" width="64" height="28"></button></div>
+            <i></i>`
+                : ''
+            }
+            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="${INST.nome}, abre em nova aba" class="made-ifrn">${INST.sigla}</a><button data-go="etal" aria-label="O que é o ${EVT}">${mark('mark xs')}<b>${M.app.palavra}</b></button></span></div>
           </footer>
         </div>`,
   };
@@ -2639,7 +2673,7 @@ function formularioEventoSuap() {
   return `<button type="button" class="org-cta" data-abrir-suap aria-haspopup="dialog"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</button><dialog class="suap-modal" aria-labelledby="suap-titulo">
     <header><img src="assets/suap-logo.svg" alt="SUAP"><button type="button" data-fechar-suap aria-label="Fechar">×</button></header>
     <h2 id="suap-titulo">Complete sua inscrição</h2>
-    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ETAL envia seus dados ao SUAP.</p>
+    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ${EVT} envia seus dados ao SUAP.</p>
     <dl class="suap-conta"><dt>Nome</dt><dd>${esc(cadastro.nome)}</dd>${cadastro.email ? `<dt>E-mail</dt><dd>${esc(cadastro.email)}</dd>` : ''}</dl>
     <label>CPF<input placeholder="000.000.000-00" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off"></label>
     ${cadastro.email ? '' : '<label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email"></label>'}
@@ -2785,7 +2819,7 @@ function taughtShow(x) {
   const d = dayOf(x.day);
   const req = x.prerequisites || (x.requirements ? [x.requirements] : []);
   const vagas = x.seats && contagemReal(x) ? Math.max(0, x.seats - (x.taken || 0)) : null;
-  return `<h2 class="h st" ${st(1)}>Ministrando no ETAL</h2>
+  return `<h2 class="h st" ${st(1)}>Ministrando no ${EVT}</h2>
       <article class="mc-show st" ${st(2)}>
         <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(x.speakerPhoto)}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
         <div class="mc-body"><h3>${esc(x.title)}</h3>
@@ -2836,7 +2870,7 @@ Screens.speaker = ({ id }) => {
   return {
     html: `${header('')}<div class="pad stack speaker">
         ${base.self ? `<div class="sp-card st" ${st(0)}>${cardPreview(cardGet() || { publish: true }, D.person)}<span class="sp-badge">${ic('mic')}Palestrante</span></div>` : `<section class="sp-hero st" ${st(0)}>${spAv(base, true)}<h1>${base.speaker}</h1><p>${base.role}</p></section>`}
-        <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade no ETAL' : 'Atividades no ETAL'}</h2>
+        <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade' : 'Atividades'} no ${EVT}</h2>
         <ul class="splist st" ${st(2)}>${list.map((x) => `<li ${goOf(x)}><span class="date"><small>${dayOf(x.day).week}</small><b>${x.day}</b></span><span><b>${x.short}</b><small>${x.type}</small><em>${x.time} às ${x.end} · ${x.room}</em></span>${ic('chev', 'i chev')}</li>`).join('')}</ul>
         ${
           list.some((x) => x.learn.length)
@@ -3036,7 +3070,7 @@ function campusSheet() {
       <div class="sh-btns">
         ${!window.Campus3D.hasRoute(id) ? '' : `<button class="btn ${p.floors || p.link || p.plan ? 'soft' : 'primary'}" data-act="placeroute" data-id="${id}">${ic('route')}${on ? 'Rota no mapa' : 'Como chegar'}</button>`}
         ${p.floors ? `<button class="btn primary" data-act="enterbloco">${ic('building')}Ver os andares</button>` : ''}
-        ${p.link ? `<button class="btn primary" data-go="${p.link}">Sobre o NADIC</button>` : ''}
+        ${p.link && GRUPO ? `<button class="btn primary" data-go="${p.link}">Sobre o ${GRUPO.sigla}</button>` : ''}
         ${p.plan ? `<button class="btn primary" data-act="openmap" data-floor="${p.plan[0]}" data-zone="${p.plan[1]}">${ic('building')}Ver na planta</button>` : ''}
       </div>
     </div>`;
@@ -3294,7 +3328,7 @@ Screens.campus = () =>
     ? telaMapaNovo()
     : {
         html: `<div class="map-screen campus">
-      <canvas class="campus3d" tabindex="0" role="application" aria-label="Mapa do campus IFRN Pau dos Ferros, com a área do evento em destaque. Arraste para mover e use os botões para aproximar."></canvas>
+      <canvas class="campus3d" tabindex="0" role="application" aria-label="Mapa do ${INST.lugar} ${INST.nome}, com a área do evento em destaque. Arraste para mover e use os botões para aproximar."></canvas>
       ${fpsHud()}
       ${mapBottom(campusSheet())}
     </div>`,
@@ -3443,7 +3477,7 @@ function colmeiaArte() {
       return `<g transform="translate(${x} ${y})"><path d="${HEX}" ${borda} stroke-linejoin="round"/><path d="${HEX}" transform="scale(.8)" ${miolo} stroke-linejoin="round"/>${on ? '<path d="M-8.6-6.4 0-11.4 8.6-6.4C5-7.6-5-7.6-8.6-6.4Z" fill="#fff" fill-opacity=".34"/>' : ''}<g transform="scale(.56) translate(-12 -12)" fill="none" stroke="${on ? '#5b3600' : '#ffffff'}" stroke-opacity="${on ? 1 : 0.42}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></g>`;
     })
     .join('');
-  const evento = [D.event?.name || 'ETAL', periodoEvento(true)].filter(Boolean).join(' · ');
+  const evento = [D.event?.name || EVT, periodoEvento(true)].filter(Boolean).join(' · ');
   const nome = D.person?.name || '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
     <defs>
@@ -3460,7 +3494,7 @@ function colmeiaArte() {
       <g transform="translate(540 590) scale(7.4)">${celulas}</g>
       <text x="540" y="1075" text-anchor="middle" fill="#ffffff" font-size="72" font-weight="700"><tspan fill="#ffcf58">${got.length}</tspan> de ${lista.length} favos</text>
       <text x="540" y="1140" text-anchor="middle" fill="#ffffff" fill-opacity=".88" font-size="38" font-weight="600">${esc(nome)}</text>
-      <text x="540" y="1270" text-anchor="middle" fill="#ffffff" fill-opacity=".5" font-size="26" font-weight="500" letter-spacing="1">ETAL Connect · IFRN Campus Pau dos Ferros</text>
+      <text x="540" y="1270" text-anchor="middle" fill="#ffffff" fill-opacity=".5" font-size="26" font-weight="500" letter-spacing="1">${esc(M.app.nome)} · ${esc(INST.nome)}</text>
     </g>
   </svg>`;
 }
@@ -3895,11 +3929,12 @@ Screens.map = () => {
 
 Screens.nadic = () => {
   const n = D.nadic;
+  if (!n) return Screens.etal();
   return {
-    html: `${header('NADIC')}<div class="pad stack about">
+    html: `${header(GRUPO.sigla)}<div class="pad stack about">
         <section class="ab-hero st" ${st(0)}>
           <svg class="ab-pins" viewBox="0 0 200 120" aria-hidden="true"><path d="M150 120V70M170 120V50M190 120V70M0 34H96l14 14h40"/><circle cx="150" cy="64" r="5"/><circle cx="170" cy="44" r="5"/><circle cx="190" cy="64" r="5"/><circle cx="156" cy="48" r="5"/></svg>
-          <img src="assets/nadic-logo.svg" alt="NADIC" width="170" height="74">
+          <img src="${GRUPO.logo}" alt="${GRUPO.sigla}" width="170" height="74">
           <h1>${n.full}</h1>
           <p>${n.motto}</p>
         </section>
@@ -3915,7 +3950,7 @@ Screens.nadic = () => {
           <li><b>E-mail</b><small class="sel">${n.email}</small></li>
           <li><b>Endereço</b><small>${n.address}</small></li>
         </ul>
-        <a class="btn primary big st" ${st(8)} href="${n.url}" target="_blank" rel="noopener">Abrir o site do NADIC ${ic('open')}</a>
+        <a class="btn primary big st" ${st(8)} href="${n.url}" target="_blank" rel="noopener">Abrir o site do ${GRUPO.sigla} ${ic('open')}</a>
         <p class="nadic-src st" ${st(9)}>${n.source}</p>
       </div>`,
   };
@@ -3924,15 +3959,15 @@ Screens.nadic = () => {
 Screens.etal = () => {
   const e = D.etal;
   return {
-    html: `${header('O que é o ETAL')}<div class="pad stack about">
-        <div class="ab-logo st" ${st(0)}><img src="assets/etal-logo.png" alt="ETAL"></div>
+    html: `${header(`O que é o ${EVT}`)}<div class="pad stack about">
+        <div class="ab-logo st" ${st(0)}><img src="${M.evento.logo}" alt="${EVT}"></div>
         <h1 class="title-lg st" ${st(1)}>${e.full}</h1>
         <p class="desc st" ${st(2)}>${e.about}</p>
         <ul class="ab-tags st" ${st(3)}>${e.areas.map((f) => `<li>${f}</li>`).join('')}</ul>
         <ul class="ab-list st" ${st(4)}><li><b>Como acontece</b><small>${e.formats}</small></li><li><b>Onde</b><small>${e.place}</small></li></ul>
         <h2 class="h st" ${st(5)}>Edições</h2>
         <ol class="ab-time st" ${st(6)}>${e.editions.map(([y, n, d]) => `<li><time>${y}</time><span><b>${n}</b><small>${d}</small></span></li>`).join('')}</ol>
-        <div class="ab-btns st" ${st(7)}><a class="btn primary" href="${e.site}" target="_blank" rel="noopener">Site do evento ${ic('open')}</a><a class="btn soft" href="${e.portal}" target="_blank" rel="noopener">Página no IFRN ${ic('open')}</a></div>
+        <div class="ab-btns st" ${st(7)}><a class="btn primary" href="${e.site}" target="_blank" rel="noopener">Site do evento ${ic('open')}</a><a class="btn soft" href="${e.portal}" target="_blank" rel="noopener">Página no ${INST.sigla} ${ic('open')}</a></div>
         <p class="nadic-src st" ${st(8)}>${e.source}</p>
       </div>`,
   };
@@ -4152,14 +4187,14 @@ function retroSlides(r) {
   const got = conquistas.length;
   const n = r.list.length;
   return [
-    `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
-    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
+    `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ${EVT}</h1><p>${esc(D.event?.name || M.evento.edicao)}, ${periodoEvento(true)}, em ${INST.cidade}.</p><strong>${esc(D.person.name)}</strong></div>`,
+    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia' : 'dias'} no ${EVT}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
     `<div class="re-c">${tag}<small>Sua colmeia</small><div class="re-comb">${comb('big', r.demo)}</div><p>${got} de ${D.combs.length} favos.</p></div>`,
-    `<div class="re-c">${tag}<small>O que é o ETAL</small><p class="re-long">${D.etal.about}</p><ol class="re-time">${D.etal.editions.map(([y, nm]) => `<li class="${y === String(D.event?.year || 2025) ? 'on' : ''}"><time>${y}</time>${nm}</li>`).join('')}</ol></div>`,
-    `<div class="re-c re-end">${mark('mark re-mark')}${tag}<h1>Até o próximo ETAL</h1><p>${horasTxt(r.hours)} ${r.hours === 1 ? 'hora' : 'horas'}, ${n} ${n === 1 ? 'atividade' : 'atividades'} e ${got} ${got === 1 ? 'favo' : 'favos'}.</p><div class="re-actions"><button class="btn big re-primary" data-act="retroshare">${ic('share')}Compartilhar</button><button class="btn big re-ghost" data-act="retroclose">Fechar</button></div></div>`,
+    `<div class="re-c">${tag}<small>O que é o ${EVT}</small><p class="re-long">${D.etal.about}</p><ol class="re-time">${D.etal.editions.map(([y, nm]) => `<li class="${y === String(D.event?.year || 2025) ? 'on' : ''}"><time>${y}</time>${nm}</li>`).join('')}</ol></div>`,
+    `<div class="re-c re-end">${mark('mark re-mark')}${tag}<h1>Até o próximo ${EVT}</h1><p>${horasTxt(r.hours)} ${r.hours === 1 ? 'hora' : 'horas'}, ${n} ${n === 1 ? 'atividade' : 'atividades'} e ${got} ${got === 1 ? 'favo' : 'favos'}.</p><div class="re-actions"><button class="btn big re-primary" data-act="retroshare">${ic('share')}Compartilhar</button><button class="btn big re-ghost" data-act="retroclose">Fechar</button></div></div>`,
   ];
 }
 let retro = null;
@@ -4207,7 +4242,7 @@ function retroOpen(demo) {
     i: 0,
     slides: retroSlides(data),
     t: 0,
-    text: `Meu ETAL: ${horasTxt(data.hours)} horas em ${data.list.length} atividades e ${demo ? D.combs.length : combEarned().length} favos na colmeia.`,
+    text: `Meu ${EVT}: ${horasTxt(data.hours)} horas em ${data.list.length} atividades e ${demo ? D.combs.length : combEarned().length} favos na colmeia.`,
   };
   openOverlay(Overlays.retro(retro.slides.length), 'retro');
   retroShow(0);
@@ -4219,7 +4254,7 @@ Screens.mais = () => ({
         <div class="sec st" ${st(0)}><h2>Aplicativo</h2></div>
         <ul class="menu st" ${st(1)}>
           <li data-go="personalizar">${ic('moon')}<span>Personalizar</span><em>${(THEMES[UI.theme] || THEMES.etal).name}</em>${ic('chev', 'i chev')}</li>
-          ${standalone() ? '' : `<li data-act="install">${ic('download')}<span>Instalar o ETAL Connect</span><em>Sem internet</em>${ic('chev', 'i chev')}</li>`}
+          ${standalone() ? '' : `<li data-act="install">${ic('download')}<span>Instalar o ${M.app.nome}</span><em>Sem internet</em>${ic('chev', 'i chev')}</li>`}
         </ul>
         ${
           orgDe()
@@ -4231,10 +4266,10 @@ Screens.mais = () => ({
         }
         <div class="sec st" ${st(4)}><h2>Sobre</h2></div>
         <ul class="menu st" ${st(5)}>
-          <li data-go="etal">${ic('info')}<span>O que é o ETAL</span>${ic('chev', 'i chev')}</li>
+          <li data-go="etal">${ic('info')}<span>O que é o ${EVT}</span>${ic('chev', 'i chev')}</li>
           <li data-go="sobre">${ic('list')}<span>Sobre o aplicativo</span>${ic('chev', 'i chev')}</li>
-          <li data-go="nadic">${ic('info')}<span>Sobre o NADIC</span>${ic('chev', 'i chev')}</li>
-          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>IFRN Pau dos Ferros</span></li>
+          ${GRUPO ? `<li data-go="nadic">${ic('info')}<span>Sobre o ${GRUPO.sigla}</span>${ic('chev', 'i chev')}</li>` : ''}
+          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>${INST.curto.replace(' · ', ' ')}</span></li>
         </ul>
         <a class="dev-credito st" ${st(6)} href="https://github.com/kellyson71" target="_blank" rel="noopener"><img src="${esc(assetUrl('assets/credito/kellyson71.jpg'))}" alt="" loading="lazy"><span><small>Desenvolvido por</small><b>Kellyson Raphael</b><em>${ic('github')}kellyson71</em></span>${ic('open', 'i dc-ir')}</a>
       </div>`,
@@ -4244,9 +4279,9 @@ Screens.profile = () => ({
       <div class="pad stack">
         <section data-act="perfil-qr" class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button><button class="profile-edit-link" data-act="scan" data-mode="meu">${ic('qr')}Meu QR</button></section>
         ${taughtActivityCard(D.person)}
-        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
+        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
         ${orgDe() ? `<button class="org-cta st" ${st(1)} data-go="org">${ic('building')}<span><small>Você é da organização · ${esc(orgDe().papel)}</small><b>Painel da organização</b></span>${ic('chev')}</button>` : ''}
-        <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ETAL</small></span>${ic('chev')}</button>
+        <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ${EVT}</small></span>${ic('chev')}</button>
         <ul class="menu st" ${st(1)}>
           <li data-go="credential">${ic('id')}<span>Minha credencial</span><em>${S.credAt ? 'Ativa' : 'Pendente'}</em>${ic('chev', 'i chev')}</li>
           <li data-act="mine">${ic('list')}<span>Minha agenda</span><em>${S.saved.size}</em>${ic('chev', 'i chev')}</li>
@@ -4782,16 +4817,22 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p),
   const av = p.photo
     ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista do NADIC' : c.nadic === 'ex' ? 'Ex-bolsista do NADIC' : '';
+  const nadic = !GRUPO
+    ? ''
+    : c.nadic === 'bolsista'
+      ? `Bolsista do ${GRUPO.sigla}`
+      : c.nadic === 'ex'
+        ? `Ex-bolsista do ${GRUPO.sigla}`
+        : '';
   const tags = [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
       <i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span><i class="bx-holo"></i></div>
+      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
         <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
         <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
-        ${nadic ? `<span class="cr-nadic"><img src="assets/nadic-logo.svg" alt="">${nadic}</span>` : ''}
+        ${nadic ? `<span class="cr-nadic"><img src="${GRUPO.logo}" alt="">${nadic}</span>` : ''}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}
         ${qrHtml ? `<span class="cr-qr">${qrHtml}</span>` : ''}
         ${legenda ? `<small class="cr-leg">${legenda}</small>` : ''}
@@ -4837,7 +4878,7 @@ function colocacao(t, pessoa) {
 const pessoaItem = (p) => {
   const c = p.card || {};
   const tags = c.publish === false ? [] : [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
-  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${c.nadic === 'bolsista' ? ' · NADIC' : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
+  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${GRUPO && c.nadic === 'bolsista' ? ` · ${GRUPO.sigla}` : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
 };
 Screens.pessoas = () => ({
   html: `${header('Encontrar pessoas')}<div class="pad stack pessoas">
@@ -4952,7 +4993,7 @@ function pessoaConteudo(p, extra = {}) {
         ),
       )}
       ${semEntrada.length ? `<details class="ps-bloco"><summary>Atividades sem leitura de entrada (${semEntrada.length})</summary><ul class="splist">${semEntrada.map(linha).join('')}</ul></details>` : ''}
-      ${nada ? `<p class="note">${API ? 'Ainda sem presenças registradas no ETAL.' : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
+      ${nada ? `<p class="note">${API ? `Ainda sem presenças registradas no ${EVT}.` : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
       }`;
 }
 Screens.pessoa = ({ id }) => {
@@ -4985,8 +5026,8 @@ Screens.pessoa = ({ id }) => {
 /* ---- o que é real e o que é exemplo neste protótipo ---- */
 Screens.sobre = () => ({
   html: `${header('Sobre o aplicativo')}<div class="pad stack sobre">
-    <section class="sb-card"><h2>ETAL Connect</h2><p>Programação, caminhos pelo campus e encontros em um só lugar.</p><p>${esc(D.event?.name || 'VII ETAL')} · IFRN Campus Pau dos Ferros<br>${periodoEvento(true)}</p></section>
-    <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ETAL</span>${ic('chev')}</li><li data-go="nadic">${ic('building')}<span>NADIC</span>${ic('chev')}</li></ul>
+    <section class="sb-card"><h2>${esc(M.app.nome)}</h2><p>Programação, caminhos pelo campus e encontros em um só lugar.</p><p>${esc(D.event?.name || M.evento.edicao)} · ${esc(INST.nome)}<br>${periodoEvento(true)}</p></section>
+    <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ${EVT}</span>${ic('chev')}</li>${GRUPO ? `<li data-go="nadic">${ic('building')}<span>${GRUPO.sigla}</span>${ic('chev')}</li>` : ''}</ul>
     ${GA_ID ? '<p class="note">Usamos o Google Analytics para contar visitas às telas e o uso de recursos como lembretes e inscrições.</p>' : ''}
     <p class="note">Seu nome e sua foto podem ser personalizados no Perfil. As alterações não modificam sua conta do SUAP.</p>
     <a class="btn soft" href="${esc(D.etal.portal)}" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
@@ -5011,8 +5052,8 @@ Screens.suapEvents = () => ({
   html: `${header('Meus eventos no SUAP')}<div class="pad stack">
       <p class="note">Eventos e certificados da sua conta. A inscrição é concluída no portal oficial do SUAP.</p>
       ${API && !suapSummary ? '<p role="status">Consultando sua sessão…</p>' : suapSummary?.connected ? `<ul class="ab-list">${suapSummary.events.map((e) => `<li><b>${esc(e.name)}</b><a href="${esc(e.url)}" target="_blank" rel="noopener">Abrir no SUAP ${ic('open')}</a></li>`).join('') || '<li>Nenhum evento encontrado nesta sessão.</li>'}</ul><h2 class="h">Certificados disponíveis</h2><ul class="ab-list">${suapSummary.certificates.map((c) => `<li><b>${esc(c.name)}</b><a class="btn soft" href="${esc(API.url('/api/eu/suap/certificados/' + encodeURIComponent(c.id)))}" target="_blank" rel="noopener">${ic('download')}Baixar PDF</a></li>`).join('') || '<li>O SUAP não disponibilizou certificados nesta sessão.</li>'}</ul>` : `<p class="note">${esc(suapSummary?.message || 'Entre com sua matrícula e senha para consultar seus eventos e certificados.')}</p>`}
-      <a class="btn primary" href="https://suap.ifrn.edu.br/admin/eventos/evento/?tab=tab_participante" target="_blank" rel="noopener">Abrir meus eventos no SUAP ${ic('open')}</a>
-      <a class="btn soft" href="${esc(D.etal.inscricao)}" target="_blank" rel="noopener">Inscrições do VIII ETAL no SUAP ${ic('open')}</a>
+      <a class="btn primary" href="${LOGIN.url}/admin/eventos/evento/?tab=tab_participante" target="_blank" rel="noopener">Abrir meus eventos no SUAP ${ic('open')}</a>
+      <a class="btn soft" href="${esc(D.etal.inscricao)}" target="_blank" rel="noopener">Inscrições do ${esc(M.evento.edicao)} no SUAP ${ic('open')}</a>
     </div>`,
   mount: () => {
     if (API && !suapSummary) loadSuapSummary();
@@ -5045,7 +5086,7 @@ const ctProg = (c) => {
   const p = cardProgresso(c);
   const falta = CARD_PARTES.find(([, f]) => !f(c));
   const prox = {
-    nadic: 'Comece dizendo se você é do NADIC',
+    nadic: `Comece dizendo se você é do ${GRUPO?.sigla}`,
     areas: 'Agora seus interesses: é o que mais ajuda a te achar',
     langs: 'Marque as linguagens que você usa',
     open: 'Conte o que você procura no evento',
@@ -5061,16 +5102,16 @@ Screens.cartao = (pp = {}) => {
   return {
     html: `${header(intro ? '' : 'Editar perfil')}
       <form class="ct-form pad ct-guiado" id="ct-form" data-form="cartao" novalidate>
-        ${intro ? `<div class="ct-hello st" ${st(0)}><small>Leva 1 minuto</small><h2>Monte seu perfil do ETAL</h2><p>Quem ler o QR do seu crachá vê seus interesses e como falar com você. É assim que se acha dupla, estágio e grupo de estudo.</p></div>` : ''}
+        ${intro ? `<div class="ct-hello st" ${st(0)}><small>Leva 1 minuto</small><h2>Monte seu perfil do ${EVT}</h2><p>Quem ler o QR do seu crachá vê seus interesses e como falar com você. É assim que se acha dupla, estágio e grupo de estudo.</p></div>` : ''}
         <div class="ct-preview st" ${st(1)}>${cardPreview(c)}</div>
         <div class="ct-prog st" ${st(1)}>${ctProg(c)}</div>
         ${intro ? '' : `<div class="st" ${st(2)}>${cartaoEu()}</div>`}
-        ${ctPasso(1, 'nadic', 'Você é do NADIC?', '', `<div class="ct-seg ct-seg-big">${CARD_NADIC.map(([v, t]) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' ? '<img src="assets/nadic-logo.svg" alt="">' : ''}${t}</span></label>`).join('')}</div>`, c)}
-        ${ctPasso(2, 'areas', 'O que te interessa?', 'Toque em quantos quiser', cardChips('areas', CARD_AREAS, c.areas), c)}
-        ${ctPasso(3, 'langs', 'Linguagens que você usa', 'Mesmo que esteja começando', cardChips('langs', CARD_LANGS, c.langs), c)}
-        ${ctPasso(4, 'open', 'Está aberto a…', '', cardChips('open', CARD_OPEN, c.open), c)}
+        ${GRUPO ? ctPasso(1, 'nadic', `Você é do ${GRUPO.sigla}?`, '', `<div class="ct-seg ct-seg-big">${CARD_NADIC.map(([v, t]) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' ? `<img src="${GRUPO.logo}" alt="">` : ''}${t}</span></label>`).join('')}</div>`, c) : ''}
+        ${ctPasso(2 - SEM_GRUPO, 'areas', 'O que te interessa?', 'Toque em quantos quiser', cardChips('areas', CARD_AREAS, c.areas), c)}
+        ${ctPasso(3 - SEM_GRUPO, 'langs', 'Linguagens que você usa', 'Mesmo que esteja começando', cardChips('langs', CARD_LANGS, c.langs), c)}
+        ${ctPasso(4 - SEM_GRUPO, 'open', 'Está aberto a…', '', cardChips('open', CARD_OPEN, c.open), c)}
         ${ctPasso(
-          5,
+          5 - SEM_GRUPO,
           'contato',
           'Como falar com você',
           'Só aparece para quem você deixar ver',
@@ -5963,7 +6004,7 @@ Overlays.scan = (mode = 'ler') => {
           <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${API ? 'Aponte para o QR do ETAL' : scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
       </div>
       <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
@@ -5987,7 +6028,7 @@ Overlays.welcome = (c = null) => `<div class="wl">
       <div class="w-top">${hxBadge('big')}
         <p class="w-kick">Credenciamento</p>
         <h1>Participação confirmada</h1>
-        <p class="w-sub">Boas-vindas ao ETAL, ${esc(D.person.first)}!</p>
+        <p class="w-sub">Boas-vindas ao ${EVT}, ${esc(D.person.first)}!</p>
       </div>
       <div class="w-ticket">
         <div class="wt-head">${meAv('av')}<span><b>${esc(D.person.name)}</b><small>${esc(D.person.course || '')}</small></span><span class="wt-ok">${ic('check')}Confirmado</span></div>
@@ -6097,7 +6138,7 @@ function peerResult(p, { again, c }) {
       ${c ? combRow(c) : ''}
       <div class="sr-actions"><button class="btn primary big" data-act="scanopen" data-q="colega">Ver meus contatos</button><button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button></div>`;
   return `<div class="sr-hero"><span class="sr-peer"><b>${esc(p.initials)}</b><i>${ic('check')}</i></span><div><small class="sr-kick">${again ? 'Vocês já são contatos' : 'Contato adicionado'}</small><h2>${esc(p.name)}</h2><p>${esc(p.course)}</p></div></div>
-      <div class="sr-tags"><span>${ic('star')}Interesse em ${esc(p.interest)}</span>${p.nadic ? `<span>${ic('flag')}Bolsista do NADIC</span>` : ''}${(p.langs || []).map((l) => `<span>${ic('code')}${esc(l)}</span>`).join('')}<span>${ic('contact')}Contato trocado agora</span></div>
+      <div class="sr-tags"><span>${ic('star')}Interesse em ${esc(p.interest)}</span>${p.nadic && GRUPO ? `<span>${ic('flag')}Bolsista do ${GRUPO.sigla}</span>` : ''}${(p.langs || []).map((l) => `<span>${ic('code')}${esc(l)}</span>`).join('')}<span>${ic('contact')}Contato trocado agora</span></div>
       ${c ? combRow(c) : ''}
       <div class="sr-actions"><button class="btn primary big" data-act="scanopen" data-q="colega">Ver meus contatos</button><button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button></div>`;
 }
@@ -6570,7 +6611,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   medir('pwa_instalado');
   PWA.prompt = null;
-  toast('ETAL Connect instalado');
+  toast(`${M.app.nome} instalado`);
 });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -8205,7 +8246,7 @@ ACOES['retroshare'] = (el, e, a) => {
   const text = retro.text;
   const done = () => toast('Texto copiado para compartilhar');
   if (navigator.share) {
-    navigator.share({ title: 'Meu ETAL', text }).catch(() => {});
+    navigator.share({ title: `Meu ${EVT}`, text }).catch(() => {});
     return;
   }
   try {
@@ -8224,9 +8265,9 @@ ACOES['colmeia-compartilhar'] = async (botao) => {
   try {
     blob = await colmeiaImagem();
     const arquivo = new File([blob], nome, { type: 'image/png' });
-    const text = `Minha colmeia no ${D.event?.name || 'ETAL'}: ${combEarned().length} de ${combLista().length} favos.`;
+    const text = `Minha colmeia no ${D.event?.name || EVT}: ${combEarned().length} de ${combLista().length} favos.`;
     if (navigator.canShare?.({ files: [arquivo] })) {
-      await navigator.share({ files: [arquivo], title: 'Minha colmeia no ETAL', text });
+      await navigator.share({ files: [arquivo], title: `Minha colmeia no ${EVT}`, text });
     } else {
       baixarArquivo(blob, nome);
       toast('Imagem da colmeia salva');
@@ -8682,17 +8723,17 @@ document.addEventListener('submit', async (e) => {
     D.notices.unshift({
       time: skyClock(),
       title,
-      text: text || 'Aviso da organização do ETAL.',
+      text: text || `Aviso da organização do ${EVT}.`,
       fresh: true,
       org: true,
     });
     const nid = `n${Date.now()}`;
     orgSeen.add(nid);
     orgWrite((o) =>
-      o.notices.unshift({ id: nid, time: skyClock(), title, text: text || 'Aviso da organização do ETAL.' }),
+      o.notices.unshift({ id: nid, time: skyClock(), title, text: text || `Aviso da organização do ${EVT}.` }),
     );
     rerender();
-    notify(title, text || 'Aviso da organização do ETAL.');
+    notify(title, text || `Aviso da organização do ${EVT}.`);
     toast('Aviso enviado para todos');
     return;
   }
@@ -9343,7 +9384,7 @@ async function apiScan(hit) {
       scanSheet(pendenteResult(q));
       return;
     }
-    closeOverlay(() => toast(falhaDeRede(x) ? 'Sem internet, e esse QR não é do ETAL.' : x.message));
+    closeOverlay(() => toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message));
     return;
   }
   const first = !S.credAt;
@@ -9566,7 +9607,7 @@ function qrPendente() {
   setTimeout(() => {
     openOverlay(Overlays.scan(), 'scan');
     setTimeout(() => {
-      if (!demoHit(t)) toast('Esse QR não é de uma atividade do ETAL.');
+      if (!demoHit(t)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
     }, 650);
   }, 500);
 }
@@ -9657,7 +9698,7 @@ function trackDraw() {
   svg.dataset.state = trk.state;
   svg.classList.add('on');
   const top = P.reduce((m, p) => (p.y < m.y ? p : m), P[0]);
-  tag.textContent = { lock: 'QR reconhecido', ok: 'QR do ETAL', outro: 'Não é do ETAL' }[trk.state] || 'Lendo…';
+  tag.textContent = { lock: 'QR reconhecido', ok: `QR do ${EVT}`, outro: `Não é do ${EVT}` }[trk.state] || 'Lendo…';
   tag.dataset.state = trk.state;
   tag.style.transform = `translate(${cx.toFixed(0)}px, ${(top.y - 34).toFixed(0)}px) translateX(-50%)`;
   tag.classList.add('on');
@@ -9672,7 +9713,9 @@ async function camStart() {
   };
   if (!video) return;
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    say('A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ETAL Connect e registra a presença.');
+    say(
+      `A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ${M.app.nome} e registra a presença.`,
+    );
     return;
   }
   camStop();
@@ -9744,7 +9787,7 @@ async function camStart() {
               }
               freezeCam();
               root?.removeAttribute('data-busy');
-              if (!demoHit(hit)) toast('Esse QR não é de uma atividade do ETAL.');
+              if (!demoHit(hit)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
             },
             reduce ? 150 : 900,
           );
@@ -9754,7 +9797,7 @@ async function camStart() {
           if (!qrInvalidoMedido) medir('qr_falhou', { motivo: 'invalido' });
           qrInvalidoMedido = true;
           warned = Date.now();
-          say('Esse QR não é do ETAL. Procure o QR da sala ou da recepção.');
+          say(`Esse QR não é do ${EVT}. Procure o QR da sala ou da recepção.`);
         }
       } catch (_) {
         /* quadro ainda carregando */
@@ -9842,7 +9885,7 @@ async function apiStart() {
     const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
     if (cal) {
       D.event = {
-        name: `ETAL ${cal.ano}`,
+        name: `${EVT} ${cal.ano}`,
         year: cal.ano,
         dates: cal.days.map((d) => d.date),
         source: D.etal.inscricao,
@@ -9992,7 +10035,13 @@ async function demoProgramacao() {
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = window.etalCalendario(D, D.sessions);
     if (cal) {
-      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      D.event = {
+        ...D.event,
+        name: `${EVT} ${cal.ano}`,
+        year: cal.ano,
+        dates: cal.days.map((d) => d.date),
+        notice: '',
+      };
       /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */
       if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: '08:00', time: '08:00', demo: true });
       S.agendaDay = D.now.day;

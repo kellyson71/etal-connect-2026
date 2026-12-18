@@ -253,17 +253,17 @@ document.addEventListener('submit', async (e) => {
     D.notices.unshift({
       time: skyClock(),
       title,
-      text: text || 'Aviso da organização do ETAL.',
+      text: text || `Aviso da organização do ${EVT}.`,
       fresh: true,
       org: true,
     });
     const nid = `n${Date.now()}`;
     orgSeen.add(nid);
     orgWrite((o) =>
-      o.notices.unshift({ id: nid, time: skyClock(), title, text: text || 'Aviso da organização do ETAL.' }),
+      o.notices.unshift({ id: nid, time: skyClock(), title, text: text || `Aviso da organização do ${EVT}.` }),
     );
     rerender();
-    notify(title, text || 'Aviso da organização do ETAL.');
+    notify(title, text || `Aviso da organização do ${EVT}.`);
     toast('Aviso enviado para todos');
     return;
   }

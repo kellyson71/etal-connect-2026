@@ -234,7 +234,7 @@ async function apiScan(hit) {
       scanSheet(pendenteResult(q));
       return;
     }
-    closeOverlay(() => toast(falhaDeRede(x) ? 'Sem internet, e esse QR não é do ETAL.' : x.message));
+    closeOverlay(() => toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message));
     return;
   }
   const first = !S.credAt;
@@ -457,7 +457,7 @@ function qrPendente() {
   setTimeout(() => {
     openOverlay(Overlays.scan(), 'scan');
     setTimeout(() => {
-      if (!demoHit(t)) toast('Esse QR não é de uma atividade do ETAL.');
+      if (!demoHit(t)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
     }, 650);
   }, 500);
 }
@@ -548,7 +548,7 @@ function trackDraw() {
   svg.dataset.state = trk.state;
   svg.classList.add('on');
   const top = P.reduce((m, p) => (p.y < m.y ? p : m), P[0]);
-  tag.textContent = { lock: 'QR reconhecido', ok: 'QR do ETAL', outro: 'Não é do ETAL' }[trk.state] || 'Lendo…';
+  tag.textContent = { lock: 'QR reconhecido', ok: `QR do ${EVT}`, outro: `Não é do ${EVT}` }[trk.state] || 'Lendo…';
   tag.dataset.state = trk.state;
   tag.style.transform = `translate(${cx.toFixed(0)}px, ${(top.y - 34).toFixed(0)}px) translateX(-50%)`;
   tag.classList.add('on');
@@ -563,7 +563,9 @@ async function camStart() {
   };
   if (!video) return;
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    say('A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ETAL Connect e registra a presença.');
+    say(
+      `A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ${M.app.nome} e registra a presença.`,
+    );
     return;
   }
   camStop();
@@ -635,7 +637,7 @@ async function camStart() {
               }
               freezeCam();
               root?.removeAttribute('data-busy');
-              if (!demoHit(hit)) toast('Esse QR não é de uma atividade do ETAL.');
+              if (!demoHit(hit)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
             },
             reduce ? 150 : 900,
           );
@@ -645,7 +647,7 @@ async function camStart() {
           if (!qrInvalidoMedido) medir('qr_falhou', { motivo: 'invalido' });
           qrInvalidoMedido = true;
           warned = Date.now();
-          say('Esse QR não é do ETAL. Procure o QR da sala ou da recepção.');
+          say(`Esse QR não é do ${EVT}. Procure o QR da sala ou da recepção.`);
         }
       } catch (_) {
         /* quadro ainda carregando */
@@ -733,7 +735,7 @@ async function apiStart() {
     const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
     if (cal) {
       D.event = {
-        name: `ETAL ${cal.ano}`,
+        name: `${EVT} ${cal.ano}`,
         year: cal.ano,
         dates: cal.days.map((d) => d.date),
         source: D.etal.inscricao,

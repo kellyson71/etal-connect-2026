@@ -10,6 +10,7 @@ from itsdangerous import BadSignature, URLSafeSerializer, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import marca
 from .config import config
 from .db import sessao
 from .modelos import MembroEquipe, Pessoa
@@ -79,9 +80,9 @@ def ler_qr(texto: str) -> dict:
     try:
         dados = _qrs().loads(token)
     except BadSignature:
-        raise HTTPException(400, 'QR não reconhecido. Use um QR do ETAL.')
+        raise HTTPException(400, f'QR não reconhecido. Use um QR do {marca.evento()}.')
     if not isinstance(dados, dict) or 'a' not in dados:
-        raise HTTPException(400, 'QR não reconhecido. Use um QR do ETAL.')
+        raise HTTPException(400, f'QR não reconhecido. Use um QR do {marca.evento()}.')
     return dados
 
 
