@@ -16,6 +16,10 @@
   --line: #e3e8f1;
   --navy: var(--marca, #22386f);
   --navy-2: var(--marca-clara, #2c4785);
+  /* tons de fundo das telas escuras (boas-vindas, crachá), tirados da cor da marca */
+  --marca-fundo: color-mix(in srgb, var(--marca-escura, #1b2d5c) 78%, #000);
+  --marca-meio: color-mix(in srgb, var(--marca, #22386f) 85%, var(--marca-clara, #2c4785));
+  --marca-brilho: color-mix(in srgb, var(--marca-clara, #2c4785) 70%, var(--marca-noite, #3f64b5));
   --blue: #3a5a9b;
   --blue-50: #e8eef9;
   --green: #4f9e22;

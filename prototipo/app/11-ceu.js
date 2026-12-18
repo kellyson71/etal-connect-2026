@@ -2,6 +2,8 @@
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---- céu do Alto Oeste: muda com o horário, sem imagem nenhuma ---- */
+/* visual.horizonte: "campus" (prédio do ETAL), "serra" (só serra e mata) ou o endereço de uma imagem da instituição. */
+const HORIZONTE = M.visual?.horizonte || 'campus';
 const SKY_KEYS = [
   [5, '#111a3d', '#343b6c', '#a8685e'],
   [6.25, '#3d5c9f', '#e6a174', '#fbd7a6'],
@@ -103,10 +105,21 @@ function skyTo(target) {
   };
   skyAnim = requestAnimationFrame(step);
 }
+/* O prédio do campus do ETAL fica só para a marca com visual.horizonte "campus" (o padrão). */
+const predioArt = (predios, jan, copa) => `
+      <g class="sl-b">${predios}</g><g class="sl-luz" fill="url(#sk-shade)">${predios}</g>
+      <rect class="sl-plat" x="150" y="86" width="150" height="5.200"/><path class="sl-plat" d="M150 96h-32c-10 0-18 7-18 16v5.500c0-9 8-16.500 18-16.500h32Z"/><rect class="sl-plat" x="318" y="104" width="62" height="3.600"/><rect class="sl-plat" x="300" y="103" width="19" height="29" opacity=".35"/>
+      <path class="sl-rim" d="M100 112c0-9 8-16 18-16h32M150 86h150M300 103h19M318 104h62M22 113.500q22-11 44 0"/>
+      <g class="sl-win">${jan}<rect x="306" y="119" width="7" height="13" rx="1"/></g>
+      <path class="sl-near" d="M174 120l54-7 54 7v2.200H174Z"/>${[180, 228, 276].map((x) => `<rect class="sl-near" x="${x}" y="121" width="1.500" height="12"/>`).join('')}
+      <rect class="sl-near" x="236.300" y="100" width="3" height="33"/><rect class="sl-mark" x="236.800" y="103" width="2" height="4.500" rx=".6"/>
+      ${copa(206, 122, 0.8)}${copa(262, 124, 0.7)}`;
 /* Vista da rua, desenhada em camadas para ter profundidade: serras do Alto Oeste ao fundo, névoa, a linha de árvores,
      o campus (ginásio, auditório de fachada curva, bloco principal com as três fileiras de janelas, entrada, laboratórios,
      cobertura do pátio, obelisco), o muro e as carnaúbas na frente. As cores vêm do céu da hora. */
 function skyline() {
+  if (HORIZONTE !== 'campus' && HORIZONTE !== 'serra')
+    return `<img class="hm-skyline hm-skyline-img" src="${esc(HORIZONTE)}" alt="">`;
   const R = (() => {
     let v = 7;
     return () => {
@@ -153,13 +166,7 @@ function skyline() {
       <path class="sl-far" d="M0 150V98c22-8 44-6 62 0 20 6 38 4 58-3 24-9 44-8 66-1 22 7 40 8 62 2 24-7 46-9 70-2 26 7 48 5 72-2V150Z"/>
       <rect class="sl-haze" x="0" y="80" width="390" height="46" fill="url(#sk-haze)"/>
       <path class="sl-mata" d="${mata(116, 0, 392, 9, 9)}"/>
-      <g class="sl-b">${predios}</g><g class="sl-luz" fill="url(#sk-shade)">${predios}</g>
-      <rect class="sl-plat" x="150" y="86" width="150" height="5.200"/><path class="sl-plat" d="M150 96h-32c-10 0-18 7-18 16v5.500c0-9 8-16.500 18-16.500h32Z"/><rect class="sl-plat" x="318" y="104" width="62" height="3.600"/><rect class="sl-plat" x="300" y="103" width="19" height="29" opacity=".35"/>
-      <path class="sl-rim" d="M100 112c0-9 8-16 18-16h32M150 86h150M300 103h19M318 104h62M22 113.500q22-11 44 0"/>
-      <g class="sl-win">${jan}<rect x="306" y="119" width="7" height="13" rx="1"/></g>
-      <path class="sl-near" d="M174 120l54-7 54 7v2.200H174Z"/>${[180, 228, 276].map((x) => `<rect class="sl-near" x="${x}" y="121" width="1.500" height="12"/>`).join('')}
-      <rect class="sl-near" x="236.300" y="100" width="3" height="33"/><rect class="sl-mark" x="236.800" y="103" width="2" height="4.500" rx=".6"/>
-      ${copa(206, 122, 0.8)}${copa(262, 124, 0.7)}
+      ${HORIZONTE === 'campus' ? predioArt(predios, jan, copa) : ''}
       <path class="sl-near" d="M0 150v-16.500h390V150Z"/><path class="sl-cap" d="M0 133.500h390"/>
       ${copa(28, 126, 1.15)}${copa(324, 127, 1)}${carnauba(64, 42, 2)}${carnauba(88, 31, -3)}${carnauba(352, 38, -2)}${carnauba(372, 27, 3)}
       <path class="sl-near" d="${mata(143, 0, 392, 13, 5)}"/>

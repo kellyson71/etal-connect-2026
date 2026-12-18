@@ -152,9 +152,9 @@
 
 /* ---------- fundos do crachá ---------- */
 .bxt-etal {
-  --cr1: #22397a;
-  --cr2: #14234f;
-  --cr3: #30519c;
+  --cr1: var(--marca-meio);
+  --cr2: var(--marca-fundo);
+  --cr3: var(--marca-brilho);
 }
 .bxt-noite {
   --cr1: #1b1745;
