@@ -8,6 +8,8 @@ const EVT = M.evento.sigla;
 const INST = M.instituicao;
 const LOGIN = M.login;
 /* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+/* Módulos que o evento usa. Desligado some da navegação (app e painel). */
+const MOD = { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(M.modulos || {}) };
 const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metodos || {}) };
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;

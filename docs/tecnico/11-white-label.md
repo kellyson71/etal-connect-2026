@@ -12,6 +12,7 @@ O app serve a outro evento ou a outra instituição trocando um arquivo: `backen
 | `evento` | `sigla`, `nome`, `edicao`, `ano`, `periodo`, `logo`, `sobre`, `areas`, `formatos`, `edicoes`, `site`, `portal`, `inscricao` | Textos do app ("Agora no ETAL"), tela "O que é o ETAL", retrospectiva, QRs impressos, planilha do professor |
 | `instituicao` | `sigla`, `nome`, `curto`, `cidade`, `regiao`, `lugar`, `site`, `cidades` | Crachá, rodapé, painel da organização (participantes da instituição x visitantes), sugestões de cidade do visitante |
 | `login` | `nome`, `url`, `modo`, `membros`, `visitantes` | Tela de entrada. `url` é o SUAP da instituição |
+| `modulos` | `mapa`, `campeonatos`, `publicacoes`, `avaliacoes`, `suap` | Liga ou desliga cada parte. Desligada some do app e do painel |
 | `grupo` | `sigla`, `nome`, `logo`, `sobre`, `numeros`, `coordenacao`, `site`, `email`, `areas`, `projetos` | Tela do grupo que realiza (NADIC), selo de bolsista e a pergunta do perfil. Sem `grupo`, tudo isso some |
 
 ## Entrada pelo SUAP
@@ -37,6 +38,7 @@ e `google`. Uma forma desligada some da tela e a API recusa com 403.
   como visitante, ou na conta que já tem aquele e-mail.
 - Outras instituições com SUAP: `login.outras` é uma lista de `{"sigla": "IFPB", "nome": "IFPB", "url": "https://suap.ifpb.edu.br"}`.
   A tela mostra um campo Instituição e a matrícula fica salva como `IFPB-20231234`, para não colidir com a da casa.
+  Nesse caso troque `login.membros` por algo como "Tenho SUAP".
 
 ## Trocar de evento
 

@@ -177,5 +177,12 @@ window.MARCA = {
     "qr": "muda",
     "passo": 15,
     "semInternet": "revisar"
+  },
+  "modulos": {
+    "mapa": true,
+    "campeonatos": true,
+    "publicacoes": true,
+    "avaliacoes": true,
+    "suap": true
   }
 };
