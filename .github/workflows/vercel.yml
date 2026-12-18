@@ -1,21 +1,23 @@
-# Versão de teste na Vercel: a cada push no develop, sobe o site e a API com o Vercel CLI (o build roda na Vercel,
-# pelo vercel.json). O projeto fica numa conta da Vercel sem vínculo com o GitHub: o deploy usa um token dela.
+# Publicação na Vercel com o Vercel CLI (o build roda na Vercel, pelo vercel.json): push na main publica em produção,
+# push no develop sobe uma prévia. O projeto fica numa conta da Vercel sem vínculo com o GitHub: o deploy usa um token
+# dela.
 #
 # Configurar no GitHub (Settings → Secrets and variables → Actions): segredo VERCEL_TOKEN, criado em
 # vercel.com/account/tokens na conta dona do projeto. Sem ele, o workflow só avisa e não publica.
+# Na Vercel, o projeto precisa do banco (DATABASE_URL ou POSTGRES_URL) e das variáveis ETAL_* (deploy/.env.example).
 name: vercel
 on:
   push:
-    branches: [develop]
+    branches: [main, develop]
   workflow_dispatch:
 
 concurrency:
-  group: vercel-producao
+  group: vercel-${{ github.ref_name }}
   cancel-in-progress: true
 
 env:
   VERCEL_ORG_ID: team_IEtjPLI1o3TbUDVHWLq2nvO7
-  VERCEL_PROJECT_ID: prj_teKvvYwyE95kAKHfMtaHp5R0SwQG
+  VERCEL_PROJECT_ID: prj_l9AvNvXuSvy2qtZAKuAFtUN9RAaN
 
 jobs:
   publicar:
@@ -24,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Publicar em produção
+      - name: Publicar (produção na main, prévia no develop)
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -32,4 +34,6 @@ jobs:
             echo "::notice::Sem o segredo VERCEL_TOKEN: nada publicado."
             exit 0
           fi
-          npx --yes vercel@65.16.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+          ALVO=""
+          if [ "$GITHUB_REF_NAME" = "main" ]; then ALVO="--prod"; fi
+          npx --yes vercel@65.16.0 deploy $ALVO --yes --token "$VERCEL_TOKEN"
