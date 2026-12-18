@@ -173,6 +173,9 @@ window.MARCA = {
     "passo": 15,
     "semInternet": "revisar"
   },
+  "visual": {
+    "horizonte": "campus"
+  },
   "modulos": {
     "mapa": true,
     "campeonatos": true,

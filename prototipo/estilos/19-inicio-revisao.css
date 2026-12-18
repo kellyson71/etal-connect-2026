@@ -542,3 +542,8 @@ html[data-perf='simples'] .hm-cloud {
   stroke: currentColor;
   stroke-width: 2.1;
 }
+/* horizonte da instituição em imagem (marca visual.horizonte com endereço) */
+.hm-skyline-img {
+  object-fit: cover;
+  object-position: center bottom;
+}

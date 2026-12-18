@@ -494,7 +494,7 @@ function badge() {
       <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá. Toque duas vezes para abrir Meu QR">
         <div class="flip-in">
           <div class="face front">
-            <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
+            <div class="b-top"><span class="b-mark">${mark('mark xs')}${esc(M.app.palavra)}</span>${pinsSvg}</div>
             <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
             <span class="flip-tip">${ic('qr')}Dois toques: Meu QR</span>
           </div>

@@ -20,6 +20,10 @@
   --line: #e3e8f1;
   --navy: var(--marca, #22386f);
   --navy-2: var(--marca-clara, #2c4785);
+  /* tons de fundo das telas escuras (boas-vindas, crachá), tirados da cor da marca */
+  --marca-fundo: color-mix(in srgb, var(--marca-escura, #1b2d5c) 78%, #000);
+  --marca-meio: color-mix(in srgb, var(--marca, #22386f) 85%, var(--marca-clara, #2c4785));
+  --marca-brilho: color-mix(in srgb, var(--marca-clara, #2c4785) 70%, var(--marca-noite, #3f64b5));
   --blue: #3a5a9b;
   --blue-50: #e8eef9;
   --green: #4f9e22;
@@ -225,7 +229,7 @@ input {
   background: #fff;
 }
 .device.ov-navy .statusbar {
-  background: #14234f;
+  background: var(--marca-fundo);
   color: #fff;
 }
 .device.ov-navy .home-ind {
@@ -7107,8 +7111,8 @@ button.teacher {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48'%3E%3Cpath d='M14 0L28 8V24L14 32L0 24V8ZM14 32V48' fill='none' stroke='%23fff' stroke-opacity='.08'/%3E%3C/svg%3E")
       0 0/22px auto,
-    radial-gradient(90% 80% at 88% 0%, #30519c 0%, rgba(48, 81, 156, 0) 70%),
-    linear-gradient(165deg, #22397a, #14234f);
+    radial-gradient(90% 80% at 88% 0%, var(--marca-brilho) 0%, transparent 70%),
+    linear-gradient(165deg, var(--marca-meio), var(--marca-fundo));
 }
 .bx-ed {
   font: 700 8.5px var(--ui);
@@ -7618,7 +7622,7 @@ button.teacher {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48'%3E%3Cpath d='M14 0L28 8V24L14 32L0 24V8ZM14 32V48' fill='none' stroke='%23fff' stroke-opacity='.06'/%3E%3C/svg%3E")
       0 0/30px auto,
     radial-gradient(80% 45% at 50% 18%, rgba(101, 179, 46, 0.32), rgba(101, 179, 46, 0) 70%),
-    linear-gradient(180deg, #14234f 0%, #1d3370 60%, #22397a 100%);
+    linear-gradient(180deg, var(--marca-fundo) 0%, var(--navy) 60%, var(--marca-meio) 100%);
 }
 .w-top {
   display: flex;
@@ -7782,7 +7786,7 @@ button.teacher {
 }
 .w-main {
   background: #fff;
-  color: #14234f;
+  color: var(--marca-fundo);
   box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
 }
 .wl .btn.ghost {
@@ -10243,6 +10247,11 @@ html[data-perf='simples'] .hm-cloud {
   fill: none;
   stroke: currentColor;
   stroke-width: 2.1;
+}
+/* horizonte da instituição em imagem (marca visual.horizonte com endereço) */
+.hm-skyline-img {
+  object-fit: cover;
+  object-position: center bottom;
 }
 
 /* ===== estilos/20-computador.css ===== */
@@ -15190,9 +15199,9 @@ a.org-cta {
 
 /* ---------- fundos do crachá ---------- */
 .bxt-etal {
-  --cr1: #22397a;
-  --cr2: #14234f;
-  --cr3: #30519c;
+  --cr1: var(--marca-meio);
+  --cr2: var(--marca-fundo);
+  --cr3: var(--marca-brilho);
 }
 .bxt-noite {
   --cr1: #1b1745;

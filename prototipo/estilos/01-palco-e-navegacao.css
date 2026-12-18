@@ -152,7 +152,7 @@
   background: #fff;
 }
 .device.ov-navy .statusbar {
-  background: #14234f;
+  background: var(--marca-fundo);
   color: #fff;
 }
 .device.ov-navy .home-ind {
