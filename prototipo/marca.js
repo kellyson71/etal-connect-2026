@@ -94,12 +94,23 @@ window.MARCA = {
     "metodos": {
       "instituicao": true,
       "email": true,
-      "google": false
+      "google": true
     },
     "google": {
       "dominios": []
     },
-    "outras": []
+    "outras": [
+      {
+        "sigla": "IFPB",
+        "nome": "IFPB",
+        "url": "https://suap.ifpb.edu.br"
+      },
+      {
+        "sigla": "IFCE",
+        "nome": "IFCE",
+        "url": "https://suap.ifce.edu.br"
+      }
+    ]
   },
   "grupo": {
     "sigla": "NADIC",
