@@ -85,8 +85,8 @@ Screens.home = () => {
     ['file', 'Materiais', 'data-go="materials"'],
     ['award', 'Certificados', 'data-go="certificates"'],
     ['contact', 'Contatos', 'data-go="network"'],
-    ['trophy', 'Campeonatos', 'data-go="games"'],
-  ];
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'data-go="games"'],
+  ].filter(Boolean);
   return {
     sky: UI.sky,
     mount: mountHome,
