@@ -811,6 +811,8 @@ async function apiStart() {
         'suap-indisponivel': 'O SUAP não respondeu. Tente de novo.',
         'suap-ocupado': 'Muita gente entrando agora. Toque em entrar de novo em instantes.',
         'link-expirado': 'Esse link expirou. Peça outro.',
+        'google-indisponivel': 'A entrada com o Google não está disponível agora.',
+        'google-recusado': 'Esta conta do Google não entra neste evento.',
       }[login] || 'Não foi possível entrar.',
     );
   if (!me) {

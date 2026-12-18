@@ -90,7 +90,16 @@ window.MARCA = {
     "url": "https://suap.ifrn.edu.br",
     "modo": "senha_e_pagina",
     "membros": "Sou do IFRN",
-    "visitantes": "Vim de fora"
+    "visitantes": "Vim de fora",
+    "metodos": {
+      "instituicao": true,
+      "email": true,
+      "google": false
+    },
+    "google": {
+      "dominios": []
+    },
+    "outras": []
   },
   "grupo": {
     "sigla": "NADIC",
