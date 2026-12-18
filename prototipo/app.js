@@ -21,6 +21,8 @@ const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metod
 const GRUPO = M.grupo || null;
 const SEM_GRUPO = GRUPO ? 0 : 1;
 /* Nome do app em duas partes, como no cabeçalho: "etal" em negrito e "connect" ao lado. */
+/* Marca sem os hexágonos do ETAL: o crachá perde o desenho de favos do canto (a pessoa ainda pode escolher a colmeia). */
+document.documentElement.dataset.simbolo = M.app.simbolo === 'hexagonos' ? 'hexagonos' : 'logo';
 const wordmark = () => `<b>${M.app.palavra}</b><span>${M.app.complemento}</span>`;
 const P = window.PLAN;
 const $ = (s, el = document) => el.querySelector(s);

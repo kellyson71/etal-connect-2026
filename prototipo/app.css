@@ -5108,6 +5108,10 @@ html[data-badge='degrade'] .badge,
 html[data-badge='degrade'] .passcard {
   background: linear-gradient(135deg, var(--navy), color-mix(in srgb, var(--navy) 68%, #ffffff));
 }
+html[data-simbolo='logo']:not([data-badge='colmeia']) .badge::before,
+html[data-simbolo='logo']:not([data-badge='colmeia']) .passcard::before {
+  display: none;
+}
 html[data-badge='colmeia'] .badge::before,
 html[data-badge='colmeia'] .passcard::before {
   inset: 0;
