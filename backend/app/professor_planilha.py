@@ -20,6 +20,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
+from . import marca
 from .seguranca import agora
 
 AZUL = '1B2D5C'
@@ -120,9 +121,9 @@ def _filtro(ws: Worksheet, primeira: int, ultima: int, colunas: int) -> None:
 
 
 def _aba_turma(ws: Worksheet, t: dict, alunos: list[dict], ativs: dict) -> None:
-    cols = [('Aluno', 34), ('Matrícula', 17), ('Foi ao ETAL', 12), ('Dias', 11), ('Horas', 8), ('Atividades', 80)]
+    cols = [('Aluno', 34), ('Matrícula', 17), (f'Foi ao {marca.evento()}', 12), ('Dias', 11), ('Horas', 8), ('Atividades', 80)]
     n = sum(1 for a in alunos if foi(a))
-    sub = f'{n} de {len(alunos)} alunos foram ao ETAL' + (f" · {t['codigo']}" if t.get('codigo') else '')
+    sub = f'{n} de {len(alunos)} alunos foram ao {marca.evento()}' + (f" · {t['codigo']}" if t.get('codigo') else '')
     r0 = r = _pagina(ws, t['nome'], sub, cols)
     for a in alunos:
         sim = foi(a)
@@ -171,9 +172,9 @@ def _aba_presencas(ws: Worksheet, grupos: list[tuple[dict, list[dict]]], ativs: 
 
 
 def _aba_resumo(ws: Worksheet, professor: str, grupos: list[tuple[dict, list[dict]]]) -> None:
-    cols = [('Turma', 42), ('Alunos', 9), ('Foram ao ETAL', 15), ('Não foram', 12), ('Horas, em média', 16)]
+    cols = [('Turma', 42), ('Alunos', 9), (f'Foram ao {marca.evento()}', 15), ('Não foram', 12), ('Horas, em média', 16)]
     quando = agora().strftime('%d/%m/%Y %H:%M')
-    r = _pagina(ws, 'Alunos no VIII ETAL', f'{professor} · gerada em {quando} pelo ETAL Connect', cols)
+    r = _pagina(ws, f'Alunos no {marca.edicao()}', f'{professor} · gerada em {quando} pelo {marca.app()}', cols)
     for t, alunos in grupos:
         foram = [a for a in alunos if foi(a)]
         media = sum(a['horas'] for a in foram) / len(foram) if foram else 0
@@ -181,7 +182,7 @@ def _aba_resumo(ws: Worksheet, professor: str, grupos: list[tuple[dict, list[dic
         _sim_nao(ws, r, 3, True)
         r += 1
     r += 2
-    for texto in ('Foi ao ETAL: credenciou na recepção ou tem presença que vale em alguma atividade.',
+    for texto in (f'Foi ao {marca.evento()}: credenciou na recepção ou tem presença que vale em alguma atividade.',
                   'Vale: confirmada ou provável pelo horário das leituras, ou validada pelo professor no painel.',
                   'Horas: a duração das atividades em que o aluno leu o QR, sem contar duas vezes o mesmo horário.',
                   'Cada turma tem a sua aba. A aba Presenças traz os horários de cada leitura.'):

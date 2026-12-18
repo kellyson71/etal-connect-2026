@@ -3,6 +3,8 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .marca import marca
+
 
 class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', env_prefix='ETAL_', extra='ignore')
@@ -18,21 +20,23 @@ class Config(BaseSettings):
     # Se preenchido, a entrada de teste (/api/auth/dev) pede este código. Use em homologação pública.
     senha_homologacao: str = ''
 
-    # OAuth2 do SUAP: a aplicação precisa ser registrada pela TI do IFRN.
+    # OAuth2 do SUAP: a aplicação precisa ser registrada pela TI da instituição.
     suap_portal: bool = False
     # Página pública de inscrição do evento no SUAP: vagas reais dos minicursos e quem está inscrito em cada um
     # (app/suap_inscricoes.py). Vazio desliga.
-    suap_inscricoes_url: str = 'https://suap.ifrn.edu.br/eventos/inscricao/1/10301/'
+    suap_inscricoes_url: str = marca()['evento']['inscricao']
     # Programação carregada na primeira subida, só se o banco ainda não tem atividades (app/importar.py). Vazio desliga.
     programacao_inicial: str = ''
     suap_client_id: str = ''
     suap_client_secret: str = ''
-    suap_authorize_url: str = 'https://suap.ifrn.edu.br/o/authorize/'
-    suap_token_url: str = 'https://suap.ifrn.edu.br/o/token/'
-    suap_userinfo_url: str = 'https://suap.ifrn.edu.br/api/eu/'
+    # Vazios: saem do endereço do SUAP (suap_api_url), nos caminhos padrão do SUAP: /o/authorize/, /o/token/ e /api/eu/.
+    suap_authorize_url: str = ''
+    suap_token_url: str = ''
+    suap_userinfo_url: str = ''
     suap_escopo: str = 'identificacao email'
-    # Entrada direta com matrícula e senha (token JWT da API do SUAP).
-    suap_api_url: str = 'https://suap.ifrn.edu.br'
+    # Endereço do SUAP da instituição (padrão: login.url da marca). Serve à entrada com matrícula e senha (token JWT da
+    # API do SUAP), à foto do perfil e, se os endereços acima ficarem vazios, à entrada pela página do SUAP (OAuth2).
+    suap_api_url: str = marca()['login']['url']
     # Teto de chamadas simultâneas ao SUAP e quanto tempo (s) um login espera a vez antes do 503 (app/suap_fila.py).
     # No teste de carga (scripts/carga), 700 pessoas em 1 minuto: com 8, a última esperou 2 min; com 16, 33 s.
     suap_simultaneos: int = 16
@@ -94,6 +98,11 @@ class Config(BaseSettings):
         for velho in ('postgres://', 'postgresql://'):
             if self.banco.startswith(velho):
                 self.banco = 'postgresql+psycopg://' + self.banco[len(velho):]
+        # OAuth2 do SUAP: os três endereços saem do SUAP da instituição quando não vêm definidos.
+        base = self.suap_api_url.rstrip('/')
+        self.suap_authorize_url = self.suap_authorize_url or f'{base}/o/authorize/'
+        self.suap_token_url = self.suap_token_url or f'{base}/o/token/'
+        self.suap_userinfo_url = self.suap_userinfo_url or f'{base}/api/eu/'
 
 
 @lru_cache

@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import arquivos, formatos
+from .. import arquivos, formatos, marca
 from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
@@ -458,13 +458,13 @@ def credenciados_csv(db: Session = Depends(sessao)):
 def qrs(request: Request, db: Session = Depends(sessao)):
     """Página para imprimir: um QR do credenciamento e um por atividade com sala."""
     base = publica(request)
-    itens = [('Credenciamento no ETAL', 'Recepção e entrada', token_qr(None))]
+    itens = [(f'Credenciamento no {marca.evento()}', 'Recepção e entrada', token_qr(None))]
     itens += [(a.titulo, f'{a.sala or ""} · {a.data.strftime("%d/%m")} · {a.inicio}–{a.fim}', token_qr(a.id))
               for a in db.scalars(select(Atividade).where(Atividade.andar.is_not(None)).order_by(Atividade.data, Atividade.inicio))]
     cards = ''.join(f'<section><div class="qr">{segno.make(f"{base}/q/{t}", error="m").svg_inline(scale=6, border=2)}</div>'
-                    f'<h2>{titulo}</h2><p>{onde}</p><small>Abra o ETAL Connect e leia este QR para registrar a presença.</small></section>'
+                    f'<h2>{titulo}</h2><p>{onde}</p><small>Abra o {marca.app()} e leia este QR para registrar a presença.</small></section>'
                     for titulo, onde, t in itens)
-    return ('<!doctype html><meta charset="utf-8"><title>QRs do ETAL</title><style>body{font:16px system-ui;margin:0}'
+    return (f'<!doctype html><meta charset="utf-8"><title>QRs do {marca.evento()}</title>' '<style>body{font:16px system-ui;margin:0}'
             'section{page-break-after:always;display:grid;place-items:center;align-content:center;min-height:95vh;text-align:center;gap:6px}'
             '.qr svg{width:70mm;height:70mm}h2{margin:12px 0 0;font-size:24px}p{margin:0;color:#444}small{color:#777}</style>' + cards)
 
@@ -627,7 +627,7 @@ def _linhas_planilha(db: Session, atividade: str = '', situacao: str = '') -> li
             grupo = {'presentes': p['present'], 'avaliaram': p['rated']}.get(situacao, p['saved'] + p['present'])
             if atividade not in grupo:
                 continue
-        linhas.append([p['name'], 'Visitante' if p['source'] == 'visitante' else 'IFRN', p['course'] or '', p['matricula'] or '',
+        linhas.append([p['name'], 'Visitante' if p['source'] == 'visitante' else marca.instituicao(), p['course'] or '', p['matricula'] or '',
                        p['email'] or '', 'sim' if p['credentialedAt'] else 'não', p['nadic'], ', '.join(p['langs']), ', '.join(p['areas']),
                        ', '.join(titulos.get(a, a) for a in p['saved']), ', '.join(titulos.get(a, a) for a in p['present']),
                        ', '.join(titulos.get(a, a) for a in p['rated'])])

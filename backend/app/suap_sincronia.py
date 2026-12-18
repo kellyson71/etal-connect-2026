@@ -36,6 +36,7 @@ from bs4 import BeautifulSoup
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import marca
 from .config import config
 from .modelos import Atividade, Configuracao, LinkAcesso, Pessoa, Presenca, SuapEnvio, SuapSituacao
 from .professor import vale_no_suap
@@ -155,7 +156,7 @@ class Suap:
         self.tipo = config().suap_tipo_participante
         self.c = httpx.Client(base_url=self.base, cookies={'sessionid': sessionid}, follow_redirects=True,
                               timeout=25, transport=transporte,
-                              headers={'User-Agent': 'ETAL Connect (presencas do evento)'})
+                              headers={'User-Agent': f'{marca.app()} (presencas do evento)'})
 
     def fechar(self):
         self.c.close()
@@ -260,7 +261,7 @@ def entrar(usuario: str, senha: str, base: str | None = None, transporte=None) -
     """Faz o login pelo formulário do SUAP e devolve o sessionid. Não tenta de novo: quem chama controla o ritmo."""
     base = (base or config().suap_api_url).rstrip('/')
     with httpx.Client(base_url=base, follow_redirects=True, timeout=25, transport=transporte,
-                      headers={'User-Agent': 'Mozilla/5.0 (ETAL Connect)'}) as c:
+                      headers={'User-Agent': f'Mozilla/5.0 ({marca.app()})'}) as c:
         r = c.get('/accounts/login/')
         r.raise_for_status()
         pagina = BeautifulSoup(r.text, 'html.parser')

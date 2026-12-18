@@ -1,0 +1,41 @@
+# Marca e white label
+
+O app serve a outro evento ou a outra instituição trocando um arquivo: `backend/app/marca.json`. A API lê esse arquivo e o
+`npm run app` gera a partir dele o `prototipo/marca.js`, o `manifest.webmanifest` e os trechos marcados das páginas
+(`<!-- marca:cabecalho -->`, `<!-- marca:rodape -->` e os títulos). O padrão é o VIII ETAL no IFRN Campus Pau dos Ferros.
+
+## O que vai na marca
+
+| Parte | Campos | Onde aparece |
+| --- | --- | --- |
+| `app` | `nome`, `palavra` e `complemento` (o "etal" e o "connect" do cabeçalho), `descricao`, `url`, `imagem`, `cor`, `corNome`, `simbolo` | Título da aba, instalação do app, prévia do link, cabeçalho, tema de cor. `simbolo: "hexagonos"` desenha os hexágonos do ETAL; outro valor usa a logo do evento |
+| `evento` | `sigla`, `nome`, `edicao`, `ano`, `periodo`, `logo`, `sobre`, `areas`, `formatos`, `edicoes`, `site`, `portal`, `inscricao` | Textos do app ("Agora no ETAL"), tela "O que é o ETAL", retrospectiva, QRs impressos, planilha do professor |
+| `instituicao` | `sigla`, `nome`, `curto`, `cidade`, `regiao`, `lugar`, `site`, `cidades` | Crachá, rodapé, painel da organização (participantes da instituição x visitantes), sugestões de cidade do visitante |
+| `login` | `nome`, `url`, `modo`, `membros`, `visitantes` | Tela de entrada. `url` é o SUAP da instituição |
+| `grupo` | `sigla`, `nome`, `logo`, `sobre`, `numeros`, `coordenacao`, `site`, `email`, `areas`, `projetos` | Tela do grupo que realiza (NADIC), selo de bolsista e a pergunta do perfil. Sem `grupo`, tudo isso some |
+
+## Entrada pelo SUAP
+
+`login.modo` diz como quem é da instituição entra:
+
+- `senha_e_pagina` (padrão): matrícula e senha e, abaixo, "Entrar pela página do SUAP".
+- `pagina`: só o botão que abre a página de login do SUAP (OAuth2). A senha é digitada no SUAP, não no app.
+- `senha`: só matrícula e senha.
+
+A entrada pela página do SUAP precisa de uma aplicação OAuth2 registrada pela TI da instituição, com o retorno
+`https://DOMINIO/api/auth/suap/retorno`, e das variáveis `ETAL_SUAP_CLIENT_ID` e `ETAL_SUAP_CLIENT_SECRET`. Os endereços
+de autorização, token e perfil saem de `ETAL_SUAP_API_URL` (padrão: `login.url` da marca); só é preciso definir
+`ETAL_SUAP_AUTHORIZE_URL`, `ETAL_SUAP_TOKEN_URL` ou `ETAL_SUAP_USERINFO_URL` se o SUAP da instituição usar outros caminhos.
+
+## Trocar de evento
+
+1. Copie `backend/app/marca.json`, troque os textos e ponha as logos em `prototipo/assets/`.
+2. Gere o app com a nova marca: `MARCA=/caminho/marca.json npm run app && npm run pwa`.
+3. Na API, aponte `ETAL_MARCA=/caminho/marca.json`. Com o arquivo no próprio repositório, basta editar o padrão.
+4. Ajuste as variáveis do evento no SUAP: `ETAL_SUAP_EVENTO`, `ETAL_SUAP_TIPO_PARTICIPANTE` e `ETAL_SUAP_INSCRICOES_URL`.
+
+## O que ainda é do campus de Pau dos Ferros
+
+Ficam para uma segunda etapa, porque dependem de levantamento de cada lugar: o mapa 3D e a planta dos blocos
+(`campus-data.js`, `plan-data.js`, `mapa3d/`), o céu do Alto Oeste na tela inicial, os dados de demonstração
+(`data.js` e `backend/app/demo.py`) e o ícone do app instalado (`prototipo/assets/icon.svg`).
