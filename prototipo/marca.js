@@ -1,22 +1,16 @@
 /* Marca do evento. GERADO por scripts/app/montar-app.mjs a partir de backend/app/marca.json: não editar aqui. */
 window.MARCA = {
   "app": {
-    "nome": "ETAL Connect",
-    "curto": "ETAL",
-    "palavra": "etal",
-    "complemento": "connect",
+    "nome": "Presente",
+    "curto": "Presente",
+    "palavra": "presente",
+    "complemento": "",
     "descricao": "Programação, crachá e mapa do Encontro de Tecnologia do Alto Oeste Potiguar.",
     "url": "https://etal-app.nadic.com.br/",
     "imagem": "assets/og-etal.jpg",
-    "cor": "#22386f",
-    "cores": {
-      "clara": "#2c4785",
-      "escura": "#1b2d5c",
-      "noite": "#3f64b5",
-      "tintaNoite": "#c3d6ff"
-    },
-    "corNome": "Azul do NADIC",
-    "simbolo": "hexagonos"
+    "cor": "#0f7a5a",
+    "corNome": "Verde",
+    "simbolo": "logo"
   },
   "evento": {
     "sigla": "ETAL",
@@ -24,7 +18,7 @@ window.MARCA = {
     "edicao": "VIII ETAL",
     "ano": 2026,
     "periodo": "3 e 4 de dezembro",
-    "logo": "assets/etal-logo.png",
+    "logo": "assets/marcas/presente.svg",
     "sobre": "O ETAL dissemina tecnologias de sistemas de informação, sistemas inteligentes e sistemas embarcados, e promove a troca de experiências entre a comunidade acadêmica e as empresas.",
     "areas": [
       "Sistemas de informação",
@@ -174,7 +168,7 @@ window.MARCA = {
     "semInternet": "revisar"
   },
   "visual": {
-    "horizonte": "campus"
+    "horizonte": "serra"
   },
   "modulos": {
     "mapa": true,
