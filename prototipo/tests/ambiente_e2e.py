@@ -87,7 +87,7 @@ def ambiente():
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         base = f'http://127.0.0.1:{srv.server_address[1]}'
         banco = Path(pasta) / 'e2e.db'
-        env = {**os.environ, 'ETAL_BANCO': f'sqlite:///{banco}', 'ETAL_LOGIN_DEV': '1', 'ETAL_JANELA_PRESENCA': '0',
+        env = {**os.environ, 'ETAL_BANCO': f'sqlite:///{banco}', 'ETAL_LOGIN_DEV': '1', 'ETAL_JANELA_PRESENCA': '0', 'ETAL_QR_MODO': 'os_dois',
                'ETAL_SEGREDO': 'segredo-do-teste-de-ponta-a-ponta', 'ETAL_ARQUIVOS': str(Path(pasta) / 'arquivos'),
                'ETAL_ORIGENS': base, 'ETAL_URL_PUBLICA': base, 'ETAL_SUAP_INSCRICOES_URL': ''}
         py = python_api()

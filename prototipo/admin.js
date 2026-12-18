@@ -1103,7 +1103,7 @@
       return `<div class="grid g-2">
           <section class="card"><h2>Imprimir antes de cada dia</h2>
             <p>Se o app, a internet ou o servidor caírem, a equipe passa a lista em papel na sala e na recepção. Cada folha já vem com quem salvou a atividade na agenda, mais linhas em branco.</p>
-            <div class="cont-acoes">${D.days.map((d) => link(`/api/org/listas-papel?dia=${d.day}`, `${ic('download')}Listas do dia ${d.day}`)).join('')}${link('/api/org/qrs', `${ic('grid')}QRs das salas`)}</div>
+            <div class="cont-acoes">${D.days.map((d) => link(`/api/org/listas-papel?dia=${d.day}`, `${ic('download')}Listas do dia ${d.day}`)).join('')}${link('/api/org/qrs', `${ic('grid')}QRs das salas`)}<a class="btn primary sm" target="_blank" rel="noopener" href="telao.html">${ic('grid')}Tela de QR da sala</a></div>
             <h2 class="mt">Guardar uma cópia agora</h2>
             <p>Para ter os dados mesmo se o servidor sair do ar.</p>
             <div class="cont-acoes">${link('/api/org/presencas.csv', `${ic('download')}Presenças (CSV)`)}${link('/api/org/credenciados.csv', `${ic('download')}Credenciados (CSV)`)}</div>

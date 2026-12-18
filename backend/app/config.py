@@ -78,6 +78,12 @@ class Config(BaseSettings):
     janela_presenca: bool = True
     # Prazo adicional para enviar leituras offline após a meia-noite.
     tolerancia_envio_min: int = 60
+    # QR da presença (marca.json, presenca): 'muda' (o QR na tela troca a cada `qr_passo` s e uma foto dele perde a
+    # validade), 'fixo' (o QR impresso de sempre) ou 'os_dois'. sem_internet: o que fazer com a leitura guardada sem
+    # internet e enviada depois: 'revisar' (conta e vai para Revisar), 'aceitar' ou 'recusar'.
+    qr_modo: str = marca().get('presenca', {}).get('qr', 'muda')
+    qr_passo: int = marca().get('presenca', {}).get('passo', 15)
+    sem_internet: str = marca().get('presenca', {}).get('semInternet', 'revisar')
     fuso: str = 'America/Fortaleza'
 
     # Publicações (app/rotas/publicacoes.py). Denúncias de pessoas diferentes que tiram um conteúdo do ar até a

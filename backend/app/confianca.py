@@ -6,8 +6,8 @@ outra é tempo e espaço: estar em duas salas ao mesmo tempo, ler à noite, ler 
 - confirmado: tem evidência forte (ficou até o fim, ou publicou foto da atividade durante ela);
 - provavel: leu no horário, sem evidência forte (só a entrada, leu o QR duas vezes sem querer, QR do outro turno colado
   na mesma porta, horário antigo de uma atividade que mudou de horário);
-- revisar: QRs de salas diferentes em poucos minutos, saídas juntas, dois minicursos no mesmo horário sem um claro ou
-  leitura fora do horário (fora de minicurso);
+- revisar: QRs de salas diferentes em poucos minutos, saídas juntas, dois minicursos no mesmo horário sem um claro,
+  leitura fora do horário (fora de minicurso) ou QR que muda lido sem internet;
 - nao-conta: leitura à noite, minicurso fora do turno sem evidência forte, ou minicurso extra.
 
 Minicursos do mesmo horário: muita gente leu o QR de todos, atrás da conquista do favo. Em cada horário fica um
@@ -20,6 +20,7 @@ porta, horário antigo) não soma. Os limiares são os do VIII ETAL (03 e 04/12/
 from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 
+from .config import config
 from .suap_inscricoes import COM_INSCRICAO
 
 TURNOS = {'07:30': ('07:00', '11:30'), '13:00': ('12:30', '16:30')}  # janela de leitura dos minicursos, pelo início
@@ -91,6 +92,9 @@ def classificar(itens: list, previas: set[str] | None = None, posts: dict | None
             quando = 'antes' if pr.em < j0 else 'depois'
             p['sinais'].append(('fora-do-horario', 15 if p['mini'] else 8,
                                 f'QR lido às {_hm(pr.em)}, {quando} do horário ({a.inicio}–{a.fim})'))
+        if getattr(pr, 'via', None) == 'qr-adiado' and config().qr_modo == 'muda' and config().sem_internet == 'revisar':
+            # QR que muda lido sem internet: a hora vem do aparelho, então a organização confere antes de valer.
+            p['sinais'].append(('sem-internet', 5, f'QR lido sem internet às {_hm(pr.em)} e enviado depois'))
         if p['duplo']:
             p['bons'].append(('duplo', f'Leu o QR duas vezes em {int(gap)} s, sem querer'))
         ps.append(p)
@@ -185,7 +189,7 @@ def classificar(itens: list, previas: set[str] | None = None, posts: dict | None
             classe = 'nao-conta'
         elif id(p) in venceu:
             classe = 'confirmado' if forte else 'provavel'
-        elif cod & {'rajada', 'saidas-juntas', 'empate', 'fora-do-horario'}:
+        elif cod & {'rajada', 'saidas-juntas', 'empate', 'fora-do-horario', 'sem-internet'}:
             classe = 'revisar'
         else:
             classe = 'confirmado' if forte else 'provavel'

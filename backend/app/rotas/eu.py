@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import arquivos, formatos, suap_inscricoes
+from .. import arquivos, formatos, marca, suap_inscricoes
 from .. import cadastro_evento
 from ..modelos import CadastroEventoSuap
 from ..ao_vivo import canal
@@ -17,7 +17,7 @@ from ..config import config
 from ..db import sessao
 from ..limite import contar, limitar
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Pessoa, Presenca, TurmasProfessor
-from ..seguranca import agora, ler_qr, pessoa_atual
+from ..seguranca import agora, conferir_qr, ler_qr, pessoa_atual
 
 rota = APIRouter(prefix='/api', tags=['participante'])
 # Minicurso e oficina têm vaga limitada e a inscrição é no SUAP: quem está inscrito vem da lista de inscritos da página
@@ -109,8 +109,8 @@ def tirar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = De
 
 
 class Leitura(BaseModel):
-    qr: str = Field(min_length=8, max_length=600, description='URL completa ou token assinado de um QR do ETAL. Obtenha um QR válido em /api/org/qrs. Texto comum ou ID da atividade não substituem a assinatura.', examples=['URL_OU_TOKEN_DO_QR'])
-    lido_em: datetime | None = Field(default=None, alias='lidoEm', description='Só para leituras guardadas sem internet: quando o QR foi lido no aparelho. A presença vale se a leitura cair no dia da atividade. O envio tem a tolerância ETAL_TOLERANCIA_ENVIO_MIN após a meia-noite.')
+    qr: str = Field(min_length=8, max_length=600, description=f'URL completa ou token assinado de um QR do {marca.evento()}. Obtenha um QR válido em /api/org/qrs. Texto comum ou ID da atividade não substituem a assinatura.', examples=['URL_OU_TOKEN_DO_QR'])
+    lido_em: datetime | None = Field(default=None, alias='lidoEm', description='Só para leituras guardadas sem internet: quando o QR foi lido no aparelho. A presença vale se a leitura cair no dia da atividade. O envio tem a tolerância ETAL_TOLERANCIA_ENVIO_MIN após a meia-noite. Com o QR que muda, a hora da leitura precisa cair na janela do QR, e a presença vai para Revisar (ETAL_SEM_INTERNET).')
     model_config = {'populate_by_name': True}
 
 
@@ -144,6 +144,9 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
         raise HTTPException(400, 'A hora da leitura não confere com o relógio do servidor.')
     quando = lido or t
     c = config()
+    conferir_qr(dados, quando)
+    if lido and 'j' in dados and c.sem_internet == 'recusar':
+        raise HTTPException(409, 'Sem internet a leitura não vale. Leia o QR da tela de novo com internet.')
     novo_cred = p.credenciado_em is None
     if novo_cred and not dados['a'] and c.janela_presenca and p.papel != 'organizacao':
         _credenciamento_aberto(db, quando)

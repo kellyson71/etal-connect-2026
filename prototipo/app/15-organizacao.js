@@ -55,6 +55,35 @@ function oqTela(i) {
   $('.oq-t', el).textContent = q.title;
   $('.oq-w', el).textContent = oqOnde(q);
   $('.oq-n', el).textContent = `${oqI + 1} / ${oqItens.length}`;
+  oqMudar(q);
+}
+/* QR que muda (marca.json, presenca.qr = "muda"): em tela cheia, o QR troca sozinho pela janela do relógio do servidor,
+   com os QRs dos próximos minutos que a API entrega de uma vez (/api/org/telao). */
+const QR_MUDA = (M.presenca || {}).qr === 'muda';
+let oqTimer = 0;
+async function oqMudar(q) {
+  clearInterval(oqTimer);
+  if (!API || !QR_MUDA) return;
+  let t;
+  try {
+    t = await API.get(`/api/org/telao${q.id ? `?atividade=${encodeURIComponent(q.id)}` : ''}`);
+  } catch (_) {
+    return;
+  }
+  const desvio = t.agora - Date.now();
+  let mostrada = null;
+  const quadro = () => {
+    const el = $('.oq-full', ov);
+    if (!el || oqItens[oqI] !== q) return clearInterval(oqTimer);
+    const j = Math.floor((Date.now() + desvio) / 1000 / t.passo);
+    if (j === mostrada) return;
+    const x = t.qrs.find((k) => k.janela === j);
+    if (!x) return clearInterval(oqTimer);
+    $('.oq-qr', el).innerHTML = window.QRCode.svg(x.url, { margin: 2 });
+    mostrada = j;
+  };
+  quadro();
+  oqTimer = setInterval(quadro, 500);
 }
 /* Baixar o QR como imagem (PNG), com o nome da atividade e o local embaixo, pronto para mandar ou imprimir. */
 const oqArquivo = (q) =>
@@ -115,7 +144,11 @@ Screens.orgQrs = () => {
   if (!orgDe() && !D.person.org) return semAcesso();
   return {
     html: `${header('QR Codes das salas')}<div class="pad stack oq">
-        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.</span></p>
+        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${
+          QR_MUDA
+            ? `O QR muda a cada ${M.presenca.passo} s e foto dele não vale. Toque num QR para mostrar em tela cheia, ou <a href="telao.html" target="_blank" rel="noopener">abra a tela de QR</a> no telão ou no computador da sala.`
+            : 'QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.'
+        }</span></p>
         <label class="oq-busca st" ${st(1)}>${ic('search')}<input type="search" placeholder="Buscar atividade ou sala" aria-label="Buscar QR"></label>
         <div class="oq-lista st" ${st(2)}><p class="oq-vazio">Carregando os QR Codes…</p></div>
         <button class="btn soft st" ${st(3)} data-act="oq-baixar-todos">${ic('download')}Baixar todas as imagens</button>

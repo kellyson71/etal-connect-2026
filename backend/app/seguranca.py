@@ -69,9 +69,33 @@ def eh_organizacao(matricula: str | None, email: str | None, db: Session | None 
     return db is not None and db.scalar(select(MembroEquipe.identificador).where(MembroEquipe.identificador.in_(chaves))) is not None
 
 
-def token_qr(atividade_id: str | None) -> str:
-    """QR de uma atividade, ou do credenciamento no evento (atividade_id=None)."""
-    return _qrs().dumps({'a': atividade_id})
+def token_qr(atividade_id: str | None, janela: int | None = None) -> str:
+    """QR de uma atividade, ou do credenciamento no evento (atividade_id=None).
+
+    Sem janela é o QR fixo, o de imprimir. Com janela é o QR que muda: vale só naquela janela de `qr_passo` segundos
+    (e nas vizinhas, pela folga do relógio), então uma foto mandada a quem está fora da sala chega vencida."""
+    return _qrs().dumps({'a': atividade_id} if janela is None else {'a': atividade_id, 'j': janela})
+
+
+def janela_qr(quando: datetime) -> int:
+    """Janela do QR que muda que contém `quando` (hora local do campus, sem fuso, como agora())."""
+    return int(quando.replace(tzinfo=ZoneInfo(config().fuso)).timestamp()) // config().qr_passo
+
+
+def qr_agora(atividade_id: str | None) -> str:
+    """QR para mostrar agora: o fixo, ou o da janela de agora quando o QR muda (vence em segundos)."""
+    return token_qr(atividade_id, janela_qr(agora()) if config().qr_modo == 'muda' else None)
+
+
+def conferir_qr(dados: dict, quando: datetime) -> None:
+    """Confere se o QR ainda vale em `quando`: o fixo, se o modo aceita QR fixo; o que muda, se é da janela de agora."""
+    modo = config().qr_modo
+    if 'j' not in dados:
+        if modo == 'muda':
+            raise HTTPException(409, 'Este QR não vale mais. Leia o QR que está na tela da sala.')
+        return
+    if not isinstance(dados['j'], int) or abs(janela_qr(quando) - dados['j']) > 1:
+        raise HTTPException(409, 'Este QR já trocou. Leia o QR que está na tela agora.')
 
 
 def ler_qr(texto: str) -> dict:
