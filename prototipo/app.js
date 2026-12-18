@@ -14,6 +14,8 @@ const EVT = M.evento.sigla;
 const INST = M.instituicao;
 const LOGIN = M.login;
 /* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+/* Módulos que o evento usa. Desligado some da navegação (app e painel). */
+const MOD = { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(M.modulos || {}) };
 const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metodos || {}) };
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;
@@ -6414,6 +6416,10 @@ function soonRoute() {
 }
 function switchTab(t, reset = false) {
   if (busy) return;
+  if ((t === 'map' && !MOD.mapa) || (t === 'community' && !MOD.publicacoes)) {
+    toast(t === 'map' ? 'Este evento não usa o mapa.' : 'Este evento não usa as publicações.');
+    return;
+  }
   /* O convite "Monte seu perfil" abre por cima do Início. Saindo dele pela barra de abas conta como "Agora não": ele sai
      da pilha, senão reaparecia toda vez que a pessoa voltava ao Início. */
   const h = S.stacks.home;
@@ -6431,13 +6437,16 @@ function switchTab(t, reset = false) {
   show(build(top()), 'fade');
 }
 function renderTabbar() {
-  const tabs = [
-    ['home', 'home', 'Início'],
-    ['agenda', 'cal', 'Programação'],
-    null,
-    ['map', 'map', 'Mapa'],
-    ['community', 'image', 'Publicações'],
-  ];
+  /* Mapa e Publicações só aparecem se o evento usa esses módulos (marca.json → modulos). Para o botão do QR
+     continuar no meio, o Perfil ocupa a vaga que sobrar; sem os dois, fica Início · QR · Programação. */
+  const direita = [MOD.mapa && ['map', 'map', 'Mapa'], MOD.publicacoes && ['community', 'image', 'Publicações']].filter(
+    Boolean,
+  );
+  if (direita.length === 1) direita.push(['profile', 'user', 'Perfil']);
+  const tabs = direita.length
+    ? [['home', 'home', 'Início'], ['agenda', 'cal', 'Programação'], null, ...direita]
+    : [['home', 'home', 'Início'], null, ['agenda', 'cal', 'Programação']];
+  tabbar.classList.toggle('t3', tabs.length === 3);
   tabbar.innerHTML = tabs
     .map((t) =>
       t
