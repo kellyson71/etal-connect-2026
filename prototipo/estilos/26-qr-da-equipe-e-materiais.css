@@ -190,7 +190,7 @@
   background: #e8eef9;
   display: grid;
   place-items: center;
-  color: #22386f;
+  color: var(--navy);
 }
 .oq-x .i {
   width: 20px;
@@ -212,7 +212,7 @@
   padding: 11px 18px;
   border-radius: 99px;
   background: #e8eef9;
-  color: #22386f;
+  color: var(--navy);
   font-weight: 600;
   font-size: 14px;
 }
@@ -519,7 +519,7 @@
 }
 
 .oq-nav .oq-baixar {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   padding: 11px 20px;
 }
@@ -551,7 +551,7 @@
   height: 28px;
   border-radius: 50%;
   border: 3px solid rgba(34, 56, 111, 0.18);
-  border-top-color: #22386f;
+  border-top-color: var(--navy);
   animation: spin 0.8s linear infinite;
 }
 .atualizando b {

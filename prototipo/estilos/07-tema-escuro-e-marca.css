@@ -13,15 +13,15 @@
   --muted: #94a4c6;
   --line: #27365e;
   --line-2: #3a4c7c;
-  --navy: #2d4b8e;
+  --navy: color-mix(in srgb, var(--marca-clara, #2c4785) 85%, var(--marca-noite, #3f64b5));
   --blue: #8fb0ee;
   --blue-50: #24365f;
   --green-50: #21401a;
   --green-ink: #a5e07f;
-  --accent-ink: #c3d6ff;
+  --accent-ink: var(--marca-tinta-noite, #c3d6ff);
   --tab: rgba(19, 31, 60, 0.97);
   --seg: rgba(24, 38, 72, 0.92);
-  --brand: #3f64b5;
+  --brand: var(--marca-noite, #3f64b5);
   --amber-50: #46361a;
   --amber-ink: #ffd27a;
   color-scheme: dark;

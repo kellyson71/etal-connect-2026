@@ -10,8 +10,8 @@
   --muted: #6a7896;
   --line: #e3e8f1;
   --blue: #3a5a9b;
-  --navy: #22386f;
-  --accent-ink: #22386f;
+  --navy: var(--marca, #22386f);
+  --accent-ink: var(--navy);
   position: relative;
   flex: 1;
   min-height: 100%;
@@ -60,11 +60,11 @@
   display: none;
 }
 .login .btn.primary {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
 }
 .login .btn.ghost {
-  color: #22386f;
+  color: var(--navy);
   padding: 6px;
 }
 .btn[hidden] {

@@ -16,7 +16,7 @@
   initial-value: 0.7;
 }
 .lx {
-  --n: #1b2d5c;
+  --n: var(--marca-escura, #1b2d5c);
   --g: #65b32e;
   --L: 46;
   --cs: 0.66;

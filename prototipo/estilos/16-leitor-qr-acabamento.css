@@ -179,7 +179,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   font: 700 16px var(--display);
 }
@@ -405,7 +405,7 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: linear-gradient(150deg, #3a5a9b, #22386f);
+  background: linear-gradient(150deg, var(--marca-clara, #2c4785), var(--navy));
   color: #fff;
   font: 700 24px var(--display);
   animation: hxPop 0.55s var(--spring) 0.1s both;
@@ -520,7 +520,7 @@
   overflow: hidden;
   text-align: left;
   border-radius: calc(24px * var(--rk, 1));
-  background: linear-gradient(110deg, #1a2a5a, #22386f);
+  background: linear-gradient(110deg, var(--marca-escura, #1b2d5c), var(--navy));
   color: #fff;
   box-shadow:
     0 18px 40px -12px rgba(5, 10, 30, 0.6),

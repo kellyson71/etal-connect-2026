@@ -8,7 +8,7 @@ O app serve a outro evento ou a outra instituição trocando um arquivo: `backen
 
 | Parte | Campos | Onde aparece |
 | --- | --- | --- |
-| `app` | `nome`, `palavra` e `complemento` (o "etal" e o "connect" do cabeçalho), `descricao`, `url`, `imagem`, `cor`, `corNome`, `simbolo` | Título da aba, instalação do app, prévia do link, cabeçalho, tema de cor. `simbolo: "hexagonos"` desenha os hexágonos do ETAL; outro valor usa a logo do evento |
+| `app` | `nome`, `palavra` e `complemento` (o "etal" e o "connect" do cabeçalho), `descricao`, `url`, `imagem`, `cor`, `cores`, `corNome`, `simbolo` | Título da aba, instalação do app, prévia do link, cabeçalho, cor de todas as telas (app, painel, professor e telão). `cores` é opcional: sem ela, os tons claro, escuro e do tema noturno saem de `cor`. `simbolo: "hexagonos"` desenha os hexágonos do ETAL; outro valor usa a logo do evento |
 | `evento` | `sigla`, `nome`, `edicao`, `ano`, `periodo`, `logo`, `sobre`, `areas`, `formatos`, `edicoes`, `site`, `portal`, `inscricao` | Textos do app ("Agora no ETAL"), tela "O que é o ETAL", retrospectiva, QRs impressos, planilha do professor |
 | `instituicao` | `sigla`, `nome`, `curto`, `cidade`, `regiao`, `lugar`, `site`, `cidades` | Crachá, rodapé, painel da organização (participantes da instituição x visitantes), sugestões de cidade do visitante |
 | `login` | `nome`, `url`, `modo`, `membros`, `visitantes` | Tela de entrada. `url` é o SUAP da instituição |

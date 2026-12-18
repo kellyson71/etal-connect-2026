@@ -855,7 +855,7 @@
   height: 27px;
   border-radius: 50%;
   border: 2px solid white;
-  background: #22386f;
+  background: var(--navy);
   color: white;
   cursor: pointer;
 }

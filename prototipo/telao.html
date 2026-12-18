@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600&display=swap">
 <style>
 /* Tela da sala: fundo branco e cor sólida, para ler bem no projetor. Sem degradê nem transparência. */
-:root{--ink:#14203d;--muted:#5b6782;--line:#dfe4ee;--brand:#22386f;--brand-50:#e9edf6;--bg:#ffffff;--warn:#8a5a00;--warn-50:#fff4dc}
+:root{--ink:#14203d;--muted:#5b6782;--line:#dfe4ee;--brand:var(--marca, #22386f);--brand-50:#e9edf6;--bg:#ffffff;--warn:#8a5a00;--warn-50:#fff4dc}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Onest,system-ui,sans-serif;display:flex;flex-direction:column}
@@ -33,6 +33,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px)
 body.cheia header{display:none}
 @media (max-width:760px){main{grid-template-columns:1fr;padding:16px;gap:20px}.qr{max-height:none;max-width:none}}
 </style>
+<!-- marca:cor -->
+<style>:root{--marca:#22386f;--marca-clara:#2c4785;--marca-escura:#1b2d5c;--marca-noite:#3f64b5;--marca-tinta-noite:#c3d6ff}</style>
+<!-- /marca:cor -->
 </head>
 <body>
 <header>

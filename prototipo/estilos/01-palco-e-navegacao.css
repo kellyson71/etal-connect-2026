@@ -173,7 +173,7 @@
   opacity: 0;
 }
 .device.navy-status .statusbar {
-  background: #1b2d5c;
+  background: var(--marca-escura, #1b2d5c);
   color: #fff;
 }
 .device.navy-status .home-ind {

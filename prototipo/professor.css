@@ -1,9 +1,9 @@
 /* Painel do professor (professor.html). Mesma identidade do app: Geologica nos títulos e números, Onest no texto,
    azul NADIC; mel só nos favos. Cada situação tem uma cor e um ícone, repetidos no resumo, na lista e no detalhe. */
 :root {
-  --azul: #1b2d5c;
-  --azul-2: #24396f;
-  --azul-3: #314a8a;
+  --azul: var(--marca-escura, #1b2d5c);
+  --azul-2: color-mix(in srgb, var(--marca-escura, #1b2d5c) 80%, var(--marca-clara, #2c4785));
+  --azul-3: var(--marca-clara, #2c4785);
   --bg: #f2f5fa;
   --card: #fff;
   --ink: #1b2a4e;

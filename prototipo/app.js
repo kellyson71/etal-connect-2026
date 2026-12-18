@@ -398,7 +398,9 @@ const THEMES = {
   sertao: { name: 'Sertão', desc: 'Terra e telha', accent: '#9c3f1f', hue: 18 },
   entardecer: { name: 'Entardecer', desc: 'Céu do fim de tarde', accent: '#55368f', hue: 265 },
 };
-const ACCENTS = ['#22386f', '#1f6fb2', '#0f766e', '#2f7d32', '#8a5300', '#b4372f', '#b0307a', '#55368f'];
+const ACCENTS = [
+  ...new Set([M.app.cor, '#22386f', '#1f6fb2', '#0f766e', '#2f7d32', '#8a5300', '#b4372f', '#b0307a', '#55368f']),
+].slice(0, 8);
 const UI_DEFAULT = {
   mapa: 'novo',
   theme: 'etal',
@@ -610,7 +612,7 @@ function applyUI(opts = {}) {
   const C = window.Campus3D;
   if (C) {
     C.setReduced?.(reduce);
-    C.setAccent?.(tk['--navy'] || '#22386f');
+    C.setAccent?.(tk['--navy'] || M.app.cor);
     C.redraw?.();
   }
 }
@@ -3662,7 +3664,7 @@ function applySky() {
   const t = b === a ? 0 : Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
   const [c1, c2, c3] = [1, 2, 3].map((i) => mixC(hex2(a[i]), hex2(b[i]), t));
   const night = Math.max(0, Math.min(1, h < 6 ? (6 - h) / 0.8 : (h - 18.2) / 0.8));
-  const navy = hex2('#1b2d5c');
+  const navy = hex2(getComputedStyle(document.documentElement).getPropertyValue('--marca-escura').trim() || '#1b2d5c');
   const st_ = device.style;
   st_.setProperty('--sky-1', css(c1));
   st_.setProperty('--sky-2', css(c2));
