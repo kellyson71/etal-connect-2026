@@ -1,8 +1,8 @@
 /* Painel da organização do ETAL Connect, para computador.
    Mesma identidade do app: Geologica nos títulos e números, Onest no texto, azul NADIC na barra lateral. */
 :root {
-  --side: #1b2d5c;
-  --side-2: #24396f;
+  --side: var(--marca-escura, #1b2d5c);
+  --side-2: color-mix(in srgb, var(--marca-escura, #1b2d5c) 80%, var(--marca-clara, #2c4785));
   --bg: #f2f5fa;
   --card: #fff;
   --ink: #1f2f57;
@@ -1113,8 +1113,8 @@ table.rooms td.src a {
 
 /* ---------- tema escuro (o mesmo do app: etal-ui) ---------- */
 :root[data-theme='dark'] {
-  --side: #0b1430;
-  --side-2: #16224a;
+  --side: color-mix(in srgb, var(--marca-escura, #1b2d5c) 40%, #000);
+  --side-2: color-mix(in srgb, var(--marca-escura, #1b2d5c) 75%, #000);
   --bg: #0e1932;
   --card: #182648;
   --ink: #e8eefb;
@@ -1139,7 +1139,7 @@ table.rooms td.src a {
   color: #c9d8ff;
 }
 :root[data-theme='dark'] .btn.primary {
-  background: #3f64b5;
+  background: var(--marca-noite, #3f64b5);
 }
 :root[data-theme='dark'] .hbars .track {
   background: #22305a;
@@ -1609,7 +1609,7 @@ dialog .fld textarea {
 }
 /* Tema escuro: partes que tinham ficado claras (revisão de 12/11/2026) */
 :root[data-theme='dark'] #nav a[aria-current='page'] em {
-  background: #3f64b5;
+  background: var(--marca-noite, #3f64b5);
   color: #fff;
 }
 :root[data-theme='dark'] .plan {

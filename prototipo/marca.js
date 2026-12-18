@@ -9,6 +9,12 @@ window.MARCA = {
     "url": "https://etal-app.nadic.com.br/",
     "imagem": "assets/og-etal.jpg",
     "cor": "#22386f",
+    "cores": {
+      "clara": "#2c4785",
+      "escura": "#1b2d5c",
+      "noite": "#3f64b5",
+      "tintaNoite": "#c3d6ff"
+    },
     "corNome": "Azul do NADIC",
     "simbolo": "hexagonos"
   },

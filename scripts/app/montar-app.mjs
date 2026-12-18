@@ -24,6 +24,63 @@ const escHtml = (t) =>
 const absoluto = (url, base) =>
   /^https?:\/\//.test(url) ? url : new URL(url, base || 'https://exemplo.invalid/').href;
 
+/* Tons da cor da marca. Quem não informar app.cores ganha os tons calculados a partir de app.cor. */
+const hex2hsl = (h) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b),
+    mn = Math.min(r, g, b),
+    l = (mx + mn) / 2,
+    d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(hh * 60 + 360) % 360, s, l];
+};
+const hsl2hex = (h, s, l) => {
+  const lim = (x) => Math.min(1, Math.max(0, x));
+  [s, l] = [lim(s), lim(l)];
+  const c = (1 - Math.abs(2 * l - 1)) * s,
+    x = c * (1 - Math.abs(((h / 60) % 2) - 1)),
+    m = l - c / 2;
+  const [r, g, b] =
+    h < 60
+      ? [c, x, 0]
+      : h < 120
+        ? [x, c, 0]
+        : h < 180
+          ? [0, c, x]
+          : h < 240
+            ? [0, x, c]
+            : h < 300
+              ? [x, 0, c]
+              : [c, 0, x];
+  return (
+    '#' +
+    [r, g, b]
+      .map((v) =>
+        Math.round((v + m) * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
+};
+export function coresDaMarca(m = lerMarca()) {
+  const base = m.app.cor;
+  if (!/^#[0-9a-f]{6}$/i.test(base)) throw new Error(`app.cor precisa ser #rrggbb, veio ${base}`);
+  const [h, s, l] = hex2hsl(base.toLowerCase());
+  return {
+    principal: base.toLowerCase(),
+    clara: hsl2hex(h, s, l + 0.07),
+    escura: hsl2hex(h, s, l - 0.04),
+    noite: hsl2hex(h, Math.min(s, 0.6), Math.min(l + 0.2, 0.55)),
+    tintaNoite: hsl2hex(h, 1, 0.88),
+    ...(m.app.cores || {}),
+  };
+}
+const varsDaCor = (c) =>
+  `:root{--marca:${c.principal};--marca-clara:${c.clara};--marca-escura:${c.escura};--marca-noite:${c.noite};--marca-tinta-noite:${c.tintaNoite}}`;
+
 export function montarMarcaJs(m = lerMarca()) {
   return (
     '/* Marca do evento. GERADO por scripts/app/montar-app.mjs a partir de backend/app/marca.json: não editar aqui. */\n' +
@@ -78,6 +135,7 @@ export function trechosMarca(m = lerMarca()) {
       `<meta property="og:image" content="${escHtml(img)}">`,
       `<meta property="og:image:alt" content="${escHtml(`${a.nome}: ${evAno}, ${e.periodo}, ${i.nome}`)}">`,
     ].join('\n'),
+    cor: `<style>${varsDaCor(coresDaMarca(m))}</style>`,
     rodape: `<p class="stage-note">${escHtml(`${a.nome} · ${e.edicao}`)}</p>`,
     'titulo-painel': `<title>Painel da organização · ${escHtml(a.nome)}</title>`,
     'titulo-professor': `<title>Painel do professor · ${escHtml(a.nome)}</title>`,
@@ -88,6 +146,8 @@ export function trechosMarca(m = lerMarca()) {
 
 export function aplicarMarca(html, m = lerMarca()) {
   const trechos = trechosMarca(m);
+  for (const v of Object.values(coresDaMarca(m)))
+    if (!/^#[0-9a-f]{6}$/i.test(v)) throw new Error(`app.cores só aceita #rrggbb, veio ${v}`);
   return html.replace(/<!-- marca:([a-z-]+) -->\n[\s\S]*?\n<!-- \/marca:\1 -->/g, (todo, nome) =>
     nome in trechos ? `<!-- marca:${nome} -->\n${trechos[nome]}\n<!-- /marca:${nome} -->` : todo,
   );
@@ -124,7 +184,10 @@ const SAIDAS = [
   ['app.css', montarCss],
   ['marca.js', () => montarMarcaJs()],
   ['manifest.webmanifest', () => montarManifest()],
-  ...['index.html', 'admin.html', 'professor.html', 'homologacao.html', 'qrs.html'].map((p) => [p, comMarca(p)]),
+  ...['index.html', 'admin.html', 'professor.html', 'homologacao.html', 'qrs.html', 'telao.html'].map((p) => [
+    p,
+    comMarca(p),
+  ]),
 ];
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {

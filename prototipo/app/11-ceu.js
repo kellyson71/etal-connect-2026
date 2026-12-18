@@ -51,7 +51,7 @@ function applySky() {
   const t = b === a ? 0 : Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
   const [c1, c2, c3] = [1, 2, 3].map((i) => mixC(hex2(a[i]), hex2(b[i]), t));
   const night = Math.max(0, Math.min(1, h < 6 ? (6 - h) / 0.8 : (h - 18.2) / 0.8));
-  const navy = hex2('#1b2d5c');
+  const navy = hex2(getComputedStyle(document.documentElement).getPropertyValue('--marca-escura').trim() || '#1b2d5c');
   const st_ = device.style;
   st_.setProperty('--sky-1', css(c1));
   st_.setProperty('--sky-2', css(c2));

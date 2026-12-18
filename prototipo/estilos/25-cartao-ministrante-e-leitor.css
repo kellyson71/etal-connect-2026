@@ -97,7 +97,12 @@
   border-radius: 22px;
   padding: 18px 18px 16px;
   color: #fff;
-  background: linear-gradient(140deg, #22386f 0%, #2c4785 55%, #3a5a9b 100%);
+  background: linear-gradient(
+    140deg,
+    var(--navy) 0%,
+    var(--marca-clara, #2c4785) 55%,
+    color-mix(in srgb, var(--marca-clara, #2c4785) 75%, white) 100%
+  );
   box-shadow: 0 22px 40px -26px rgba(20, 41, 90, 0.9);
   transition:
     filter 0.3s,
@@ -573,11 +578,11 @@
 
 .tp-out {
   --tp: #5d86dc;
-  --tp-ink: #22386f;
+  --tp-ink: var(--navy);
 }
 .ct-nadic {
   background: #fff;
-  color: #22386f;
+  color: var(--navy);
   padding: 4px 10px 4px 6px;
   gap: 5px;
 }

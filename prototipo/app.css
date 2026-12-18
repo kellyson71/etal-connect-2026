@@ -18,18 +18,18 @@
   --ink-2: #3d4b6b;
   --muted: #6a7896;
   --line: #e3e8f1;
-  --navy: #22386f;
-  --navy-2: #2c4785;
+  --navy: var(--marca, #22386f);
+  --navy-2: var(--marca-clara, #2c4785);
   --blue: #3a5a9b;
   --blue-50: #e8eef9;
   --green: #4f9e22;
   --green-50: #e6f3dc;
   --green-ink: #2f6f12;
-  --accent-ink: #22386f;
+  --accent-ink: var(--navy);
   --tab: rgba(255, 255, 255, 0.96);
   --seg: rgba(230, 235, 243, 0.92);
   --line-2: #c8d2e4;
-  --brand: #22386f;
+  --brand: var(--navy);
   --amber-50: #fff1d6;
   --amber-ink: #8a5200;
   --red: #e0312b;
@@ -246,7 +246,7 @@ input {
   opacity: 0;
 }
 .device.navy-status .statusbar {
-  background: #1b2d5c;
+  background: var(--marca-escura, #1b2d5c);
   color: #fff;
 }
 .device.navy-status .home-ind {
@@ -2542,15 +2542,15 @@ svg.swap {
   --muted: #94a4c6;
   --line: #27365e;
   --line-2: #3a4c7c;
-  --navy: #2d4b8e;
+  --navy: color-mix(in srgb, var(--marca-clara, #2c4785) 85%, var(--marca-noite, #3f64b5));
   --blue: #8fb0ee;
   --blue-50: #24365f;
   --green-50: #21401a;
   --green-ink: #a5e07f;
-  --accent-ink: #c3d6ff;
+  --accent-ink: var(--marca-tinta-noite, #c3d6ff);
   --tab: rgba(19, 31, 60, 0.97);
   --seg: rgba(24, 38, 72, 0.92);
-  --brand: #3f64b5;
+  --brand: var(--marca-noite, #3f64b5);
   --amber-50: #46361a;
   --amber-ink: #ffd27a;
   color-scheme: dark;
@@ -2629,8 +2629,8 @@ svg.swap {
   --muted: #6a7896;
   --line: #e3e8f1;
   --blue: #3a5a9b;
-  --navy: #22386f;
-  --accent-ink: #22386f;
+  --navy: var(--marca, #22386f);
+  --accent-ink: var(--navy);
   position: relative;
   flex: 1;
   min-height: 100%;
@@ -2679,11 +2679,11 @@ svg.swap {
   display: none;
 }
 .login .btn.primary {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
 }
 .login .btn.ghost {
-  color: #22386f;
+  color: var(--navy);
   padding: 6px;
 }
 .btn[hidden] {
@@ -3865,7 +3865,7 @@ svg.swap {
 }
 .torch [data-act='torch'] {
   background: #fff;
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .scan-top {
   position: absolute;
@@ -3909,7 +3909,7 @@ svg.swap {
 }
 .scanner[data-mode='ler'] .scan-seg button:first-of-type,
 .scanner[data-mode='meu'] .scan-seg button:last-of-type {
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .scan-hint {
   position: absolute;
@@ -4011,7 +4011,7 @@ svg.swap {
   display: grid;
   place-items: center;
   padding: 60px 26px 26px;
-  background: linear-gradient(180deg, #1b2d5c, #2c4785);
+  background: linear-gradient(180deg, var(--marca-escura, #1b2d5c), var(--marca-clara, #2c4785));
   opacity: 0;
   pointer-events: none;
   transform: translateY(16px);
@@ -6449,8 +6449,8 @@ button.teacher {
   transition: all 0.2s;
 }
 .g-kind input:checked + span {
-  background: #22386f;
-  border-color: #22386f;
+  background: var(--navy);
+  border-color: var(--navy);
   color: #fff;
 }
 .g-kind input:focus-visible + span {
@@ -6475,7 +6475,7 @@ button.teacher {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: #22386f;
+  accent-color: var(--navy);
 }
 .g-note {
   display: flex;
@@ -6934,7 +6934,7 @@ button.teacher {
   initial-value: 0.7;
 }
 .lx {
-  --n: #1b2d5c;
+  --n: var(--marca-escura, #1b2d5c);
   --g: #65b32e;
   --L: 46;
   --cs: 0.66;
@@ -7679,7 +7679,7 @@ button.teacher {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   font: 700 16px var(--display);
 }
@@ -7905,7 +7905,7 @@ button.teacher {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: linear-gradient(150deg, #3a5a9b, #22386f);
+  background: linear-gradient(150deg, var(--marca-clara, #2c4785), var(--navy));
   color: #fff;
   font: 700 24px var(--display);
   animation: hxPop 0.55s var(--spring) 0.1s both;
@@ -8020,7 +8020,7 @@ button.teacher {
   overflow: hidden;
   text-align: left;
   border-radius: calc(24px * var(--rk, 1));
-  background: linear-gradient(110deg, #1a2a5a, #22386f);
+  background: linear-gradient(110deg, var(--marca-escura, #1b2d5c), var(--navy));
   color: #fff;
   box-shadow:
     0 18px 40px -12px rgba(5, 10, 30, 0.6),
@@ -13120,7 +13120,7 @@ a.org-cta {
   height: 27px;
   border-radius: 50%;
   border: 2px solid white;
-  background: #22386f;
+  background: var(--navy);
   color: white;
   cursor: pointer;
 }
@@ -13310,7 +13310,12 @@ a.org-cta {
   border-radius: 22px;
   padding: 18px 18px 16px;
   color: #fff;
-  background: linear-gradient(140deg, #22386f 0%, #2c4785 55%, #3a5a9b 100%);
+  background: linear-gradient(
+    140deg,
+    var(--navy) 0%,
+    var(--marca-clara, #2c4785) 55%,
+    color-mix(in srgb, var(--marca-clara, #2c4785) 75%, white) 100%
+  );
   box-shadow: 0 22px 40px -26px rgba(20, 41, 90, 0.9);
   transition:
     filter 0.3s,
@@ -13786,11 +13791,11 @@ a.org-cta {
 
 .tp-out {
   --tp: #5d86dc;
-  --tp-ink: #22386f;
+  --tp-ink: var(--navy);
 }
 .ct-nadic {
   background: #fff;
-  color: #22386f;
+  color: var(--navy);
   padding: 4px 10px 4px 6px;
   gap: 5px;
 }
@@ -14387,7 +14392,7 @@ a.org-cta {
   background: #e8eef9;
   display: grid;
   place-items: center;
-  color: #22386f;
+  color: var(--navy);
 }
 .oq-x .i {
   width: 20px;
@@ -14409,7 +14414,7 @@ a.org-cta {
   padding: 11px 18px;
   border-radius: 99px;
   background: #e8eef9;
-  color: #22386f;
+  color: var(--navy);
   font-weight: 600;
   font-size: 14px;
 }
@@ -14716,7 +14721,7 @@ a.org-cta {
 }
 
 .oq-nav .oq-baixar {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   padding: 11px 20px;
 }
@@ -14748,7 +14753,7 @@ a.org-cta {
   height: 28px;
   border-radius: 50%;
   border: 3px solid rgba(34, 56, 111, 0.18);
-  border-top-color: #22386f;
+  border-top-color: var(--navy);
   animation: spin 0.8s linear infinite;
 }
 .atualizando b {
@@ -15951,7 +15956,7 @@ a.org-cta {
   border-radius: calc(22px * var(--rk, 1));
   background:
     radial-gradient(120% 90% at 100% 0%, rgba(101, 179, 46, 0.35), transparent 55%),
-    linear-gradient(160deg, #2a4584, #1b2d5c);
+    linear-gradient(160deg, var(--marca-clara, #2c4785), var(--marca-escura, #1b2d5c));
   color: #fff;
   overflow: hidden;
 }
@@ -16006,7 +16011,7 @@ a.org-cta {
 }
 .jg-topo .btn.primary {
   background: #fff;
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .jg-topo .btn.soft {
   background: rgba(255, 255, 255, 0.14);
@@ -16560,7 +16565,7 @@ a.org-cta {
 .capa-desafio {
   --ct-a: #ffc857;
   --ct-b: #1b2350;
-  --ct-c: #2c4785;
+  --ct-c: var(--marca-clara, #2c4785);
 }
 .ct-hex {
   flex: none;
