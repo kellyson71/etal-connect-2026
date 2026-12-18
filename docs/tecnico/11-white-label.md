@@ -37,6 +37,7 @@ e `google`. Uma forma desligada some da tela e a API recusa com 403.
   como visitante, ou na conta que já tem aquele e-mail.
 - Outras instituições com SUAP: `login.outras` é uma lista de `{"sigla": "IFPB", "nome": "IFPB", "url": "https://suap.ifpb.edu.br"}`.
   A tela mostra um campo Instituição e a matrícula fica salva como `IFPB-20231234`, para não colidir com a da casa.
+  Nesse caso troque `login.membros` por algo como "Tenho SUAP".
 
 ## Trocar de evento
 
