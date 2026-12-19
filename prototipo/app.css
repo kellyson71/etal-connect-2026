@@ -3234,7 +3234,14 @@ svg.swap {
   padding: 12px 13px;
   color: #1f2f57;
 }
-.lg-google {
+/* Google, Microsoft e as integrações da instituição (SIGAA, CAFe), uma embaixo da outra */
+.lg-contas {
+  display: grid;
+  gap: 8px;
+}
+.lg-google,
+.lg-ms,
+.lg-inst {
   display: flex;
   align-items: center;
   justify-content: center;

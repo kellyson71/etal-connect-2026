@@ -94,18 +94,44 @@ window.MARCA = {
   "login": {
     "nome": "SUAP",
     "url": "https://suap.ifrn.edu.br",
-    "modo": "senha_e_pagina",
+    "modo": "pagina_e_reserva",
     "membros": "Sou do IFRN",
     "visitantes": "Vim de fora",
     "metodos": {
       "instituicao": true,
       "email": true,
-      "google": false
+      "google": true,
+      "microsoft": true,
+      "sigaa": false,
+      "cafe": false
     },
     "google": {
       "dominios": []
     },
-    "outras": []
+    "outras": [],
+    "vinculos": {
+      "escolar.ifrn.edu.br": "aluno",
+      "ifrn.edu.br": "servidor"
+    },
+    "pedirMatricula": {
+      "ligado": false,
+      "rotulo": "Matrícula",
+      "para": [
+        "aluno"
+      ]
+    },
+    "provedores": {
+      "sigaa": {
+        "nome": "SIGAA",
+        "sigla": "UFRN"
+      },
+      "cafe": {
+        "nome": "CAFe",
+        "autorizar": "",
+        "token": "",
+        "perfil": ""
+      }
+    }
   },
   "grupo": {
     "sigla": "NADIC",

@@ -69,7 +69,31 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
             # o painel do professor também abre para a organização (todos os participantes, por curso)
             'teacher': p.papel == 'organizacao' or db.get(TurmasProfessor, p.id) is not None,
             # vai no QR do crachá quando o monitor pode registrar a presença lendo esse QR (marca.json, presenca.monitorLe)
-            'qrPresenca': token_cracha(p.id) if config().monitor_le else None}
+            'qrPresenca': token_cracha(p.id) if config().monitor_le else None,
+            # o evento pede a matrícula uma vez a quem entrou sem ela (login.pedirMatricula)
+            'pedirMatricula': _pede_matricula(p)}
+
+
+def _pede_matricula(p: Pessoa) -> dict | None:
+    pm = marca.pedir_matricula()
+    if not pm['ligado'] or p.matricula or p.matricula_informada:
+        return None
+    if pm.get('para') and (p.vinculo or 'visitante') not in pm['para']:
+        return None
+    return {'rotulo': pm.get('rotulo') or 'Matrícula'}
+
+
+class Matricula(BaseModel):
+    matricula: str = Field(min_length=3, max_length=40, pattern=r'^[0-9A-Za-z.\-/]+$',
+                           description='Matrícula na instituição, como aparece na carteirinha.')
+
+
+@rota.put('/eu/matricula')
+def informar_matricula(m: Matricula, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
+    """Guarda a matrícula que o evento pede no primeiro acesso (login.pedirMatricula). Não é conferida no SUAP."""
+    p.matricula_informada = m.matricula.strip()
+    db.commit()
+    return {'ok': True}
 
 
 @rota.post('/eu/convite-perfil')

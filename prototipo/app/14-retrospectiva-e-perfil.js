@@ -150,6 +150,7 @@ Screens.profile = () => ({
           })()}</em>${ic('chev', 'i chev')}</li>
           <li data-go="mais">${ic('list')}<span>Mais opções</span><em>Aparência e sobre</em>${ic('chev', 'i chev')}</li>
         </ul>
+        ${METODOS.instituicao && D.person.source === 'guest' && pronto('instituicao') ? `<ul class="menu st" ${st(4)}><li data-act="ligarsuap">${ic('id')}<span>Ligar minha conta do ${LOGIN.nome}</span><em>Traz curso e matrícula</em>${ic('chev', 'i chev')}</li></ul>` : ''}
         <ul class="menu danger st" ${st(5)}><li data-act="logout">${ic('logout')}<span>Sair</span></li></ul>
       </div>`,
 });

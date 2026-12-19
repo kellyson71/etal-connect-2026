@@ -42,9 +42,28 @@ def login() -> str:
     return marca()['login']['nome']
 
 
+PADRAO_METODOS = {'instituicao': True, 'email': True, 'google': False, 'microsoft': False, 'sigaa': False, 'cafe': False}
+
+
 def metodos() -> dict:
-    """Formas de entrar ligadas para esta instituição: instituicao (SUAP), email (link) e google."""
-    return {'instituicao': True, 'email': True, 'google': False} | marca()['login'].get('metodos', {})
+    """Formas de entrar ligadas neste evento: instituicao (SUAP), email (link sem senha), google, microsoft e as
+    integrações institucionais sigaa e cafe."""
+    return PADRAO_METODOS | marca()['login'].get('metodos', {})
+
+
+def vinculo_do_email(email: str | None) -> str | None:
+    """Vínculo pelo domínio do e-mail (login.vinculos, ex.: {"escolar.ifrn.edu.br": "aluno", "ifrn.edu.br":
+    "servidor"}). Vale o domínio mais longo que casar; sem nenhum, None (visitante)."""
+    if not email or '@' not in email:
+        return None
+    dominio = email.rsplit('@', 1)[-1].lower()
+    casam = [d for d in marca()['login'].get('vinculos', {}) if dominio == d.lower() or dominio.endswith('.' + d.lower())]
+    return marca()['login']['vinculos'][max(casam, key=len)] if casam else None
+
+
+def pedir_matricula() -> dict:
+    """login.pedirMatricula: {"ligado": bool, "rotulo": "Matrícula", "para": ["aluno"]}. Desligado por padrão."""
+    return {'ligado': False, 'rotulo': 'Matrícula', 'para': ['aluno']} | marca()['login'].get('pedirMatricula', {})
 
 
 def outras() -> list[dict]:

@@ -8,7 +8,7 @@ from app.config import Config
 def test_marca_padrao_e_a_do_etal():
     m = marca.marca()
     assert marca.app() == 'ETAL Connect' and marca.evento() == 'ETAL' and marca.instituicao() == 'IFRN'
-    assert m['login']['url'] == 'https://suap.ifrn.edu.br' and m['login']['modo'] in ('senha_e_pagina', 'pagina', 'senha')
+    assert m['login']['url'] == 'https://suap.ifrn.edu.br' and m['login']['modo'] in ('pagina_e_reserva', 'senha_e_pagina', 'pagina', 'senha')
     for chave in ('app', 'evento', 'instituicao', 'login'):
         assert m[chave], chave
 

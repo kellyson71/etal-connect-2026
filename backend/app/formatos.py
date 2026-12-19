@@ -31,7 +31,7 @@ def pessoa(p: Pessoa) -> dict:
     partes = nome.split()
     return {'id': p.id, 'name': nome, 'officialName': p.nome, 'first': partes[0] if partes else nome, 'initials': ''.join(x[0] for x in partes[:1] + partes[-1:]).upper() if partes else '',
             'source': p.tipo, 'matricula': p.matricula, 'course': p.curso, 'campus': p.campus, 'institution': p.instituicao,
-            'city': p.cidade, 'photo': foto_de(p), 'org': p.papel == 'organizacao',
+            'city': p.cidade, 'photo': foto_de(p), 'org': p.papel == 'organizacao', 'bond': p.vinculo or None,
             'credentialedAt': p.credenciado_em.isoformat() if p.credenciado_em else None}
 
 
