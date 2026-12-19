@@ -73,3 +73,8 @@ test('todas as páginas carregam as variáveis da cor', () => {
     assert.match(aplicarMarca(html, verde), /--marca:#0f7a5a;--marca-clara:#139a71;/, p);
   }
 });
+
+test('marca verde ganha visitantes em âmbar, para as barras não se confundirem', () => {
+  assert.equal(coresDaMarca({ app: { cor: '#0f7a5a' } }).visitantes, '#b36b14');
+  assert.equal(coresDaMarca({ app: { cor: '#7a1f2b' } }).visitantes, '#4f9a22');
+});
