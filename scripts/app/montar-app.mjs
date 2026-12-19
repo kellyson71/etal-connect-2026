@@ -97,7 +97,8 @@ export function coresDaMarca(marca = lerMarca()) {
     /* gráficos do painel: quem é da instituição, a mesma cor no tema noturno e os visitantes */
     membros: hsl2hex(h, Math.min(s, 0.6), Math.min(l + 0.2, 0.55)),
     membrosNoite: hsl2hex(h, 0.7, 0.75),
-    visitantes: '#4f9a22',
+    /* verde para os visitantes; se a marca já é verde, âmbar, para as duas barras não se confundirem */
+    visitantes: h >= 70 && h <= 175 ? '#b36b14' : '#4f9a22',
     ...(m.app.cores || {}),
     ...(m.graficos || {}),
   };
