@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { coresDaMarca, aplicarMarca, lerMarca } from '../../scripts/app/montar-app.mjs';
+import { coresDaMarca, aplicarMarca, lerMarca, lerPerfis, marcaComPerfil } from '../../scripts/app/montar-app.mjs';
 
 const hexa = /^#[0-9a-f]{6}$/;
 
@@ -20,7 +20,7 @@ test('app.cores substitui só os tons informados', () => {
   assert.equal(c.principal, '#22386f');
 });
 
-test('a marca do ETAL mantém os azuis de antes', () => {
+test('a marca do ETAL, pelo perfil Pau dos Ferros, mantém os azuis e as cores dos gráficos de antes', () => {
   const c = coresDaMarca(lerMarca());
   assert.deepEqual(c, {
     principal: '#22386f',
@@ -28,7 +28,29 @@ test('a marca do ETAL mantém os azuis de antes', () => {
     escura: '#1b2d5c',
     noite: '#3f64b5',
     tintaNoite: '#c3d6ff',
+    membros: '#3b63b8',
+    membrosNoite: '#8fb0ee',
+    visitantes: '#4f9a22',
   });
+});
+
+test('perfil dá o que a marca não disser, e a marca troca o que quiser', () => {
+  const perfis = lerPerfis();
+  const m = marcaComPerfil({ app: { nome: 'X' }, visual: { perfil: 'pau-dos-ferros' } }, perfis);
+  assert.equal(m.app.cor, '#22386f');
+  assert.equal(m.visual.horizonte, 'campus');
+  const outra = marcaComPerfil(
+    {
+      app: { cor: '#0f7a5a' },
+      graficos: { visitantes: '#aa5500' },
+      visual: { perfil: 'pau-dos-ferros', horizonte: 'serra' },
+    },
+    perfis,
+  );
+  assert.deepEqual(outra.app.cores, {}, 'outra cor não herda os tons azuis do perfil');
+  assert.equal(outra.visual.horizonte, 'serra');
+  assert.equal(coresDaMarca(outra).visitantes, '#aa5500');
+  assert.throws(() => marcaComPerfil({ app: {}, visual: { perfil: 'nao-existe' } }, perfis));
 });
 
 test('cor fora do formato para a montagem', () => {
@@ -50,4 +72,9 @@ test('todas as páginas carregam as variáveis da cor', () => {
     assert.match(html, /--marca:#22386f;/, p);
     assert.match(aplicarMarca(html, verde), /--marca:#0f7a5a;--marca-clara:#139a71;/, p);
   }
+});
+
+test('marca verde ganha visitantes em âmbar, para as barras não se confundirem', () => {
+  assert.equal(coresDaMarca({ app: { cor: '#0f7a5a' } }).visitantes, '#b36b14');
+  assert.equal(coresDaMarca({ app: { cor: '#7a1f2b' } }).visitantes, '#4f9a22');
 });

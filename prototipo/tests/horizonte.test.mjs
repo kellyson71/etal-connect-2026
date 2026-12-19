@@ -18,8 +18,12 @@ function horizonte(visual) {
   return vm.runInContext(`${trechos}; skyline();`, ctx);
 }
 
-test('sem visual na marca: o campus do ETAL, como antes', () => {
-  assert.match(horizonte(undefined), /class="sl-win"/);
+test('sem visual na marca: só a serra, que serve para qualquer lugar', () => {
+  assert.doesNotMatch(horizonte(undefined), /class="sl-win"/);
+  assert.match(horizonte(undefined), /class="sl-hill"/);
+});
+test('campus: o prédio de Pau dos Ferros, que vem do perfil', () => {
+  assert.match(horizonte({ horizonte: 'campus' }), /class="sl-win"/);
 });
 test('serra: só serra, mata e carnaúbas, sem o prédio', () => {
   const svg = horizonte({ horizonte: 'serra' });

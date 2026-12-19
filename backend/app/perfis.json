@@ -1,0 +1,23 @@
+{
+  "pau-dos-ferros": {
+    "nome": "Pau dos Ferros",
+    "descricao": "O visual do VIII ETAL no IFRN Campus Pau dos Ferros: azul do NADIC e o prédio do campus no topo.",
+    "app": {
+      "cor": "#22386f",
+      "cores": {
+        "clara": "#2c4785",
+        "escura": "#1b2d5c",
+        "noite": "#3f64b5",
+        "tintaNoite": "#c3d6ff"
+      }
+    },
+    "graficos": {
+      "membros": "#3b63b8",
+      "membrosNoite": "#8fb0ee",
+      "visitantes": "#4f9a22"
+    },
+    "visual": {
+      "horizonte": "campus"
+    }
+  }
+}

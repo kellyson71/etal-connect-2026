@@ -13,7 +13,8 @@ O app serve a outro evento ou a outra instituição trocando um arquivo: `backen
 | `instituicao` | `sigla`, `nome`, `curto`, `cidade`, `regiao`, `lugar`, `site`, `cidades` | Crachá, rodapé, painel da organização (participantes da instituição x visitantes), sugestões de cidade do visitante |
 | `login` | `nome`, `url`, `modo`, `membros`, `visitantes` | Tela de entrada. `url` é o SUAP da instituição |
 | `presenca` | `qr`, `passo`, `semInternet`, `atrasoRevisar`, `monitorLe` | Como a presença é registrada no evento (ver Presença, abaixo) |
-| `visual` | `horizonte` | Desenho no topo da tela inicial. `"campus"` é o prédio do IFRN Pau dos Ferros, `"serra"` deixa só serra, mata e carnaúbas (serve para qualquer lugar) e um endereço (`"assets/horizonte.png"`) usa uma imagem da instituição |
+| `visual` | `perfil`, `horizonte` | `perfil` escolhe um visual pronto de `backend/app/perfis.json` (cores, cores dos gráficos e topo); o que a marca disser por cima vale mais. O ETAL usa `"pau-dos-ferros"`, o visual validado no VIII ETAL. `horizonte` é o desenho no topo da tela inicial: `"serra"` (padrão, só serra, mata e carnaúbas, serve para qualquer lugar), `"campus"` (o prédio do IFRN Pau dos Ferros, que vem do perfil) ou o endereço de uma foto ou desenho do campus da instituição (`"assets/horizonte.png"`) |
+| `graficos` | `membros`, `membrosNoite`, `visitantes` | Cores dos gráficos do painel (quem é da instituição e visitantes). Sem elas, saem de `app.cor` e do perfil |
 | `modulos` | `mapa`, `campeonatos`, `publicacoes`, `avaliacoes`, `suap` | Liga ou desliga cada parte. Desligada some do app e do painel |
 | `grupo` | `sigla`, `nome`, `logo`, `sobre`, `numeros`, `coordenacao`, `site`, `email`, `areas`, `projetos` | Tela do grupo que realiza (NADIC), selo de bolsista e a pergunta do perfil. Sem `grupo`, tudo isso some |
 
@@ -64,6 +65,13 @@ forma ligada só aparece quando o servidor tem as credenciais dela (`/api/auth/m
 - Outras instituições com SUAP: `login.outras` é uma lista de `{"sigla": "IFPB", "nome": "IFPB", "url": "https://suap.ifpb.edu.br"}`.
   A tela mostra um campo Instituição e a matrícula fica salva como `IFPB-20231234`, para não colidir com a da casa.
   Nesse caso troque `login.membros` por algo como "Tenho SUAP".
+
+## Perfis de visual
+
+`backend/app/perfis.json` guarda visuais prontos. Cada perfil tem `nome`, `app.cor`, `app.cores`, `graficos` e `visual`.
+Para outra instituição, crie um perfil com as cores dela (ou só ponha `app.cor` na marca, e os tons saem da cor) e
+aponte `visual.perfil` para ele. Os tons do perfil só valem quando a marca usa a mesma `app.cor` do perfil; outra cor
+gera os próprios tons.
 
 ## Presença
 
