@@ -3,7 +3,7 @@
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small>${API ? '<button class="btn soft" data-act="oq-manual">Credenciar alguém</button>' : ''}<div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-acoes">${M.presenca?.monitorLe !== false ? `<button class="btn primary" data-act="oq-monitor">${ic('qr')}Ler QR do crachá</button>` : ''}${API ? '<button class="btn soft" data-act="oq-manual">Digitar matrícula</button>' : ''}</div><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -24,6 +24,18 @@ ACOES['oq-abrir'] = (el, e, a) => {
       x0 = null;
     });
   }
+};
+
+/* O monitor lê o QR do crachá de cada participante (marca.json, presenca.monitorLe): a câmera fica aberta e cada
+   crachá lido registra a presença na atividade deste QR. */
+ACOES['oq-monitor'] = () => {
+  const q = oqItens[oqI];
+  if (!q) return;
+  closeOverlay(() => {
+    monitorLe = { id: q.id || null, title: q.title };
+    openOverlay(Overlays.scan('ler'), 'scan');
+    setTimeout(camStart, 350);
+  });
 };
 
 ACOES['oq-manual'] = (el) => {

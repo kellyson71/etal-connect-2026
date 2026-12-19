@@ -139,6 +139,8 @@ function qrPerfil(p = D.person) {
   if (!id) return '';
   const url = new URL(location.pathname.replace(/\/index\.html$/, '/'), location.href);
   url.searchParams.set('perfil', id);
+  /* com o código assinado, o monitor registra a presença lendo este QR (marca.json, presenca.monitorLe) */
+  if (p === D.person && p.qrPresenca) url.searchParams.set('c', p.qrPresenca);
   return window.QRCode.svg(url.href, { margin: 4 }).replace('<svg ', '<svg class="qrcode" ');
 }
 function idPerfilQr(texto) {

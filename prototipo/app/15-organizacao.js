@@ -377,3 +377,20 @@ Screens.orgEquipe = () =>
       </form></div>`,
         }
       : semAcesso();
+/* Leitura pelo monitor (marca.json, presenca.monitorLe): a atividade em que cada crachá lido registra a presença.
+   null = leitor comum. */
+let monitorLe = null;
+async function monitorRegistrar(texto, id) {
+  if (!API) {
+    const p = pessoasLocais().find((x) => String(x.id) === String(id));
+    toast(`Exemplo sem servidor: presença de ${p ? p.name : 'participante'} em ${monitorLe.title}`);
+    return;
+  }
+  try {
+    const r = await API.post('/api/org/presenca-lida', { qr: texto, atividade: monitorLe.id });
+    buzz(r.nova ? [20, 30, 20] : 10);
+    toast(r.nova ? `Presença de ${r.nome} registrada` : `${r.nome} já estava com presença`);
+  } catch (x) {
+    toast(x.message || 'Não deu para registrar. Tente de novo.');
+  }
+}

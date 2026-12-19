@@ -83,7 +83,9 @@ class Presenca(Base):
     pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'))
     atividade_id: Mapped[str] = mapped_column(ForeignKey('atividades.id', ondelete='CASCADE'))
     em: Mapped[datetime] = mapped_column(DateTime)
-    via: Mapped[str] = mapped_column(String(16), default='qr')  # qr | qr-adiado (lida sem internet) | manual
+    # qr | qr-adiado (lida sem internet) | qr-tarde (sem internet e enviada muito depois) | monitor (o monitor leu o
+    # QR do crachá) | manual (lista em papel)
+    via: Mapped[str] = mapped_column(String(16), default='qr')
     # segunda leitura do QR da sala, no fim da atividade: libera a avaliação
     saida_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 

@@ -25,6 +25,8 @@ function apiPerson(p) {
 function apiState(me) {
   Object.keys(D.person).forEach((k) => delete D.person[k]);
   applyProfile(apiPerson(me.person));
+  /* código assinado que vai no QR do crachá, para o monitor registrar a presença lendo esse QR */
+  D.person.qrPresenca = me.qrPresenca || null;
   S.saved = new Set(me.saved);
   S.inscricoes = new Set(me.inscricoes || []);
   S.cadastroSuap = me.cadastroSuap ? { ...me.cadastroSuap, pessoa: me.person.id } : null;
@@ -625,6 +627,19 @@ async function camStart() {
             () => {
               if (me.stop) return;
               const id = idPerfilQr(hit);
+              if (id && monitorLe) {
+                medir('qr_lido', { tipo_qr: 'cracha' });
+                monitorRegistrar(hit, id).finally(() => {
+                  if (me.stop) return;
+                  root?.removeAttribute('data-busy');
+                  root?.classList.remove('is-locked');
+                  trackReset();
+                  ultimoCodigo = undefined;
+                  firm = 0;
+                  setTimeout(tick, 1200);
+                });
+                return;
+              }
               if (id) {
                 medir('qr_lido', { tipo_qr: 'perfil' });
                 closeOverlay(() => push('pessoa', { id }));

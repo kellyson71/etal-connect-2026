@@ -493,6 +493,10 @@ TELAO_MIN = 10  # minutos de QRs que a tela leva de uma vez: segue mostrando o Q
 def telao(request: Request, atividade: str | None = None, db: Session = Depends(sessao)):
     """QRs que mudam, para a tela da sala (telão, computador ou celular da equipe). Cada QR vale só na sua janela de
     `passo` segundos; a tela recebe os dos próximos minutos e troca sozinha, pelo relógio do servidor (`agora`)."""
+    return dados_telao(request, atividade, db)
+
+
+def dados_telao(request: Request, atividade: str | None, db: Session) -> dict:
     a = None
     if atividade:
         a = db.get(Atividade, atividade)

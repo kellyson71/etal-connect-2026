@@ -823,7 +823,7 @@
   function topo() {
     $('#topo-busca').hidden = false;
     $('#quem').innerHTML =
-      `<span class="pf-quem-tx"><b>${esc(dados.professor.nome)}</b></span><button class="pf-btn fino" data-act="sair">${ic('sair')}<span>Sair</span></button>`;
+      `<span class="pf-quem-tx"><b>${esc(dados.professor.nome)}</b></span><a class="pf-btn fino" href="telao.html" target="_blank" rel="noopener">${ic('qr')}<span>QR da sala</span></a><button class="pf-btn fino" data-act="sair">${ic('sair')}<span>Sair</span></button>`;
   }
 
   /* ---------- entrada ---------- */

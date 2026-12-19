@@ -42,14 +42,14 @@ Overlays.scan = (mode = 'ler') => {
         <div class="torch-glow"></div>
         <div class="scan-top">
           <button class="round" data-act="closeov" aria-label="Fechar">${ic('x')}</button>
-          <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
+          ${monitorLe ? `<b class="scan-sala">${esc(monitorLe.title)}</b>` : `<div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>`}
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${monitorLe ? 'Aponte para o QR do crachá do participante' : API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
       </div>
-      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
+      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">${monitorLe ? 'Cada crachá lido registra a presença nesta atividade. A câmera segue aberta para o próximo.' : 'Aponte a câmera para o QR da sala ou da recepção.'}</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
-        canDebugQr()
+        canDebugQr() && !monitorLe
           ? `<details class="qr-debug"><summary>Debug · QR Codes</summary><div class="qr-debug-grid"><button type="button" data-act="simulate" data-q="recepcao">Credenciamento</button><button type="button" data-act="colega-teste"><b>Colega de teste</b><small>Crachá com perfil completo</small></button>${D.sessions
               .filter((x) => x.id !== 'credenciamento')
               .map(

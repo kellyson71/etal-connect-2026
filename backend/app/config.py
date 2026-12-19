@@ -84,10 +84,15 @@ class Config(BaseSettings):
     tolerancia_envio_min: int = 60
     # QR da presença (marca.json, presenca): 'muda' (o QR na tela troca a cada `qr_passo` s e uma foto dele perde a
     # validade), 'fixo' (o QR impresso de sempre) ou 'os_dois'. sem_internet: o que fazer com a leitura guardada sem
-    # internet e enviada depois: 'revisar' (conta e vai para Revisar), 'aceitar' ou 'recusar'.
+    # internet e enviada depois: 'contar' (conta direto; só vai para Revisar se chegou mais de `atraso_revisar_min`
+    # minutos depois de lida, porque a hora vem do relógio do celular), 'revisar' (conta e sempre vai para Revisar),
+    # 'aceitar' (conta sem revisão) ou 'recusar'. monitor_le: monitores e organização também registram a presença
+    # lendo o QR do crachá do participante.
     qr_modo: str = marca().get('presenca', {}).get('qr', 'muda')
     qr_passo: int = marca().get('presenca', {}).get('passo', 15)
-    sem_internet: str = marca().get('presenca', {}).get('semInternet', 'revisar')
+    sem_internet: str = marca().get('presenca', {}).get('semInternet', 'contar')
+    atraso_revisar_min: int = marca().get('presenca', {}).get('atrasoRevisar', 120)
+    monitor_le: bool = marca().get('presenca', {}).get('monitorLe', True)
     fuso: str = 'America/Fortaleza'
 
     # Publicações (app/rotas/publicacoes.py). Denúncias de pessoas diferentes que tiram um conteúdo do ar até a

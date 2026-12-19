@@ -20,7 +20,7 @@
     .map((x) => `<li>${x}</li>`)
     .join('');
 
-  let dados = null; // resposta de /api/org/telao
+  let dados = null; // resposta de /api/sala/telao
   let desvio = 0; // relógio do servidor − relógio do aparelho, em ms
   let mostrada = null; // janela do QR na tela
   let buscando = false;
@@ -50,10 +50,12 @@
       ];
     }
     try {
-      return await API.get('/api/org/qrs/lista');
+      return await API.get('/api/sala/atividades');
     } catch (e) {
       if (e.status === 401 || e.status === 403)
-        aviso(`Entre no <a href="index.html">${esc(M.app.nome)}</a> com uma conta da organização e volte aqui.`);
+        aviso(
+          `Entre no <a href="index.html">${esc(M.app.nome)}</a> com uma conta da organização, de monitor ou de professor e volte aqui.`,
+        );
       else aviso(esc(e.message));
       return [];
     }
@@ -67,7 +69,7 @@
     try {
       const id = it.value || null;
       dados = API
-        ? await API.get(`/api/org/telao${id ? `?atividade=${encodeURIComponent(id)}` : ''}`)
+        ? await API.get(`/api/sala/telao${id ? `?atividade=${encodeURIComponent(id)}` : ''}`)
         : exemplo(id, it.dataset.titulo, it.dataset.onde);
       desvio = dados.agora - Date.now();
       mostrada = null;

@@ -17,7 +17,7 @@ from ..config import config
 from ..db import sessao
 from ..limite import contar, limitar
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Pessoa, Presenca, TurmasProfessor
-from ..seguranca import agora, conferir_qr, ler_qr, pessoa_atual
+from ..seguranca import agora, conferir_qr, ler_qr, pessoa_atual, token_cracha
 
 rota = APIRouter(prefix='/api', tags=['participante'])
 # Minicurso e oficina têm vaga limitada e a inscrição é no SUAP: quem está inscrito vem da lista de inscritos da página
@@ -67,7 +67,9 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
             'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
             'profileInviteSeen': bool(p.convite_perfil_em or p.cartao),
             # o painel do professor também abre para a organização (todos os participantes, por curso)
-            'teacher': p.papel == 'organizacao' or db.get(TurmasProfessor, p.id) is not None}
+            'teacher': p.papel == 'organizacao' or db.get(TurmasProfessor, p.id) is not None,
+            # vai no QR do crachá quando o monitor pode registrar a presença lendo esse QR (marca.json, presenca.monitorLe)
+            'qrPresenca': token_cracha(p.id) if config().monitor_le else None}
 
 
 @rota.post('/eu/convite-perfil')
@@ -174,7 +176,11 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
             return {'credentialed': True, 'newCredential': novo_cred, 'activity': a.id, 'session': formatos.atividade(a), 'alreadyPresent': True,
                     'attendanceDate': ja.em.date().isoformat(), 'time': ja.em.strftime('%H:%M'), 'left': saiu, 'exitFrom': None,
                     'rated': bool(db.scalar(select(Avaliacao.id).where(Avaliacao.pessoa_id == p.id, Avaliacao.atividade_id == a.id)))}
-        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=quando, via='qr-adiado' if lido else 'qr'))
+        via = 'qr'
+        if lido:
+            # Lida sem internet: conta. Se chegou muito depois da leitura, a hora do celular pode estar errada.
+            via = 'qr-tarde' if t - lido > timedelta(minutes=c.atraso_revisar_min) else 'qr-adiado'
+        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=quando, via=via))
         atividade = a
     db.commit()
     if atividade:

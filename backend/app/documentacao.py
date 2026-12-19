@@ -9,6 +9,7 @@ TAGS = [
     {'name': 'público', 'description': 'Programação e avisos do evento.'},
     {'name': 'publicações', 'description': 'Feed, comentários, chat geral, denúncias e moderação.'},
     {'name': 'organização', 'description': 'Gestão do evento, salas, participantes e relatórios.'},
+    {'name': 'sala', 'description': 'Tela do QR da sala para organização, monitores e professores.'},
     {'name': 'homologação', 'description': 'Rotas auxiliares de desenvolvimento e homologação.'},
 ]
 
