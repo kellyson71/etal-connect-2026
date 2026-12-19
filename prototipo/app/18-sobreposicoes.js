@@ -35,21 +35,21 @@ Overlays.scan = (mode = 'ler') => {
   return `<div class="scanner" data-mode="${mode}">
       <div class="scan-view">
         <div class="scene"><svg class="scene-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dfe6"/><stop offset=".62" stop-color="#b9c1ca"/><stop offset=".62" stop-color="#7b8590"/><stop offset="1" stop-color="#59626d"/></linearGradient></defs><rect width="400" height="700" fill="url(#wl)"/><path d="M0 0 150 190V470L0 700Z" fill="#a6afb9"/><path d="M400 0 250 190V470L400 700Z" fill="#98a2ad"/><rect x="150" y="190" width="100" height="280" fill="#eef1f4"/><path d="M12 70 22 80V530L12 590Z M60 130 70 140V490L60 530Z" fill="#3a5a9b"/><path d="M388 70 378 80V530L388 590Z M340 130 330 140V490L340 530Z" fill="#4f6270"/><path d="M165 60h70l-8 40h-54Z M120 0h160l-20 30H140Z" fill="#fff"/></svg></div>
-        <div class="placard-wrap">${API ? '' : placard(spot)}</div>
+        <div class="placard-wrap">${API || monitorLe ? '' : placard(spot)}</div>
         <video class="scan-cam" playsinline muted aria-label="Imagem da câmera"></video><svg class="scan-track" aria-hidden="true"><polygon class="tk-poly"/><path class="tk-brk"/><g class="tk-ok"><g class="tk-okin"><circle r="24"/><path d="M-10 0l6 6 13-14"/></g></g></svg><span class="tk-tag" aria-hidden="true"></span>
         <div class="scan-mask"></div>
         <div class="frame"><i></i><i></i><i></i><i></i><span class="scanline"></span></div>
         <div class="torch-glow"></div>
         <div class="scan-top">
           <button class="round" data-act="closeov" aria-label="Fechar">${ic('x')}</button>
-          <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
+          ${monitorLe ? `<b class="scan-sala">${esc(monitorLe.title)}</b>` : `<div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>`}
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${monitorLe ? 'Aponte para o QR do crachá do participante' : API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
       </div>
-      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
+      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">${monitorLe ? 'Cada crachá lido registra a presença nesta atividade. A câmera segue aberta para o próximo.' : 'Aponte a câmera para o QR da sala ou da recepção.'}</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
-        canDebugQr()
+        canDebugQr() && !monitorLe
           ? `<details class="qr-debug"><summary>Debug · QR Codes</summary><div class="qr-debug-grid"><button type="button" data-act="simulate" data-q="recepcao">Credenciamento</button><button type="button" data-act="colega-teste"><b>Colega de teste</b><small>Crachá com perfil completo</small></button>${D.sessions
               .filter((x) => x.id !== 'credenciamento')
               .map(

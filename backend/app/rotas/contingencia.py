@@ -11,10 +11,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import marca
+from .. import formatos, marca
+from ..config import config
 from ..db import sessao
 from ..modelos import Agenda, Atividade, Pessoa, Presenca
-from ..seguranca import agora, organizacao
+from ..seguranca import agora, ler_cracha, organizacao
 
 rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
 
@@ -67,13 +68,13 @@ class ListaPapel(BaseModel):
     pessoas: str = Field(max_length=60000, description='Matrículas ou e-mails, um por linha (ou separados por vírgula ou espaço).')
 
 
-def registrar(db, p, a, t):
+def registrar(db, p, a, t, via='manual'):
     novo = False
     if not p.credenciado_em:
         p.credenciado_em = t
         novo = True
     if a and not db.scalar(select(Presenca.id).where(Presenca.pessoa_id == p.id, Presenca.atividade_id == a.id)):
-        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=t, via='manual'))
+        db.add(Presenca(pessoa_id=p.id, atividade_id=a.id, em=t, via=via))
         novo = True
     return novo
 
@@ -115,3 +116,26 @@ def presenca_manual(l: ListaPapel, db: Session = Depends(sessao)):
         (lancadas if novo else ja_tinham).append(p.nome)
     db.commit()
     return {'lancadas': lancadas, 'ja_tinham': ja_tinham, 'nao_encontradas': nao}
+
+
+class LeituraCracha(BaseModel):
+    qr: str = Field(min_length=10, max_length=2000, description='Conteúdo do QR do crachá do participante (o link do app).')
+    atividade: str | None = Field(default=None, max_length=64, description='Atividade da sala; vazio = credenciamento.')
+
+
+@rota.post('/presenca-lida')
+def presenca_lida(l: LeituraCracha, db: Session = Depends(sessao)):
+    """O monitor lê o QR do crachá do participante (marca.json, presenca.monitorLe): credencia e, se for de uma
+    atividade, registra a presença (via 'monitor'). Volta o nome e a foto, para o monitor conferir quem está na frente."""
+    if not config().monitor_le:
+        raise HTTPException(409, 'Neste evento o monitor não registra presença pelo QR do crachá.')
+    a = db.get(Atividade, l.atividade) if l.atividade else None
+    if l.atividade and not a:
+        raise HTTPException(404, 'Atividade não encontrada.')
+    p = db.get(Pessoa, ler_cracha(l.qr), with_for_update=True)
+    if not p:
+        raise HTTPException(404, 'Participante não encontrado.')
+    nova = registrar(db, p, a, agora(), via='monitor')
+    db.commit()
+    return {'nova': nova, 'nome': formatos.nome_de(p), 'foto': p.foto_exibida or p.foto_url,
+            'atividade': a.id if a else None}

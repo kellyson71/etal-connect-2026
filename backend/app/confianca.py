@@ -92,9 +92,15 @@ def classificar(itens: list, previas: set[str] | None = None, posts: dict | None
             quando = 'antes' if pr.em < j0 else 'depois'
             p['sinais'].append(('fora-do-horario', 15 if p['mini'] else 8,
                                 f'QR lido às {_hm(pr.em)}, {quando} do horário ({a.inicio}–{a.fim})'))
-        if getattr(pr, 'via', None) == 'qr-adiado' and config().qr_modo == 'muda' and config().sem_internet == 'revisar':
+        via = getattr(pr, 'via', None)
+        if via in ('qr-adiado', 'qr-tarde') and config().qr_modo == 'muda' and config().sem_internet == 'revisar':
             # QR que muda lido sem internet: a hora vem do aparelho, então a organização confere antes de valer.
             p['sinais'].append(('sem-internet', 5, f'QR lido sem internet às {_hm(pr.em)} e enviado depois'))
+        elif via == 'qr-tarde' and config().sem_internet == 'contar':
+            # Conta direto, mas chegou muito depois da leitura: o relógio do celular pode estar adiantado ou atrasado.
+            p['sinais'].append(('sem-internet', 5, f'QR lido sem internet às {_hm(pr.em)} e enviado muito depois'))
+        elif via == 'monitor':
+            p['bons'].append(('monitor', 'Presença registrada pelo monitor, que leu o QR do crachá'))
         if p['duplo']:
             p['bons'].append(('duplo', f'Leu o QR duas vezes em {int(gap)} s, sem querer'))
         ps.append(p)

@@ -80,10 +80,12 @@ def test_janela_vizinha_tem_folga_de_relogio(muda):
     assert r.status_code == 200
 
 
-def test_sem_internet_conta_e_vai_para_revisar(muda):
+def test_sem_internet_conta_e_vai_para_revisar_quando_o_evento_escolhe(muda, monkeypatch):
     from types import SimpleNamespace
 
     from app.confianca import classificar
+    from app.config import config
+    monkeypatch.setattr(config(), 'sem_internet', 'revisar')
     a = SimpleNamespace(id='x', data=datetime(2027, 12, 3).date(), inicio='09:00', fim='10:00', tipo='palestra', sala='A1', curto='X')
     pr = SimpleNamespace(em=datetime(2027, 12, 3, 9, 5), saida_em=None, via='qr-adiado')
     saida, _ = classificar([(pr, a)])

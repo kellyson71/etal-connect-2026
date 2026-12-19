@@ -12,6 +12,7 @@ O app serve a outro evento ou a outra instituição trocando um arquivo: `backen
 | `evento` | `sigla`, `nome`, `edicao`, `ano`, `periodo`, `logo`, `sobre`, `areas`, `formatos`, `edicoes`, `site`, `portal`, `inscricao` | Textos do app ("Agora no ETAL"), tela "O que é o ETAL", retrospectiva, QRs impressos, planilha do professor |
 | `instituicao` | `sigla`, `nome`, `curto`, `cidade`, `regiao`, `lugar`, `site`, `cidades` | Crachá, rodapé, painel da organização (participantes da instituição x visitantes), sugestões de cidade do visitante |
 | `login` | `nome`, `url`, `modo`, `membros`, `visitantes` | Tela de entrada. `url` é o SUAP da instituição |
+| `presenca` | `qr`, `passo`, `semInternet`, `atrasoRevisar`, `monitorLe` | Como a presença é registrada no evento (ver Presença, abaixo) |
 | `visual` | `horizonte` | Desenho no topo da tela inicial. `"campus"` é o prédio do IFRN Pau dos Ferros, `"serra"` deixa só serra, mata e carnaúbas (serve para qualquer lugar) e um endereço (`"assets/horizonte.png"`) usa uma imagem da instituição |
 | `modulos` | `mapa`, `campeonatos`, `publicacoes`, `avaliacoes`, `suap` | Liga ou desliga cada parte. Desligada some do app e do painel |
 | `grupo` | `sigla`, `nome`, `logo`, `sobre`, `numeros`, `coordenacao`, `site`, `email`, `areas`, `projetos` | Tela do grupo que realiza (NADIC), selo de bolsista e a pergunta do perfil. Sem `grupo`, tudo isso some |
@@ -40,6 +41,21 @@ e `google`. Uma forma desligada some da tela e a API recusa com 403.
 - Outras instituições com SUAP: `login.outras` é uma lista de `{"sigla": "IFPB", "nome": "IFPB", "url": "https://suap.ifpb.edu.br"}`.
   A tela mostra um campo Instituição e a matrícula fica salva como `IFPB-20231234`, para não colidir com a da casa.
   Nesse caso troque `login.membros` por algo como "Tenho SUAP".
+
+## Presença
+
+- `qr`: `"muda"` (o QR na tela da sala troca a cada `passo` segundos e uma foto dele chega vencida), `"fixo"` (o QR
+  impresso de sempre) ou `"os_dois"` (aceita os dois). Cada evento escolhe se aceita QR impresso.
+- `semInternet`: o que acontece com a leitura guardada no celular sem internet e enviada depois. `"contar"` (padrão):
+  conta direto e só vai para Revisar se chegou mais de `atrasoRevisar` minutos depois de lida (padrão 120), porque a
+  hora vem do relógio do celular. `"revisar"`: sempre vai para Revisar. `"aceitar"`: conta sem revisão. `"recusar"`:
+  não vale.
+- `monitorLe` (padrão `true`): monitores e organização também registram a presença lendo o QR do crachá do
+  participante. No app, em Organização → QRs, o botão "Ler QR do crachá" abre a câmera para a atividade escolhida; cada
+  crachá lido registra a presença (via `monitor`) e a câmera segue aberta para o próximo. O QR do crachá leva um código
+  assinado que vale 24 horas e se renova quando o app abre.
+- A tela do QR da sala (`telao.html`) abre para a organização, para os monitores (que entram pela equipe do painel) e
+  para os professores, pelo botão "QR da sala" no painel do professor (`/api/sala/*`).
 
 ## Trocar de evento
 

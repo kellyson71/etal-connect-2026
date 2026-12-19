@@ -28,6 +28,33 @@ def _qrs():
     return URLSafeSerializer(config().segredo, salt='qr')
 
 
+def _crachas():
+    return URLSafeTimedSerializer(config().segredo, salt='presenca-cracha')
+
+
+CRACHA_VALE = 24 * 3600  # segundos que o QR do crachá vale para o monitor ler (o app pega um novo ao abrir)
+
+
+def token_cracha(pessoa_id: int) -> str:
+    """Código assinado que vai no QR do crachá, para o monitor registrar a presença lendo o QR do participante."""
+    return _crachas().dumps({'p': pessoa_id})
+
+
+def ler_cracha(texto: str) -> int:
+    """Aceita o código puro ou o link do crachá (…?perfil=<id>&c=<código>) e devolve o id da pessoa."""
+    from urllib.parse import parse_qs, urlparse
+    t = texto.strip()
+    if '://' in t:
+        t = (parse_qs(urlparse(t).query).get('c') or [''])[0]
+    try:
+        dados = _crachas().loads(t, max_age=CRACHA_VALE)
+    except BadSignature:
+        raise HTTPException(400, 'Esse QR não é de um crachá do app, ou já venceu. Peça para a pessoa abrir o app de novo.')
+    if not isinstance(dados, dict) or not isinstance(dados.get('p'), int):
+        raise HTTPException(400, 'Esse QR não é de um crachá do app.')
+    return dados['p']
+
+
 def abrir_sessao(resp: Response, pessoa: Pessoa) -> None:
     resp.delete_cookie('etal_suap_portal', path='/api')
     resp.set_cookie(COOKIE, _sessoes().dumps(pessoa.id), max_age=DURACAO, httponly=True,
@@ -57,6 +84,14 @@ def organizacao(pessoa: Pessoa = Depends(pessoa_atual)) -> Pessoa:
     if pessoa.papel != 'organizacao':
         raise HTTPException(403, 'Só a organização do evento.')
     return pessoa
+
+
+def mostra_qr(pessoa: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)) -> Pessoa:
+    """Quem abre a tela do QR da sala: a organização (monitores entram pela equipe do painel) e os professores."""
+    from .modelos import TurmasProfessor
+    if pessoa.papel == 'organizacao' or db.get(TurmasProfessor, pessoa.id) is not None:
+        return pessoa
+    raise HTTPException(403, 'A tela do QR da sala abre para a organização, monitores e professores.')
 
 
 def eh_organizacao(matricula: str | None, email: str | None, db: Session | None = None) -> bool:

@@ -171,7 +171,9 @@ window.MARCA = {
   "presenca": {
     "qr": "muda",
     "passo": 15,
-    "semInternet": "revisar"
+    "semInternet": "contar",
+    "atrasoRevisar": 120,
+    "monitorLe": true
   },
   "visual": {
     "horizonte": "campus"

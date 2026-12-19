@@ -4718,6 +4718,23 @@ Screens.orgEquipe = () =>
       </form></div>`,
         }
       : semAcesso();
+/* Leitura pelo monitor (marca.json, presenca.monitorLe): a atividade em que cada crachá lido registra a presença.
+   null = leitor comum. */
+let monitorLe = null;
+async function monitorRegistrar(texto, id) {
+  if (!API) {
+    const p = pessoasLocais().find((x) => String(x.id) === String(id));
+    toast(`Exemplo sem servidor: presença de ${p ? p.name : 'participante'} em ${monitorLe.title}`);
+    return;
+  }
+  try {
+    const r = await API.post('/api/org/presenca-lida', { qr: texto, atividade: monitorLe.id });
+    buzz(r.nova ? [20, 30, 20] : 10);
+    toast(r.nova ? `Presença de ${r.nome} registrada` : `${r.nome} já estava com presença`);
+  } catch (x) {
+    toast(x.message || 'Não deu para registrar. Tente de novo.');
+  }
+}
 
 /* ===== app/16-avaliacao-e-pessoas.js ===== */
 /* app/16-avaliacao-e-pessoas.js · avaliação no fim da atividade, crachá para mostrar e busca de pessoas.
@@ -4861,6 +4878,8 @@ function qrPerfil(p = D.person) {
   if (!id) return '';
   const url = new URL(location.pathname.replace(/\/index\.html$/, '/'), location.href);
   url.searchParams.set('perfil', id);
+  /* com o código assinado, o monitor registra a presença lendo este QR (marca.json, presenca.monitorLe) */
+  if (p === D.person && p.qrPresenca) url.searchParams.set('c', p.qrPresenca);
   return window.QRCode.svg(url.href, { margin: 4 }).replace('<svg ', '<svg class="qrcode" ');
 }
 function idPerfilQr(texto) {
@@ -6062,21 +6081,21 @@ Overlays.scan = (mode = 'ler') => {
   return `<div class="scanner" data-mode="${mode}">
       <div class="scan-view">
         <div class="scene"><svg class="scene-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dfe6"/><stop offset=".62" stop-color="#b9c1ca"/><stop offset=".62" stop-color="#7b8590"/><stop offset="1" stop-color="#59626d"/></linearGradient></defs><rect width="400" height="700" fill="url(#wl)"/><path d="M0 0 150 190V470L0 700Z" fill="#a6afb9"/><path d="M400 0 250 190V470L400 700Z" fill="#98a2ad"/><rect x="150" y="190" width="100" height="280" fill="#eef1f4"/><path d="M12 70 22 80V530L12 590Z M60 130 70 140V490L60 530Z" fill="#3a5a9b"/><path d="M388 70 378 80V530L388 590Z M340 130 330 140V490L340 530Z" fill="#4f6270"/><path d="M165 60h70l-8 40h-54Z M120 0h160l-20 30H140Z" fill="#fff"/></svg></div>
-        <div class="placard-wrap">${API ? '' : placard(spot)}</div>
+        <div class="placard-wrap">${API || monitorLe ? '' : placard(spot)}</div>
         <video class="scan-cam" playsinline muted aria-label="Imagem da câmera"></video><svg class="scan-track" aria-hidden="true"><polygon class="tk-poly"/><path class="tk-brk"/><g class="tk-ok"><g class="tk-okin"><circle r="24"/><path d="M-10 0l6 6 13-14"/></g></g></svg><span class="tk-tag" aria-hidden="true"></span>
         <div class="scan-mask"></div>
         <div class="frame"><i></i><i></i><i></i><i></i><span class="scanline"></span></div>
         <div class="torch-glow"></div>
         <div class="scan-top">
           <button class="round" data-act="closeov" aria-label="Fechar">${ic('x')}</button>
-          <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
+          ${monitorLe ? `<b class="scan-sala">${esc(monitorLe.title)}</b>` : `<div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>`}
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${monitorLe ? 'Aponte para o QR do crachá do participante' : API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
       </div>
-      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
+      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">${monitorLe ? 'Cada crachá lido registra a presença nesta atividade. A câmera segue aberta para o próximo.' : 'Aponte a câmera para o QR da sala ou da recepção.'}</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
-        canDebugQr()
+        canDebugQr() && !monitorLe
           ? `<details class="qr-debug"><summary>Debug · QR Codes</summary><div class="qr-debug-grid"><button type="button" data-act="simulate" data-q="recepcao">Credenciamento</button><button type="button" data-act="colega-teste"><b>Colega de teste</b><small>Crachá com perfil completo</small></button>${D.sessions
               .filter((x) => x.id !== 'credenciamento')
               .map(
@@ -7772,6 +7791,7 @@ ACOES['togglepwd'] = (el, e, a) => {
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 ACOES['scan'] = (el, e, a) => {
+  monitorLe = null;
   openOverlay(Overlays.scan(el.dataset.mode || 'ler'), 'scan');
   if ((el.dataset.mode || 'ler') === 'ler') setTimeout(camStart, 350);
 };
@@ -7798,7 +7818,10 @@ function toqueNoCracha(el) {
   const agora = performance.now();
   const duplo = ultimoToqueCracha?.el === el && agora - ultimoToqueCracha.quando < 450;
   ultimoToqueCracha = duplo ? null : { el, quando: agora };
-  if (duplo) openOverlay(Overlays.scan('meu'), 'scan');
+  if (duplo) {
+    monitorLe = null;
+    openOverlay(Overlays.scan('meu'), 'scan');
+  }
   return duplo;
 }
 ACOES['perfil-qr'] = (el) => toqueNoCracha(el);
@@ -8140,7 +8163,7 @@ ACOES['toast'] = (el, e, a) => {
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small>${API ? '<button class="btn soft" data-act="oq-manual">Credenciar alguém</button>' : ''}<div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-acoes">${M.presenca?.monitorLe !== false ? `<button class="btn primary" data-act="oq-monitor">${ic('qr')}Ler QR do crachá</button>` : ''}${API ? '<button class="btn soft" data-act="oq-manual">Digitar matrícula</button>' : ''}</div><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -8161,6 +8184,18 @@ ACOES['oq-abrir'] = (el, e, a) => {
       x0 = null;
     });
   }
+};
+
+/* O monitor lê o QR do crachá de cada participante (marca.json, presenca.monitorLe): a câmera fica aberta e cada
+   crachá lido registra a presença na atividade deste QR. */
+ACOES['oq-monitor'] = () => {
+  const q = oqItens[oqI];
+  if (!q) return;
+  closeOverlay(() => {
+    monitorLe = { id: q.id || null, title: q.title };
+    openOverlay(Overlays.scan('ler'), 'scan');
+    setTimeout(camStart, 350);
+  });
 };
 
 ACOES['oq-manual'] = (el) => {
@@ -9259,6 +9294,8 @@ function apiPerson(p) {
 function apiState(me) {
   Object.keys(D.person).forEach((k) => delete D.person[k]);
   applyProfile(apiPerson(me.person));
+  /* código assinado que vai no QR do crachá, para o monitor registrar a presença lendo esse QR */
+  D.person.qrPresenca = me.qrPresenca || null;
   S.saved = new Set(me.saved);
   S.inscricoes = new Set(me.inscricoes || []);
   S.cadastroSuap = me.cadastroSuap ? { ...me.cadastroSuap, pessoa: me.person.id } : null;
@@ -9859,6 +9896,19 @@ async function camStart() {
             () => {
               if (me.stop) return;
               const id = idPerfilQr(hit);
+              if (id && monitorLe) {
+                medir('qr_lido', { tipo_qr: 'cracha' });
+                monitorRegistrar(hit, id).finally(() => {
+                  if (me.stop) return;
+                  root?.removeAttribute('data-busy');
+                  root?.classList.remove('is-locked');
+                  trackReset();
+                  ultimoCodigo = undefined;
+                  firm = 0;
+                  setTimeout(tick, 1200);
+                });
+                return;
+              }
               if (id) {
                 medir('qr_lido', { tipo_qr: 'perfil' });
                 closeOverlay(() => push('pessoa', { id }));
