@@ -1991,7 +1991,7 @@ const institucionaisBtns = () =>
     .filter(pronto)
     .map(
       (m) =>
-        `<button class="btn ghost big lg-inst" type="button" data-act="externo" data-v="${m}">${ic('id')}<span>Entrar pelo ${esc(nomeExterno(m))}${m === 'cafe' ? ' (minha instituição)' : LOGIN.provedores?.[m]?.sigla ? ` da ${esc(LOGIN.provedores[m].sigla)}` : ''}</span></button>`,
+        `<button class="btn ghost big lg-inst" type="button" data-act="externo" data-v="${m}">${ic('id')}<span>${m === 'cafe' ? `Entrar pela ${esc(nomeExterno(m))}, com a minha instituição` : `Entrar pelo ${esc(nomeExterno(m))}${LOGIN.provedores?.[m]?.sigla ? ` da ${esc(LOGIN.provedores[m].sigla)}` : ''}`}</span></button>`,
     )
     .join('');
 /* Entrada com o Google (login.metodos.google), no lado de quem vem de fora. */
