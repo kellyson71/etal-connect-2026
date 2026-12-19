@@ -8,15 +8,9 @@ window.MARCA = {
     "descricao": "Programação, crachá e mapa do Encontro de Tecnologia do Alto Oeste Potiguar.",
     "url": "https://etal-app.nadic.com.br/",
     "imagem": "assets/og-etal.jpg",
-    "cor": "#22386f",
+    "cor": "#0f7a5a",
     "corNome": "Azul do NADIC",
-    "simbolo": "hexagonos",
-    "cores": {
-      "clara": "#2c4785",
-      "escura": "#1b2d5c",
-      "noite": "#3f64b5",
-      "tintaNoite": "#c3d6ff"
-    }
+    "simbolo": "logo"
   },
   "evento": {
     "sigla": "ETAL",
@@ -72,7 +66,7 @@ window.MARCA = {
   "instituicao": {
     "sigla": "IFRN",
     "nome": "IFRN Campus Pau dos Ferros",
-    "curto": "IFRN · Pau dos Ferros",
+    "curto": "UFPB · João Pessoa",
     "cidade": "Pau dos Ferros",
     "endereco": "BR-405, Pau dos Ferros, RN",
     "regiao": "Alto Oeste",
@@ -201,20 +195,12 @@ window.MARCA = {
     "atrasoRevisar": 120,
     "monitorLe": true
   },
-  "visual": {
-    "horizonte": "campus",
-    "perfil": "pau-dos-ferros"
-  },
+  "visual": {},
   "modulos": {
     "mapa": true,
     "campeonatos": true,
     "publicacoes": true,
     "avaliacoes": true,
     "suap": true
-  },
-  "graficos": {
-    "membros": "#3b63b8",
-    "membrosNoite": "#8fb0ee",
-    "visitantes": "#4f9a22"
   }
 };
