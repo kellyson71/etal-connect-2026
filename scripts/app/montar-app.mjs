@@ -19,6 +19,24 @@ const ler = (dir, f) => fs.readFileSync(path.join(proto, dir, f), 'utf8');
 /* Marca do evento: nomes, instituição, login, grupo que realiza e cores. Uma fonte só para o app, o painel e a API. */
 export const arquivoMarca = () => path.resolve(process.env.MARCA || path.join(raiz, 'backend/app/marca.json'));
 export const lerMarca = () => JSON.parse(fs.readFileSync(arquivoMarca(), 'utf8'));
+/* Perfis de visual prontos (backend/app/perfis.json): cores, cores dos gráficos e topo da tela inicial. A marca escolhe
+   um em visual.perfil e pode trocar qualquer parte; o que ela não disser vem do perfil. */
+export const lerPerfis = () => JSON.parse(fs.readFileSync(path.join(raiz, 'backend/app/perfis.json'), 'utf8'));
+export function marcaComPerfil(m = lerMarca(), perfis = lerPerfis()) {
+  const nome = m.visual?.perfil;
+  if (!nome) return m;
+  const p = perfis[nome];
+  if (!p) throw new Error(`visual.perfil "${nome}" não existe em backend/app/perfis.json`);
+  const cor = m.app.cor || p.app.cor;
+  /* os tons do perfil só valem com a cor do perfil; outra cor gera os próprios tons */
+  const tons = cor.toLowerCase() === p.app.cor.toLowerCase() ? p.app.cores : {};
+  return {
+    ...m,
+    app: { ...m.app, cor, cores: { ...tons, ...(m.app.cores || {}) } },
+    graficos: { ...(p.graficos || {}), ...(m.graficos || {}) },
+    visual: { ...(p.visual || {}), ...m.visual },
+  };
+}
 const escHtml = (t) =>
   String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const absoluto = (url, base) =>
@@ -65,7 +83,8 @@ const hsl2hex = (h, s, l) => {
       .join('')
   );
 };
-export function coresDaMarca(m = lerMarca()) {
+export function coresDaMarca(marca = lerMarca()) {
+  const m = marcaComPerfil(marca);
   const base = m.app.cor;
   if (!/^#[0-9a-f]{6}$/i.test(base)) throw new Error(`app.cor precisa ser #rrggbb, veio ${base}`);
   const [h, s, l] = hex2hsl(base.toLowerCase());
@@ -75,16 +94,21 @@ export function coresDaMarca(m = lerMarca()) {
     escura: hsl2hex(h, s, l - 0.04),
     noite: hsl2hex(h, Math.min(s, 0.6), Math.min(l + 0.2, 0.55)),
     tintaNoite: hsl2hex(h, 1, 0.88),
+    /* gráficos do painel: quem é da instituição, a mesma cor no tema noturno e os visitantes */
+    membros: hsl2hex(h, Math.min(s, 0.6), Math.min(l + 0.2, 0.55)),
+    membrosNoite: hsl2hex(h, 0.7, 0.75),
+    visitantes: '#4f9a22',
     ...(m.app.cores || {}),
+    ...(m.graficos || {}),
   };
 }
 const varsDaCor = (c) =>
-  `:root{--marca:${c.principal};--marca-clara:${c.clara};--marca-escura:${c.escura};--marca-noite:${c.noite};--marca-tinta-noite:${c.tintaNoite}}`;
+  `:root{--marca:${c.principal};--marca-clara:${c.clara};--marca-escura:${c.escura};--marca-noite:${c.noite};--marca-tinta-noite:${c.tintaNoite};--marca-grafico-1:${c.membros};--marca-grafico-1-noite:${c.membrosNoite};--marca-grafico-2:${c.visitantes}}`;
 
 export function montarMarcaJs(m = lerMarca()) {
   return (
     '/* Marca do evento. GERADO por scripts/app/montar-app.mjs a partir de backend/app/marca.json: não editar aqui. */\n' +
-    `window.MARCA = ${JSON.stringify(m, null, 2)};\n`
+    `window.MARCA = ${JSON.stringify(marcaComPerfil(m), null, 2)};\n`
   );
 }
 

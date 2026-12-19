@@ -9,14 +9,14 @@ window.MARCA = {
     "url": "https://etal-app.nadic.com.br/",
     "imagem": "assets/og-etal.jpg",
     "cor": "#22386f",
+    "corNome": "Azul do NADIC",
+    "simbolo": "hexagonos",
     "cores": {
       "clara": "#2c4785",
       "escura": "#1b2d5c",
       "noite": "#3f64b5",
       "tintaNoite": "#c3d6ff"
-    },
-    "corNome": "Azul do NADIC",
-    "simbolo": "hexagonos"
+    }
   },
   "evento": {
     "sigla": "ETAL",
@@ -202,7 +202,8 @@ window.MARCA = {
     "monitorLe": true
   },
   "visual": {
-    "horizonte": "campus"
+    "horizonte": "campus",
+    "perfil": "pau-dos-ferros"
   },
   "modulos": {
     "mapa": true,
@@ -210,5 +211,10 @@ window.MARCA = {
     "publicacoes": true,
     "avaliacoes": true,
     "suap": true
+  },
+  "graficos": {
+    "membros": "#3b63b8",
+    "membrosNoite": "#8fb0ee",
+    "visitantes": "#4f9a22"
   }
 };

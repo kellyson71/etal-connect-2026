@@ -2,8 +2,9 @@
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---- céu do Alto Oeste: muda com o horário, sem imagem nenhuma ---- */
-/* visual.horizonte: "campus" (prédio do ETAL), "serra" (só serra e mata) ou o endereço de uma imagem da instituição. */
-const HORIZONTE = M.visual?.horizonte || 'campus';
+/* visual.horizonte: "campus" (prédio do campus de Pau dos Ferros, vem do perfil "pau-dos-ferros"), "serra" (só serra e
+   mata, o padrão para outras instituições) ou o endereço de uma foto ou desenho do campus da instituição. */
+const HORIZONTE = M.visual?.horizonte || 'serra';
 const SKY_KEYS = [
   [5, '#111a3d', '#343b6c', '#a8685e'],
   [6.25, '#3d5c9f', '#e6a174', '#fbd7a6'],
