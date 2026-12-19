@@ -102,8 +102,8 @@ window.MARCA = {
       "email": true,
       "google": true,
       "microsoft": true,
-      "sigaa": false,
-      "cafe": false
+      "sigaa": true,
+      "cafe": true
     },
     "google": {
       "dominios": []
