@@ -10,7 +10,19 @@ const LOGIN = M.login;
 /* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
 /* Módulos que o evento usa. Desligado some da navegação (app e painel). */
 const MOD = { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(M.modulos || {}) };
-const METODOS = { instituicao: true, email: true, google: false, ...(LOGIN.metodos || {}) };
+const METODOS = {
+  instituicao: true,
+  email: true,
+  google: false,
+  microsoft: false,
+  sigaa: false,
+  cafe: false,
+  ...(LOGIN.metodos || {}),
+};
+/* Com servidor, o que está mesmo pronto para usar (ligado na marca e com as credenciais): /api/auth/metodos. */
+let METODOS_SERVIDOR = null;
+/* A página do SUAP não abriu (ou não está cadastrada): mostra a matrícula e a senha como reserva. */
+let suapReserva = false;
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;
 const SEM_GRUPO = GRUPO ? 0 : 1;

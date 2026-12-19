@@ -23,6 +23,29 @@ document.addEventListener('submit', async (e) => {
     }
     return;
   }
+  if (e.target.dataset.form === 'matricula') {
+    e.preventDefault();
+    const f = e.target;
+    const valor = f.elements.matricula.value.trim();
+    const msg = f.querySelector('[role=status]');
+    if (!/^[0-9A-Za-z./-]{3,40}$/.test(valor)) {
+      msg.textContent = 'Digite a matrícula como está na carteirinha, sem espaços.';
+      return;
+    }
+    const btn = f.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      if (API) await API.put('/api/eu/matricula', { matricula: valor });
+      closeOverlay();
+      toast('Matrícula salva.');
+    } catch (x) {
+      msg.textContent = x.message;
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
   if (e.target.dataset.form === 'oq-manual') {
     e.preventDefault();
     const f = e.target,

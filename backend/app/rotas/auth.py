@@ -19,12 +19,13 @@ from ..db import sessao
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
 from ..suap_fila import vez_no_suap
 from ..modelos import LinkAcesso, Pessoa
-from ..seguranca import abrir_sessao, agora, eh_organizacao, fechar_sessao, hash_token, novo_token, publica
+from ..seguranca import abrir_sessao, agora, eh_organizacao, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
 
 rota = APIRouter(prefix='/api/auth', tags=['entrada'])
 ESTADO = 'etal_oauth_estado'
 VOLTA = 'etal_oauth_volta'  # para onde voltar depois do SUAP: o app ou o painel do professor
 VOLTAS = {'professor': '/professor.html'}
+LIGAR = 'etal_oauth_ligar'  # quem entrou por Google, e-mail ou outra forma está ligando a conta do SUAP
 
 
 def _ligado(metodo: str) -> None:
@@ -38,7 +39,8 @@ def _papel(matricula, email, db) -> str:
 
 
 @rota.get('/suap')
-def suap_inicio(request: Request, volta: str = Query('', description='Opcional: "professor" volta ao painel do professor.')):
+def suap_inicio(request: Request, volta: str = Query('', description='Opcional: "professor" volta ao painel do professor.'),
+                ligar: bool = Query(False, description='Liga a conta do SUAP à conta de quem já entrou (Google, e-mail ou outra).')):
     c = config()
     if not c.suap_client_id or not marca.metodos()['instituicao']:
         return RedirectResponse(f'{publica(request)}/?login=suap-indisponivel', 302)
@@ -49,6 +51,8 @@ def suap_inicio(request: Request, volta: str = Query('', description='Opcional: 
     resp.set_cookie(ESTADO, estado, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
     if volta in VOLTAS:
         resp.set_cookie(VOLTA, volta, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
+    if ligar:
+        resp.set_cookie(LIGAR, '1', max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
     return resp
 
 
@@ -60,9 +64,14 @@ def _nome_bonito(nome: str) -> str:
     return ' '.join(w if w in _MINUSCULAS or not w[:1].islower() else w[:1].upper() + w[1:] for w in str(nome).split())
 
 
-def _pessoa_suap(d: dict, db: Session, outra: dict | None = None) -> Pessoa | None:
+class ContaJaLigada(Exception):
+    """A matrícula do SUAP já é de outra conta do app."""
+
+
+def _pessoa_suap(d: dict, db: Session, outra: dict | None = None, alvo: Pessoa | None = None) -> Pessoa | None:
     """Cria ou atualiza a pessoa a partir dos dados do SUAP (OAuth2 /api/eu/ ou /api/rh/eu/ do JWT).
-    outra: instituição de login.outras; a matrícula ganha a sigla na frente ("IFPB-2023...") para não colidir."""
+    outra: instituição de login.outras; a matrícula ganha a sigla na frente ("IFPB-2023...") para não colidir.
+    alvo: conta de quem entrou por Google, e-mail ou outra forma e agora liga o SUAP a ela."""
     matricula = str(d.get('identificacao') or d.get('matricula') or '').strip()
     if not matricula:
         return None
@@ -70,6 +79,11 @@ def _pessoa_suap(d: dict, db: Session, outra: dict | None = None) -> Pessoa | No
         matricula = f"{outra['sigla']}-{matricula}"
     email = (d.get('email') or d.get('email_academico') or d.get('email_preferencial') or '').lower() or None
     p = db.scalar(select(Pessoa).where(Pessoa.matricula == matricula))
+    if alvo is not None:
+        if p and p.id != alvo.id:
+            raise ContaJaLigada()
+        p = alvo
+        p.tipo, p.matricula = 'suap', matricula
     if not p:
         p = Pessoa(tipo='suap', matricula=matricula)
         db.add(p)
@@ -111,7 +125,16 @@ async def suap_retorno(request: Request, code: str = Query('', description='Cód
     except (httpx.HTTPError, KeyError, ValueError) as erro:
         print(f'login SUAP falhou: {erro!r}', flush=True)  # aparece nos logs da hospedagem
         return RedirectResponse(f'{publica(request)}/?login=suap-indisponivel', 302)
-    p = await run_in_threadpool(_pessoa_suap, d, db)
+    alvo = None
+    if request.cookies.get(LIGAR):
+        try:
+            alvo = pessoa_atual(request, db, None)
+        except HTTPException:
+            return RedirectResponse(f'{publica(request)}/?login=erro', 302)
+    try:
+        p = await run_in_threadpool(_pessoa_suap, d, db, None, alvo)
+    except ContaJaLigada:
+        return RedirectResponse(f'{publica(request)}/?login=suap-ja-ligado', 302)
     if not p:
         return RedirectResponse(f'{publica(request)}/?login=erro', 302)
     async with httpx.AsyncClient(timeout=15) as h:
@@ -120,6 +143,7 @@ async def suap_retorno(request: Request, code: str = Query('', description='Cód
     resp = RedirectResponse(f'{publica(request)}{destino}?login=ok', 302)
     resp.delete_cookie(ESTADO, path='/api/auth')
     resp.delete_cookie(VOLTA, path='/api/auth')
+    resp.delete_cookie(LIGAR, path='/api/auth')
     abrir_sessao(resp, p)
     return resp
 
@@ -287,6 +311,8 @@ def _pessoa_google(d: dict, db: Session) -> Pessoa | None:
         p = Pessoa(tipo='visitante', email=email, nome=_nome_bonito(d.get('name') or email.split('@')[0]),
                    papel=_papel(None, email, db))
         db.add(p)
+    # aluno ou servidor pelo domínio (login.vinculos); conta comum do Gmail fica como visitante
+    p.vinculo = marca.vinculo_do_email(email) or p.vinculo
     p.foto_url = p.foto_url or d.get('picture') or None
     db.commit()
     return p
@@ -323,10 +349,13 @@ async def google_retorno(request: Request, code: str = Query('', description='C�
 @rota.get('/metodos')
 def metodos():
     """Formas de entrar ligadas neste evento, para o app montar a tela de entrada."""
+    from .entrada_externa import disponivel, provedor
     c = config()
     m = marca.metodos()
     return {'instituicao': m['instituicao'], 'pagina': m['instituicao'] and bool(c.suap_client_id), 'email': m['email'],
             'google': m['google'] and bool(c.google_client_id),
+            **{n: disponivel(n) for n in ('microsoft', 'sigaa', 'cafe')},
+            'nomes': {n: provedor(n)['nome'] for n in ('microsoft', 'sigaa', 'cafe')},
             'outras': [{'sigla': o['sigla'], 'nome': o.get('nome') or o['sigla']} for o in marca.outras()]}
 
 

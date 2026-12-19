@@ -21,23 +21,46 @@ O app serve a outro evento ou a outra instituição trocando um arquivo: `backen
 
 `login.modo` diz como quem é da instituição entra:
 
-- `senha_e_pagina` (padrão): matrícula e senha e, abaixo, "Entrar pela página do SUAP".
-- `pagina`: só o botão que abre a página de login do SUAP (OAuth2). A senha é digitada no SUAP, não no app.
-- `senha`: só matrícula e senha.
+- `pagina_e_reserva` (padrão): o botão que abre a página de login do SUAP (OAuth2, pela biblioteca suapy). A matrícula e
+  a senha digitadas no app só aparecem como reserva: quando a página não está cadastrada no servidor, está mal
+  cadastrada ou não respondeu (o app volta com `?login=suap-indisponivel`).
+- `senha_e_pagina`: matrícula e senha e, abaixo, "Entrar pela página do SUAP".
+- `pagina`: só o botão da página. `senha`: só matrícula e senha.
 
 A entrada pela página do SUAP precisa de uma aplicação OAuth2 registrada pela TI da instituição, com o retorno
 `https://DOMINIO/api/auth/suap/retorno`, e das variáveis `ETAL_SUAP_CLIENT_ID` e `ETAL_SUAP_CLIENT_SECRET`. Os endereços
 de autorização, token e perfil saem de `ETAL_SUAP_API_URL` (padrão: `login.url` da marca); só é preciso definir
 `ETAL_SUAP_AUTHORIZE_URL`, `ETAL_SUAP_TOKEN_URL` ou `ETAL_SUAP_USERINFO_URL` se o SUAP da instituição usar outros caminhos.
 
+Quem entrou por Google, e-mail ou outra forma pode ligar a conta do SUAP depois, no Perfil ("Ligar minha conta do
+SUAP", `/api/auth/suap?ligar=1`): a conta passa a ter matrícula, curso e foto do SUAP e guarda o e-mail. Se aquela
+matrícula já for de outra conta do app, o app avisa e não junta as duas.
+
 ## Formas de entrar
 
-`login.metodos` liga ou desliga cada forma de entrar no evento: `instituicao` (SUAP), `email` (conta com e-mail e senha)
-e `google`. Uma forma desligada some da tela e a API recusa com 403.
+`login.metodos` liga ou desliga cada forma de entrar no evento. Uma forma desligada some da tela e a API recusa. Uma
+forma ligada só aparece quando o servidor tem as credenciais dela (`/api/auth/metodos`).
 
-- Google: precisa de `ETAL_GOOGLE_CLIENT_ID` e `ETAL_GOOGLE_CLIENT_SECRET`. `login.google.dominios` limita a contas de
-  alguns domínios (ex.: `["ifrn.edu.br"]`); vazio aceita qualquer conta Google verificada. Quem entra pelo Google entra
-  como visitante, ou na conta que já tem aquele e-mail.
+| Forma | Para quem | Precisa no servidor |
+| --- | --- | --- |
+| `email` | Todo mundo: link de entrada no e-mail, sem senha | SMTP (`ETAL_SMTP_*`). Sem SMTP, entra direto sem confirmar o e-mail |
+| `google` | Todo mundo | `ETAL_GOOGLE_CLIENT_ID` e `ETAL_GOOGLE_CLIENT_SECRET` |
+| `microsoft` | Todo mundo (conta pessoal, escolar ou do trabalho) | `ETAL_MICROSOFT_CLIENT_ID` e `ETAL_MICROSOFT_CLIENT_SECRET` (Microsoft Entra) |
+| `instituicao` | Quem tem SUAP (IFs) | Ver Entrada pelo SUAP |
+| `sigaa` | Universidades com SIGAA que liberam a API (padrão: UFRN) | `ETAL_SIGAA_CLIENT_ID`, `ETAL_SIGAA_CLIENT_SECRET` e `ETAL_SIGAA_API_KEY` |
+| `cafe` | Instituições da federação CAFe (RNP) | Um proxy OpenID Connect da federação e `ETAL_CAFE_CLIENT_ID`/`_SECRET` |
+
+- `login.provedores.<forma>` troca nome, sigla e endereços (`autorizar`, `token`, `perfil`, `escopo`). Na Microsoft,
+  `tenant` (padrão `common`) limita a uma organização. No SIGAA, `sigla` vai na frente da matrícula (`UFRN-ana.souza`).
+  A CAFe é SAML: o app não fala SAML, então os endereços do proxy (SATOSA ou o serviço da RNP) vão em
+  `login.provedores.cafe`.
+- `login.vinculos` marca o vínculo pelo domínio do e-mail, em qualquer forma de entrar:
+  `{"escolar.ifrn.edu.br": "aluno", "ifrn.edu.br": "servidor"}`. Vale o domínio mais longo. Conta comum (Gmail) fica
+  como visitante. Na CAFe, o vínculo vem da federação (`eduPersonAffiliation`).
+- `login.google.dominios` limita o Google a alguns domínios; vazio (padrão) aceita qualquer conta Google verificada.
+- `login.pedirMatricula`: `{"ligado": true, "rotulo": "Matrícula", "para": ["aluno"]}` faz o app pedir a matrícula uma
+  vez, no primeiro acesso, a quem entrou sem ela. `para` diz para quais vínculos (vazio = todos). A matrícula digitada
+  não é conferida no SUAP.
 - Outras instituições com SUAP: `login.outras` é uma lista de `{"sigla": "IFPB", "nome": "IFPB", "url": "https://suap.ifpb.edu.br"}`.
   A tela mostra um campo Instituição e a matrícula fica salva como `IFPB-20231234`, para não colidir com a da casa.
   Nesse caso troque `login.membros` por algo como "Tenho SUAP".

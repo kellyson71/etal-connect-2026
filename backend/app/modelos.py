@@ -27,6 +27,10 @@ class Pessoa(Base):
     # o convite "Monte seu perfil" já foi mostrado (preenchido ou pulado): não volta em outro aparelho
     convite_perfil_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     papel: Mapped[str] = mapped_column(String(16), default='participante')  # participante | organizacao
+    # aluno | servidor (pelo domínio do e-mail, login.vinculos, ou pela federação CAFe); vazio = visitante
+    vinculo: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # matrícula digitada no primeiro acesso, quando o evento pede (login.pedirMatricula); não é conferida no SUAP
+    matricula_informada: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # perfil que a pessoa preenche no app: interesses, linguagens, NADIC, contato e fundo do crachá (formato do app)
     cartao: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     credenciado_em: Mapped[datetime | None] = mapped_column(DateTime)

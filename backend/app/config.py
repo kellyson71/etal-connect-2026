@@ -38,6 +38,16 @@ class Config(BaseSettings):
     # retorno em <url_publica>/api/auth/google/retorno.
     google_client_id: str = ''
     google_client_secret: str = ''
+    # Outras entradas (marca.json, login.provedores; app/rotas/entrada_externa.py), com o retorno em
+    # <url_publica>/api/auth/externo/<nome>/retorno. Microsoft: aplicativo registrado no Microsoft Entra. SIGAA: cliente
+    # da API da instituição (na UFRN, pedido à SINFO) e a chave x-api-key. CAFe: cliente do proxy OIDC da federação.
+    microsoft_client_id: str = ''
+    microsoft_client_secret: str = ''
+    sigaa_client_id: str = ''
+    sigaa_client_secret: str = ''
+    sigaa_api_key: str = ''
+    cafe_client_id: str = ''
+    cafe_client_secret: str = ''
     # Endereço do SUAP da instituição (padrão: login.url da marca). Serve à entrada com matrícula e senha (token JWT da
     # API do SUAP), à foto do perfil e, se os endereços acima ficarem vazios, à entrada pela página do SUAP (OAuth2).
     suap_api_url: str = marca()['login']['url']

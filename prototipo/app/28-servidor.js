@@ -828,9 +828,22 @@ async function apiStart() {
         'link-expirado': 'Esse link expirou. Peça outro.',
         'google-indisponivel': 'A entrada com o Google não está disponível agora.',
         'google-recusado': 'Esta conta do Google não entra neste evento.',
+        'microsoft-indisponivel': 'A entrada com a Microsoft não está disponível agora.',
+        'microsoft-recusado': 'Esta conta da Microsoft não entra neste evento.',
+        'sigaa-indisponivel': `A entrada pelo ${nomeExterno('sigaa')} não está disponível agora.`,
+        'sigaa-recusado': `Não deu para entrar com esta conta do ${nomeExterno('sigaa')}.`,
+        'cafe-indisponivel': 'A entrada pela CAFe não está disponível agora.',
+        'cafe-recusado': 'A instituição não mandou o seu e-mail. Tente outra forma de entrar.',
+        'suap-ja-ligado': `Essa conta do ${LOGIN.nome} já está ligada a outra conta do app. Entre por ela.`,
       }[login] || 'Não foi possível entrar.',
     );
   if (!me) {
+    if (login === 'suap-indisponivel' || login === 'erro') suapReserva = true;
+    try {
+      METODOS_SERVIDOR = await API.get('/api/auth/metodos');
+    } catch (_) {
+      /* sem a lista, o app mostra o que a marca liga */
+    }
     show(build({ s: 'login' }), 'fade');
     return;
   }
@@ -839,6 +852,7 @@ async function apiStart() {
   apiState(me);
   S.auth = true;
   show(build(top()), 'fade');
+  if (me.pedirMatricula) setTimeout(() => pedirMatricula(me.pedirMatricula), 900);
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
   const abrirDepois = sessionStorage.getItem('etal-abrir');
