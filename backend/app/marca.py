@@ -13,8 +13,45 @@ PADRAO = Path(__file__).with_name('marca.json')
 
 
 @lru_cache
-def marca() -> dict:
+def base() -> dict:
+    """A marca do arquivo (marca.json ou ETAL_MARCA), sem os ajustes do painel."""
     return json.loads(Path(os.environ.get('ETAL_MARCA') or PADRAO).read_text(encoding='utf-8'))
+
+
+# Ajustes salvos pela organização em Configurações do evento (tabela configuracao_evento), por cima do arquivo.
+_ajustes: dict = {}
+_mesclada: dict | None = None
+
+
+def _mesclar(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _mesclar(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+    return out
+
+
+def usar_ajustes(ajustes: dict | None) -> None:
+    """Passa a valer a marca do arquivo com estes ajustes por cima (vazio = só o arquivo)."""
+    global _ajustes, _mesclada
+    _ajustes = dict(ajustes or {})
+    _mesclada = _mesclar(base(), _ajustes) if _ajustes else None
+
+
+def ajustes() -> dict:
+    return _ajustes
+
+
+def marca() -> dict:
+    """A marca em uso: o arquivo e, por cima, os ajustes do painel."""
+    return _mesclada if _mesclada is not None else base()
+
+
+def _limpar() -> None:
+    base.cache_clear()
+    usar_ajustes(_ajustes)
+
+
+marca.cache_clear = _limpar
 
 
 def app() -> str:

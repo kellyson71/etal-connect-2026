@@ -133,6 +133,15 @@ class NumeroSala(Base):
     nome: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
+class ConfiguracaoEvento(Base):
+    """Ajustes da marca feitos pela organização em Configurações do evento, por cima do marca.json. Uma linha só."""
+    __tablename__ = 'configuracao_evento'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ajustes: Mapped[dict] = mapped_column(JSON, default=dict)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime)
+    atualizado_por: Mapped[int | None] = mapped_column(ForeignKey('pessoas.id', ondelete='SET NULL'), nullable=True)
+
+
 class MembroEquipe(Base):
     """Matrícula ou e-mail com acesso de organização dado pelo painel (monitores e equipe do dia), além da lista fixa
     de ETAL_ORGANIZACAO. Guardado em minúsculas."""

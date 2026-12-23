@@ -1,0 +1,180 @@
+"""Configurações do evento (painel da organização → Configurações): nome, logo, cor, formas de entrar e módulos.
+
+Os ajustes ficam no banco (tabela configuracao_evento) e valem por cima do marca.json, na API (marca.marca()) e no app,
+que os lê em /api/marca ao abrir (prototipo/marca-ajustes.js). Só entram os campos da lista abaixo: o resto da marca
+continua vindo do arquivo."""
+import base64
+import binascii
+import io
+import re
+import secrets
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
+
+from .. import arquivos, marca
+from ..db import sessao
+from ..modelos import ConfiguracaoEvento, Pessoa
+from ..seguranca import agora, organizacao
+
+publica = APIRouter(prefix='/api/marca', tags=['público'])
+rota = APIRouter(prefix='/api/org/configuracoes', tags=['organização'], dependencies=[Depends(organizacao)])
+
+LOGO_MAX = 2 * 1024 * 1024
+LOGO_LADO = 512
+COR = r'^#[0-9a-fA-F]{6}$'
+# imagem do próprio app, logo enviada pelo painel ou endereço https
+IMAGEM = r'^(assets/[\w./-]+\.(svg|png|jpe?g|webp)|/api/marca/logo/[0-9a-f]{32}|https://[\w.-]+(/[\w./%-]*)?)$'
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+
+class App(_Base):
+    nome: str | None = Field(default=None, min_length=2, max_length=40, description='Nome do app, como "ETAL Connect".')
+    curto: str | None = Field(default=None, min_length=2, max_length=20, description='Nome curto, embaixo do ícone.')
+    palavra: str | None = Field(default=None, min_length=1, max_length=20, description='Palavra em destaque no topo.')
+    complemento: str | None = Field(default=None, max_length=20, description='Palavra ao lado, mais leve.')
+    cor: str | None = Field(default=None, pattern=COR, description='Cor principal, #rrggbb.')
+    icone: str | None = Field(default=None, pattern=IMAGEM, description='Logo do app (aba, topo dos painéis).')
+
+    @field_validator('nome', 'curto', 'palavra', 'complemento')
+    @classmethod
+    def _limpa(cls, v):
+        return ' '.join(v.split()) if v is not None else v
+
+
+class Metodos(_Base):
+    instituicao: bool | None = None
+    email: bool | None = None
+    google: bool | None = None
+    microsoft: bool | None = None
+    sigaa: bool | None = None
+    cafe: bool | None = None
+
+
+class Login(_Base):
+    metodos: Metodos | None = None
+
+
+class Modulos(_Base):
+    mapa: bool | None = None
+    campeonatos: bool | None = None
+    publicacoes: bool | None = None
+    avaliacoes: bool | None = None
+    suap: bool | None = None
+
+
+class Visual(_Base):
+    horizonte: str | None = Field(default=None, pattern=r'^(serra|campus)$|' + IMAGEM[1:])
+
+
+class Ajustes(_Base):
+    app: App | None = None
+    login: Login | None = None
+    modulos: Modulos | None = None
+    visual: Visual | None = None
+
+
+def _vazios_fora(d):
+    if isinstance(d, dict):
+        d = {k: _vazios_fora(v) for k, v in d.items()}
+        return {k: v for k, v in d.items() if v not in (None, {})}
+    return d
+
+
+def _resumo(m: dict) -> dict:
+    """O que a tela de configurações mostra, da marca em uso."""
+    a = m['app']
+    return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'icone')},
+            'login': {'metodos': marca.metodos() if m is marca.marca() else marca.PADRAO_METODOS | m['login'].get('metodos', {})},
+            'modulos': {'mapa': True, 'campeonatos': True, 'publicacoes': True, 'avaliacoes': True, 'suap': True} | m.get('modulos', {}),
+            'visual': {'horizonte': m.get('visual', {}).get('horizonte')}}
+
+
+def carregar(db: Session) -> None:
+    """Na subida da API: passa a valer o que a organização salvou."""
+    c = db.get(ConfiguracaoEvento, 1)
+    marca.usar_ajustes(c.ajustes if c else {})
+
+
+@publica.get('', summary='Ajustes da marca feitos no painel')
+def ajustes_publicos(db: Session = Depends(sessao)):
+    """O que a organização mudou em Configurações do evento, para o app aplicar por cima da marca ao abrir."""
+    c = db.get(ConfiguracaoEvento, 1)
+    return {'ajustes': c.ajustes if c else {}, 'atualizadoEm': c.atualizado_em.isoformat() if c else None}
+
+
+@publica.get('/logo/{fid}', summary='Logo enviada pela organização')
+def logo(fid: str):
+    """A logo do evento enviada no painel. Aberta, porque aparece na tela de entrada."""
+    try:
+        cam = arquivos.caminho(fid)
+    except ValueError:
+        raise HTTPException(404)
+    if not cam.exists():
+        raise HTTPException(404)
+    return FileResponse(cam, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})
+
+
+@rota.get('', summary='Configurações do evento')
+def ler(db: Session = Depends(sessao)):
+    """A marca do arquivo, os ajustes salvos e o resultado, campo a campo."""
+    c = db.get(ConfiguracaoEvento, 1)
+    return {'arquivo': _resumo(marca.base()), 'ajustes': c.ajustes if c else {}, 'emUso': _resumo(marca.marca()),
+            'atualizadoEm': c.atualizado_em.isoformat() if c else None}
+
+
+@rota.put('', summary='Salvar as configurações do evento')
+def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
+    """Troca os ajustes inteiros (o que não vier volta ao valor do arquivo). Vale na hora para a API e no app na
+    próxima vez que ele abrir."""
+    dados = _vazios_fora(a.model_dump())
+    c = db.get(ConfiguracaoEvento, 1) or ConfiguracaoEvento(id=1)
+    c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id
+    db.add(c)
+    db.commit()
+    marca.usar_ajustes(dados)
+    return ler(db)
+
+
+class Logo(_Base):
+    dados: str = Field(max_length=3_000_000, description='Imagem em data URL (PNG, JPG ou WebP), até 2 MB.')
+
+
+def _logo_png(dados: str) -> bytes:
+    from PIL import Image, UnidentifiedImageError
+    cab, _, b64 = dados.partition(',')
+    if not cab.startswith('data:image/') or ';base64' not in cab:
+        raise HTTPException(400, 'Envie uma imagem PNG, JPG ou WebP.')
+    try:
+        bruto = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(400, 'Imagem corrompida.')
+    if len(bruto) > LOGO_MAX:
+        raise HTTPException(413, 'Logo grande demais (até 2 MB).')
+    try:
+        img = Image.open(io.BytesIO(bruto))
+        if img.format not in {'JPEG', 'PNG', 'WEBP'}:
+            raise HTTPException(400, 'Use PNG, JPG ou WebP.')
+        img = img.convert('RGBA')
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(400, 'Não é uma imagem válida.')
+    img.thumbnail((LOGO_LADO, LOGO_LADO))
+    saida = io.BytesIO()
+    img.save(saida, 'PNG', optimize=True)
+    return saida.getvalue()
+
+
+@rota.post('/logo', summary='Enviar a logo do evento')
+async def enviar_logo(l: Logo):
+    """Guarda a logo (refeita em PNG, até 512 px, sem metadados) e devolve o endereço para salvar em app.icone."""
+    png = await run_in_threadpool(_logo_png, l.dados)
+    fid = secrets.token_hex(16)
+    await run_in_threadpool(arquivos.gravar, fid, png)
+    return {'url': f'/api/marca/logo/{fid}'}

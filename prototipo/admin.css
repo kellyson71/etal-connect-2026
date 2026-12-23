@@ -2293,3 +2293,170 @@ dialog.sl-dlg input {
   cursor: pointer;
   padding: 0.45rem 0;
 }
+
+/* ---------- Configurações do evento ---------- */
+.cfg-sub {
+  margin: 0 0 14px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.cfg-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cfg-cor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cfg-cor input[type='color'] {
+  width: 46px;
+  height: 40px;
+  padding: 3px;
+  cursor: pointer;
+}
+.cfg-cor code {
+  font-size: 14px;
+  color: var(--ink);
+}
+.cfg-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.cfg-logo img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 5px;
+}
+.cfg-logo > span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  font-size: 14px;
+}
+.cfg-logo small,
+.cfg-tg small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.cfg-tg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.cfg-tg:first-of-type {
+  border-top: 0;
+}
+.cfg-tg > span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  font-size: 14px;
+}
+.cfg-tg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.cfg-tg i {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  background: #cfd6e2;
+}
+.cfg-tg i::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+.cfg-tg input:checked + i {
+  background: var(--marca);
+}
+.cfg-tg input:checked + i::after {
+  left: 21px;
+}
+.cfg-tg input:focus-visible + i {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+.cfg-previa {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 320px;
+  margin: 4px auto 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+}
+.cfg-previa-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  color: var(--p);
+}
+.cfg-previa-topo img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.cfg-previa p {
+  margin: 6px 0 4px;
+  font-weight: 700;
+  color: #1b2230;
+}
+.cfg-previa-bt {
+  padding: 11px 14px;
+  border: 1.5px solid #d5dbe6;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1b2230;
+  text-align: center;
+}
+.cfg-previa-bt.p {
+  border-color: var(--p);
+  background: var(--p);
+  color: #fff;
+}
+.cfg-previa em {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cfg-acoes {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.cfg-acoes .btn:disabled {
+  cursor: default;
+  filter: grayscale(1);
+}
+@media (max-width: 720px) {
+  .cfg-campos {
+    grid-template-columns: 1fr;
+  }
+}

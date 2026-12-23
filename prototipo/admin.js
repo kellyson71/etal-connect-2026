@@ -62,6 +62,7 @@
     star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9Z"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     sheet: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
     copy: '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
   };
   const ic = (n) =>
@@ -804,6 +805,7 @@
     ['suap', 'Presenças no SUAP', 'check'],
     ['equipe', 'Equipe e monitores', 'users'],
     ['sistema', 'Servidor', 'pulse'],
+    ['configuracoes', 'Configurações do evento', 'gear'],
   ].filter(([id]) => !SECAO_MOD[id] || MOD[SECAO_MOD[id]]);
   const state = {
     day: D.now.day,
@@ -1113,7 +1115,164 @@
   /* Plano B (docs/contingencia.md): listas em papel para imprimir e o lançamento delas depois. */
   let papelResultado = '';
   let inscImportResultado = '';
+  /* ---------- Configurações do evento ----------
+     Nome, logo, cor, formas de entrar e módulos. Salvar guarda no servidor (PUT /api/org/configuracoes) e neste
+     navegador; o app e os painéis aplicam por cima do marca.json ao abrir (marca-ajustes.js). Sem servidor, fica só
+     neste navegador, para demonstração. */
+  const CFG_METODOS = [
+    ['instituicao', 'SUAP', 'Botão do SUAP primeiro; matrícula e senha só de reserva.'],
+    ['email', 'Link no e-mail', 'Para quem não tem conta nas outras.'],
+    ['google', 'Google', 'Qualquer conta; o domínio diz se é aluno ou servidor.'],
+    ['microsoft', 'Microsoft', 'Precisa da chave do Azure no servidor.'],
+    ['sigaa', 'SIGAA', 'Precisa da chave da universidade.'],
+    ['cafe', 'CAFe', 'Precisa da adesão da instituição à RNP.'],
+  ];
+  const CFG_MODULOS = [
+    ['mapa', 'Mapa e planta', 'Mapa do campus no app e planta ao vivo no painel.'],
+    ['publicacoes', 'Publicações', 'Mural de fotos e recados entre participantes.'],
+    ['campeonatos', 'Campeonatos', 'Chaves, inscrições e resultados.'],
+    ['avaliacoes', 'Avaliações', 'Nota e comentário depois de cada atividade.'],
+    ['suap', 'Presenças no SUAP', 'Envio das presenças para o SUAP.'],
+  ];
+  let cfgS = null;
+  let cfgErro = '';
+  let cfgBuscando = false;
+  let cfgRasc = null;
+  const cfgClone = (o) => JSON.parse(JSON.stringify(o || {}));
+  const cfgDoArquivo = () => {
+    const B = window.MARCA_BASE || window.MARCA;
+    return {
+      app: {
+        nome: B.app.nome,
+        curto: B.app.curto,
+        palavra: B.app.palavra,
+        complemento: B.app.complemento || '',
+        cor: B.app.cor,
+        icone: B.app.icone || '',
+      },
+      login: {
+        metodos: {
+          instituicao: true,
+          email: true,
+          google: true,
+          microsoft: false,
+          sigaa: false,
+          cafe: false,
+          ...(B.login?.metodos || {}),
+        },
+      },
+      modulos: { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(B.modulos || {}) },
+      visual: { horizonte: B.visual?.horizonte || 'serra' },
+    };
+  };
+  const cfgMesclar = (a, b) => {
+    for (const [k, v] of Object.entries(b || {}))
+      if (v && typeof v === 'object' && a[k] && typeof a[k] === 'object') cfgMesclar(a[k], v);
+      else a[k] = v;
+    return a;
+  };
+  async function cfgCarregar() {
+    if (cfgBuscando) return;
+    cfgBuscando = true;
+    try {
+      if (window.ETAL_API) {
+        const r = await window.ETAL_API.get('/api/org/configuracoes');
+        cfgS = {
+          arquivo: cfgMesclar(cfgDoArquivo(), r.arquivo),
+          ajustes: r.ajustes || {},
+          atualizadoEm: r.atualizadoEm,
+        };
+      } else {
+        const g = window.MARCA_AJUSTES?.atual;
+        cfgS = { arquivo: cfgDoArquivo(), ajustes: g?.ajustes || {}, atualizadoEm: g?.atualizadoEm || null };
+      }
+      cfgRasc = cfgMesclar(cfgClone(cfgS.arquivo), cfgClone(cfgS.ajustes));
+      cfgErro = '';
+    } catch (x) {
+      cfgErro = x.message;
+    } finally {
+      cfgBuscando = false;
+    }
+    if (current() === 'configuracoes') render();
+  }
+  /* só o que difere do arquivo vira ajuste */
+  const cfgDiferenca = (rasc, arq) => {
+    const out = {};
+    for (const [k, v] of Object.entries(rasc)) {
+      if (v && typeof v === 'object') {
+        const d = cfgDiferenca(v, arq?.[k] || {});
+        if (Object.keys(d).length) out[k] = d;
+      } else if (v !== arq?.[k] && !(v === '' && !arq?.[k])) out[k] = v;
+    }
+    return out;
+  };
+  const cfgGet = (cam) => cam.split('.').reduce((o, k) => o?.[k], cfgRasc);
+  const cfgSet = (cam, v) => {
+    const ks = cam.split('.');
+    const fim = ks.pop();
+    ks.reduce((o, k) => (o[k] = o[k] || {}), cfgRasc)[fim] = v;
+  };
+  const cfgTg = (grupo, chave, rotulo, nota) => {
+    const on = !!cfgGet(`${grupo}.${chave}`);
+    return `<label class="cfg-tg"><span><b>${esc(rotulo)}</b><small>${esc(nota)}</small></span><input type="checkbox" data-cfg="${grupo}.${chave}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+  };
+  const cfgPrevia = () => {
+    const a = cfgRasc.app;
+    const logo = a.icone || 'assets/icon.svg';
+    const metodos = CFG_METODOS.filter(([k]) => cfgRasc.login.metodos[k]);
+    return `<div class="cfg-previa" style="--p:${esc(a.cor)}">
+        <div class="cfg-previa-topo"><img src="${esc(logo)}" alt=""><b>${esc(a.palavra)}</b> ${esc(a.complemento || '')}</div>
+        <p>Entrar no ${esc(a.nome)}</p>
+        ${metodos.map(([k, t], i) => `<span class="cfg-previa-bt ${i ? '' : 'p'}">Entrar com ${esc(k === 'email' ? 'link no e-mail' : t)}</span>`).join('') || '<em>Nenhuma forma de entrar ligada.</em>'}
+      </div>`;
+  };
   const Views = {
+    configuracoes() {
+      if (!cfgS) {
+        cfgCarregar();
+        return `<section class="card"><h2>Configurações do evento</h2><p>${cfgErro ? esc(cfgErro) : 'Carregando…'}</p></section>`;
+      }
+      const a = cfgRasc.app;
+      const mudou = Object.keys(cfgDiferenca(cfgRasc, cfgS.arquivo)).length > 0;
+      const salvo = cfgS.atualizadoEm
+        ? `Salvo em ${new Date(cfgS.atualizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`
+        : 'Ainda igual ao arquivo da marca.';
+      const semServidor = window.ETAL_API ? '' : ' Sem servidor, fica só neste navegador.';
+      return `<p class="cfg-sub">Tudo aqui vale para o app, o painel e a tela do QR. ${salvo}${semServidor}</p>
+        <form class="cfg" data-form="configuracoes">
+          <div class="grid g-2">
+            <section class="card"><h2>Marca</h2>
+              <div class="cfg-campos">
+                <label class="fld">Nome do app<input name="app.nome" value="${esc(a.nome)}" maxlength="40" required></label>
+                <label class="fld">Nome curto<input name="app.curto" value="${esc(a.curto)}" maxlength="20" required></label>
+                <label class="fld">Palavra do topo<input name="app.palavra" value="${esc(a.palavra)}" maxlength="20" required></label>
+                <label class="fld">Complemento<input name="app.complemento" value="${esc(a.complemento || '')}" maxlength="20"></label>
+                <label class="fld">Cor principal<span class="cfg-cor"><input type="color" name="app.cor" value="${esc(a.cor)}"><code>${esc(a.cor)}</code></span></label>
+                <label class="fld">Topo da tela inicial<select name="visual.horizonte">
+                  <option value="serra" ${cfgRasc.visual.horizonte === 'serra' ? 'selected' : ''}>Serra (serve para qualquer lugar)</option>
+                  <option value="campus" ${cfgRasc.visual.horizonte === 'campus' ? 'selected' : ''}>Prédio do campus de Pau dos Ferros</option>
+                </select></label>
+              </div>
+              <div class="cfg-logo"><img src="${esc(a.icone || 'assets/icon.svg')}" alt="Logo atual">
+                <span><b>Logo</b><small>PNG, JPG ou WebP, até 2 MB. Fica quadrada, até 512 px.</small></span>
+                <label class="btn soft sm">Trocar<input type="file" accept="image/png,image/jpeg,image/webp" data-cfg-logo hidden></label>
+                ${a.icone ? '<button type="button" class="btn ghost sm" data-act="cfg-sem-logo">Usar a do arquivo</button>' : ''}
+              </div>
+            </section>
+            <section class="card"><h2>Como fica a entrada</h2>${cfgPrevia()}</section>
+            <section class="card"><h2>Formas de entrar</h2>
+              ${CFG_METODOS.map(([k, t, n]) => cfgTg('login.metodos', k, t, n)).join('')}
+            </section>
+            <section class="card"><h2>Módulos</h2>
+              ${CFG_MODULOS.map(([k, t, n]) => cfgTg('modulos', k, t, n)).join('')}
+            </section>
+          </div>
+          <div class="cfg-acoes">
+            <button type="submit" class="btn primary" ${mudou || Object.keys(cfgS.ajustes).length ? '' : 'disabled'}>Salvar e aplicar</button>
+            <button type="button" class="btn soft" data-act="cfg-padrao" ${Object.keys(cfgS.ajustes).length || mudou ? '' : 'disabled'}>Voltar ao arquivo da marca</button>
+          </div>
+        </form>`;
+    },
     contingencia() {
       const API = window.ETAL_API;
       if (!API)
@@ -2121,6 +2280,16 @@
       feito.catch((x) => toast(x.message)).finally(() => suapCarregar());
       return;
     }
+    if (a === 'cfg-padrao') {
+      el.disabled = true;
+      cfgSalvar({}).catch((x) => toast(x.message));
+      return;
+    }
+    if (a === 'cfg-sem-logo') {
+      cfgSet('app.icone', cfgS.arquivo.app.icone || '');
+      render();
+      return;
+    }
     if (a === 'sala-editar') {
       salaDialog(el.dataset.k);
       return;
@@ -2352,8 +2521,82 @@
       e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     }
   });
+  /* Configurações do evento: os campos mudam o rascunho; a prévia acompanha sem redesenhar a tela inteira. */
+  const cfgAtualizarPrevia = () => {
+    const box = document.querySelector('.cfg-previa');
+    if (box) box.outerHTML = cfgPrevia();
+    const mudou = Object.keys(cfgDiferenca(cfgRasc, cfgS.arquivo)).length > 0 || Object.keys(cfgS.ajustes).length > 0;
+    document.querySelectorAll('.cfg-acoes .btn').forEach((b) => (b.disabled = !mudou));
+  };
+  document.addEventListener('input', (e) => {
+    const f = e.target.closest('form[data-form="configuracoes"]');
+    if (!f || !e.target.name) return;
+    cfgSet(e.target.name, e.target.value);
+    if (e.target.type === 'color') e.target.nextElementSibling.textContent = e.target.value;
+    cfgAtualizarPrevia();
+  });
+  document.addEventListener('change', (e) => {
+    const cam = e.target.dataset?.cfg;
+    if (cam) {
+      cfgSet(cam, e.target.checked);
+      cfgAtualizarPrevia();
+      return;
+    }
+    if (!e.target.matches('[data-cfg-logo]')) return;
+    const arq = e.target.files?.[0];
+    if (!arq) return;
+    if (arq.size > 2 * 1024 * 1024) return toast('Logo grande demais (até 2 MB)');
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+      try {
+        const url = window.ETAL_API
+          ? (await window.ETAL_API.post('/api/org/configuracoes/logo', { dados: leitor.result })).url
+          : leitor.result;
+        cfgSet('app.icone', url);
+        render();
+      } catch (x) {
+        toast(x.message);
+      }
+    };
+    leitor.readAsDataURL(arq);
+  });
+  async function cfgSalvar(ajustes) {
+    let r = { ajustes, atualizadoEm: new Date().toISOString() };
+    if (window.ETAL_API) {
+      const s = await window.ETAL_API.put('/api/org/configuracoes', ajustes);
+      r = { ajustes: s.ajustes, atualizadoEm: s.atualizadoEm };
+    }
+    window.MARCA_AJUSTES?.guardar(r);
+    try {
+      sessionStorage.setItem(
+        'cfg-aviso',
+        Object.keys(ajustes).length ? 'Configurações aplicadas' : 'De volta ao arquivo da marca',
+      );
+    } catch (_) {
+      /* sem armazenamento */
+    }
+    location.reload();
+  }
+  try {
+    const aviso = sessionStorage.getItem('cfg-aviso');
+    if (aviso) {
+      sessionStorage.removeItem('cfg-aviso');
+      setTimeout(() => toast(aviso), 300);
+    }
+  } catch (_) {
+    /* sem armazenamento */
+  }
   document.addEventListener('submit', (e) => {
     const f = e.target;
+    if (f.dataset.form === 'configuracoes') {
+      e.preventDefault();
+      f.querySelectorAll('.cfg-acoes .btn').forEach((b) => (b.disabled = true));
+      cfgSalvar(cfgDiferenca(cfgRasc, cfgS.arquivo)).catch((x) => {
+        toast(x.message);
+        cfgAtualizarPrevia();
+      });
+      return;
+    }
     if (f.dataset.form === 'presenca-individual') {
       e.preventDefault();
       const btn = f.querySelector('[type=submit]');
