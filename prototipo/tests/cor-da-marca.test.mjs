@@ -78,3 +78,16 @@ test('marca verde ganha visitantes em âmbar, para as barras não se confundirem
   assert.equal(coresDaMarca({ app: { cor: '#0f7a5a' } }).visitantes, '#b36b14');
   assert.equal(coresDaMarca({ app: { cor: '#7a1f2b' } }).visitantes, '#4f9a22');
 });
+
+test('outra marca troca o ícone e o nome no topo do painel e do professor', () => {
+  const m = lerMarca();
+  const pagina =
+    '<!-- marca:marca-painel -->\nx\n<!-- /marca:marca-painel -->\n<!-- marca:icone -->\nx\n<!-- /marca:icone -->';
+  const html = aplicarMarca(pagina, {
+    ...m,
+    app: { ...m.app, palavra: 'presente', complemento: '', icone: 'assets/marcas/presente.svg' },
+  });
+  assert.match(html, /<b>presente<\/b>/);
+  assert.match(html, /href="assets\/marcas\/presente.svg"/);
+  assert.doesNotMatch(html, /etal/);
+});

@@ -103,3 +103,14 @@ def test_professor_abre_a_tela_do_qr_da_sala(app_cliente):
 def test_participante_nao_abre_a_tela_do_qr_da_sala(app_cliente):
     entrar(app_cliente, 'Bia')
     assert app_cliente.get('/api/sala/telao').status_code == 403
+
+
+def test_servidor_pelo_dominio_abre_a_tela_do_qr(app_cliente):
+    from app.db import SessionLocal
+    from app.modelos import Pessoa
+    entrar(app_cliente, 'Prof sem SUAP')
+    with SessionLocal() as db:
+        p = db.query(Pessoa).filter(Pessoa.nome.like('Prof sem SUAP%')).one()
+        p.vinculo = 'servidor'
+        db.commit()
+    assert app_cliente.get('/api/sala/atividades').status_code == 200
