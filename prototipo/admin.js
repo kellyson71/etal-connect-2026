@@ -1229,7 +1229,7 @@
   const Views = {
     configuracoes() {
       if (!cfgS) {
-        cfgCarregar();
+        setTimeout(cfgCarregar);
         return `<section class="card"><h2>Configurações do evento</h2><p>${cfgErro ? esc(cfgErro) : 'Carregando…'}</p></section>`;
       }
       const a = cfgRasc.app;
