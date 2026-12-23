@@ -1,6 +1,7 @@
 """Textos e exemplos do Swagger. Não altera as regras de autenticação ou de negócio."""
 from fastapi.routing import APIRoute
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
+from . import marca
 
 TAGS = [
     {'name': 'entrada', 'description': 'Autenticação e controle de sessão.'},
@@ -122,7 +123,7 @@ def aplicar(app):
             responses[404] = erro('Login de teste desabilitado neste servidor.', 'Not Found')
             responses[403] = erro('Código de homologação errado.')
         if route.path == '/api/auth/visitante':
-            responses[409] = erro('Este e-mail é de uma conta do IFRN. Entre pelo SUAP.')
+            responses[409] = erro(f'Este e-mail é de uma conta do {marca.instituicao()}. Entre pelo {marca.login()}.')
             responses[403] = erro('Esta conta é da organização e não entra por aqui.')
             responses[429] = erro('Limite de solicitações atingido.')
         if route.path in ['/api/cenario-demo', '/api/org/debug/qrs', '/api/homologacao/qrs']:

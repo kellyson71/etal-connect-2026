@@ -87,9 +87,10 @@ def organizacao(pessoa: Pessoa = Depends(pessoa_atual)) -> Pessoa:
 
 
 def mostra_qr(pessoa: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)) -> Pessoa:
-    """Quem abre a tela do QR da sala: a organização (monitores entram pela equipe do painel) e os professores."""
+    """Quem abre a tela do QR da sala: a organização (monitores entram pela equipe do painel), os professores com
+    diário no SUAP e, onde não há SUAP, quem entrou com e-mail de servidor (login.vinculos)."""
     from .modelos import TurmasProfessor
-    if pessoa.papel == 'organizacao' or db.get(TurmasProfessor, pessoa.id) is not None:
+    if pessoa.papel == 'organizacao' or pessoa.vinculo == 'servidor' or db.get(TurmasProfessor, pessoa.id) is not None:
         return pessoa
     raise HTTPException(403, 'A tela do QR da sala abre para a organização, monitores e professores.')
 

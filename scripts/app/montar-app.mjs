@@ -147,6 +147,7 @@ export function trechosMarca(m = lerMarca()) {
     i = m.instituicao;
   const evAno = `${e.sigla} ${e.ano}`;
   const img = absoluto(a.imagem, a.url);
+  const icone = a.icone || 'assets/icon.svg';
   return {
     cabecalho: [
       `<title>${escHtml(a.nome)}</title>`,
@@ -166,6 +167,11 @@ export function trechosMarca(m = lerMarca()) {
     'titulo-professor': `<title>Painel do professor · ${escHtml(a.nome)}</title>`,
     'titulo-homologacao': `<title>Homologação · ${escHtml(a.nome)}</title>`,
     'titulo-qrs': `<title>QR Codes de teste · ${escHtml(a.nome)}</title>`,
+    /* ícone do app (app.icone, padrão o hexágono do ETAL) na aba e nos cabeçalhos dos painéis */
+    icone: `<link rel="icon" href="${escHtml(icone)}" type="image/svg+xml">`,
+    'marca-painel': `<a class="side-brand" href="#visao"><img src="${escHtml(icone)}" alt="" width="30" height="30"><span><b>${escHtml(a.palavra)}</b> ${escHtml(a.complemento || '')}<small>Organização</small></span></a>`,
+    'marca-professor': `<a class="pf-marca" href="./"><img src="${escHtml(icone)}" alt="" width="30" height="30"><span><b>${escHtml(`${a.palavra} ${a.complemento || ''}`.trim())}</b><small>Painel do professor</small></span></a>`,
+    'nome-app': escHtml(a.nome),
   };
 }
 

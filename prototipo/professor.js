@@ -830,16 +830,22 @@
   function telaEntrar(msg = '') {
     $('#quem').innerHTML = '';
     $('#topo-busca').hidden = true;
-    raiz.innerHTML = `<section class="pf-entrar">
-      <img class="pf-entrar-logo" src="assets/icon.svg" alt="" width="52" height="52">
-      <h1>Painel do professor</h1>
-      <form id="entrar" class="pf-form">
+    /* Como no app (login.modo "pagina_e_reserva"): a página do SUAP é a entrada; matrícula e senha só como reserva,
+       quando a página não está cadastrada ou não respondeu (?login=suap-indisponivel). */
+    const SISTEMA = window.MARCA?.login?.nome || 'SUAP';
+    const modo = window.MARCA?.login?.modo || 'pagina_e_reserva';
+    const reserva = modo !== 'pagina_e_reserva' || /login=(suap-indisponivel|erro)/.test(location.search) || msg;
+    const formulario = `<form id="entrar" class="pf-form">
         <label>Matrícula<input name="matricula" autocomplete="username" required inputmode="numeric"></label>
-        <label>Senha do SUAP<input name="senha" type="password" autocomplete="current-password" required></label>
+        <label>Senha do ${esc(SISTEMA)}<input name="senha" type="password" autocomplete="current-password" required></label>
         <p class="pf-erro" role="alert">${msg ? `${ic('erro')}${esc(msg)}` : ''}</p>
         <button class="pf-btn primario" type="submit">${ic('entrar')}Entrar</button>
-      </form>
-      <a class="pf-link pf-entrar-alt" href="${esc(API.url('/api/auth/suap?volta=professor'))}">Entrar pela página do SUAP</a>
+      </form>`;
+    const pagina = `<a class="pf-btn primario pf-entrar-pagina" href="${esc(API.url('/api/auth/suap?volta=professor'))}">${ic('entrar')}Entrar pela página do ${esc(SISTEMA)}</a>`;
+    raiz.innerHTML = `<section class="pf-entrar">
+      <img class="pf-entrar-logo" src="${esc(window.MARCA?.app?.icone || 'assets/icon.svg')}" alt="" width="52" height="52">
+      <h1>Painel do professor</h1>
+      ${reserva ? `${formulario}<a class="pf-link pf-entrar-alt" href="${esc(API.url('/api/auth/suap?volta=professor'))}">Tentar a página do ${esc(SISTEMA)}</a>` : `${pagina}<p class="pf-entrar-nota">A senha é digitada no próprio ${esc(SISTEMA)}.</p>`}
     </section>`;
   }
   function telaAviso(titulo, msg, botao) {
