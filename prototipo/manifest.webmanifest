@@ -1,14 +1,14 @@
 {
-  "name": "ETAL Connect",
-  "short_name": "ETAL",
+  "name": "Presente",
+  "short_name": "Presente",
   "description": "Programação, crachá e mapa do Encontro de Tecnologia do Alto Oeste Potiguar.",
   "lang": "pt-BR",
   "start_url": "./?origem=app",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#22386f",
-  "theme_color": "#22386f",
+  "background_color": "#0f7a5a",
+  "theme_color": "#0f7a5a",
   "categories": [
     "education",
     "events"

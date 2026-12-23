@@ -1,15 +1,16 @@
 {
   "app": {
-    "nome": "ETAL Connect",
-    "curto": "ETAL",
-    "palavra": "etal",
-    "complemento": "connect",
+    "nome": "Presente",
+    "curto": "Presente",
+    "palavra": "presente",
+    "complemento": "",
     "descricao": "Programação, crachá e mapa do Encontro de Tecnologia do Alto Oeste Potiguar.",
     "url": "https://etal-app.nadic.com.br/",
     "imagem": "assets/og-etal.jpg",
-    "cor": "#22386f",
+    "cor": "#0f7a5a",
     "corNome": "Azul do NADIC",
-    "simbolo": "hexagonos"
+    "simbolo": "logo",
+    "icone": "assets/marcas/presente.svg"
   },
   "evento": {
     "sigla": "ETAL",
@@ -194,9 +195,7 @@
     "atrasoRevisar": 120,
     "monitorLe": true
   },
-  "visual": {
-    "perfil": "pau-dos-ferros"
-  },
+  "visual": {},
   "modulos": {
     "mapa": true,
     "campeonatos": true,
