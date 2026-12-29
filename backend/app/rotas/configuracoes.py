@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from .. import arquivos, marca
 from ..db import sessao
-from ..modelos import Arquivo, Evento, Pessoa
+from ..formularios import travar
+from ..modelos import Arquivo, Credencial, Evento, Pessoa
 from ..evento_atual import atual, evento_id
 from ..seguranca import agora, organizacao
 
@@ -155,7 +156,11 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
     """Troca os ajustes inteiros (o que não vier volta ao valor do arquivo). Vale na hora para a API e no app na
     próxima vez que ele abrir."""
     dados = _vazios_fora(a.model_dump())
-    c = db.get(Evento, evento_id())
+    c = travar(db)
+    if c.ajustes.get('login', {}).get('instituicao') != dados.get('login', {}).get('instituicao'):
+        credencial = db.get(Credencial, 'suap')
+        if credencial:
+            db.delete(credencial)
     if 'suap' not in a.model_fields_set and 'suap' in c.ajustes:
         dados['suap'] = c.ajustes['suap']
     if 'lugar' in c.ajustes:  # o ponto no mapa é dos dados do evento, não desta tela

@@ -1,15 +1,4 @@
-"""Outras formas de entrar, ligadas por evento (marca.json, login.metodos e login.provedores):
-
-- microsoft: conta Microsoft (pessoal, escolar ou do trabalho), pelo Microsoft Entra (OpenID Connect).
-- sigaa: o SIGAA da instituição (na UFRN, a API em api.info.ufrn.br, com OAuth2 e a chave x-api-key).
-- cafe: a federação CAFe da RNP, que é SAML. O app fala OpenID Connect com um proxy da federação (SATOSA ou o
-  serviço da RNP), que traduz o SAML; os endereços do proxy vão em login.provedores.cafe.
-
-Todas seguem o mesmo fluxo: /api/auth/externo/<nome> manda para a página de login e /api/auth/externo/<nome>/retorno
-troca o código pelo perfil. Quem entra assim fica como visitante (tipo), com o vínculo (aluno ou servidor) vindo do
-domínio do e-mail (login.vinculos) ou da federação, e a matrícula, quando há, com a sigla na frente (UFRN-2023…).
-Cada uma só aparece no app quando está ligada na marca e tem as credenciais no servidor (ETAL_<NOME>_CLIENT_ID)."""
-
+"""Entrada por Microsoft, SIGAA e CAFe."""
 import httpx
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
@@ -17,53 +6,17 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import marca, passe
+from .. import credenciais, marca, passe
 from ._ligacao import Buscar, eventos
-from ..config import config
 from ..db import sessao
 from ..modelos import Pessoa
-from ..evento_atual import prefixo
-from ..seguranca import registrar_entrada
+from ..evento_atual import evento_id, prefixo
+from ..seguranca import hash_token, registrar_entrada
 
 rota = APIRouter(prefix='/api/auth/externo', tags=['entrada'])
 
-# Endereços padrão de cada provedor. login.provedores.<nome> na marca troca qualquer um deles.
-PADROES = {
-    'microsoft': {
-        'nome': 'Microsoft', 'tenant': 'common', 'escopo': 'openid email profile',
-        'autorizar': 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize',
-        'token': 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token',
-        'perfil': 'https://graph.microsoft.com/oidc/userinfo',
-    },
-    'sigaa': {
-        'nome': 'SIGAA', 'sigla': 'UFRN', 'escopo': '',
-        'autorizar': 'https://autenticacao.info.ufrn.br/authz-server/oauth/authorize',
-        'token': 'https://autenticacao.info.ufrn.br/authz-server/oauth/token',
-        'perfil': 'https://api.info.ufrn.br/usuario/v1/usuarios/info',
-    },
-    'cafe': {'nome': 'CAFe', 'escopo': 'openid email profile', 'autorizar': '', 'token': '', 'perfil': ''},
-}
 # eduPersonAffiliation da federação → vínculo no app
 AFILIACOES = {'student': 'aluno', 'faculty': 'servidor', 'staff': 'servidor', 'employee': 'servidor'}
-
-
-def provedor(nome: str) -> dict | None:
-    """Configuração do provedor com as credenciais do servidor, ou None se não existe."""
-    if nome not in PADROES:
-        return None
-    p = PADROES[nome] | (marca.marca()['login'].get('provedores', {}).get(nome) or {})
-    c = config()
-    p = {k: v.format(tenant=p.get('tenant', 'common')) if isinstance(v, str) else v for k, v in p.items()}
-    p['client_id'] = getattr(c, f'{nome}_client_id', '')
-    p['client_secret'] = getattr(c, f'{nome}_client_secret', '')
-    return p
-
-
-def disponivel(nome: str) -> bool:
-    """Ligado na marca e com tudo que precisa no servidor (credenciais e endereços)."""
-    p = provedor(nome)
-    return bool(p and marca.metodos().get(nome) and p['client_id'] and p['autorizar'] and p['token'] and p['perfil']
-                and (nome != 'sigaa' or config().sigaa_api_key))
 
 
 def _volta(motivo: str) -> RedirectResponse:
@@ -74,20 +27,22 @@ def _volta(motivo: str) -> RedirectResponse:
 def inicio(nome: str, request: Request, volta: str = '', db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
     """Abre a página de login do provedor. Sem o provedor ligado ou configurado, volta ao app com
     ?login=<nome>-indisponivel."""
-    if not disponivel(nome):
-        return _volta(f'{nome}-indisponivel' if nome in PADROES else 'erro')
-    p = provedor(nome)
-    q = {'client_id': p['client_id']}
+    if nome not in credenciais.PADROES:
+        return _volta('erro')
+    p = credenciais.obter(db, nome)
+    if not p['ligada'] or not p['pronta']:
+        return _volta(f'{nome}-indisponivel')
+    q = {}
     if p.get('escopo'):
         q['scope'] = p['escopo']
     if nome == 'microsoft':
         q['prompt'] = 'select_account'
-    return passe.iniciar(request, db, buscar, nome, p['autorizar'], q, volta)
+    return passe.iniciar(request, db, buscar, nome, p, q, volta)
 
 
 def dados_do_perfil(nome: str, d: dict) -> dict:
     """Perfil do provedor → email, nome, matrícula (com a sigla na frente) e vínculo."""
-    p = provedor(nome) or {}
+    p = credenciais.provedor(nome) or {}
     email = str(d.get('email') or d.get('mail') or d.get('eduPersonPrincipalName') or '').strip().lower() or None
     nome_p = d.get('name') or d.get('nome-pessoa') or d.get('nome') or d.get('displayName') or ''
     matricula = None
@@ -113,7 +68,7 @@ def pessoa_externa(nome: str, d: dict, db: Session) -> Pessoa | None:
     if not p:
         email_livre = x['email'] if x['email'] and not db.scalar(select(Pessoa.id).where(Pessoa.email == x['email'])) else None
         p = Pessoa(tipo='visitante', matricula=x['matricula'], email=email_livre, nome=x['nome'] or 'Participante',
-                   instituicao=(provedor(nome) or {}).get('sigla'))
+                   instituicao=(credenciais.provedor(nome) or {}).get('sigla'))
         db.add(p)
     if x['confirmado']:
         p.vinculo = x['vinculo'] or p.vinculo
@@ -122,11 +77,26 @@ def pessoa_externa(nome: str, d: dict, db: Session) -> Pessoa | None:
     return p
 
 
+def _pessoa_cafe(db, provedor, d):
+    """Um proxy escolhido pelo evento não pode confirmar e-mails ou vínculos na plataforma."""
+    sujeito = d.get('sub') or d.get('eduPersonPrincipalName') or d.get('email')
+    if not isinstance(sujeito, str) or not sujeito.strip():
+        return None
+    origem = hash_token(str((evento_id(), provedor['perfil'], provedor['client_id'], sujeito)))
+    p = db.scalar(select(Pessoa).where(Pessoa.origem_cafe == origem))
+    if not p:
+        nome = str(d.get('name') or d.get('displayName') or 'Participante').strip()
+        p = Pessoa(tipo='visitante', origem_cafe=origem, nome=nome[:200] or 'Participante')
+        db.add(p)
+    registrar_entrada(db, p)
+    return p
+
+
 @rota.get('/{nome}/retorno', summary='Volta do provedor de entrada')
 async def retorno(nome: str, request: Request, code: str = '', state: str = '', db: Session = Depends(sessao),
                   buscar: Buscar = Depends(eventos)):
     """Troca o código pelo perfil, confere o estado e abre a sessão."""
-    if nome not in PADROES:
+    if nome not in credenciais.PADROES:
         return _volta('erro')
     dados = passe.retorno(request, db, buscar, nome, code, state)
     if isinstance(dados, RedirectResponse):
@@ -137,27 +107,40 @@ async def retorno(nome: str, request: Request, code: str = '', state: str = '', 
 
 async def concluir(request, db, dados):
     nome = dados['nome']
-    if not disponivel(nome):
-        return _volta('erro')
-    p, c = provedor(nome), config()
+    p = credenciais.conferir(db, dados)
+    personalizado = nome == 'cafe' and p['versao']
     corpo = {'grant_type': 'authorization_code', 'code': dados['codigo'], 'redirect_uri': dados['uri'],
              'client_id': p['client_id'], 'client_secret': p['client_secret']}
     if nome == 'microsoft':
         corpo['code_verifier'] = dados['verificador']
     try:
-        async with httpx.AsyncClient(timeout=15) as h:
-            tok = await h.post(p['token'], data=corpo)
+        async with httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False,
+                                     limits=httpx.Limits(max_keepalive_connections=0)) as h:
+            if personalizado:
+                destino = await run_in_threadpool(credenciais.destino, p['token'])
+                tok = await h.post(**destino, data=corpo)
+            else:
+                tok = await h.post(p['token'], data=corpo)
             tok.raise_for_status()
             cab = {'Authorization': f'Bearer {tok.json()["access_token"]}'}
             if nome == 'sigaa':
-                cab['x-api-key'] = c.sigaa_api_key
-            eu = await h.get(p['perfil'], headers=cab)
+                cab['x-api-key'] = p['api_key']
+            if personalizado:
+                destino = await run_in_threadpool(credenciais.destino, p['perfil'])
+                destino['headers'].update(cab)
+                eu = await h.get(**destino)
+            else:
+                eu = await h.get(p['perfil'], headers=cab)
             eu.raise_for_status()
             d = eu.json()
-    except (httpx.HTTPError, KeyError, ValueError) as erro:
-        print(f'login {nome} falhou: {erro!r}', flush=True)
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
         return _volta(f'{nome}-indisponivel')
-    pessoa = await run_in_threadpool(pessoa_externa, nome, d, db)
+    if not isinstance(d, dict):
+        return _volta('erro')
+    if personalizado:
+        pessoa = await run_in_threadpool(_pessoa_cafe, db, p, d)
+    else:
+        pessoa = await run_in_threadpool(pessoa_externa, nome, d, db)
     if not pessoa:
         return _volta(f'{nome}-recusado')
     return passe.concluir(dados, pessoa)

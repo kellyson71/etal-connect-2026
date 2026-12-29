@@ -9,7 +9,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from .evento_atual import atual
+from .evento_atual import atual, prefixo
 
 PADRAO = Path(__file__).with_name('marca.json')
 
@@ -112,6 +112,23 @@ def metodos() -> dict:
     """Formas de entrar ligadas neste evento: instituicao (SUAP), email (link sem senha), google, microsoft e as
     integrações institucionais sigaa e cafe."""
     return PADRAO_METODOS | marca()['login'].get('metodos', {})
+
+
+def sem_login(e) -> bool:
+    """Um método ligado continua contando mesmo se faltar a credencial."""
+    return not any((PADRAO_METODOS | do_evento(e)['login'].get('metodos', {})).values())
+
+
+def entrada_da_plataforma() -> bool:
+    """Na raiz, mantém a entrada da equipe se o evento padrão desligou tudo."""
+    e = atual.get()
+    return bool(e and e.padrao and not prefixo() and sem_login(e))
+
+
+def metodos_de_entrada() -> dict:
+    if entrada_da_plataforma():
+        return PADRAO_METODOS | base()['login'].get('metodos', {})
+    return metodos()
 
 
 def vinculo_do_email(email: str | None) -> str | None:

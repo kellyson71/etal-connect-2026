@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from .. import arquivos, formatos, marca
 from ..ao_vivo import canal
 from ..config import config
+from ..dados_inscricao import busca, campos, filtrar_colunas, visiveis
 from ..db import sessao
 from ..evento_atual import PADRAO, evento_id, prefixo
 from ..modelos import Participacao
@@ -416,11 +417,24 @@ def _publicar_salas(db: Session) -> dict:
     return salas
 
 
+def _perfil(p, parte, completo=False):
+    dados = formatos.pessoa(p)
+    ficha = visiveis(p, parte)
+    for campo, chave in [('matricula', 'matricula'), ('curso', 'course'), ('instituicao', 'institution')]:
+        if campo in ficha:
+            dados[chave] = ficha[campo]
+        else:
+            dados.pop(chave)
+    if completo:
+        dados.update({k: ficha[k] for k in ('email', 'telefone') if k in ficha})
+    return dados
+
+
 def _participantes(db: Session, q: str = '') -> list[dict]:
     """Pessoas com tudo o que o painel filtra: agenda, presenças, saídas, avaliações e o resumo do perfil."""
     s = select(Pessoa).join(Participacao).order_by(Pessoa.nome).limit(5000)
     if q:
-        s = s.where(Pessoa.nome.ilike(f'%{q}%') | Pessoa.matricula.ilike(f'%{q}%') | Pessoa.email.ilike(f'%{q}%'))
+        s = s.where(busca(q))
     pessoas = list(db.execute(s.add_columns(Participacao)))
     agenda, pres, saida, notas = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
     for pid, aid in db.execute(select(Agenda.pessoa_id, Agenda.atividade_id)):
@@ -432,9 +446,9 @@ def _participantes(db: Session, q: str = '') -> list[dict]:
     for pid, aid in db.execute(select(Avaliacao.pessoa_id, Avaliacao.atividade_id)):
         notas[pid].append(aid)
     out = []
-    for p, _ in pessoas:
+    for p, parte in pessoas:
         c = p.cartao or {}
-        out.append({**formatos.pessoa(p), 'email': p.email, 'saved': agenda[p.id], 'present': pres[p.id], 'left': saida[p.id],
+        out.append({**_perfil(p, parte, True), 'saved': agenda[p.id], 'present': pres[p.id], 'left': saida[p.id],
                     'rated': notas[p.id], 'profile': bool(c), 'nadic': c.get('nadic') or '', 'langs': c.get('langs') or [],
                     'areas': c.get('areas') or [], 'open': c.get('open') or []})
     return out
@@ -453,7 +467,7 @@ def credenciar(pessoa_id: int, db: Session = Depends(sessao)):
     if not p.credenciado_em:
         p.credenciado_em = agora()
         db.commit()
-    return formatos.pessoa(p)
+    return _perfil(p, p.participacao())
 
 
 @dia.delete('/credenciar/{pessoa_id}')
@@ -465,7 +479,7 @@ def desfazer_credenciamento(pessoa_id: int, db: Session = Depends(sessao)):
     if p.credenciado_em:
         p.credenciado_em = None
         db.commit()
-    return formatos.pessoa(p)
+    return _perfil(p, p.participacao())
 
 
 @rota.get('/resumo')
@@ -485,6 +499,8 @@ def _seguro(valor):
 def _csv(linhas: list[list], cab: list[str], nome: str) -> Response:
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=';')
+    if nome != 'inscritos.csv':
+        linhas, cab = filtrar_colunas(linhas, cab)
     w.writerow(map(_seguro, cab))
     w.writerows(map(_seguro, linha) for linha in linhas)
     return Response('﻿' + buf.getvalue(), media_type='text/csv; charset=utf-8',
@@ -627,8 +643,8 @@ def dados(db: Session = Depends(sessao)):
     assuntos = Counter(x for x in db.scalars(select(Publicacao.assunto).where(Publicacao.tipo == 'post', Publicacao.oculta.is_(False))) if x)
     return {
         'pessoas': len(pessoas),
-        'ifrn': sum(p.tipo != 'visitante' for p in pessoas),
-        'visitantes': sum(p.tipo == 'visitante' for p in pessoas),
+        'ifrn': sum(p.tipo not in ('visitante', 'avulsa') for p in pessoas),
+        'visitantes': sum(p.tipo in ('visitante', 'avulsa') for p in pessoas),
         'credenciados': sum(parte.credenciado_em is not None for _, parte in linhas),
         'perfis': len(cards),
         'perfisPublicos': sum(c.get('publish', True) is not False for c in cards),
@@ -636,7 +652,7 @@ def dados(db: Session = Depends(sessao)):
         'langs': _contagem(x for c in cards for x in c.get('langs') or []),
         'areas': _contagem(x for c in cards for x in c.get('areas') or []),
         'open': _contagem(x for c in cards for x in c.get('open') or []),
-        'cursos': _contagem(p.curso for p in pessoas if p.curso)[:12],
+        'cursos': _contagem(p.curso for p in pessoas if p.curso)[:12] if campos()['curso'] else [],
         'cidades': _contagem(p.cidade for p in pessoas if p.cidade)[:12],
         'presencas': [[a, n, saidas.get(a, 0)] for a, n in pres.most_common()],
         'publicacoes': {'posts': tipos_pub.get('post', 0), 'comentarios': tipos_pub.get('comentario', 0),
@@ -714,8 +730,8 @@ def _linhas_planilha(db: Session, atividade: str = '', situacao: str = '') -> li
             grupo = {'presentes': p['present'], 'avaliaram': p['rated']}.get(situacao, p['saved'] + p['present'])
             if atividade not in grupo:
                 continue
-        linhas.append([p['name'], 'Visitante' if p['source'] == 'visitante' else marca.instituicao(), p['course'] or '', p['matricula'] or '',
-                       p['email'] or '', 'sim' if p['credentialedAt'] else 'não', p['nadic'], ', '.join(p['langs']), ', '.join(p['areas']),
+        linhas.append([p['name'], 'Visitante' if p['source'] in ('visitante', 'avulsa') else marca.instituicao(), p.get('course') or '', p.get('matricula') or '',
+                       p.get('email') or '', 'sim' if p['credentialedAt'] else 'não', p['nadic'], ', '.join(p['langs']), ', '.join(p['areas']),
                        ', '.join(titulos.get(a, a) for a in p['saved']), ', '.join(titulos.get(a, a) for a in p['present']),
                        ', '.join(titulos.get(a, a) for a in p['rated'])])
     return linhas
@@ -731,6 +747,7 @@ def planilha_csv(chave: str, atividade: str = '', situacao: str = '', db: Sessio
         raise HTTPException(404, 'Planilha não encontrada.')
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(CAB_PLANILHA)
-    w.writerows(map(_seguro, linha) for linha in _linhas_planilha(db, atividade, situacao))
+    linhas, cab = filtrar_colunas(_linhas_planilha(db, atividade, situacao), CAB_PLANILHA)
+    w.writerow(cab)
+    w.writerows(map(_seguro, linha) for linha in linhas)
     return Response(buf.getvalue(), media_type='text/csv; charset=utf-8', headers={'Cache-Control': 'no-store'})

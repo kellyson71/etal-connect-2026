@@ -42,7 +42,7 @@ class Pergunta(Campos):
         for campo in (self.id, self.rotulo):
             simples = unicodedata.normalize('NFD', campo.lower()).encode('ascii', 'ignore').decode()
             if re.sub('[^a-z]', '', simples) in ('nome', 'nomecompleto', 'email', 'matricula', 'curso'):
-                raise ValueError('Nome, e-mail, matrícula e curso já vêm da conta.')
+                raise ValueError('Nome, e-mail, matrícula e curso têm campos próprios.')
         escolha = self.tipo in ('escolha', 'varias')
         if escolha != bool(self.opcoes) or len(set(self.opcoes)) != len(self.opcoes) or any(
                 not x or len(x) > 200 for x in self.opcoes):

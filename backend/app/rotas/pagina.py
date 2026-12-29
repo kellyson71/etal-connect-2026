@@ -1,20 +1,25 @@
 """Página pública, inscrições do evento e lista de espera."""
+import json
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import AliasChoices, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import formatos
+from .. import formatos, marca, passe
+from ..dados_inscricao import CamposInscricao, DadosInscricao, busca, campos, complementos, da_conta, visiveis
 from ..db import sessao
-from ..evento_atual import atual
+from ..evento_atual import atual, prefixo
 from ..formularios import Campos, Formulario, prazo, travar, validar
-from ..modelos import Agenda, Atividade, Inscricao, Participacao, Pessoa
-from ..seguranca import agora, equipe_do_dia, organizacao, pessoa_atual, pessoa_da_sessao
+from ..limite import contar, ip_de, limitar
+from ..modelos import AcessoInscricao, Agenda, Atividade, Inscricao, Participacao, Pessoa
+from ..seguranca import (DURACAO, abrir_inscricao, agora, equipe_do_dia, hash_token, novo_token, organizacao,
+                         pessoa_atual, pessoa_da_sessao, pessoa_inscrita, token_inscricao)
 from . import eventos, inscricoes
 from .org import _csv
 
@@ -26,6 +31,7 @@ Filtro = Literal['', 'confirmada', 'espera', 'cancelada', 'credenciada']
 
 
 class InscricaoEvento(Formulario):
+    campos: CamposInscricao = Field(default_factory=CamposInscricao)
     modo: Literal['app', 'externa', 'livre'] = 'app'
     link: str = Field('', max_length=1000)
     espera: bool = False
@@ -39,9 +45,16 @@ class InscricaoAtividade(Formulario):
 
 
 class Pedido(Campos):
+    dados: DadosInscricao = Field(default_factory=DadosInscricao)
     respostas: dict = Field(default_factory=dict)
     atividades: list[str] = Field(default_factory=list, max_length=100)
     formularios: dict[str, inscricoes.Dados] = Field(default_factory=dict, max_length=100)
+
+
+class PedidoAberto(Pedido):
+    nome: str = Field(min_length=1, max_length=200)
+    idempotencia: str | None = Field(None, min_length=1, max_length=128,
+                                    validation_alias=AliasChoices('idempotencia', 'chaveIdempotencia'))
 
 
 class Mudanca(Campos):
@@ -95,7 +108,8 @@ def pagina(request: Request, db: Session = Depends(sessao)):
                                and not inscricoes.impedimento(a, ficha, hora))
         atividades.append(item)
     return dict(evento=eventos.formato(db, e, p, publico=True), atividades=atividades,
-                inscricao=dict(c, ocupadas=ocupadas, situacao=situacao),
+                inscricao=dict(c, ocupadas=ocupadas, situacao=situacao, semLogin=marca.sem_login(e)),
+                meusDados=da_conta(p) if p else None,
                 minhaInscricao=_minha(db, p.participacao()) if p else None)
 
 
@@ -103,6 +117,13 @@ def pagina(request: Request, db: Session = Depends(sessao)):
 def inscrever(n: Pedido, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Inscreve a pessoa e reserva as atividades numa única transação."""
     e = travar(db)
+    parte = _reservar(db, e, p, n)
+    db.commit()
+    return _minha(db, parte)
+
+
+def _reservar(db, e, p, n):
+    """Reserva o evento e as atividades sob a mesma trava, com ou sem login."""
     c = _config(e)
     if e.situacao != 'publicado' or c['modo'] != 'app':
         raise HTTPException(409, 'Este evento não recebe inscrições pelo app.')
@@ -112,6 +133,7 @@ def inscrever(n: Pedido, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
     parte = db.get(Participacao, p.id, populate_existing=True)
     if parte.situacao in ('confirmada', 'espera'):
         raise HTTPException(409, 'Você já se inscreveu neste evento.')
+    parte.dados = complementos(e, p, n.dados)
     parte.respostas = validar(c, n.respostas)
     cheia = c['vagas'] and _ocupadas(db) >= c['vagas']
     if cheia and not c['espera']:
@@ -126,8 +148,51 @@ def inscrever(n: Pedido, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
         if i.grupo in grupos:
             raise HTTPException(422, 'Escolha só uma atividade de cada grupo.')
         grupos.add(i.grupo)
+    return parte
+
+
+@rota.post('/inscricao/aberta')
+def aberta(n: PedidoAberto, request: Request, response: Response, db: Session = Depends(sessao)):
+    """Cria a inscrição sem login e entrega o link pessoal de volta."""
+    e = travar(db)
+    if e.situacao != 'publicado' or e.inscricao.get('modo', 'app') != 'app' or not marca.sem_login(e):
+        raise HTTPException(409, 'A inscrição sem login não está disponível neste evento.')
+    contar('inscricao-aberta', ip_de(request), 60, janela=3600, msg='Muitas inscrições nesta rede. Tente mais tarde.')
+    base = f'{passe.principal(request)}/e/{e.slug}/api/inscricao/voltar?t='
+    response.headers.update(passe.CABECALHOS)
+    chave = pedido = None
+    if n.idempotencia:
+        chave = hash_token(n.idempotencia)
+        pedido = hash_token(json.dumps(n.model_dump(mode='json'), sort_keys=True))
+        anterior = db.scalar(select(AcessoInscricao).where(AcessoInscricao.chave_hash == chave))
+        if anterior:
+            # A chave impede duplicação, mas só a sessão original pode recuperar o link.
+            token = token_inscricao(request)
+            p = pessoa_inscrita(db, token)
+            if not p or p.id != anterior.pessoa_id or pedido != anterior.pedido_hash:
+                raise HTTPException(409, 'Esta chave de inscrição já foi usada.')
+            return dict(_minha(db, p.participacao()), linkVolta=base + token)
+    p = Pessoa(tipo='avulsa', nome=n.nome, papel='participante')
+    db.add(p)
+    db.flush()
+    parte = _reservar(db, e, p, n)
+    token, resumo = novo_token()
+    validade = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=DURACAO)
+    db.add(AcessoInscricao(pessoa_id=p.id, token_hash=resumo, expira_em=validade,
+                           chave_hash=chave, pedido_hash=pedido))
     db.commit()
-    return _minha(db, parte)
+    abrir_inscricao(response, token)
+    return dict(_minha(db, parte), linkVolta=base + token)
+
+
+@rota.get('/inscricao/voltar', dependencies=[Depends(limitar('voltar-inscricao', 120))])
+def voltar(t: str = '', db: Session = Depends(sessao)):
+    """Abre o crachá no outro aparelho sem criar uma sessão da plataforma."""
+    if atual.get().situacao != 'publicado' or not pessoa_inscrita(db, t):
+        raise HTTPException(404, 'Link de inscrição inválido ou vencido.', headers=passe.CABECALHOS)
+    resp = RedirectResponse(f'{prefixo()}/inscricao?login=ok', 302, headers=passe.CABECALHOS)
+    abrir_inscricao(resp, t)
+    return resp
 
 
 def _promover(db, c):
@@ -183,10 +248,15 @@ def configurar(c: InscricaoEvento, db: Session = Depends(sessao)):
     e = travar(db)
     if c.vagas and c.vagas < _ocupadas(db):
         raise HTTPException(409, 'Já há mais inscrições confirmadas que o limite informado.')
-    e.inscricao = c.model_dump(mode='json')
+    dados = c.model_dump(mode='json')
+    if 'campos' not in c.model_fields_set:
+        dados.pop('campos')
+        if 'campos' in e.inscricao:
+            dados['campos'] = e.inscricao['campos']
+    e.inscricao = dados
     _promover(db, e.inscricao)
     db.commit()
-    return e.inscricao
+    return _config(e)
 
 
 @org.put('/atividades/{atividade_id}/inscricao')
@@ -215,7 +285,7 @@ def configurar_atividade(atividade_id: str, c: InscricaoAtividade, db: Session =
     return dados
 
 
-def _consulta(q, situacao, atividade, todos=False):
+def _consulta(q, situacao, atividade, todos=False, organiza=True):
     consulta = select(Participacao, Pessoa).join(Pessoa)
     if todos:  # quem só entrou no app também chega na recepção; a equipe só aparece se tiver inscrição ou chegada
         consulta = consulta.where(or_(Participacao.situacao.is_not(None), Participacao.papel == 'participante',
@@ -223,8 +293,7 @@ def _consulta(q, situacao, atividade, todos=False):
     else:
         consulta = consulta.where(Participacao.situacao.is_not(None))
     if q.strip():
-        consulta = consulta.where(or_(*(campo.icontains(q.strip(), autoescape=True)
-                                        for campo in (Pessoa.nome, Pessoa.nome_exibido, Pessoa.email, Pessoa.matricula))))
+        consulta = consulta.where(busca(q, organiza))
     if situacao == 'credenciada':
         consulta = consulta.where(Participacao.credenciado_em.is_not(None))
     elif situacao:
@@ -241,15 +310,14 @@ def listar(q: str = '', situacao: Filtro | None = None, atividade: str = '', tod
     inscrever. Quem só ajuda no dia precisa buscar por alguém e não recebe o e-mail nem as respostas do formulário."""
     if not eu.organiza and len(q.strip()) < 2:
         raise HTTPException(403, 'Busque pelo nome ou pela matrícula da pessoa.')
-    consulta = _consulta(q, situacao, atividade, todos)
+    consulta = _consulta(q, situacao, atividade, todos, eu.organiza)
     total = db.scalar(select(func.count()).select_from(consulta.order_by(None).subquery()))
     linhas = db.execute(consulta.offset((pagina - 1) * 50).limit(50)).all()
     atividades = defaultdict(list)
     ids = [p.id for _, p in linhas]
     for pid, aid in db.execute(select(Inscricao.pessoa_id, Inscricao.atividade_id).where(Inscricao.pessoa_id.in_(ids))):
         atividades[pid].append(aid)
-    itens = [dict(pessoa=dict(id=p.id, nome=formatos.nome_de(p), matricula=p.matricula, email=p.email if eu.organiza else None,
-                              curso=p.curso, instituicao=p.instituicao),
+    itens = [dict(pessoa=visiveis(p, parte, eu.organiza),
                   situacao=parte.situacao, respostas=parte.respostas if eu.organiza else {}, inscritoEm=parte.inscrito_em,
                   credenciadoEm=parte.credenciado_em, atividades=atividades[p.id]) for parte, p in linhas]
     return {'total': total, 'itens': itens}
@@ -268,13 +336,27 @@ def por_dia(db: Session = Depends(sessao)):
 def baixar(q: str = '', situacao: Filtro | None = None, atividade: str = '', db: Session = Depends(sessao)):
     """Baixa todas as inscrições do filtro com as respostas ao formulário."""
     perguntas = configuracao()['perguntas']
-    cab = ['nome', 'matricula', 'email', 'curso', 'situacao', 'inscrito_em'] + [x['rotulo'] for x in perguntas]
+    ativos = campos()
+    colunas = [k for k in ('matricula', 'email', 'curso', 'instituicao', 'telefone') if ativos[k]]
+    if 'campos' not in atual.get().inscricao:
+        colunas.remove('instituicao')
+    cab = ['nome', *colunas, 'situacao', 'inscrito_em'] + [x['rotulo'] for x in perguntas]
     linhas = []
     for parte, p in db.execute(_consulta(q, situacao, atividade)):
         respostas = [parte.respostas.get(x['id'], '') for x in perguntas]
-        linhas.append([p.nome, p.matricula, p.email, p.curso, parte.situacao, parte.inscrito_em,
+        pessoa = visiveis(p, parte)
+        linhas.append([p.nome, *(pessoa[k] for k in colunas), parte.situacao, parte.inscrito_em,
                        *[', '.join(v) if isinstance(v, list) else v for v in respostas]])
     return _csv(linhas, cab, 'inscritos.csv')
+
+
+@org.get('/inscritos/{pessoa_id}')
+def detalhe(pessoa_id: int, db: Session = Depends(sessao)):
+    """Mostra os dados de uma inscrição deste evento."""
+    parte = db.get(Participacao, pessoa_id)
+    if not parte or not parte.situacao:
+        raise HTTPException(404, 'Inscrição não encontrada neste evento.')
+    return dict(_minha(db, parte), pessoa=visiveis(db.get(Pessoa, pessoa_id), parte), credenciadoEm=parte.credenciado_em)
 
 
 @org.patch('/inscritos/{pessoa_id}')

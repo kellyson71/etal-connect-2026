@@ -12,7 +12,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import marca, passe, professor, suap_portal
+from .. import credenciais, marca, passe, professor, simulacao, suap_portal
 from ._ligacao import Buscar, eventos
 from ..config import config
 from ..db import sessao
@@ -23,11 +23,12 @@ from ..modelos import LinkAcesso, Pessoa
 from ..seguranca import abrir_sessao, agora, registrar_entrada, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
 
 rota = APIRouter(prefix='/api/auth', tags=['entrada'])
+rota.include_router(simulacao.rota)
 
 
 def _ligado(metodo: str) -> None:
     """Barra uma forma de entrar que a instituição desligou (marca.json, login.metodos)."""
-    if not marca.metodos().get(metodo):
+    if not marca.metodos_de_entrada().get(metodo):
         raise HTTPException(403, 'Esta forma de entrar está desligada neste evento.')
 
 
@@ -35,11 +36,10 @@ def _ligado(metodo: str) -> None:
 def suap_inicio(request: Request, volta: str = Query('', description='Opcional: "professor" volta ao painel do professor.'),
                 ligar: bool = Query(False, description='Liga a conta do SUAP à conta de quem já entrou (Google, e-mail ou outra).'),
                 db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
-    c = config()
-    if not c.suap_client_id or not marca.metodos()['instituicao'] or marca.suap_escolhido():
+    c = credenciais.obter(db, 'suap')
+    if not c['ligada'] or not c['pronta']:
         return RedirectResponse(f'{prefixo()}/?login=suap-indisponivel', 302)
-    return passe.iniciar(request, db, buscar, 'suap', c.suap_authorize_url,
-                         {'client_id': c.suap_client_id, 'scope': c.suap_escopo}, volta, ligar)
+    return passe.iniciar(request, db, buscar, 'suap', c, {'scope': c['escopo']}, volta, ligar)
 
 
 _MINUSCULAS = {'de', 'da', 'do', 'das', 'dos', 'e'}
@@ -101,9 +101,7 @@ async def suap_retorno(request: Request, code: str = '', state: str = '', db: Se
 
 
 async def concluir_suap(request, db, dados):
-    c = config()
-    if not marca.metodos()['instituicao']:
-        return RedirectResponse(f'{prefixo()}/?login=erro', 302)
+    c = credenciais.conferir(db, dados)
     alvo = None
     if dados['ligar']:
         try:
@@ -116,29 +114,29 @@ async def concluir_suap(request, db, dados):
     try:
         async with vez_no_suap(), httpx.AsyncClient(timeout=15) as h:
             corpo = {'grant_type': 'authorization_code', 'code': dados['codigo'], 'redirect_uri': dados['uri'],
-                     'code_verifier': dados['verificador'], 'client_id': c.suap_client_id, 'client_secret': c.suap_client_secret}
-            tok = await h.post(c.suap_token_url, data=corpo)
+                     'code_verifier': dados['verificador'], 'client_id': c['client_id'], 'client_secret': c['client_secret']}
+            tok = await h.post(c['token'], data=corpo)
             tok.raise_for_status()
             token = tok.json()["access_token"]
             cab = {'Authorization': f'Bearer {token}'}
-            eu = await h.get(c.suap_userinfo_url, headers=cab)
+            eu = await h.get(c['perfil'], headers=cab)
             if eu.status_code == 404:  # versões novas do SUAP: /api/rh/eu/
-                eu = await h.get(f'{c.suap_api_url.rstrip("/")}/api/rh/eu/', headers=cab)
+                eu = await h.get(c['base'].rstrip('/') + '/api/rh/eu/', headers=cab)
             eu.raise_for_status()
             d = eu.json()
     except HTTPException:  # fila do SUAP cheia
         return RedirectResponse(f'{prefixo()}/?login=suap-ocupado', 302)
-    except (httpx.HTTPError, KeyError, ValueError) as erro:
-        print(f'login SUAP falhou: {erro!r}', flush=True)  # aparece nos logs da hospedagem
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
         return RedirectResponse(f'{prefixo()}/?login=suap-indisponivel', 302)
     try:
-        p = await run_in_threadpool(_pessoa_suap, d, db, None, alvo)
+        p = await run_in_threadpool(_pessoa_suap, d, db, c['outra'], alvo)
     except ContaJaLigada:
         return RedirectResponse(f'{prefixo()}/?login=suap-ja-ligado', 302)
     if not p:
         return RedirectResponse(f'{prefixo()}/?login=erro', 302)
-    async with httpx.AsyncClient(timeout=15) as h:
-        await professor.atualizar_no_login(h, c.suap_api_url, token, d, p.id, sem_tipo_tenta=True)
+    if not c['outra']:
+        async with httpx.AsyncClient(timeout=15) as h:
+            await professor.atualizar_no_login(h, c['base'], token, d, p.id, sem_tipo_tenta=True)
     return passe.concluir(dados, p)
 
 
@@ -155,12 +153,16 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
     esperam a vez numa fila curta (app/suap_fila.py). Os limites contam as senhas erradas: 6 por matrícula e
     ETAL_TETO_REDE_SENHA_ERRADA por rede, por minuto; quem esperou na fila e tenta de novo não gasta tentativa."""
     _ligado('instituicao')
-    outra = marca.suap_escolhido()
+    outra = credenciais.obter(db, 'suap')['outra']
     if l.instituicao and l.instituicao != (outra['sigla'] if outra else marca.instituicao()):
         outra = next((o for o in marca.outras() if o['sigla'].lower() == l.instituicao.lower()), None)
         if not outra:
             raise HTTPException(400, 'Instituição não atendida neste evento.')
     matricula = l.matricula.strip()
+    if teste := simulacao.senha_de_teste(db, matricula, l.senha):
+        registrar_entrada(db, teste)
+        abrir_sessao(response, teste)
+        return {'ok': True}
     ip = ip_de(request)
     barrar_se_passou('suap-senha', matricula.lower(), 6, msg='Muitas tentativas com esta matrícula. Espere um minuto.')
     barrar_se_passou('suap-senha-errada-ip', ip, config().teto_rede_senha_errada,
@@ -180,8 +182,7 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
             d = eu.json()
     except HTTPException:
         raise
-    except (httpx.HTTPError, KeyError, ValueError) as erro:
-        print(f'login SUAP (senha) falhou: {erro!r}', flush=True)
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
         raise HTTPException(503, 'O SUAP não respondeu. Tente de novo em instantes.') from None
     p = await run_in_threadpool(_pessoa_suap, d, db, outra)
     if not p:
@@ -231,6 +232,8 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
     """Com SMTP, manda um link de entrada para o e-mail. Sem SMTP, o visitante entra direto, sem confirmar o e-mail:
     por isso essa entrada nunca dá acesso à organização nem a uma conta do SUAP com o mesmo e-mail."""
     _ligado('email')
+    if simulacao.ativa():
+        return simulacao.email(db, v, response)
     email = v.email.lower()
     smtp = bool(config().smtp_host)
     if smtp:
@@ -267,22 +270,17 @@ def link(request: Request, t: str = Query('', description='Token do link enviado
     return resp
 
 
-GOOGLE_AUTORIZAR = 'https://accounts.google.com/o/oauth2/v2/auth'
-GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token'
-GOOGLE_EU = 'https://openidconnect.googleapis.com/v1/userinfo'
-
-
 @rota.get('/google')
 def google_inicio(request: Request, volta: str = '', db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
     """Entrada com a conta Google (marca.json, login.metodos.google). Só aceita e-mail confirmado pelo Google."""
-    c = config()
-    if not c.google_client_id or not marca.metodos()['google']:
+    c = credenciais.obter(db, 'google')
+    if not c['ligada'] or not c['pronta']:
         return RedirectResponse(f'{prefixo()}/?login=google-indisponivel', 302)
-    q = {'client_id': c.google_client_id, 'scope': 'openid email profile', 'prompt': 'select_account'}
+    q = {'scope': 'openid email profile', 'prompt': 'select_account'}
     dominios = marca.marca()['login'].get('google', {}).get('dominios') or []
     if len(dominios) == 1:
         q['hd'] = dominios[0]  # só sugere a conta do domínio; quem decide é o retorno
-    return passe.iniciar(request, db, buscar, 'google', GOOGLE_AUTORIZAR, q, volta)
+    return passe.iniciar(request, db, buscar, 'google', c, q, volta)
 
 
 def _pessoa_google(d: dict, db: Session) -> Pessoa | None:
@@ -316,20 +314,17 @@ async def google_retorno(request: Request, code: str = '', state: str = '', db: 
 
 
 async def concluir_google(request, db, dados):
-    c = config()
-    if not marca.metodos()['google']:
-        return RedirectResponse(f'{prefixo()}/?login=erro', 302)
+    c = credenciais.conferir(db, dados)
     try:
         async with httpx.AsyncClient(timeout=15) as h:
             corpo = {'grant_type': 'authorization_code', 'code': dados['codigo'], 'redirect_uri': dados['uri'],
-                     'code_verifier': dados['verificador'], 'client_id': c.google_client_id, 'client_secret': c.google_client_secret}
-            tok = await h.post(GOOGLE_TOKEN, data=corpo)
+                     'code_verifier': dados['verificador'], 'client_id': c['client_id'], 'client_secret': c['client_secret']}
+            tok = await h.post(c['token'], data=corpo)
             tok.raise_for_status()
-            eu = await h.get(GOOGLE_EU, headers={'Authorization': f'Bearer {tok.json()["access_token"]}'})
+            eu = await h.get(c['perfil'], headers={'Authorization': f'Bearer {tok.json()["access_token"]}'})
             eu.raise_for_status()
             d = eu.json()
-    except (httpx.HTTPError, KeyError, ValueError) as erro:
-        print(f'login Google falhou: {erro!r}', flush=True)
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
         return RedirectResponse(f'{prefixo()}/?login=google-indisponivel', 302)
     p = await run_in_threadpool(_pessoa_google, d, db)
     if not p:
@@ -338,16 +333,14 @@ async def concluir_google(request, db, dados):
 
 
 @rota.get('/metodos')
-def metodos():
-    """Formas de entrar ligadas neste evento, para o app montar a tela de entrada."""
-    from .entrada_externa import disponivel, provedor
-    c = config()
-    m = marca.metodos()
-    return {'instituicao': m['instituicao'], 'pagina': m['instituicao'] and bool(c.suap_client_id) and not marca.suap_escolhido(),
-            'suap': (marca.suap_escolhido() or {}).get('sigla'), 'email': m['email'],
-            'google': m['google'] and bool(c.google_client_id),
-            **{n: disponivel(n) for n in ('microsoft', 'sigaa', 'cafe')},
-            'nomes': {n: provedor(n)['nome'] for n in ('microsoft', 'sigaa', 'cafe')},
+def metodos(db: Session = Depends(sessao)):
+    """Formas de entrar ligadas neste evento."""
+    m = marca.metodos_de_entrada()
+    entradas = credenciais.todas(db)
+    prontas = {n: p['ligada'] and p['pronta'] for n, p in entradas.items()}
+    return {'instituicao': m['instituicao'], 'pagina': prontas.pop('suap'),
+            'suap': (entradas['suap']['outra'] or {}).get('sigla'), 'email': m['email'], **prontas,
+            'nomes': {n: entradas[n]['nome'] for n in ('microsoft', 'sigaa', 'cafe')},
             'outras': [{'sigla': o['sigla'], 'nome': o.get('nome') or o['sigla']} for o in marca.outras()]}
 
 

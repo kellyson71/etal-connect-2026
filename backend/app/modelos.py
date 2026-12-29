@@ -58,13 +58,42 @@ class Participacao(ChaveDoEvento, Base):
     inscrito_em: Mapped[datetime | None]
     situacao: Mapped[str | None] = mapped_column(String(16))
     respostas: Mapped[dict] = mapped_column(JSON, default=dict)
+    dados: Mapped[dict] = mapped_column(JSON, default=dict, server_default='{}')
     criada_em: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AcessoInscricao(DoEvento, Base):
+    """Acesso de uma pessoa sem conta, exclusivo do evento."""
+    __tablename__ = 'acessos_inscricao'
+    __table_args__ = (UniqueConstraint('evento_id', 'chave_hash'),)
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expira_em: Mapped[datetime]
+    chave_hash: Mapped[str | None] = mapped_column(String(64))
+    pedido_hash: Mapped[str | None] = mapped_column(String(64))
+
+
+class Credencial(ChaveDoEvento, Base):
+    __tablename__ = 'credenciais'
+    provedor: Mapped[str] = mapped_column(String(16), primary_key=True)
+    cifrada: Mapped[bytes] = mapped_column(LargeBinary)
+    atualizada_em: Mapped[datetime]
+
+
+class Convite(DoEvento, Base):
+    __tablename__ = 'convites'
+    __table_args__ = {'sqlite_autoincrement': True}
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    papel: Mapped[str] = mapped_column(String(16))
+    criado_por: Mapped[int | None] = mapped_column(ForeignKey('pessoas.id', ondelete='SET NULL'))
+    expira_em: Mapped[datetime]
 
 
 class Pessoa(Base):
     __tablename__ = 'pessoas'
     id: Mapped[int] = mapped_column(primary_key=True)
-    tipo: Mapped[str] = mapped_column(String(16))  # suap | visitante | dev
+    tipo: Mapped[str] = mapped_column(String(16))  # suap | visitante | dev | simulada | avulsa
     matricula: Mapped[str | None] = mapped_column(String(32), unique=True)
     email: Mapped[str | None] = mapped_column(String(254), unique=True)
     nome: Mapped[str] = mapped_column(String(200))
@@ -80,6 +109,7 @@ class Pessoa(Base):
     foto_exibida: Mapped[str | None] = mapped_column(String(300), nullable=True)
     # o convite "Monte seu perfil" já foi mostrado (preenchido ou pulado): não volta em outro aparelho
     convite_perfil_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    origem_cafe: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     email_confirmado: Mapped[bool] = mapped_column(default=False)
     # aluno | servidor (pelo domínio do e-mail, login.vinculos, ou pela federação CAFe); vazio = visitante
     vinculo: Mapped[str | None] = mapped_column(String(16), nullable=True)

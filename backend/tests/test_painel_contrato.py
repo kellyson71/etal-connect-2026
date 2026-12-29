@@ -114,7 +114,8 @@ def test_percurso_do_painel(app_cliente, monkeypatch):
     assert a.items() >= dict(id=aid, title='Oficina de robótica', type='Oficina', date=novo['inicio'], time='09:00',
                              end='10:00', room='Sala 2', speaker='Lia', description='Montagem', seats=10, taken=0).items()
     assert a['inscricao'] == dict(regras, ocupadas=0)
-    pedido = dict(respostas={'p123': False}, atividades=[aid], formularios={aid: {'respostas': {'p456': 'B'}}})
+    pedido = dict(dados={'email': 'bia@example.com', 'curso': 'ADS', 'instituicao': 'IFRN'},
+                  respostas={'p123': False}, atividades=[aid], formularios={aid: {'respostas': {'p456': 'B'}}})
     assert visitante.post(API + '/eu/inscricao', json=pedido).status_code == 401
     pid = entrar(visitante, 'Bia', matricula='aluna').json()['id']
     assert _resposta(visitante.get(API + '/eu'))['person']['name'] == 'Bia'
@@ -129,7 +130,7 @@ def test_percurso_do_painel(app_cliente, monkeypatch):
     lista = _resposta(c.get(ORG + '/inscritos?todos=1&situacao=espera&pagina=1&atividade=' + aid))
     assert lista['total'] == 1
     item, = lista['itens']
-    assert item['pessoa'] == dict(id=pid, nome='Bia', matricula='aluna', email=None, curso=None, instituicao=None)
+    assert item['pessoa'] == dict(id=pid, nome='Bia', matricula='aluna', **pedido['dados'])
     assert item['respostas'] == pedido['respostas'] and item['atividades'] == [aid] and item['credenciadoEm'] is None
     assert _resposta(c.get(ORG + '/inscritos/por-dia')) == [{'dia': item['inscritoEm'][:10], 'n': 1}]
     _resposta(c.patch(ORG + f'/inscritos/{pid}', json={'situacao': 'confirmada'}))

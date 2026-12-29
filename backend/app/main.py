@@ -2,15 +2,17 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from .config import config
 from . import documentacao, marca
 from .db import migrar
 from .monitor import Monitor
 from .evento_atual import ResolverEvento
-from .rotas import (auth, configuracoes, contingencia, dominios, entrada_externa, eu, eventos, homologacao, inscricoes,
+from .rotas import (auth, configuracoes, contingencia, convites, credenciais, dominios, entrada_externa, eu, eventos, homologacao, inscricoes,
                     integracoes, jogos, org, org_suap, pagina, passe, pessoas, professor, publicacoes, publico, sala, suap)
 from .seguranca import publica
 
@@ -33,11 +35,22 @@ async def ciclo(_app: FastAPI):
 
 
 app = FastAPI(title=marca.app(), version='0.5.0', description=documentacao.introducao(), openapi_tags=documentacao.TAGS, lifespan=ciclo, docs_url='/api/docs', openapi_url='/api/openapi.json', swagger_ui_parameters={'deepLinking':True,'displayRequestDuration':True,'defaultModelsExpandDepth':0,'filter':True,'docExpansion':'list','withCredentials':True})
+
+
+@app.exception_handler(RequestValidationError)
+async def validacao(request: Request, erro):
+    # O erro padrão inclui os valores recebidos, até quando falta só um campo.
+    if request.url.path.startswith(('/api/org/credenciais', '/api/org/configuracoes')):
+        return JSONResponse({'detail': 'Confira os campos enviados.'}, status_code=422)
+    return await request_validation_exception_handler(request, erro)
+
+
 app.add_middleware(Monitor)
 app.add_middleware(ResolverEvento)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in config().origens.split(',') if o.strip()],
                    allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
-for r in (eventos.rota, pagina.rota, pagina.org, pagina.recepcao, dominios.rota, integracoes.rota, passe.rota, auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota,
+for r in (eventos.rota, convites.org, convites.rota, credenciais.rota, pagina.rota, pagina.org, pagina.recepcao,
+          dominios.rota, integracoes.rota, passe.rota, auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota,
           inscricoes.org, jogos.rota, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.dia, org.planilha,
           configuracoes.rota, configuracoes.publica, professor.rota, sala.rota, contingencia.rota, homologacao.rota,
           suap.rota, org_suap.rota):

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from suapy import gerar_pkce
 from suapy.web import OAuthWeb
 
-from . import dominios
+from . import credenciais, dominios
 from .config import config
 from .evento_atual import atual, no_evento, prefixo
 from .modelos import Evento
@@ -22,6 +22,7 @@ ESTADO = 'etal_oauth_estado'
 EXTERNO = 'etal_externo_estado'
 ORIGEM = 'etal_passe'
 LIGAR = 'etal_oauth_ligar'
+CONVITE = 'etal_convite'
 CABECALHOS = {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'}
 
 
@@ -91,13 +92,20 @@ def _estado(nome):
 
 def _autorizar(request, db, dados):
     """Cria o estado no servidor e entrega ao navegador apenas um identificador independente."""
+    from . import simulacao
     nome = dados['nome']
-    url, q = dados.pop('url'), dados.pop('parametros')
-    c = config()
-    if (nome == 'suap' and c.suap_client_secret and url == c.suap_api_url.rstrip('/') + '/o/authorize/'
+    p = credenciais.conferir(db, dados)
+    q = dados.pop('parametros')
+    if p['simulada']:
+        return simulacao.iniciar(request, db, dados)
+    url = p['autorizar']
+    if nome == 'cafe' and p['versao']:
+        credenciais.destino(url)
+    q['client_id'] = p['client_id']
+    if (nome == 'suap' and p['client_secret'] and url == p['base'].rstrip('/') + '/o/authorize/'
             and url.startswith('https://') and dados['uri'].startswith('https://')):
         sessao = {}
-        web = OAuthWeb(c.suap_client_id, c.suap_client_secret, dados['uri'], c.suap_api_url, c.suap_escopo)
+        web = OAuthWeb(p['client_id'], p['client_secret'], dados['uri'], p['base'], p['escopo'])
         endereco = web.iniciar(sessao)
         estado = sessao['suapy_oauth']['state']
         dados['verificador'] = sessao['suapy_oauth']['verifier']
@@ -133,26 +141,41 @@ def no_evento_do_pedido(db, dados):
     """O provedor volta sempre ao endereço principal. A entrada vale no evento em que a pessoa começou."""
     evento = db.scalar(select(Evento).where(Evento.slug == dados['evento'])) if dados.get('evento') else None
     veio = re.match(r'/e/[a-z0-9-]+(?=/)', dados.get('volta', ''))
+    if dados.get('evento') and (not evento or evento.id != dados.get('evento_id')):
+        raise HTTPException(403, 'O evento de origem não está mais disponível.')
     return no_evento(evento, veio.group() if veio else '') if evento else nullcontext()
 
 
-def iniciar(request: Request, db: Session, buscar, nome: str, url: str, parametros: dict, volta='', ligar=False):
+def uri_retorno(request, nome):
     caminho = nome if nome in ('google', 'suap') else 'externo/' + nome
-    dados = {'nome': nome, 'url': url, 'parametros': parametros, 'ligar': ligar,
-             'uri': f'{principal(request)}/api/auth/{caminho}/retorno',
+    return f'{principal(request)}/api/auth/{caminho}/retorno'
+
+
+def iniciar(request: Request, db: Session, buscar, nome: str, provedor: dict, parametros: dict, volta='', ligar=False):
+    dados = {'nome': nome, 'versao': provedor['versao'], 'parametros': parametros, 'ligar': ligar,
+             'uri': uri_retorno(request, nome),
              'volta': prefixo() + _volta(volta)}
     if atual.get():
-        dados['evento'] = atual.get().slug
+        dados.update(evento=atual.get().slug, evento_id=atual.get().id)
     if ligar:
         try:
             dados['pessoa'] = pessoa_atual(request, db, None).id
         except HTTPException:
             dados['pessoa'] = None
-    if _principal(request):
-        return _autorizar(request, db, dados)
+    # Até nas etapas temporárias do login, o banco só recebe o hash do convite.
+    if volta.startswith('painel/convite/') and PAINEL.fullmatch(volta):
+        convite = volta.removeprefix('painel/convite/')
+        dados.update(convite=hash_token(convite), volta=prefixo() + '/painel/convite/')
+    resp = _autorizar(request, db, dados) if _principal(request) else _ponte(request, db, buscar, dados)
+    if 'convite' in dados:
+        _gravar_cookie(resp, CONVITE, convite)
+    return resp
+
+
+def _ponte(request, db, buscar, dados):
     host = _host(request)
     evento = _evento(host, buscar)
-    if not evento:
+    if not evento or evento.id != dados.get('evento_id'):
         raise HTTPException(403, 'Endereço de retorno não autorizado.')
     cookie, resumo = novo_token()
     dados.update(destino=host, evento=evento.slug, origem=resumo)
@@ -168,12 +191,22 @@ def continuar(request, db, buscar, t):
     dados = _retirar(db, t, 'inicio', _host(request), None)
     if not dados or not _confere(dados, buscar):
         raise HTTPException(403, 'Pedido de entrada inválido ou vencido.')
-    return _autorizar(request, db, dados)
+    with no_evento_do_pedido(db, dados):
+        return _autorizar(request, db, dados)
 
 
 def _confere(dados, buscar):
     evento = _evento(dados['destino'], buscar)
-    return evento and evento.slug == dados['evento']
+    return evento and evento.slug == dados['evento'] and evento.id == dados.get('evento_id')
+
+
+def _restaurar_volta(request, dados):
+    if 'convite' in dados:
+        token = request.cookies.get(_cookie(CONVITE), '')
+        if hash_token(token) != dados['convite']:
+            raise HTTPException(403, 'Convite inválido. Abra o link novamente.')
+        dados['volta'] += token
+    return dados
 
 
 def retorno(request, db, buscar, nome, code, state):
@@ -189,7 +222,7 @@ def retorno(request, db, buscar, nome, code, state):
         return erro
     dados['codigo'] = code
     if 'destino' not in dados:
-        return dados
+        return _restaurar_volta(request, dados)
     if not _confere(dados, buscar):
         return erro
     host = dados['destino']
@@ -202,9 +235,9 @@ def retorno(request, db, buscar, nome, code, state):
 
 def consumir(request, db, buscar, t):
     dados = _retirar(db, t, 'passe', _host(request), request.cookies.get(_cookie(ORIGEM)))
-    if not dados or not _confere(dados, buscar):
+    if not dados or not _confere(dados, buscar) or dados['evento_id'] != atual.get().id:
         raise HTTPException(403, 'Passe inválido ou vencido. Entre de novo.')
-    return dados
+    return _restaurar_volta(request, dados)
 
 
 def concluir(dados, pessoa):
@@ -213,5 +246,7 @@ def concluir(dados, pessoa):
     resp = RedirectResponse(f'{caminho}{junta}login=ok{cerquilha}{tela}', 302, headers=CABECALHOS)
     _apagar(resp, ORIGEM if 'destino' in dados else _estado(dados['nome']))
     _apagar(resp, LIGAR)
+    if 'convite' in dados:
+        _apagar(resp, CONVITE)
     abrir_sessao(resp, pessoa)
     return resp

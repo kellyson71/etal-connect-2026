@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..dados_inscricao import campos
 from ..db import sessao
 from ..formularios import prazo, travar, validar
 from ..modelos import Agenda, Atividade, Inscricao, Participacao, Pessoa
@@ -251,11 +252,12 @@ def inscricoes_csv(atividade: str = '', db: Session = Depends(sessao)):
     if atividade:
         q = q.where(Inscricao.atividade_id == atividade)
     linhas = []
+    matricula = campos()['matricula']
     for i, a, p in db.execute(q.order_by(Atividade.id, Inscricao.criada_em)):
         d = i.dados or {}
         linhas.append([a.titulo, p.nome_completo or p.nome, p.matricula or '', p.email or '', d.get('curso', ''), d.get('turno', ''),
                        d.get('modalidade', ''), d.get('equipe', ''),
-                       ', '.join(f'{x["nome"]} ({x["matricula"]})' if x.get('matricula') else x['nome'] for x in d.get('integrantes') or []),
+                       ', '.join(f'{x["nome"]} ({x["matricula"]})' if matricula and x.get('matricula') else x['nome'] for x in d.get('integrantes') or []),
                        d.get('contato', ''), 'formulário' if d.get('origem') == 'formulario' else 'app',
                        i.criada_em.strftime('%d/%m/%Y %H:%M'), str(d.get('respostas') or '')])
     return _csv(linhas, ['atividade', 'nome', 'matricula', 'email', 'curso', 'turno', 'modalidade', 'equipe', 'integrantes', 'contato',

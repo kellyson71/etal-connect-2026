@@ -10,7 +10,7 @@ from fastapi import HTTPException, Request
 from .evento_atual import evento_id
 
 # Quem erra a senha ou pede link não ganha tentativas novas trocando de evento: estes contam na plataforma toda.
-DA_PLATAFORMA = {'visitante', 'suap-senha', 'suap-senha-errada-ip', 'criar-evento', 'dominio'}
+DA_PLATAFORMA = {'visitante', 'suap-senha', 'suap-senha-errada-ip', 'criar-evento', 'dominio', 'convites'}
 
 _hist: dict[tuple[int, str, str], deque] = defaultdict(deque)
 

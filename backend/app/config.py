@@ -1,6 +1,7 @@
 """Configuração por variáveis de ambiente (prefixo ETAL_) ou arquivo .env. Ver deploy/.env.example."""
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .marca import marca
@@ -19,6 +20,8 @@ class Config(BaseSettings):
     cookie_seguro: bool = False
     demo: bool = False
     login_dev: bool = False
+    simular_entradas: bool = False
+    chave_credenciais: str = Field('', repr=False)
     # Se preenchido, a entrada de teste (/api/auth/dev) pede este código. Use em homologação pública.
     senha_homologacao: str = ''
 
@@ -118,6 +121,8 @@ class Config(BaseSettings):
 
 
     def model_post_init(self, _ctx) -> None:
+        if self.simular_entradas and not self.login_dev:
+            raise RuntimeError('ETAL_SIMULAR_ENTRADAS=1 exige ETAL_LOGIN_DEV=1.')
         # Hospedagens como a Vercel entregam o banco em DATABASE_URL/POSTGRES_URL (postgres://...).
         import os
         if self.banco == 'sqlite:///./etal.db':

@@ -103,7 +103,7 @@ command.upgrade(Config('alembic.ini'), '0019')
     _rodar(banco, 'from app.db import migrar; migrar(); migrar()')
     with sqlite3.connect(arquivo) as con:
         assert con.execute('PRAGMA foreign_key_check').fetchall() == []
-        assert con.execute('SELECT version_num FROM alembic_version').fetchone() == ('0021',)
+        assert con.execute('SELECT version_num FROM alembic_version').fetchone() == ('0023',)
         for t in tabelas:
             depois = con.execute(f'SELECT * FROM {t}').fetchall()
             assert len(depois) == len(antes[t])
@@ -123,7 +123,7 @@ def test_sql_postgresql_da_plataforma():
     sql = _rodar('postgresql+psycopg://localhost/eventos', """
 from alembic.config import Config
 from alembic import command
-command.upgrade(Config('alembic.ini'), '0019:0021', sql=True)
+command.upgrade(Config('alembic.ini'), '0019:0023', sql=True)
 """)
     assert 'CREATE TABLE eventos (\n    id SERIAL NOT NULL' in sql
     assert 'INSERT INTO eventos (slug,' in sql  # a sequência gera o id do evento padrão
@@ -140,3 +140,21 @@ command.upgrade(Config('alembic.ini'), '0019:0021', sql=True)
     pos = 0
     for trecho in ordem:
         pos = sql.index(trecho, pos) + len(trecho)
+
+
+def test_volta_da_0023_e_0022(tmp_path):
+    _rodar(f'sqlite:///{tmp_path / "volta.db"}', """
+from alembic.config import Config
+from alembic import command
+from sqlalchemy import inspect
+from app.db import engine
+cfg = Config('alembic.ini')
+command.upgrade(cfg, 'head')
+command.downgrade(cfg, '0022')
+assert 'acessos_inscricao' not in inspect(engine).get_table_names()
+command.downgrade(cfg, '0021')
+assert not {'credenciais', 'convites'} & set(inspect(engine).get_table_names())
+assert 'dados' not in {c['name'] for c in inspect(engine).get_columns('participacoes')}
+assert 'origem_cafe' not in {c['name'] for c in inspect(engine).get_columns('pessoas')}
+command.upgrade(cfg, 'head')
+""")

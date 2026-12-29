@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import arquivos, formatos, marca
+from .. import arquivos, credenciais, formatos, marca
 from ..config import config
 from ..db import sessao
 from ..formularios import Campos, travar
@@ -23,6 +23,7 @@ from .configuracoes import COR, IMAGEM
 from .org import HORA, _slug, id_atividade
 
 rota = APIRouter(prefix='/api', tags=['plataforma'])
+RESERVADOS = {'convite', 'novo'}
 SLUG = r'[a-z0-9-]{3,40}'
 NOME = Field(min_length=3, max_length=200)
 
@@ -100,12 +101,12 @@ def _editar(e, dados):
         raise HTTPException(422, 'Informe um fuso válido, como America/Fortaleza.')
 
 
-def _pode_criar(p):
+def pode_criar(p):
     return bool(p and (p.email_confirmado or p.matricula))
 
 
 def _pode_publicar(p):
-    return bool(_pode_criar(p) and (p.vinculo == 'servidor' or administra_plataforma(p)))
+    return bool(pode_criar(p) and (p.vinculo == 'servidor' or administra_plataforma(p)))
 
 
 @rota.get('/plataforma')
@@ -113,19 +114,20 @@ def plataforma(request: Request, db: Session = Depends(sessao)):
     """Informa a identidade e as permissões da conta na plataforma."""
     p = pessoa_da_sessao(request, db)
     return {'nome': marca.base()['app']['nome'], 'dominioBase': config().dominio_base,
-            'podeCriar': _pode_criar(p), 'podePublicar': _pode_publicar(p),
+            'podeCriar': pode_criar(p), 'podePublicar': _pode_publicar(p),
             'administra': bool(p and administra_plataforma(p)),
             'pessoa': {'id': p.id, 'nome': formatos.nome_de(p), 'email': p.email, 'foto': formatos.foto_de(p)} if p else None}
 
 
 @rota.get('/plataforma/entradas')
-def entradas():
-    """De onde dá para entrar hoje: as instituições da lista e as contas que este servidor tem ligadas."""
-    c = config()
-    sigaa = bool(c.sigaa_client_id and c.sigaa_client_secret and c.sigaa_api_key)
-    return {'instituicoes': [{k: i[k] for k in ('sigla', 'nome', 'uf', 'sistema')} | {'pronta': i['sistema'] == 'suap' or sigaa, 'padrao': i.get('url') == marca.config_url()}
+def entradas(db: Session = Depends(sessao)):
+    """Mostra as instituições e as entradas disponíveis neste evento."""
+    entradas = credenciais.todas(db)
+    sigaa = entradas['sigaa']['pronta']
+    base = entradas['suap']['base'].rstrip('/')
+    return {'instituicoes': [{k: i[k] for k in ('sigla', 'nome', 'uf', 'sistema')} | {'pronta': i['sistema'] == 'suap' or sigaa, 'padrao': i.get('url') == base}
                              for i in marca.instituicoes()],
-            'google': bool(c.google_client_id), 'microsoft': bool(c.microsoft_client_id and c.microsoft_client_secret)}
+            **{n: entradas[n]['pronta'] for n in ('google', 'microsoft', 'cafe', 'suap')}}
 
 
 def _curto(nome):
@@ -141,7 +143,7 @@ def _sugestao(db, nome):
     if len(base) < 3:
         base = 'evento'
     slug, n = base, 2
-    while db.scalar(select(Evento.id).where(Evento.slug == slug)):
+    while slug in RESERVADOS or db.scalar(select(Evento.id).where(Evento.slug == slug)):
         sufixo = f'-{n}'
         slug = base[:40-len(sufixo)] + sufixo
         n += 1
@@ -156,6 +158,8 @@ def endereco(request: Request, slug: str | None = Query(None, max_length=200), d
     motivo = ''
     if not re.fullmatch(SLUG, slug):
         motivo = 'Use de 3 a 40 letras minúsculas, números ou hífens.'
+    elif slug in RESERVADOS:
+        motivo = 'Este endereço é reservado.'
     elif db.scalar(select(Evento.id).where(Evento.slug == slug)):
         motivo = 'Este endereço já está em uso.'
     return {'slug': slug, 'livre': not motivo, 'motivo': motivo, 'sugestao': _sugestao(db, slug) if motivo else slug}
@@ -209,13 +213,15 @@ def meus(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
 
 
 def _criar(db, p, dados):
-    if not _pode_criar(p):
+    if not pode_criar(p):
         raise HTTPException(403, 'Confirme sua identidade antes de criar um evento.')
     slug = dados.pop('slug', None)
     if slug is None:
         slug = _sugestao(db, dados['nome'])
     if not re.fullmatch(SLUG, slug):
         raise HTTPException(422, 'Use de 3 a 40 letras minúsculas, números ou hífens no endereço.')
+    if slug in RESERVADOS:
+        raise HTTPException(422, 'Este endereço é reservado. Escolha outro.')
     e = Evento(slug=slug, criado_por=p.id, fuso=config().fuso, sigla=_curto(dados['nome']), inscricao={'modo': 'app'})
     _editar(e, dados)
     db.add(e)

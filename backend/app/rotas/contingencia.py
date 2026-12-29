@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import formatos, marca
 from ..config import config
+from ..dados_inscricao import campos
 from ..db import sessao
 from ..modelos import Participacao
 from ..modelos import Agenda, Atividade, Pessoa, Presenca
@@ -52,6 +53,7 @@ def listas_papel(dia: int | None = None, atividade: str | None = None, db: Sessi
     ativs = [a for a in db.scalars(q) if dia is None or a.data.day == dia]
     if atividade and not ativs:
         raise HTTPException(404, 'Atividade não encontrada.')
+    ativos = campos()
     folhas = []
     if not atividade:
         folhas.append(_folha(f'Credenciamento no {marca.evento()}', f'Recepção{f" · dia {dia}" if dia else ""}', [], LINHAS_CREDENCIAMENTO))
@@ -60,7 +62,8 @@ def listas_papel(dia: int | None = None, atividade: str | None = None, db: Sessi
                                .where(Agenda.atividade_id == a.id).order_by(Pessoa.nome)).all()
         onde = f'{a.sala or "sem sala"} · {a.data.strftime("%d/%m")} · {a.inicio}–{a.fim}'
         brancos = max(LINHAS_EM_BRANCO, (a.vagas or 0) - len(inscritos))
-        folhas.append(_folha(a.titulo, onde, [(n, m or e or '') for n, m, e in inscritos], brancos))
+        folhas.append(_folha(a.titulo, onde, [(n, ativos['matricula'] and m or ativos['email'] and e or '')
+                                              for n, m, e in inscritos], brancos))
     return f'<!doctype html><meta charset="utf-8"><title>Listas em papel do {marca.evento()}</title>{_ESTILO}{"".join(folhas)}'
 
 

@@ -1,0 +1,2 @@
+# Opcional para os servidores que recebem credenciais por evento.
+cryptography>=43

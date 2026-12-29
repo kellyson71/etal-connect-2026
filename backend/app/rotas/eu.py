@@ -30,6 +30,8 @@ COM_INSCRICAO = suap_inscricoes.COM_INSCRICAO
 def sincronizar_inscricoes(db: Session, p: Pessoa) -> set[str]:
     """Põe na agenda as atividades em que a pessoa está inscrita no SUAP. Nos minicursos a lista manda sozinha: o que
     saiu da lista sai da agenda (os que não estão na página ficam, como os da lista importada). Devolve as inscrições."""
+    if p.tipo == 'avulsa':
+        return set()  # o nome do formulário não comprova inscrição no SUAP
     lidas = suap_inscricoes.atividades()
     # depois do fim das inscrições a página continua no ar, mas sem nomes: aí a agenda fica como está
     if not lidas or not any(s.nomes for s in lidas):
@@ -77,7 +79,7 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
 
 def _pede_matricula(p: Pessoa) -> dict | None:
     pm = marca.pedir_matricula()
-    if not pm['ligado'] or p.matricula or p.matricula_informada:
+    if p.tipo == 'avulsa' or not pm['ligado'] or p.matricula or p.matricula_informada:
         return None
     if pm.get('para') and (p.vinculo or 'visitante') not in pm['para']:
         return None

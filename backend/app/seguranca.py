@@ -1,7 +1,7 @@
 """Sessão em cookie assinado e QR codes assinados (não dá para inventar um QR válido)."""
 import hashlib
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException, Request, Response
@@ -14,7 +14,7 @@ from . import marca
 from .config import config
 from .db import sessao
 from .evento_atual import PADRAO, atual, evento_id, no_evento, prefixo
-from .modelos import Evento, MembroEquipe, Pessoa
+from .modelos import AcessoInscricao, Evento, MembroEquipe, Participacao, Pessoa
 
 COOKIE = 'etal_sessao'
 DURACAO = 60 * 60 * 24 * 30  # 30 dias
@@ -69,11 +69,42 @@ def abrir_sessao(resp: Response, pessoa: Pessoa) -> None:
                     secure=config().cookie_seguro, samesite='lax', path='/')
 
 
+def _cookie_inscricao():
+    return f'etal_inscricao_{evento_id()}'
+
+
+def abrir_inscricao(resp, token):
+    """O cookie da inscrição não substitui a conta usada pela equipe no painel."""
+    resp.set_cookie(_cookie_inscricao(), token, max_age=DURACAO, httponly=True,
+                    secure=config().cookie_seguro, samesite='lax', path=prefixo() or '/')
+
+
+def token_inscricao(request):
+    return request.cookies.get(_cookie_inscricao(), '')
+
+
+def pessoa_inscrita(db, token):
+    """O token só vale para uma participação avulsa no evento do endereço."""
+    if not token or len(token) != 43:
+        return None
+    return db.scalar(select(Pessoa).join(AcessoInscricao, AcessoInscricao.pessoa_id == Pessoa.id)
+                     .join(Participacao, Participacao.pessoa_id == Pessoa.id)
+                     .where(AcessoInscricao.token_hash == hash_token(token),
+                            AcessoInscricao.expira_em > datetime.now(timezone.utc).replace(tzinfo=None),
+                            Pessoa.tipo == 'avulsa', Participacao.papel == 'participante',
+                            Participacao.situacao.in_(['confirmada', 'espera'])))
+
+
 def fechar_sessao(resp: Response) -> None:
+    resp.delete_cookie(_cookie_inscricao(), path=prefixo() or '/')
     resp.delete_cookie(COOKIE, path='/')
 
 
 def pessoa_da_sessao(request: Request, db: Session) -> Pessoa | None:
+    if not request.url.path.startswith(('/api/plataforma', '/api/eventos', '/api/convites/', '/api/auth/', '/api/org/')):
+        inscrita = pessoa_inscrita(db, token_inscricao(request))
+        if inscrita:
+            return inscrita
     raw = request.cookies.get(COOKIE)
     if not raw:
         return None
@@ -86,8 +117,11 @@ def pessoa_da_sessao(request: Request, db: Session) -> Pessoa | None:
         # A confirmação posterior não promove sessões abertas sem prova do e-mail.
         return p if p and p.tipo == 'visitante' and p.email_confirmado == identidade.get('confirmado', False) else None
     p = db.get(Pessoa, identidade)
+    if p:
+        from .simulacao import permitir
+        permitir(p)
     # O cookie antigo de visitante não distingue a entrada direta da confirmada.
-    return p if p and p.tipo != 'visitante' else None
+    return p if p and p.tipo not in ('visitante', 'avulsa') else None
 
 
 def _chaves(p: Pessoa) -> set[str]:
@@ -107,6 +141,8 @@ def papel_na_equipe(db: Session, p: Pessoa) -> str | None:
 
 def registrar_entrada(db: Session, p: Pessoa, email: str | None = None, organizador=False):
     """Só o endereço comprovado pelo provedor ou pelo link recebe convites."""
+    from .simulacao import permitir
+    permitir(p, entrada_real=True)
     if email and p.email == email:
         p.email_confirmado = True
     db.flush()
@@ -155,7 +191,9 @@ def pessoa_atual(request: Request, db: Session = Depends(sessao), cookie: str | 
     p = pessoa_da_sessao(request, db)
     if not p:
         raise HTTPException(401, 'Entre para continuar.')
-    if not request.url.path.startswith(('/api/eventos', '/api/plataforma', '/api/org/')):
+    if p.tipo == 'avulsa':
+        return p
+    if not request.url.path.startswith(('/api/eventos', '/api/plataforma', '/api/org/', '/api/convites/')):
         entrar_no_evento(db, p)
     elif request.url.path.startswith('/api/org/') and papel_na_equipe(db, p):
         entrar_no_evento(db, p)
