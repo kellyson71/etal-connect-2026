@@ -48,9 +48,9 @@ function Preparo() {
   </>;
 }
 
-type PorDia = { dia: string; n: number };
+export type PorDia = { dia: string; n: number };
 /* Soma acumulada: a curva conta a história melhor do que barras soltas, e termina no número grande ao lado. */
-function Curva({ itens, total }: { itens: PorDia[]; total: number }) {
+export function Curva({ itens, total }: { itens: PorDia[]; total: number }) {
   const h = hoje();
   const janela = Array.from({ length: 14 }, (_, i) => somaDias(h, i - 13)).map((dia) => ({ dia, n: itens.find((x) => x.dia === dia)?.n || 0 }));
   let soma = Math.max(0, total - janela.reduce((a, b) => a + b.n, 0));

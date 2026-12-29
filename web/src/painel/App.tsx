@@ -2,6 +2,8 @@
 import { CalendarRange, ChevronLeft, ExternalLink, LayoutDashboard, Link2, LogOut, MoreHorizontal, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import PillNav from '@/components/bits/PillNav';
+import { corValida, tinta } from '@/lib/datas';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
@@ -133,12 +135,13 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
   return (
     <div>
       <Casca p={p} voltar topo={<DoEvento e={e} mudar={mudar} />}>
-        <div className={cn('mt-2 grid gap-7', areas.length > 1 && 'lg:grid-cols-[190px_minmax(0,1fr)]')}>
-          <nav aria-label="Áreas do evento" className="z-30 flex gap-1 [&[hidden]]:hidden max-lg:vidro max-lg:rounded-3xl max-lg:p-2 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:justify-between lg:sticky lg:top-4 lg:flex-col lg:self-start" hidden={areas.length < 2}>
+        <div className="mt-3">
+          {areas.length > 1 && <div className="mb-8 max-lg:hidden"><PillNav items={areas.map(([k, t, Ic]) => ({ label: t, href: `#/${slug}/${k}`, icon: <Ic aria-hidden /> }))} activeHref={`#/${slug}/${real[0]}`} theme="light" size="lg" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor={corValida(e.cor)} highlightTextColor={tinta(e.cor)} textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" ariaLabel="Áreas do evento" /></div>}
+          <nav aria-label="Áreas do evento" className="vidro fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-between gap-1 rounded-3xl p-2 lg:hidden [&[hidden]]:hidden" hidden={areas.length < 2}>
             {areas.map(([k, t, Ic]) => (
               <a key={k} href={`#/${slug}/${k}`} aria-current={k === real[0] ? 'page' : undefined}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl px-3.5 font-medium outline-ring text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-3 aria-[current]:bg-white aria-[current]:font-semibold aria-[current]:text-foreground aria-[current]:shadow-sm aria-[current]:[&>svg]:text-(--ev-forte) max-lg:flex-col max-lg:justify-center max-lg:gap-0.5 max-lg:px-0.5 max-lg:py-1.5 max-lg:text-[11px] lg:flex-none">
-                <Ic className="size-5 shrink-0" aria-hidden /><span className="max-w-full truncate">{k === 'dia' ? <><span className="lg:hidden">No dia</span><span className="max-lg:hidden">{t}</span></> : k === 'programacao' ? <><span className="lg:hidden">Agenda</span><span className="max-lg:hidden">{t}</span></> : t}</span>
+                className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 text-[11px] font-medium text-muted-foreground outline-ring focus-visible:outline-3 aria-[current]:bg-white aria-[current]:font-semibold aria-[current]:text-foreground aria-[current]:shadow-sm aria-[current]:[&>svg]:text-(--ev-forte)">
+                <Ic className="size-5 shrink-0" aria-hidden /><span className="max-w-full truncate">{k === 'dia' ? 'No dia' : k === 'programacao' ? 'Agenda' : t}</span>
               </a>
             ))}
           </nav>

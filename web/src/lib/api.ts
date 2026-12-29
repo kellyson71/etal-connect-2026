@@ -104,7 +104,7 @@ export function useDados<T>(buscar: () => Promise<T>, deps: unknown[]) {
   return { dados, erro, recarregar, setDados };
 }
 
-export const corVars = (c?: string | null) => ({ '--ev': corValida(c), '--ev-tinta': tinta(c) }) as CSSProperties;
+export const corVars = (c?: string | null) => ({ '--ev': corValida(c), '--ev-tinta': tinta(c), '--ev-forte': 'color-mix(in oklab, var(--ev) 78%, #141b2b)' }) as CSSProperties;
 export const enderecoCurto = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 /** Ferramentas que ainda moram no painel anterior, abertas já no evento certo. */
 export const ferramenta = (e: Evento, secao: string) => `${EXEMPLO ? '' : e.urlCaminho}admin.html#${secao}`;
