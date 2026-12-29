@@ -64,6 +64,21 @@ Imagens: `ghcr.io/kellyson71/etal-connect-2026-web` e `ghcr.io/kellyson71/etal-c
 7. **Conferir de fora:** abrir `https://etal.nadic.ifrn.edu.br`, entrar com o SUAP e abrir o painel em `/admin.html`
    com uma conta da `ETAL_ORGANIZACAO`. Em **Servidor**, os números do servidor aparecem a cada 10 s.
 
+## Endereços dos eventos
+
+1. Aponte os registros A e, se houver IPv6, AAAA de `DOMINIO` para o servidor. O Compose usa
+   `https://DOMINIO` como `ETAL_URL_PUBLICA`. Cadastre os retornos OAuth só nesse endereço.
+   Para abrir a apresentação em `/`, preencha `PLATAFORMA` com o mesmo host. Sem DNS novo, use `/e/<slug>/`.
+2. Para subdomínios, defina `ETAL_DOMINIO_BASE` e aponte `*.<base>` para o servidor.
+   Para domínios próprios, use o destino padrão ou defina `ETAL_DOMINIO_ALVO` com outro host do mesmo servidor.
+3. No painel, informe o domínio. No Registro.br, Cloudflare ou Hostinger, copie o CNAME e o TXT indicados.
+   Se a zona for `escola.edu.br` e o evento for `semana.escola.edu.br`, os nomes são `semana` e `_evento.semana`.
+   Use apenas DNS, sem proxy. Na raiz, use `@` com os mesmos registros A do destino e `_evento` para o TXT.
+   Se publicar AAAA, copie também todos os IPv6 do destino.
+4. Clique em **Conferir**. Se algo faltar, aguarde a atualização do DNS e confira de novo. No modo HTTPS direto,
+   o Caddy consulta a API antes de emitir o certificado na primeira visita. Atrás de outro proxy, configure nele
+   os certificados e preserve o cabeçalho Host ao encaminhar para o Caddy em `:80`.
+
 ## Atualizar
 
 Automático, a cada push na `main` (`.github/workflows/publicar.yml`): testes → imagens → servidor. Para o GitHub

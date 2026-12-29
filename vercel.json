@@ -5,15 +5,33 @@
   "buildCommand": "sh scripts/app/vercel-build.sh",
   "outputDirectory": "publico",
   "functions": {
+    "api/raiz.py": { "includeFiles": "prototipo/{index,apresentacao}.html" },
     "api/index.py": { "includeFiles": "backend/{alembic.ini,app/**,seed/**,migracoes/**}", "maxDuration": 30 }
   },
+  "redirects": [
+    { "source": "/e/:slug([a-z0-9-]{3,40})", "destination": "/e/:slug/", "permanent": true }
+  ],
   "rewrites": [
+    { "source": "/", "destination": "/api/raiz" },
+    { "source": "/index.html", "destination": "/evento.html" },
+    { "source": "/e/:slug/index.html", "destination": "/evento.html" },
+    { "source": "/e/:slug/api/(.*)", "destination": "/api/index" },
+    { "source": "/e/:slug/q/(.*)", "destination": "/api/index" },
+    { "source": "/e/:slug/", "destination": "/evento.html" },
+    { "source": "/e/:slug/inscricao", "destination": "/inscricao.html" },
+    { "source": "/e/:slug/painel", "destination": "/painel.html" },
+    { "source": "/e/:slug/professor", "destination": "/professor.html" },
+    { "source": "/e/:slug/:arquivo*", "destination": "/:arquivo*" },
+    { "source": "/painel", "destination": "/painel.html" },
+    { "source": "/inscricao", "destination": "/inscricao.html" },
+    { "source": "/professor", "destination": "/professor.html" },
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/q/(.*)", "destination": "/api/index" },
-    { "source": "/demo", "destination": "/index.html" },
+    { "source": "/demo", "destination": "/evento.html" },
     { "source": "/homologacao", "destination": "/homologacao.html" }
   ],
   "headers": [
+    { "source": "/e/:slug/(sw|config).js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/config.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }] }

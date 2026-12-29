@@ -1,6 +1,6 @@
 """Dois eventos no mesmo processo, com contas, dados e permissões diferentes."""
 import asyncio
-from datetime import date
+from datetime import date, datetime
 import re
 
 import pytest
@@ -12,6 +12,7 @@ from app.config import config
 from app.db import Base, SessionLocal
 from app.evento_atual import no_evento
 from app.main import app
+from app.modelos_passe import Passe
 from app.modelos import Atividade, Aviso, Configuracao, DoEvento, Evento, LinkAcesso, Participacao, Pessoa
 from conftest import entrar
 
@@ -35,7 +36,7 @@ def atividade(c, base, titulo='Oficina', tipo='Oficina'):
 
 def test_todas_as_tabelas_locais_tem_mixin():
     for mapper in Base.registry.mappers:
-        if mapper.class_ in (Evento, Pessoa, LinkAcesso):
+        if mapper.class_ in (Evento, Pessoa, LinkAcesso, Passe):
             continue
         assert issubclass(mapper.class_, DoEvento), mapper.class_
         coluna = mapper.local_table.c.evento_id
@@ -333,3 +334,21 @@ def test_arquivos_publicacoes_e_marca_nao_atravessam_eventos(app_cliente, monkey
     assert 'Só no festival' in c.get(a + '/publicacoes').text
     perfil = c.put(a + '/eu/visual', json={'nome': 'Ana', 'foto': foto()}).json()['photo'][4:]
     assert c.get(b + perfil).status_code == 200
+
+
+def test_apagar_atividade_so_sem_presenca(app_cliente):
+    from app.modelos import Presenca
+    c = app_cliente
+    p = entrar(c, 'Dona', org=True).json()
+    base = criar(c, 'feira-apagar', publicar=False)
+    nova = lambda: c.post(base + '/org/atividades', json=dict(titulo='Oficina', tipo='Oficina', data=INICIO, inicio='09:00', fim='10:00')).json()['id']
+    a, b = nova(), nova()
+    assert c.delete(f'/api/org/atividades/{a}').status_code == 404  # de outro evento
+    r = c.post(f'{base}/org/atividades/{a}/arquivos?nome=roteiro.txt', content=b'roteiro', headers={'content-type': 'text/plain'})
+    assert r.status_code == 201, r.text
+    assert c.delete(f'{base}/org/atividades/{a}').status_code == 204
+    with SessionLocal() as db:
+        with no_evento(db.scalar(select(Evento).where(Evento.slug == 'feira-apagar'))):
+            db.add(Presenca(pessoa_id=p['id'], atividade_id=b, em=datetime(2035, 5, 14, 9)))
+            db.commit()
+    assert c.delete(f'{base}/org/atividades/{b}').status_code == 409

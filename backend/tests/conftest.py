@@ -6,9 +6,11 @@ import pytest
 
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE))
-os.environ.update({'ETAL_BANCO': 'sqlite:///./teste.db', 'ETAL_LOGIN_DEV': '1', 'ETAL_JANELA_PRESENCA': '0', 'ETAL_QR_MODO': 'os_dois',
-                   'ETAL_SEGREDO': 'segredo-de-teste', 'ETAL_SUAP_INSCRICOES_URL': '', 'ETAL_URL_PUBLICA': 'http://teste',
-                   'ETAL_ARQUIVOS': str(Path(__file__).resolve().parents[1] / '.arquivos-teste')})
+# Com pytest-xdist, cada processo usa o próprio banco e a própria pasta de arquivos.
+PARTE = os.environ.get('PYTEST_XDIST_WORKER', '')
+os.environ.update({'ETAL_BANCO': f'sqlite:///./teste{PARTE}.db', 'ETAL_LOGIN_DEV': '1', 'ETAL_JANELA_PRESENCA': '0', 'ETAL_QR_MODO': 'os_dois',
+                   'ETAL_SEGREDO': 'segredo-de-teste', 'ETAL_SUAP_INSCRICOES_URL': '', 'ETAL_URL_PUBLICA': 'http://testserver',
+                   'ETAL_ARQUIVOS': str(Path(__file__).resolve().parents[1] / f'.arquivos-teste{PARTE}')})
 
 
 @pytest.fixture()
@@ -32,6 +34,34 @@ def app_cliente():
     with TestClient(app) as c:
         yield c
     Base.metadata.drop_all(engine)
+
+
+class EventoNoBanco:
+    """Evento real, lido e gravado a cada uso: o teste vê o que a rota gravou."""
+    def __init__(self, **dados):
+        from datetime import date
+
+        from app.db import SessionLocal
+        from app.modelos import Evento
+        dados = {'nome': dados['slug'], 'inicio': date(2035, 5, 14), 'fim': date(2035, 5, 15), 'situacao': 'publicado'} | dados
+        with SessionLocal() as db:
+            e = Evento(**dados)
+            db.add(e)
+            db.commit()
+            object.__setattr__(self, 'id', e.id)
+
+    def __getattr__(self, campo):
+        from app.db import SessionLocal
+        from app.modelos import Evento
+        with SessionLocal() as db:
+            return getattr(db.get(Evento, self.id), campo)
+
+    def __setattr__(self, campo, valor):
+        from app.db import SessionLocal
+        from app.modelos import Evento
+        with SessionLocal() as db:
+            setattr(db.get(Evento, self.id), campo, valor)
+            db.commit()
 
 
 def entrar(c, nome='Ana Teste', org=False, matricula=None):

@@ -1,17 +1,26 @@
-# Servidor do app (imagem web): entrega o PWA e encaminha /api e /q para a API.
-# Por padrão escuta HTTP na porta 80 do contêiner e fica atrás do proxy do servidor (nginx ou Apache), que cuida do
-# HTTPS, como os outros sistemas do NADIC. Com SITE=etal.nadic.ifrn.edu.br, o próprio Caddy pede o certificado; aí as
-# portas 80 e 443 do servidor precisam ser dele (deploy/docker-compose.https.yml).
+# Atrás do proxy, SITE=:80. Com as portas públicas, o Caddy pede o certificado na primeira visita.
 {
+	on_demand_tls {
+		ask http://api:8000/api/plataforma/tls
+	}
 	servers {
-		# O proxy do servidor chega por uma rede privada (a do Docker): mantém o IP real de quem acessa e o https
-		# informado por ele. Sem isso, todo mundo pareceria vir do mesmo endereço e os limites por rede somariam todos.
 		trusted_proxies static private_ranges
 	}
 }
 
-{$SITE::80} {
+(direto) {
+	tls {
+		on_demand
+	}
 	encode zstd gzip
+}
+
+(proxy) {
+	encode zstd gzip
+}
+
+{$SITE::80} {
+	import {$MODO_TLS:proxy}
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
@@ -19,27 +28,35 @@
 		Permissions-Policy "geolocation=(self), camera=(self)"
 		-Server
 	}
-	@api path /api/* /q/*
-	handle @api {
-		reverse_proxy api:8000 {
+	@api path_regexp api ^(/e/[a-z0-9-]{3,40})?/(api|q)/
+	@semBarra path_regexp evento ^/e/[a-z0-9-]{3,40}$
+	@apresentacao {
+		host {$PLATAFORMA:plataforma.invalid}
+		path /
+	}
+	# A API recebe o caminho original. Só os arquivos compartilham a mesma raiz.
+	route {
+		reverse_proxy @api api:8000 {
 			flush_interval -1
 		}
-	}
-	rewrite /homologacao /homologacao.html
-	rewrite /professor /professor.html
-	# /demo: o app só com dados de exemplo e a programação real (prototipo/api.js); /demo-admin, o painel nesse modo
-	redir /demo/ /demo
-	redir /demo/admin /demo-admin
-	rewrite /demo-admin /admin.html
-	# Em produção o app fala com a API na mesma origem.
-	handle /config.js {
-		header Content-Type "text/javascript; charset=utf-8"
-		header Cache-Control "no-cache"
-		# ga: ID do Google Analytics (ETAL_GA_ID no .env); vazio, o app não carrega o Analytics
-		respond "window.ETAL_CONFIG = { api: '', ga: '{$ETAL_GA_ID}' }; document.documentElement.classList.add('prod');" 200
-	}
-	# O app (PWA). O service worker não pode ficar em cache longo.
-	handle {
+		route @semBarra {
+			rewrite * {path}/
+			redir {uri} 308
+		}
+		rewrite @apresentacao /apresentacao.html
+		uri path_regexp ^/e/[a-z0-9-]{3,40}/ /
+		rewrite /painel /painel.html
+		rewrite /inscricao /inscricao.html
+		rewrite /homologacao /homologacao.html
+		rewrite /professor /professor.html
+		redir /demo/ /demo
+		redir /demo/admin /demo-admin
+		rewrite /demo-admin /admin.html
+		handle /config.js {
+			header Content-Type "text/javascript; charset=utf-8"
+			header Cache-Control "no-cache"
+			respond "window.ETAL_CONFIG = { api: location.pathname.match('^/e/[a-z0-9-]+(?=/)')?.[0] || '', ga: '{$ETAL_GA_ID}' }; document.documentElement.classList.add('prod');" 200
+		}
 		root * /srv/app
 		header /sw.js Cache-Control "no-cache"
 		try_files {path} /index.html

@@ -7,6 +7,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 atual = ContextVar('evento_atual', default=None)
+_caminho = ContextVar('prefixo_do_pedido', default=None)
 PADRAO = 1  # reservado pela migração, inclusive para os importadores sem pedido HTTP
 
 
@@ -16,6 +17,9 @@ def evento_id() -> int:
 
 
 def prefixo() -> str:
+    """Prefixo dos links. Em domínio próprio ou subdomínio o evento já está na raiz."""
+    if _caminho.get() == '':
+        return ''
     evento = atual.get()
     return f'/e/{evento.slug}' if evento and not evento.padrao else ''
 
@@ -70,5 +74,9 @@ class ResolverEvento:
         evento = await run_in_threadpool(_resolver, Request(scope), slug, caminho)
         if evento is None:
             return await JSONResponse({'detail': 'Evento não encontrado.'}, 404)(scope, receive, send)
-        with no_evento(evento):
-            await self.app(scope, receive, send)
+        token = _caminho.set('' if slug is None else f'/e/{slug}')
+        try:
+            with no_evento(evento):
+                await self.app(scope, receive, send)
+        finally:
+            _caminho.reset(token)

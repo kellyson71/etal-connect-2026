@@ -2,7 +2,7 @@
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app import modelos  # noqa: F401  (registra as tabelas no Base)
+from app import modelos, modelos_passe  # noqa: F401  (registra as tabelas no Base)
 from app.config import config as etal
 from app.db import Base
 

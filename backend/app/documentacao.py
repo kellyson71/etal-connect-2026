@@ -30,7 +30,7 @@ OPERACOES = {
 Abra o link diretamente no navegador: [/api/auth/suap](/api/auth/suap). (O botão "Execute" do Swagger faz requisição AJAX e não segue redirecionamento externo).
 
 Para testar login com matrícula e senha diretamente no Swagger, use **POST /api/auth/suap/senha**.'''),
-'/api/auth/suap/retorno': ('get', 'Receber o retorno automático do OAuth2', '''Callback chamado automaticamente pelo SUAP após autorização. Valida o código recebido e grava o cookie de sessão `etal_sessao`.'''),
+'/api/auth/suap/retorno': ('get', 'Receber o retorno automático do OAuth2', '''O SUAP volta ao endereço principal após a autorização. A API confere a tentativa e, se necessário, envia um passe de uso único ao domínio do evento para concluir a entrada.'''),
 '/api/auth/suap/senha': ('post', 'Entrar com matrícula e senha do SUAP', '''Autentica com matrícula e senha do SUAP e grava o cookie HttpOnly `etal_sessao`.
 
 As rotas protegidas (como `/api/eu`) usam o cookie automaticamente sem necessidade de copiar token. Limite: 8 tentativas/min por IP.'''),

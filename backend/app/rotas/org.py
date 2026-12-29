@@ -18,7 +18,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import arquivos, formatos, marca
@@ -188,6 +188,22 @@ def editar_atividade(atividade_id: str, e: AtividadeEdicao, db: Session = Depend
     inscritos = db.scalar(select(func.count()).select_from(Agenda).where(Agenda.atividade_id == a.id)) or 0
     canal.publicar('atividade', formatos.atividade(a, inscritos))
     return formatos.atividade(a, inscritos)
+
+
+@rota.delete('/atividades/{atividade_id}', status_code=204)
+def apagar_atividade(atividade_id: str, db: Session = Depends(sessao)):
+    """Apaga a atividade e as inscrições dela. Com presença registrada não apaga: é o histórico que vira certificado."""
+    a = db.get(Atividade, atividade_id)
+    if not a:
+        raise HTTPException(404, 'Atividade não encontrada.')
+    if db.scalar(select(func.count()).select_from(Presenca).where(Presenca.atividade_id == a.id)):
+        raise HTTPException(409, 'Esta atividade já tem presença registrada e não pode ser apagada.')
+    ids = db.scalars(select(Arquivo.id).where(Arquivo.atividade_id == a.id)).all()
+    db.execute(delete(Arquivo).where(Arquivo.atividade_id == a.id))
+    db.delete(a)
+    db.commit()
+    for i in ids:
+        arquivos.caminho(i).unlink(missing_ok=True)
 
 
 class LinhaImportada(NovaAtividade):
