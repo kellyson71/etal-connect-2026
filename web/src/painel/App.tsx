@@ -171,7 +171,7 @@ export function App() {
   return (
     <TooltipProvider delayDuration={300}>
       {!p.pessoa ? <Entrar q={q} /> : !slug || (novo && !p.podeCriar) ? <Casca p={p}><MeusEventos p={p} /></Casca> : novo ? <Novo p={p} q={q} Casca={Casca} /> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
-      <Toaster position="top-center" richColors />
+      <Toaster position="bottom-center" richColors mobileOffset={{ bottom: 104 }} />
     </TooltipProvider>
   );
 }
