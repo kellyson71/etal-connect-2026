@@ -27,6 +27,11 @@ SLUG = r'[a-z0-9-]{3,40}'
 NOME = Field(min_length=3, max_length=200)
 
 
+class Lugar(Campos):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
 class Edicao(Campos):
     nome: str | None = Field(None, min_length=3, max_length=200)
     sigla: str | None = Field(None, max_length=40)
@@ -43,6 +48,7 @@ class Edicao(Campos):
     linkOnline: str | None = Field(None, max_length=1000)
     cor: str | None = Field(None, pattern=COR)
     logo: str | None = Field(None, pattern=IMAGEM)
+    lugar: Lugar | None = Field(None, description='O ponto do local no mapa. Vazio tira o ponto.')
 
 
 class Novo(Edicao):
@@ -78,6 +84,8 @@ def _editar(e, dados):
             else:
                 app.pop(campo, None)
             e.ajustes = {**(e.ajustes or {}), 'app': app}
+        elif chave == 'lugar':
+            e.ajustes = {k: v for k, v in (e.ajustes or {}).items() if k != 'lugar'} | ({'lugar': valor} if valor else {})
         elif valor is None and chave not in ('horaInicio', 'horaFim'):
             raise HTTPException(422, f'Informe o campo {chave}.')
         else:
@@ -108,6 +116,16 @@ def plataforma(request: Request, db: Session = Depends(sessao)):
             'podeCriar': _pode_criar(p), 'podePublicar': _pode_publicar(p),
             'administra': bool(p and administra_plataforma(p)),
             'pessoa': {'id': p.id, 'nome': formatos.nome_de(p), 'email': p.email, 'foto': formatos.foto_de(p)} if p else None}
+
+
+@rota.get('/plataforma/entradas')
+def entradas():
+    """De onde dá para entrar hoje: as instituições da lista e as contas que este servidor tem ligadas."""
+    c = config()
+    sigaa = bool(c.sigaa_client_id and c.sigaa_client_secret and c.sigaa_api_key)
+    return {'instituicoes': [{k: i[k] for k in ('sigla', 'nome', 'uf', 'sistema')} | {'pronta': i['sistema'] == 'suap' or sigaa, 'padrao': i.get('url') == marca.config_url()}
+                             for i in marca.instituicoes()],
+            'google': bool(c.google_client_id), 'microsoft': bool(c.microsoft_client_id and c.microsoft_client_secret)}
 
 
 def _curto(nome):
@@ -173,7 +191,7 @@ def formato(db, e, p, publico=False):
         return dict(slug=e.slug, nome=e.nome, sigla=e.sigla, resumo=e.resumo, descricao=e.descricao,
                     inicio=e.inicio, fim=e.fim, horaInicio=e.hora_inicio, horaFim=e.hora_fim, fuso=e.fuso,
                     local=e.local, cidade=e.cidade, modalidade=e.modalidade, linkOnline=e.link_online,
-                    situacao=e.situacao, fase=_fase(e), padrao=e.padrao, cor=m['cor'], logo=m['logo'],
+                    situacao=e.situacao, fase=_fase(e), padrao=e.padrao, cor=m['cor'], logo=m['logo'], lugar=(e.ajustes or {}).get('lugar'),
                     url=url, urlCaminho=caminho, dominio=e.dominio if not publico or e.dominio_situacao == 'conferido' else None,
                     publicacaoPedidaEm=None if publico else e.publicacao_pedida_em, papel=p.papel if p else None,
                     numeros=dict(inscritos=numeros[0], credenciados=numeros[1],
@@ -308,7 +326,7 @@ def duplicar(slug: str, n: Copia, p: Pessoa = Depends(pessoa_atual), db: Session
     with no_evento(e):
         for chave in ('sigla', 'resumo', 'descricao', 'hora_inicio', 'hora_fim', 'fuso', 'local', 'cidade', 'modalidade', 'link_online'):
             setattr(e, chave, getattr(origem, chave))
-        e.ajustes = {k: deepcopy(v) for k, v in origem.ajustes.items() if k in ('app', 'login', 'modulos', 'visual')}
+        e.ajustes = {k: deepcopy(v) for k, v in origem.ajustes.items() if k in ('app', 'login', 'modulos', 'visual', 'lugar')}
         if imagem:
             arquivos.gravar(logo.rsplit('/', 1)[1], imagem)
         e.inscricao = deepcopy(origem.inscricao)

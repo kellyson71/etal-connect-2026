@@ -36,7 +36,7 @@ def suap_inicio(request: Request, volta: str = Query('', description='Opcional: 
                 ligar: bool = Query(False, description='Liga a conta do SUAP à conta de quem já entrou (Google, e-mail ou outra).'),
                 db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
     c = config()
-    if not c.suap_client_id or not marca.metodos()['instituicao']:
+    if not c.suap_client_id or not marca.metodos()['instituicao'] or marca.suap_escolhido():
         return RedirectResponse(f'{prefixo()}/?login=suap-indisponivel', 302)
     return passe.iniciar(request, db, buscar, 'suap', c.suap_authorize_url,
                          {'client_id': c.suap_client_id, 'scope': c.suap_escopo}, volta, ligar)
@@ -155,8 +155,8 @@ async def suap_senha(l: LoginSuap, request: Request, response: Response, db: Ses
     esperam a vez numa fila curta (app/suap_fila.py). Os limites contam as senhas erradas: 6 por matrícula e
     ETAL_TETO_REDE_SENHA_ERRADA por rede, por minuto; quem esperou na fila e tenta de novo não gasta tentativa."""
     _ligado('instituicao')
-    outra = None
-    if l.instituicao and l.instituicao != marca.instituicao():
+    outra = marca.suap_escolhido()
+    if l.instituicao and l.instituicao != (outra['sigla'] if outra else marca.instituicao()):
         outra = next((o for o in marca.outras() if o['sigla'].lower() == l.instituicao.lower()), None)
         if not outra:
             raise HTTPException(400, 'Instituição não atendida neste evento.')
@@ -343,7 +343,8 @@ def metodos():
     from .entrada_externa import disponivel, provedor
     c = config()
     m = marca.metodos()
-    return {'instituicao': m['instituicao'], 'pagina': m['instituicao'] and bool(c.suap_client_id), 'email': m['email'],
+    return {'instituicao': m['instituicao'], 'pagina': m['instituicao'] and bool(c.suap_client_id) and not marca.suap_escolhido(),
+            'suap': (marca.suap_escolhido() or {}).get('sigla'), 'email': m['email'],
             'google': m['google'] and bool(c.google_client_id),
             **{n: disponivel(n) for n in ('microsoft', 'sigaa', 'cafe')},
             'nomes': {n: provedor(n)['nome'] for n in ('microsoft', 'sigaa', 'cafe')},

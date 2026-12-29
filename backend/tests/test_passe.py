@@ -206,6 +206,8 @@ def test_estado_expira_e_nao_serve_em_outro_provedor(fluxo, monkeypatch):
 def test_entrada_pelo_caminho_do_evento_volta_para_a_tela_e_vale_so_nele(fluxo):
     c, _, _ = fluxo
     casos = {'inscricao': '/e/feira/inscricao?login=ok', 'painel.html#/feira/pessoas': '/e/feira/painel.html?login=ok#/feira/pessoas',
+             'painel/feira/pessoas?q=ana': '/e/feira/painel/feira/pessoas?q=ana&login=ok', 'painel/novo': '/e/feira/painel/novo?login=ok',
+             'painel/../../invasor': '/e/feira/?login=ok', 'painel//invasor.org': '/e/feira/?login=ok',
              'https://invasor.org': '/e/feira/?login=ok', '//invasor.org': '/e/feira/?login=ok', 'painel.html@invasor.org': '/e/feira/?login=ok'}
     for volta, destino in casos.items():
         r = c.get(SEDE + '/e/feira/api/auth/google', params={'volta': volta})

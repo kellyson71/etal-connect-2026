@@ -197,6 +197,8 @@ class Handler(BaseHTTPRequestHandler):
         # Com PLATAFORMA, os outros hosts locais imitam o domínio próprio de um evento.
         if caminho == '/' and PLATAFORMA in ('', host.split(':')[0]):
             rel = 'apresentacao.html'
+        if re.fullmatch(r'painel(/[a-z0-9-]+){1,2}/?', rel):  # cada tela do painel tem endereço próprio
+            rel = 'painel'
         if rel in ('homologacao', 'professor', 'painel', 'inscricao', 'apresentacao'):
             rel += '.html'
         if rel in PAGINAS_WEB or rel.startswith(('web/', 'apresentacao/')):

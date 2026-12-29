@@ -118,7 +118,7 @@ def _autorizar(request, db, dados):
 
 
 # Só páginas nossas: volta aberta serviria para levar a pessoa a outro site depois de entrar.
-PAINEL = re.compile(r'painel\.html(#/[A-Za-z0-9/?=&%._~!\'()*+-]*)?')
+PAINEL = re.compile(r'painel(\.html(#/[A-Za-z0-9/?=&%._~!\'()*+-]*)?|(/[a-z0-9-]+){0,2}(\?[A-Za-z0-9=&%._~!\'()*+-]*)?)')
 
 
 def _volta(pedida: str) -> str:
@@ -209,7 +209,8 @@ def consumir(request, db, buscar, t):
 
 def concluir(dados, pessoa):
     caminho, cerquilha, tela = dados['volta'].partition('#')
-    resp = RedirectResponse(f'{caminho}?login=ok{cerquilha}{tela}', 302, headers=CABECALHOS)
+    junta = '&' if '?' in caminho else '?'
+    resp = RedirectResponse(f'{caminho}{junta}login=ok{cerquilha}{tela}', 302, headers=CABECALHOS)
     _apagar(resp, ORIGEM if 'destino' in dados else _estado(dados['nome']))
     _apagar(resp, LIGAR)
     abrir_sessao(resp, pessoa)

@@ -61,6 +61,14 @@ class Metodos(_Base):
 
 class Login(_Base):
     metodos: Metodos | None = None
+    instituicao: str | None = Field(default=None, max_length=20, description='Sigla em instituicoes.json: de onde é o login institucional do evento.')
+
+    @field_validator('instituicao')
+    @classmethod
+    def _conhecida(cls, v):
+        if v and not any(i['sigla'] == v for i in marca.instituicoes()):
+            raise ValueError('Instituição fora da lista.')
+        return v or None
 
 
 class Modulos(_Base):
@@ -98,7 +106,7 @@ def _resumo(m: dict) -> dict:
     """O que a tela de configurações mostra, da marca em uso."""
     a = m['app']
     return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'icone')},
-            'login': {'metodos': marca.PADRAO_METODOS | m['login'].get('metodos', {})},
+            'login': {'metodos': marca.PADRAO_METODOS | m['login'].get('metodos', {}), 'instituicao': m['login'].get('instituicao')},
             'modulos': {'mapa': True, 'campeonatos': True, 'publicacoes': True, 'avaliacoes': True, 'suap': True} | m.get('modulos', {}),
             'visual': {'horizonte': m.get('visual', {}).get('horizonte')}}
 
@@ -150,6 +158,8 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
     c = db.get(Evento, evento_id())
     if 'suap' not in a.model_fields_set and 'suap' in c.ajustes:
         dados['suap'] = c.ajustes['suap']
+    if 'lugar' in c.ajustes:  # o ponto no mapa é dos dados do evento, não desta tela
+        dados['lugar'] = c.ajustes['lugar']
     c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id
     db.add(c)
     db.commit()

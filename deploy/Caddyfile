@@ -45,7 +45,8 @@
 		}
 		rewrite @apresentacao /apresentacao.html
 		uri path_regexp ^/e/[a-z0-9-]{3,40}/ /
-		rewrite /painel /painel.html
+		@painel path /painel /painel/*
+		rewrite @painel /painel.html
 		rewrite /inscricao /inscricao.html
 		rewrite /homologacao /homologacao.html
 		rewrite /professor /professor.html

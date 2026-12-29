@@ -132,3 +132,22 @@ def pedir_matricula() -> dict:
 def outras() -> list[dict]:
     """Outras instituições com SUAP que entram com matrícula e senha (sigla, nome, url)."""
     return marca()['login'].get('outras', [])
+
+
+@lru_cache
+def instituicoes() -> list[dict]:
+    """Instituições que o painel oferece ao criar um evento (instituicoes.json). Só entram SUAPs cuja API de login com
+    matrícula e senha respondeu; a senha de quem entra só é mandada a um endereço desta lista."""
+    return json.loads((Path(__file__).parent / 'instituicoes.json').read_text(encoding='utf-8'))
+
+
+def suap_escolhido() -> dict | None:
+    """O SUAP que o evento escolheu (ajustes.login.instituicao), quando não é o do servidor."""
+    sigla = marca()['login'].get('instituicao')
+    i = next((x for x in instituicoes() if x['sigla'] == sigla and x['sistema'] == 'suap'), None)
+    return i if i and i['url'].rstrip('/') != config_url() else None
+
+
+def config_url() -> str:
+    from .config import config
+    return config().suap_api_url.rstrip('/')
