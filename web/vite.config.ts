@@ -9,7 +9,11 @@ const paginas = ['painel', 'inscricao', 'apresentacao'].filter((p) => existsSync
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwind()],
+  plugins: [react(), tailwind(), {
+    // O painel mora em /painel/<evento>/<área>, sempre na raiz do site: lá os arquivos precisam de endereço absoluto.
+    name: 'painel-na-raiz', enforce: 'post',
+    transformIndexHtml: { order: 'post', handler: (html, { path }) => (path.endsWith('painel.html') ? html.replace(/(src|href)="\.?\/?(web\/|config\.js)/g, '$1="/$2') : html) },
+  }],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
     outDir: 'dist',

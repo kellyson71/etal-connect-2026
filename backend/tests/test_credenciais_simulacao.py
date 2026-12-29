@@ -234,7 +234,8 @@ def test_simulacao_isolada_sem_acesso_a_equipe(feira, monkeypatch):
     convite = feira.post(ORG + '/convites', json={'papel': 'organizacao'}).json()['url']
     volta = urlsplit(convite).path.lstrip('/')
     metodos = p.get(BASE + '/auth/metodos').json()
-    assert all(metodos[k] for k in ('pagina', 'google', 'sigaa', 'microsoft', 'cafe'))
+    assert metodos['pagina'] is False  # na apresentação, o SUAP continua pedindo matrícula e senha
+    assert all(metodos[k] for k in ('instituicao', 'google', 'sigaa', 'microsoft', 'cafe'))
     for caminho in ('suap', 'google', 'externo/sigaa', 'externo/microsoft', 'externo/cafe'):
         url = p.get(BASE + '/auth/' + caminho, params={'volta': volta}).headers['location']
         assert url.startswith('/api/auth/simulada?')

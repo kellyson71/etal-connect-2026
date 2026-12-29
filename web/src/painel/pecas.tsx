@@ -1,6 +1,7 @@
 /* Peças do painel: rótulos, seletores, confirmação e estados de espera, todas em cima do shadcn/ui. */
-import { CalendarDays, Check, Copy, Search, X, type LucideIcon } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { CalendarDays, Check, Clock, Copy, Infinity as SemLimite, LoaderCircle, Minus, Plus, Search, X, type LucideIcon } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ptBR } from 'react-day-picker/locale';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { mensagem, type ErroApi, type Evento } from '@/lib/api';
-import { dias, hoje, periodo } from '@/lib/datas';
+import { dataLonga, dias, hoje, periodo } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 
 export const entrada = 'h-11 bg-white text-base md:text-base';
@@ -82,6 +83,91 @@ export function Periodo({ inicio, fim, mudar, className }: { inicio: string; fim
           onSelect={(r) => r?.from && mudar(isoDe(r.from), isoDe(r.to || r.from))} className="[--cell-size:2.5rem]" />
       </PopoverContent>
     </Popover>
+  );
+}
+
+const HORAS = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+/** Hora em 24h: dá para digitar (830 vira 08:30) ou escolher na lista. */
+export function Hora({ valor, mudar, rotulo, className, vazio = '--:--' }: { valor: string; mudar: (v: string) => void; rotulo: string; className?: string; vazio?: string }) {
+  const [texto, setTexto] = useState(valor);
+  const [aberto, setAberto] = useState(false);
+  const lista = useRef<HTMLDivElement>(null);
+  useEffect(() => setTexto(valor), [valor]);
+  useEffect(() => { if (aberto) requestAnimationFrame(() => lista.current?.querySelector(`[data-h="${(valor || '08:00').slice(0, 2)}:00"]`)?.scrollIntoView({ block: 'start' })); }, [aberto, valor]);
+  const fechar = () => {
+    const n = texto.replace(/\D/g, '');
+    if (!n) { if (valor) mudar(''); return; }
+    const [h, m] = n.length <= 2 ? [+n, 0] : [+n.slice(0, -2), +n.slice(-2)];
+    if (h > 23 || m > 59) return setTexto(valor);
+    const v = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; setTexto(v); if (v !== valor) mudar(v);
+  };
+  return (
+    <Popover open={aberto} onOpenChange={setAberto}>
+      <div className={cn('flex h-11 items-center rounded-lg border border-input bg-white focus-within:outline-3 focus-within:outline-ring', className)}>
+        <input aria-label={rotulo} inputMode="numeric" autoComplete="off" maxLength={5} value={texto} placeholder={vazio} onChange={(x) => setTexto(x.target.value.replace(/[^\d:h]/g, ''))} onBlur={fechar} onKeyDown={(x) => { if (x.key === 'Enter') { x.preventDefault(); fechar(); } }} className="h-full w-0 min-w-0 flex-1 bg-transparent pl-3 text-base tabular-nums outline-none" />
+        <PopoverTrigger asChild><button type="button" aria-label={`Escolher: ${rotulo.toLowerCase()}`} className="grid h-full w-10 shrink-0 place-items-center rounded-lg text-muted-foreground outline-ring focus-visible:outline-3"><Clock aria-hidden className="size-4.5" /></button></PopoverTrigger>
+      </div>
+      <PopoverContent align="end" className="w-44 rounded-2xl p-1.5"><div ref={lista} className="relative grid max-h-60 grid-cols-2 gap-1 overflow-y-auto">{HORAS.map((h) => <button key={h} type="button" data-h={h} aria-pressed={h === valor} onClick={() => { mudar(h); setAberto(false); }} className="h-10 rounded-xl text-base tabular-nums outline-ring hover:bg-secondary focus-visible:outline-3 focus-visible:-outline-offset-3 aria-pressed:bg-ev aria-pressed:font-semibold aria-pressed:text-ev-tinta">{h}</button>)}</div></PopoverContent>
+    </Popover>
+  );
+}
+
+/** Um dia só, no mesmo calendário do resto do painel. */
+export function Dia({ valor, mudar, rotulo, hora, className }: { valor: string; mudar: (v: string) => void; rotulo: string; hora?: boolean; className?: string }) {
+  const [aberto, setAberto] = useState(false);
+  const [dia, h] = [valor.slice(0, 10), valor.slice(11, 16) || '08:00'];
+  const junta = (d: string, t: string) => mudar(hora ? `${d}T${t}` : d);
+  return (
+    <Popover open={aberto} onOpenChange={setAberto}>
+      <div className={cn('flex h-11 items-center rounded-lg border border-input bg-white', className)}>
+        <PopoverTrigger asChild><button type="button" aria-label={dia ? `${rotulo}: ${dataLonga(dia)}${hora ? `, ${h}` : ''}` : rotulo} className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-3 text-left outline-ring focus-visible:outline-3"><CalendarDays aria-hidden className="size-5 shrink-0 text-muted-foreground" /><span className={cn('truncate', !dia && 'text-muted-foreground')}>{dia ? `${periodo(dia, dia, false)}${hora ? `, ${h}` : ''}` : 'Quando quiser'}</span></button></PopoverTrigger>
+        {dia && hora && <button type="button" aria-label={`Limpar ${rotulo.toLowerCase()}`} onClick={() => mudar('')} className="mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:bg-secondary focus-visible:outline-3"><X className="size-4" /></button>}
+      </div>
+      <PopoverContent align="start" collisionPadding={12} className="w-[21.5rem] max-w-[calc(100vw-1.5rem)] rounded-2xl p-3">
+        <Calendar mode="single" locale={ptBR} defaultMonth={dataDe(dia || hoje())} selected={dia ? dataDe(dia) : undefined} onSelect={(d) => { if (d) { junta(isoDe(d), h); if (!hora) setAberto(false); } }} className="w-full p-0 [--cell-size:2.5rem]" />
+        {hora && <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">{['08:00', '18:00', '23:59'].map((t) => <button key={t} type="button" aria-pressed={!!dia && h === t} onClick={() => junta(dia || hoje(), t)} className="h-9 rounded-full px-3 text-[15px] tabular-nums outline-ring hover:bg-secondary focus-visible:outline-3 aria-pressed:bg-ev aria-pressed:text-ev-tinta">{t}</button>)}<Hora rotulo="Outro horário" valor={dia ? h : ''} mudar={(t) => t && junta(dia || hoje(), t)} className="h-9 w-28 rounded-full" /></div>}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Vagas: sem limite por padrão; ligando, dá para ajustar no toque ou digitar. */
+export function Vagas({ valor, mudar, rotulo = 'Vagas no evento', max = 1000000 }: { valor: number | null; mudar: (v: number | null) => void; rotulo?: string; max?: number }) {
+  const passo = (valor ?? 0) >= 200 ? 50 : (valor ?? 0) >= 50 ? 10 : 5;
+  const bt = 'grid size-9 shrink-0 place-items-center rounded-full bg-secondary outline-ring transition-transform active:scale-90 focus-visible:outline-3 disabled:opacity-40';
+  return (
+    <div role="group" aria-label={rotulo} className="flex h-11 items-center gap-1 rounded-lg border border-input bg-white px-1">
+      {valor === null ? <button type="button" onClick={() => mudar(100)} className="flex h-full flex-1 items-center gap-2.5 rounded-lg px-2 text-left outline-ring focus-visible:outline-3"><SemLimite aria-hidden className="size-5 text-muted-foreground" />Sem limite</button> : <>
+        <button type="button" aria-label="Menos vagas" className={bt} disabled={valor <= 1} onClick={() => mudar(Math.max(1, valor - passo))}><Minus className="size-4" /></button>
+        <input aria-label="Quantidade de vagas" inputMode="numeric" value={valor || ''} onChange={(x) => mudar(Math.min(max, Number(x.target.value.replace(/\D/g, '')) || 0))} className="h-full w-0 min-w-0 flex-1 bg-transparent text-center font-titulo text-lg font-semibold tabular-nums outline-none" />
+        <button type="button" aria-label="Mais vagas" className={bt} onClick={() => mudar(Math.min(max, valor + passo))}><Plus className="size-4" /></button>
+        <button type="button" aria-label="Sem limite" title="Sem limite" className={cn(bt, 'bg-transparent text-muted-foreground')} onClick={() => mudar(null)}><SemLimite className="size-5" /></button></>}
+    </div>
+  );
+}
+
+/** Sobe quando algo mudou, mostra o andamento e se despede com um certo. Fica por cima da tela, sempre à mão. */
+export function BarraSalvar({ sujo, indo, erro, desfazer }: { sujo: boolean; indo: boolean; erro: string; desfazer?: () => void }) {
+  const [feito, setFeito] = useState(false);
+  const antes = useRef(false);
+  const parado = useReducedMotion();
+  useEffect(() => {
+    if (antes.current && !indo && !erro && !sujo) { setFeito(true); const t = setTimeout(() => setFeito(false), 1400); antes.current = false; return () => clearTimeout(t); }
+    antes.current = indo;
+  }, [indo, erro, sujo]);
+  const estado = indo ? 'indo' : feito && !sujo ? 'feito' : 'salvar';
+  return (
+    <AnimatePresence>
+      {(sujo || indo || feito || erro) && <motion.div key="barra" initial={parado ? { opacity: 0 } : { y: 96, scale: 0.86, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={parado ? { opacity: 0 } : { y: 96, scale: 0.9, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+        className="pointer-events-none fixed inset-x-3 bottom-6 z-40 flex justify-center max-lg:bottom-[calc(6.25rem+env(safe-area-inset-bottom))]">
+        <div className="vidro pointer-events-auto flex max-w-full items-center gap-2 rounded-[2rem] p-2">
+          {erro ? <p role="alert" className="py-1 pr-2 pl-4 font-medium text-destructive">{erro}</p> : estado === 'salvar' && desfazer && <Button type="button" variant="ghost" className="h-12 rounded-full px-5 text-base hover:bg-white/60" onClick={desfazer}>Desfazer</Button>}
+          <motion.button layout={!parado} type="submit" disabled={estado !== 'salvar'} transition={{ type: 'spring', stiffness: 500, damping: 34 }} className={cn('flex h-12 items-center justify-center gap-2 overflow-hidden rounded-full px-8 text-base font-semibold outline-offset-2 outline-ring focus-visible:outline-3', estado === 'feito' ? 'bg-[#17653f] text-white' : 'bg-ev text-ev-tinta')}>
+            <AnimatePresence mode="popLayout" initial={false}><motion.span key={estado} layout={!parado} role={estado === 'feito' ? 'status' : undefined} initial={parado ? false : { y: 22, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={parado ? undefined : { y: -22, opacity: 0 }} transition={{ duration: 0.2 }} className="flex items-center gap-2">{estado === 'indo' ? <><LoaderCircle aria-hidden className="size-5 animate-spin" />Salvando</> : estado === 'feito' ? <><Check aria-hidden className="size-5" />Salvo</> : 'Salvar'}</motion.span></AnimatePresence>
+          </motion.button>
+        </div>
+      </motion.div>}
+    </AnimatePresence>
   );
 }
 

@@ -1,24 +1,30 @@
-/* Navegação do painel: #/ lista os eventos, #/novo cria, #/<slug>/<área> gerencia. */
-import { CalendarRange, ChevronLeft, ExternalLink, LayoutDashboard, Link2, LogOut, MoreHorizontal, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+/* Casca do painel: a barra de cima, as áreas do evento e a troca de telas. */
+import { PAINEL, aoSairSujo, guarda, useRota } from '@/lib/rota';
+import { CalendarRange, Check, ChevronDown, ChevronLeft, ExternalLink, LayoutDashboard, LogOut, MoreHorizontal, PencilLine, Plus, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import PillNav from '@/components/bits/PillNav';
-import { corValida, tinta } from '@/lib/datas';
+import { corDeTela } from '@/lib/cor';
+import { Marca, urlDaLogo } from '@/lib/marca';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { EXEMPLO, api, corVars, doEvento, enderecoCurto, mensagem, useDados, type Api, type Evento, type Plataforma } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { Ajustes } from './Ajustes';
-import { Dia } from './Dia';
+import { Compartilhar, Convite } from './Compartilhar';
 import { Entrar } from './Entrar';
-import { MeusEventos, Novo } from './Eventos';
-import { Inscricao } from './Inscricao';
-import { Abrindo, Confirmar, Falhou, copiar, faseTexto } from './pecas';
-import { Pessoas } from './Pessoas';
-import { Programacao } from './Programacao';
-import { Resumo } from './Resumo';
+import { MeusEventos } from './Eventos';
+import { Abrindo, Confirmar, Falhou, faseTexto } from './pecas';
+
+const Ajustes = lazy(() => import('./Ajustes').then((m) => ({ default: m.Ajustes })));
+const Dia = lazy(() => import('./Dia').then((m) => ({ default: m.Dia })));
+const Inscricao = lazy(() => import('./Inscricao').then((m) => ({ default: m.Inscricao })));
+const Pessoas = lazy(() => import('./Pessoas').then((m) => ({ default: m.Pessoas })));
+const Programacao = lazy(() => import('./Programacao').then((m) => ({ default: m.Programacao })));
+const Resumo = lazy(() => import('./Resumo').then((m) => ({ default: m.Resumo })));
+const Novo = lazy(() => import('./Novo').then((m) => ({ default: m.Novo })));
 
 const AREAS = [
   ['resumo', 'Resumo', LayoutDashboard, Resumo],
@@ -33,12 +39,9 @@ type Contexto = { evento: Evento; podePublicar: boolean; ev: Api; q: URLSearchPa
 const Ctx = createContext<Contexto | null>(null);
 export const useEvento = () => useContext(Ctx)!;
 
-/* Tela com mudança não salva avisa aqui; sair dela pergunta antes. */
-const guarda = { sujo: false };
 export function useSujo(sujo: boolean) {
   useEffect(() => { guarda.sujo = sujo; return () => { guarda.sujo = false; }; }, [sujo]);
 }
-export const podeSair = () => !guarda.sujo || confirm('Sair sem salvar o que você mudou?');
 
 /* Na raiz, para valer também em janelas e folhas, que abrem fora da árvore da tela. */
 export function useCorDaPagina(cor?: string | null) {
@@ -51,43 +54,29 @@ export function useCorDaPagina(cor?: string | null) {
   }, [cor]);
 }
 
-function useHash() {
-  const [hash, setHash] = useState(location.hash);
-  const atual = useRef(hash);
-  useEffect(() => {
-    const f = () => {
-      if (location.hash === atual.current) return;
-      if (!podeSair()) return history.replaceState(null, '', atual.current || '#/');
-      guarda.sujo = false;
-      atual.current = location.hash;
-      setHash(location.hash);
-      scrollTo(0, 0);
-    };
-    const g = (e: BeforeUnloadEvent) => { if (guarda.sujo) e.preventDefault(); };
-    addEventListener('hashchange', f);
-    addEventListener('beforeunload', g);
-    return () => { removeEventListener('hashchange', f); removeEventListener('beforeunload', g); };
-  }, []);
-  const [cam, busca] = hash.replace(/^#\/?/, '').split('?');
-  const [slug = '', area = 'resumo'] = cam.split('/');
-  return { slug, area, novo: cam === 'novo', q: new URLSearchParams(busca) };
-}
-
-function Topo({ p, voltar, children }: { p: Plataforma; voltar?: boolean; children?: ReactNode }) {
-  const temAcoes = !!children;
+/* A barra acompanha a rolagem. Por cima da capa colorida ela é vidro na cor do evento; fora dela, vidro claro. */
+function Topo({ p, voltar, sobre, titulo, children }: { p: Plataforma; voltar?: boolean; sobre?: boolean; titulo?: string; children?: ReactNode }) {
+  const [desceu, setDesceu] = useState(false);
+  useEffect(() => { const f = () => setDesceu(scrollY > (sobre ? 480 : 8)); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, [sobre]);
+  const claro = !sobre || desceu;
+  const hover = claro ? 'hover:bg-white/70' : 'hover:bg-white/20 hover:text-inherit';
   return (
-    <header className="flex min-h-14 items-center gap-2">
-      {children || (voltar ? <Button asChild variant="ghost" className="-ml-2 px-2 hover:bg-white/60"><a href="#/"><ChevronLeft />Meus eventos</a></Button>
-        : <a href="#/" className="font-titulo text-lg font-bold">{p.nome}</a>)}
-      {EXEMPLO && <span className={cn('max-lg:sr-only', !temAcoes && 'ml-auto')}><span className=" text-sm font-medium text-[#8a4b00]">Exemplo, nada é salvo</span></span>}
+    <header className={cn('sticky top-3 z-30 mx-auto flex h-16 max-w-[1320px] items-center gap-2 rounded-full pr-2 pl-3 transition-colors duration-300', claro ? 'vidro text-foreground' : 'vidro-cor text-ev-tinta')}>
+      {children || <>
+        {voltar ? <Button asChild variant="ghost" className={cn('rounded-full px-3 text-base', hover)}><a href={PAINEL}><ChevronLeft />Meus eventos</a></Button>
+          : <><a href={PAINEL} aria-label={p.nome} title={p.nome} className="grid size-10 shrink-0 place-items-center rounded-full bg-white outline-ring focus-visible:outline-3"><Simbolo /></a>{titulo && <h1 className="ml-1 truncate text-xl tracking-tight">{titulo}</h1>}</>}
+        <span className="ml-auto" />
+        {!voltar && p.podeCriar && <Button asChild className={cn('h-12 rounded-full px-5 text-base max-sm:size-12 max-sm:p-0', !claro && 'bg-white text-[#141b2b] hover:bg-white/90')}><a href={`${PAINEL}/novo`}><Plus /><span className="max-sm:sr-only">Criar evento</span></a></Button>}
+      </>}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" className={cn('max-w-52 shrink-0 rounded-full px-1.5 hover:bg-white/60', !temAcoes && (EXEMPLO ? 'max-lg:ml-auto' : 'ml-auto'))}>
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background">{p.pessoa?.nome.slice(0, 1)}</span><span className={cn('truncate', temAcoes ? 'sr-only' : 'max-sm:sr-only')}>{p.pessoa?.nome.split(' ')[0]}</span></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end"><DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Conta de ${p.pessoa?.nome || ''}`} className={cn('size-12 shrink-0 rounded-full', hover)}><span className={cn('grid size-10 place-items-center rounded-full font-semibold', claro ? 'bg-foreground text-background' : 'bg-white/90 text-[#141b2b]')}>{p.pessoa?.nome.slice(0, 1)}</span></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56"><p className="truncate px-2 py-1.5 font-semibold">{p.pessoa?.nome}</p>{EXEMPLO && <p className="px-2 pb-1.5 text-sm font-medium text-[#8a4b00]">Exemplo, nada é salvo</p>}<DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
       </DropdownMenu>
     </header>
   );
 }
+/* O símbolo da plataforma: um crachá. */
+const Simbolo = () => <svg viewBox="0 0 24 24" aria-hidden className="size-6 text-[#141b2b]"><path fill="currentColor" d="M10 1h4v4h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h3zm2 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-5 10h10a5 5 0 0 0-10 0z" fillRule="evenodd" /></svg>;
 
 export type Acao = 'publicar' | 'encerrar' | 'reabrir' | 'despublicar';
 const PERGUNTA: Partial<Record<Acao, [string, string, string]>> = {
@@ -95,15 +84,28 @@ const PERGUNTA: Partial<Record<Acao, [string, string, string]>> = {
   despublicar: ['Tirar do ar?', 'O link para de abrir para quem não é da equipe. Quem se inscreveu continua inscrito.', 'Tirar do ar'],
 };
 
+/* O nome do evento na barra abre os outros que estão de pé: com dois ao mesmo tempo, dá para pular de um para o outro. */
+function Trocar({ e }: { e: Evento }) {
+  const [aberto, setAberto] = useState(false);
+  const { dados } = useDados(async () => (aberto ? (await api.get<Evento[]>('/eventos')).filter((x) => x.fase !== 'depois' || x.slug === e.slug).sort((a, b) => Number(b.fase === 'aovivo') - Number(a.fase === 'aovivo') || a.inicio.localeCompare(b.inicio)) : null), [aberto]);
+  return (
+    <DropdownMenu open={aberto} onOpenChange={setAberto}>
+      <DropdownMenuTrigger className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-1.5 font-titulo text-lg font-semibold tracking-tight outline-ring hover:bg-white/60 focus-visible:outline-3"><span className="truncate">{e.nome}</span><ChevronDown aria-label="Trocar de evento" className="size-4.5 shrink-0 text-muted-foreground" /></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-[70dvh] w-80 rounded-3xl p-2">{!dados ? <p className="abrindo px-3 py-2 text-muted-foreground">Abrindo…</p> : dados.map((x) => (
+        <DropdownMenuItem key={x.slug} asChild className="gap-3 rounded-2xl p-2"><a href={`${PAINEL}/${x.slug}/${x.fase === 'aovivo' ? 'dia' : 'resumo'}`} aria-current={x.slug === e.slug || undefined}><Marca nome={x.nome} cor={x.cor} logo={urlDaLogo(x.logo, x.slug)} className="size-11" /><span className="min-w-0 flex-1"><b className="block truncate text-base font-semibold">{x.nome}</b><span className="block text-sm text-muted-foreground">{faseTexto(x)}</span></span>{x.slug === e.slug && <Check aria-hidden className="size-5" />}</a></DropdownMenuItem>))}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /* O que vale em toda tela do evento fica na barra: de qual evento é, o link dele e as ações raras. */
 function DoEvento({ e, mudar }: { e: Evento; mudar: (a: Acao) => void }) {
   return <>
-    <Button asChild variant="ghost" size="icon" className="-ml-2 shrink-0 rounded-full hover:bg-white/60"><a href="#/" aria-label="Meus eventos"><ChevronLeft className="size-5" /></a></Button>
-    <a href={`#/${e.slug}/resumo`} className="min-w-0 truncate rounded-lg font-titulo text-lg font-semibold tracking-tight outline-ring focus-visible:outline-3">{e.nome}</a>
+    <Button asChild variant="ghost" size="icon" className="-ml-2 shrink-0 rounded-full hover:bg-white/60"><a href={PAINEL} aria-label="Meus eventos"><ChevronLeft className="size-5" /></a></Button>
+    <Trocar e={e} />
     <span className={cn('shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-sm:hidden', e.fase === 'aovivo' ? 'bg-[#dcefe4] text-[#17653f]' : e.fase === 'rascunho' ? 'bg-[#fdeccd] text-[#6f3c00]' : 'bg-white/70')}>{faseTexto(e)}</span>
     {e.papel === 'monitor' ? <span className="ml-auto" /> : <div className="ml-auto flex shrink-0 items-center gap-1">
-      <Button variant="ghost" className="rounded-full hover:bg-white/60 max-sm:size-10 max-sm:p-0" onClick={() => copiar(e.url)}><Link2 /><span className="max-sm:sr-only">Copiar link</span></Button>
-      <Button asChild variant="ghost" size="icon" className="rounded-full hover:bg-white/60 max-sm:hidden"><a href={EXEMPLO ? '#/' : e.urlCaminho} target="_blank" rel="noopener" aria-label="Abrir a página do evento"><ExternalLink /></a></Button>
+      <Compartilhar />
+      <Button asChild variant="ghost" size="icon" className="rounded-full hover:bg-white/60 max-sm:hidden"><a href={EXEMPLO ? PAINEL : e.urlCaminho} target="_blank" rel="noopener" aria-label="Abrir a página do evento"><ExternalLink /></a></Button>
       {e.situacao !== 'rascunho' && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Mais ações do evento" className="rounded-full hover:bg-white/60"><MoreHorizontal /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">{e.situacao === 'encerrado' ? <DropdownMenuItem onSelect={() => mudar('reabrir')}>Reabrir evento</DropdownMenuItem>
@@ -127,19 +129,19 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
   useCorDaPagina(e?.cor);
   useEffect(() => { document.title = e ? `${real[1]} · ${e.sigla || e.nome}` : 'Abrindo…'; }, [e, real]);
   if (erro && !e) return <Casca p={p}><div className="placa mx-auto mt-16 max-w-xl p-8"><h1 className="mb-3 text-2xl">{erro.status === 404 ? 'Este evento não existe' : erro.status === 403 ? 'Você não faz parte da equipe deste evento' : 'Não deu para abrir'}</h1>
-    <p className="mb-6">{erro.status === 403 ? 'Peça para quem criou o evento adicionar sua matrícula ou seu e-mail em Ajustes, Equipe.' : erro.message}</p><div className="flex gap-2"><Button asChild><a href="#/">Ver meus eventos</a></Button><Button variant="outline" onClick={recarregar}>Tentar de novo</Button></div></div></Casca>;
+    <p className="mb-6">{erro.status === 403 ? 'Peça para quem criou o evento adicionar sua matrícula ou seu e-mail em Ajustes, Equipe.' : erro.message}</p><div className="flex gap-2"><Button asChild><a href={PAINEL}>Ver meus eventos</a></Button><Button variant="outline" onClick={recarregar}>Tentar de novo</Button></div></div></Casca>;
   if (!e) return <Casca p={p} voltar><Abrindo /></Casca>;
   const Tela = real[3];
   const areas = e.papel === 'monitor' ? AREAS.filter(([k]) => k === 'dia') : AREAS;
   const [titulo, texto, botao] = (pergunta && PERGUNTA[pergunta]) || ['', '', ''];
   return (
-    <div>
+    <Ctx value={{ evento: e, podePublicar: p.podePublicar, ev, q, recarregar, mudarEstado: mudar }}>
       <Casca p={p} voltar topo={<DoEvento e={e} mudar={mudar} />}>
-        <div className="mt-3">
-          {areas.length > 1 && <div className="mb-8 max-lg:hidden"><PillNav items={areas.map(([k, t, Ic]) => ({ label: t, href: `#/${slug}/${k}`, icon: <Ic aria-hidden /> }))} activeHref={`#/${slug}/${real[0]}`} theme="light" size="lg" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor={corValida(e.cor)} highlightTextColor={tinta(e.cor)} textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" ariaLabel="Áreas do evento" /></div>}
+        <div className="mx-auto mt-5 max-w-[1320px]">
+          {areas.length > 1 && <div className="mb-8 max-lg:hidden"><PillNav items={areas.map(([k, t, Ic]) => ({ label: t, href: `${PAINEL}/${slug}/${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${PAINEL}/${slug}/${real[0]}`} theme="light" size="lg" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor={corDeTela(e.cor)} highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" ariaLabel="Áreas do evento" /></div>}
           <nav aria-label="Áreas do evento" className="vidro fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-between gap-1 rounded-3xl p-2 lg:hidden [&[hidden]]:hidden" hidden={areas.length < 2}>
             {areas.map(([k, t, Ic]) => (
-              <a key={k} href={`#/${slug}/${k}`} aria-current={k === real[0] ? 'page' : undefined}
+              <a key={k} href={`${PAINEL}/${slug}/${k}`} aria-current={k === real[0] ? 'page' : undefined}
                 className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 text-[11px] font-medium text-muted-foreground outline-ring focus-visible:outline-3 aria-[current]:bg-white aria-[current]:font-semibold aria-[current]:text-foreground aria-[current]:shadow-sm aria-[current]:[&>svg]:text-(--ev-forte)">
                 <Ic className="size-5 shrink-0" aria-hidden /><span className="max-w-full truncate">{k === 'dia' ? 'No dia' : k === 'programacao' ? 'Agenda' : t}</span>
               </a>
@@ -147,33 +149,50 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
           </nav>
           <main id="conteudo" className="min-w-0 pb-28 lg:pb-16">
             <h1 className="sr-only">{real[1]}</h1>
-            <div><Ctx value={{ evento: e, podePublicar: p.podePublicar, ev, q, recarregar, mudarEstado: mudar }}><Tela key={real[0]} /></Ctx></div>
+            <Suspense fallback={<Abrindo />}><Tela key={real[0]} /></Suspense>
           </main>
         </div>
       </Casca>
       <Confirmar aberto={!!pergunta} fechar={() => setPergunta(null)} titulo={titulo} acao={botao} perigo fazer={() => fazer(pergunta!)}>{texto}</Confirmar>
-    </div>
+    </Ctx>
   );
 }
 
 /* Luz da cor do evento atrás de tudo: é ela que o vidro desfoca. */
-function Casca({ p, voltar, topo, children }: { p: Plataforma; voltar?: boolean; topo?: ReactNode; children: ReactNode }) {
+type PropsCasca = { p: Plataforma; voltar?: boolean; sobre?: boolean; titulo?: string; topo?: ReactNode; children: ReactNode };
+function Casca({ p, voltar, sobre, titulo, topo, children }: PropsCasca) {
   return (
-    <div className="relative isolate min-h-dvh overflow-x-clip px-4 pt-2 sm:px-6">
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(60rem_38rem_at_-8%_-12%,color-mix(in_srgb,var(--ev)_20%,transparent),transparent_70%),radial-gradient(46rem_34rem_at_108%_4%,color-mix(in_srgb,var(--ev)_10%,transparent),transparent_72%)]" />
-      <div className="mx-auto max-w-[1280px]"><Topo p={p} voltar={voltar}>{topo}</Topo>{children}</div>
+    <div className="relative isolate min-h-dvh overflow-x-clip px-4 pt-3 sm:px-6">
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(70rem_44rem_at_-10%_-10%,color-mix(in_srgb,var(--ev)_26%,transparent),transparent_70%),radial-gradient(60rem_44rem_at_112%_30%,color-mix(in_srgb,var(--ev)_18%,transparent),transparent_72%),radial-gradient(60rem_40rem_at_30%_118%,color-mix(in_srgb,var(--ev)_14%,transparent),transparent_70%)]" />
+      <Topo p={p} voltar={voltar} sobre={sobre} titulo={titulo}>{topo}</Topo>{children}
     </div>
   );
 }
 
+/* O aviso de sair sem salvar, no lugar do alerta do navegador. */
+function AvisoDeSaida() {
+  const [seguir, setSeguir] = useState<(() => void) | null>(null);
+  useEffect(() => { aoSairSujo((f) => setSeguir(() => f)); return () => aoSairSujo(null); }, []);
+  const ultima = seguir;
+  return (
+    <AlertDialog open={!!seguir} onOpenChange={(v) => !v && setSeguir(null)}>
+      <AlertDialogContent className="rounded-3xl sm:max-w-sm">
+        <AlertDialogHeader className="items-center text-center sm:text-center"><span aria-hidden className="mb-2 grid size-16 place-items-center rounded-full bg-[#fdeccd] text-[#8a4b00]"><PencilLine className="size-7" /></span><AlertDialogTitle className="text-2xl">Sair sem salvar?</AlertDialogTitle><AlertDialogDescription className="text-base">O que você mudou aqui vai se perder.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter className="mt-2 grid grid-cols-2 gap-2"><Button variant="ghost" className="h-12 rounded-full text-base text-destructive hover:text-destructive" onClick={() => { setSeguir(null); ultima?.(); }}>Sair</Button><AlertDialogCancel className="mt-0 h-12 rounded-full border-0 bg-foreground text-base text-background hover:bg-foreground/90 hover:text-background">Continuar aqui</AlertDialogCancel></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function App() {
-  const { slug, area, novo, q } = useHash();
+  const { slug, area, novo, q } = useRota();
   const { dados: p, erro, recarregar } = useDados(() => api.get<Plataforma>('/plataforma'), []);
   if (erro) return <div className="mx-auto max-w-xl p-6 pt-24"><Falhou erro={erro} denovo={recarregar} /></div>;
   if (!p) return <div className="p-6"><Abrindo /></div>;
   return (
     <TooltipProvider delayDuration={300}>
-      {!p.pessoa ? <Entrar q={q} /> : !slug || (novo && !p.podeCriar) ? <Casca p={p}><MeusEventos p={p} /></Casca> : novo ? <Novo p={p} q={q} Casca={Casca} /> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
+      {!p.pessoa ? <Entrar q={q} /> : slug === 'convite' ? <Convite token={area} p={p} Casca={Casca} /> : !slug || (novo && !p.podeCriar) ? <MeusEventos p={p} Casca={Casca} /> : novo ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Novo p={p} q={q} Casca={Casca} /></Suspense> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
+      <AvisoDeSaida />
       <Toaster position="bottom-center" richColors mobileOffset={{ bottom: 104 }} />
     </TooltipProvider>
   );

@@ -115,3 +115,6 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Conteúdo comprido encolhe em vez de empurrar a caixa para fora da tela. */
+@layer base { :where([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='sheet-content'], [data-slot='popover-content'], .placa) .grid { grid-template-columns: minmax(0, 1fr); } }

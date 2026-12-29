@@ -1,19 +1,24 @@
 /* Inscrição: à esquerda as regras e perguntas; à direita, a página como a pessoa vê no celular. */
-import { DoorOpen, ExternalLink, ListOrdered, TicketCheck, UserCheck } from 'lucide-react';
+import { Check, DoorOpen, MapPin, CalendarDays, Plus, ExternalLink, ListOrdered, TicketCheck, UserCheck } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { EXEMPLO, mensagem, programacao, useDados, type Atividade, type FormInscricao, type Pergunta } from '@/lib/api';
-import { conta, diaDe, mesCurto, periodo } from '@/lib/datas';
+import { EXEMPLO, mensagem, programacao, useDados, type Atividade, type Campos, type FormInscricao } from '@/lib/api';
+import { periodo } from '@/lib/datas';
+import { FundoVivo } from '@/components/FundoVivo';
+import { CAMPOS, DadosPedidos, Opcao, Resposta } from '@/lib/formulario';
+import { Marca, urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
 import { useEvento, useSujo } from './App';
-import { Abrindo, BotaoCopiar, Campo, Chave, Falhou, entrada } from './pecas';
+import { Abrindo, BarraSalvar, BotaoCopiar, Campo, Chave, Dia, Falhou, Vagas, entrada } from './pecas';
 import { Perguntas, conferirPerguntas } from './Perguntas';
 
 const MODOS = [['app', 'Aqui no app', TicketCheck], ['externa', 'Outro site', ExternalLink], ['livre', 'Entrada livre', DoorOpen]] as const;
+
+const PADRAO: Campos = { email: true, matricula: true, curso: true, instituicao: true, telefone: false };
+const ficha = 'flex h-11 items-center gap-2 rounded-full px-4.5 font-medium';
 
 export function Inscricao() {
   const { ev } = useEvento();
@@ -34,6 +39,7 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
   const sujo = useMemo(() => JSON.stringify(f) !== JSON.stringify(salvo), [f, salvo]);
   useSujo(sujo);
   const p = (d: Partial<FormInscricao>) => setF((x) => ({ ...x, ...d }));
+  const campos = f.campos || PADRAO;
   const enviar = async (x: FormEvent) => {
     x.preventDefault(); setErro('');
     try {
@@ -44,24 +50,24 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
       setIndo(true);
       const r = await ev.put<FormInscricao>('/org/inscricao', corpo);
       setSalvo(r); setF(r);
-      toast.success('Inscrição salva');
     } catch (y) { setErro(mensagem(y)); } finally { setIndo(false); }
   };
   const link = `${e.url.replace(/\/$/, '')}/inscricao`;
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
       <form onSubmit={enviar} noValidate className="placa grid gap-7 p-5 sm:p-7">
         <RadioGroup value={f.modo} onValueChange={(v) => p({ modo: v as FormInscricao['modo'] })} aria-label="Como as pessoas se inscrevem" className="grid grid-cols-3 gap-2">
           {MODOS.map(([v, t, Ic]) => <label key={v} className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl p-4 text-center font-semibold text-muted-foreground transition-colors hover:bg-secondary/60 has-[:focus-visible]:outline-3 has-[[data-state=checked]]:bg-[color-mix(in_srgb,var(--ev)_10%,white)] has-[[data-state=checked]]:text-(--ev-forte) max-sm:px-1 max-sm:text-sm"><RadioGroupItem value={v} className="sr-only" /><Ic className="size-7" strokeWidth={1.8} aria-hidden />{t}</label>)}
         </RadioGroup>
         {f.modo === 'externa' && <Campo rotulo="Link da inscrição"><Input type="url" value={f.link} placeholder="https://" onChange={(x) => p({ link: x.target.value })} className={entrada} /></Campo>}
         {f.modo === 'app' && <>
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_150px]"><Campo rotulo="Abre em"><Input type="datetime-local" value={f.abre?.slice(0, 16) || ''} onChange={(x) => p({ abre: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Fecha em"><Input type="datetime-local" value={f.fecha?.slice(0, 16) || ''} onChange={(x) => p({ fecha: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Vagas no evento"><Input type="number" min={1} max={1000000} placeholder="Sem limite" value={f.vagas ?? ''} onChange={(x) => p({ vagas: x.target.value ? x.target.valueAsNumber : null })} className={entrada} /></Campo></div>
+          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_230px]"><div><span className="mb-1.5 block text-[15px] font-semibold">Abre em</span><Dia hora rotulo="Abre em" valor={f.abre?.slice(0, 16) || ''} mudar={(v) => p({ abre: v || null })} /></div><div><span className="mb-1.5 block text-[15px] font-semibold">Fecha em</span><Dia hora rotulo="Fecha em" valor={f.fecha?.slice(0, 16) || ''} mudar={(v) => p({ fecha: v || null })} /></div><div><span className="mb-1.5 block text-[15px] font-semibold">Vagas no evento</span><Vagas valor={f.vagas} mudar={(vagas) => p({ vagas })} /></div></div>
           <div><Chave titulo="Lista de espera" Ic={ListOrdered} ligado={f.espera} mudar={(espera) => p({ espera })} /><Chave titulo="Aprovar uma por uma" Ic={UserCheck} ligado={f.aprovacao} mudar={(aprovacao) => p({ aprovacao })} /></div>
-          <Perguntas titulo="Perguntas" fixas={['Nome', 'E-mail', 'Matrícula', 'Curso']} lista={f.perguntas} mudar={(perguntas) => p({ perguntas })} />
+          <div role="group" aria-label="Dados que a pessoa informa"><h3 className="mb-3 text-lg">Dados da pessoa</h3><div className="flex flex-wrap gap-2"><span className={cn(ficha, 'bg-ev text-ev-tinta')}><Check aria-hidden className="size-4.5" />Nome</span>{CAMPOS.map(([k, t]) => { const on = campos[k]; return <button key={k} type="button" aria-pressed={on} onClick={() => p({ campos: { ...campos, [k]: !on } })} className={cn(ficha, 'outline-ring transition-colors focus-visible:outline-3', on ? 'bg-ev text-ev-tinta' : 'bg-secondary/60 text-muted-foreground hover:bg-secondary')}>{on ? <Check aria-hidden className="size-4.5" /> : <Plus aria-hidden className="size-4.5" />}{t}</button>; })}</div></div>
+          <Perguntas titulo="Perguntas" lista={f.perguntas} mudar={(perguntas) => p({ perguntas })} />
           <Campo rotulo="Mensagem depois de se inscrever"><Textarea rows={2} maxLength={600} value={f.mensagem} placeholder="Ex.: traga jaleco para as oficinas de laboratório" onChange={(x) => p({ mensagem: x.target.value })} className="bg-white text-base md:text-base" /></Campo>
         </>}
-        <div className={cn('sticky bottom-0 -mx-5 -mb-5 flex items-center gap-4 rounded-b-[22px] border-t bg-white px-5 py-4 max-lg:bottom-20 sm:-mx-7 sm:-mb-7 sm:px-7', !sujo && !erro && 'hidden')}><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
+        <BarraSalvar sujo={sujo} indo={indo} erro={erro} desfazer={() => { setF(salvo); setErro(''); }} />
       </form>
       <aside className="grid justify-items-center gap-4 xl:sticky xl:top-4">
         <Previa f={f} as={as} />
@@ -71,26 +77,28 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
   );
 }
 
-const Caixa = ({ p }: { p: Pergunta }) => p.tipo === 'escolha' || p.tipo === 'sim_nao' || p.tipo === 'varias'
-  ? <span className="mt-1.5 flex flex-wrap gap-1.5">{(p.tipo === 'sim_nao' ? ['Sim', 'Não'] : p.opcoes.filter(Boolean)).map((o, i) => <span key={i} className="rounded-lg border border-input px-3 py-1.5">{o}</span>)}</span>
-  : <span className={`mt-1.5 block rounded-lg border border-input ${p.tipo === 'longo' ? 'h-16' : 'h-9'}`} />;
-
+/* A mesma página que a pessoa vai abrir, em tamanho de celular, com o que ainda não foi salvo. */
 function Previa({ f, as }: { f: FormInscricao; as: Atividade[] }) {
   const { evento: e } = useEvento();
   const botao = f.modo === 'livre' ? 'Fazer meu crachá' : f.modo === 'externa' ? 'Ir para a inscrição' : 'Confirmar inscrição';
+  const campos = f.campos || PADRAO;
+  const nada = () => {};
   return (
-    <div aria-label="Prévia da página de inscrição" className="h-[620px] w-[312px] overflow-y-auto rounded-[42px] border-[9px] border-[#141b2b] bg-white text-sm shadow-[0_30px_60px_-28px_#141b2b80] [scrollbar-width:none]">
-      <div className="bg-ev px-5 pt-10 pb-6 text-ev-tinta"><b className="mb-2 block font-titulo text-xl leading-tight font-semibold">{e.nome}</b>{periodo(e.inicio, e.fim, false)}<br />{e.local}</div>
-      <div className="px-5 pt-4 pb-7">
-        {f.modo === 'livre' && <p>A entrada é livre. Faça seu crachá no app e apareça.</p>}
-        {f.modo === 'externa' && <p>A inscrição é feita em outro site.</p>}
-        {f.modo === 'app' && <>
-          <p><b className="block font-semibold">Você</b><span className="text-muted-foreground">nome, e-mail e curso da conta</span></p>
-          {as.length > 0 && <><p className="mt-5 mb-1 font-titulo font-semibold">Escolha as atividades</p>{as.slice(0, 4).map((a) => <p key={a.id} className="flex justify-between gap-2 border-t py-2"><span><b className="block font-semibold">{a.title}</b>{diaDe(a.date)} {mesCurto(a.date)}, {a.time}</span><span className="shrink-0 text-muted-foreground">{a.seats && a.taken >= a.seats ? 'Lotada' : a.seats ? conta(a.seats - a.taken, 'vaga', 'vagas') : ''}</span></p>)}</>}
-          {f.perguntas.map((p) => <div key={p.id} className="mt-4"><b className="font-semibold">{p.rotulo || 'Pergunta sem texto'}</b>{!p.obrigatoria && <span className="text-muted-foreground"> (opcional)</span>}{p.ajuda && <span className="block text-muted-foreground">{p.ajuda}</span>}<Caixa p={p} /></div>)}
-        </>}
-        <p className="mt-6 rounded-xl bg-ev py-3 text-center font-semibold text-ev-tinta">{botao}</p>
-      </div>
+    <div aria-label="Prévia da página de inscrição" className="h-[660px] w-[322px] overflow-hidden rounded-[46px] border-[9px] border-[#141b2b] bg-background shadow-[0_30px_60px_-28px_#141b2b80]">
+      <div inert className="h-full overflow-y-auto [scrollbar-width:none]" style={{ pointerEvents: 'auto' }}><div className="w-[390px]" style={{ zoom: 304 / 390 }}>
+        <div className="relative isolate overflow-hidden px-6 pt-16 pb-24 text-ev-tinta"><div aria-hidden className="absolute inset-0 -z-10 bg-ev"><FundoVivo cor={e.cor} /></div>
+          <Marca nome={e.nome} cor={e.cor} logo={urlDaLogo(e.logo, e.slug)} className="mb-5 size-18" />
+          <b className="block font-titulo text-[2.4rem] leading-[1.03] font-semibold tracking-[-0.03em]">{e.nome}</b>
+          <span className="mt-4 flex items-center gap-2 text-[17px] font-medium"><CalendarDays className="size-5" />{periodo(e.inicio, e.fim, false)}</span>{e.local && <span className="mt-1.5 flex items-center gap-2 text-[17px] font-medium"><MapPin className="size-5 shrink-0" />{e.local}</span>}</div>
+        <div className="relative -mt-14 grid gap-4 px-4 pb-8">
+          {f.modo !== 'app' && <div className="placa p-6 font-titulo text-2xl font-semibold">{f.modo === 'livre' ? 'Entrada livre, é só chegar' : 'A inscrição é feita em outro site'}</div>}
+          {f.modo === 'app' && <>
+            {as.length > 0 && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">O que você quer fazer?</b><div className="grid gap-2.5">{as.slice(0, 3).map((a, i) => <Opcao key={a.id} a={a} escolhida={!i} troca={nada}>{null}</Opcao>)}</div></div>}
+            <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">Seus dados</b><DadosPedidos lista={CAMPOS.map(([k]) => k).filter((k) => campos[k])} valor={{}} mudar={nada} nome="" mudarNome={nada} /></div>
+            {f.perguntas.length > 0 && <div className="placa grid gap-6 p-5"><b className="font-titulo text-2xl font-semibold">Sobre você</b>{f.perguntas.map((p) => <Resposta key={p.id} p={{ ...p, rotulo: p.rotulo || 'Sua pergunta' }} id={`previa-${p.id}`} valor={undefined} mudar={nada} ruim={false} />)}</div>}
+          </>}
+          <span className="flex h-15 items-center justify-center rounded-full bg-ev text-lg font-semibold text-ev-tinta shadow-lg">{botao}</span></div>
+      </div></div>
     </div>
   );
 }

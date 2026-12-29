@@ -1,0 +1,82 @@
+/* Login do evento: quais contas valem e as credenciais da instituição, quando ela tem as próprias. */
+import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { api, mensagem, useDados, type Entradas } from '@/lib/api';
+import { LogoConta, type Conta } from '@/lib/contas';
+import { cn } from '@/lib/utils';
+import { useEvento } from './App';
+import { Salvar, Titulo, type Config } from './Ajustes';
+import { Instituicoes } from './Instituicoes';
+import { Abrindo, BotaoCopiar, Campo, Falhou, entrada } from './pecas';
+
+type Integracao = { id: string; nome: string; situacao: string; detalhe: string; quemResolve: string };
+type Provedor = 'suap' | 'sigaa' | 'cafe' | 'google' | 'microsoft';
+type Credencial = { provedor: Provedor; configurada: boolean; clientId: string | null; atualizadaEm: string | null; retorno: string };
+const metodo = (id: string) => (id === 'suap' ? 'instituicao' : id);
+const COM_CHAVE: string[] = ['suap', 'sigaa', 'cafe', 'google', 'microsoft'];
+const EXTRAS: Partial<Record<Provedor, [string, string][]>> = { sigaa: [['apiKey', 'Chave da API']], cafe: [['autorizar', 'Endereço de autorização'], ['token', 'Endereço do token'], ['perfil', 'Endereço do perfil']] };
+
+function Logo({ id }: { id: string }) {
+  return <span className="grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#d5dae3]">{['suap', 'google', 'microsoft', 'email'].includes(id) ? <LogoConta de={id as Conta} /> : <b className="text-sm font-bold">{id === 'cafe' ? 'CAFe' : 'SIGAA'}</b>}</span>;
+}
+
+function Credenciais({ c, nome, fechar, mudou }: { c: Credencial; nome: string; fechar: () => void; mudou: () => Promise<unknown> }) {
+  const { ev } = useEvento();
+  const [erro, setErro] = useState('');
+  const [indo, setIndo] = useState(false);
+  const fazer = async (f: () => Promise<unknown>, aviso: string) => { setIndo(true); setErro(''); try { await f(); await mudou(); toast.success(aviso); fechar(); } catch (x) { setErro(mensagem(x)); setIndo(false); } };
+  const campo = (k: string, t: string, segredo?: boolean) => <Campo key={k} rotulo={t}><Input name={k} required type={segredo ? 'password' : 'text'} autoComplete="off" spellCheck={false} maxLength={2000} className={entrada} /></Campo>;
+  return (
+    <form className="grid gap-4" onSubmit={(x: FormEvent<HTMLFormElement>) => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.currentTarget)); fazer(() => ev.put(`/org/credenciais/${c.provedor}`, d), `${nome} ligado`); }}>
+      <div><span className="mb-1.5 block text-[15px] font-semibold">Cadastre este endereço de retorno</span><div className="flex items-center gap-2 rounded-xl bg-secondary p-1.5 pl-4"><code className="min-w-0 flex-1 truncate text-sm">{c.retorno}</code><BotaoCopiar texto={c.retorno} variant="ghost" size="icon" /></div></div>
+      {campo('clientId', 'ID do cliente')}{campo('clientSecret', 'Segredo do cliente', true)}{EXTRAS[c.provedor]?.map(([k, t]) => campo(k, t, k === 'apiKey'))}
+      <p className="flex items-center gap-2 text-[15px] text-muted-foreground"><ShieldCheck aria-hidden className="size-5 shrink-0" />Fica cifrado e não aparece de novo.</p>
+      <p role="alert" className="font-medium text-destructive empty:hidden">{erro}</p>
+      <div className="flex gap-2"><Button disabled={indo} className="h-12 flex-1 rounded-full text-base">{c.configurada ? 'Trocar' : 'Ligar'}</Button>{c.configurada && <Button type="button" variant="ghost" disabled={indo} className="h-12 rounded-full text-destructive hover:text-destructive" onClick={() => fazer(() => ev.del(`/org/credenciais/${c.provedor}`), 'Credenciais apagadas')}><Trash2 />Apagar</Button>}</div>
+    </form>
+  );
+}
+
+export function Entrada() {
+  const { ev, evento: e } = useEvento();
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [g, i, c, t] = await Promise.all([ev.get<Config>('/org/configuracoes'), ev.get<Integracao[]>('/org/integracoes'), e.papel === 'dono' ? ev.get<Credencial[]>('/org/credenciais') : [], api.get<Entradas>('/plataforma/entradas')]);
+    return { g, i, c, t };
+  }, [ev, e.papel]);
+  const [mud, setMud] = useState<Record<string, boolean>>({});
+  const [inst, setInst] = useState<string | null>(null);
+  const [chave, setChave] = useState<Integracao | null>(null);
+  const [teste, setTeste] = useState<Record<string, { ok: boolean; detalhe: string } | 'indo'>>({});
+  if (erro) return <Falhou erro={erro} denovo={recarregar} />;
+  if (!dados) return <Abrindo />;
+  const on = dados.g.emUso.login?.metodos || {};
+  const usa = dados.i.filter((x) => metodo(x.id) in on);
+  const padrao = dados.t.instituicoes.find((x) => x.padrao)?.sigla || null;
+  const salva = (dados.g.ajustes.login?.instituicao as string) || padrao;
+  const atual = inst ?? salva;
+  const liga = (k: string) => mud[k] ?? on[k];
+  const testar = async (id: string) => { setTeste((t) => ({ ...t, [id]: 'indo' })); try { const r = await ev.post<{ ok: boolean; detalhe: string }>(`/org/integracoes/${id}/testar`); setTeste((t) => ({ ...t, [id]: r })); } catch (x) { setTeste((t) => ({ ...t, [id]: { ok: false, detalhe: mensagem(x) } })); } };
+  const cred = chave && dados.c.find((x) => x.provedor === chave.id);
+  return <>
+    <Titulo t="Como as pessoas entram" />
+    <Salvar sujo={(inst !== null && inst !== salva) || Object.entries(mud).some(([k, v]) => v !== on[k])} salvar={async () => { const aj = dados.g.ajustes; await ev.put('/org/configuracoes', { ...aj, login: { ...aj.login, ...(inst ? { instituicao: inst } : {}), metodos: { ...aj.login?.metodos, ...mud } } }); await recarregar(); setMud({}); setInst(null); }}>
+      <ul className="grid gap-2.5">{usa.map((x) => {
+        const k = metodo(x.id), t = teste[x.id], pronta = x.situacao === 'pronta' || x.situacao === 'desligada', c = dados.c.find((y) => y.provedor === x.id);
+        return <li key={x.id} className={cn('rounded-2xl p-3 transition-colors', liga(k) && pronta ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Logo id={x.id} /><b className="min-w-24 flex-1 font-semibold">{x.nome}{x.id === 'suap' && atual ? ` ${atual}` : ''}</b>
+            {pronta && liga(k) && <Button type="button" variant="ghost" size="sm" disabled={t === 'indo'} onClick={() => testar(x.id)}>{t === 'indo' ? 'Testando…' : 'Testar'}</Button>}
+            {COM_CHAVE.includes(x.id) && c && <Button type="button" variant={pronta ? 'ghost' : 'default'} className={cn('h-10 rounded-full', pronta && 'text-muted-foreground')} onClick={() => setChave(x)}><KeyRound />{c.configurada ? 'Credenciais' : pronta ? 'Usar as minhas' : 'Colocar credenciais'}</Button>}
+            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-label={x.nome} className="mx-2 scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}</div>
+          <p role="status" className={cn('px-1 pt-2 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t && t !== 'indo' ? t.detalhe : ''}</p>
+          {x.id === 'suap' && pronta && liga(k) && <Instituicoes lista={dados.t.instituicoes.filter((i) => i.sistema === 'suap')} valor={atual} mudar={(s) => s && setInst(s)} className="mt-2 max-h-72 shadow-sm" />}</li>; })}</ul>
+      {!usa.some((x) => liga(metodo(x.id)) && (x.situacao === 'pronta' || x.situacao === 'desligada')) && <p className="rounded-2xl bg-secondary px-5 py-4 font-medium">Sem login: a pessoa só preenche o formulário.</p>}
+    </Salvar>
+    <Dialog open={!!cred} onOpenChange={(v) => !v && setChave(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] sm:max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-3 text-2xl">{chave && <Logo id={chave.id} />}Credenciais</DialogTitle><DialogDescription className="sr-only">Dados que a instituição ou o provedor entrega para liberar o login</DialogDescription></DialogHeader>
+      {cred && <Credenciais key={cred.provedor} c={cred} nome={chave!.nome} fechar={() => setChave(null)} mudou={recarregar} />}</DialogContent></Dialog>
+  </>;
+}

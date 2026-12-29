@@ -15,5 +15,7 @@
   {"sigla": "IFSertãoPE", "nome": "Instituto Federal do Sertão Pernambucano", "uf": "PE", "sistema": "suap", "url": "https://suap.ifsertao-pe.edu.br"},
   {"sigla": "IFSul", "nome": "Instituto Federal Sul-rio-grandense", "uf": "RS", "sistema": "suap", "url": "https://suap.ifsul.edu.br"},
   {"sigla": "IFTO", "nome": "Instituto Federal do Tocantins", "uf": "TO", "sistema": "suap", "url": "https://suap.ifto.edu.br"},
-  {"sigla": "UFRN", "nome": "Universidade Federal do Rio Grande do Norte", "uf": "RN", "sistema": "sigaa"}
+  {"sigla": "UFRN", "nome": "Universidade Federal do Rio Grande do Norte", "uf": "RN", "sistema": "sigaa"},
+  {"sigla": "UFERSA", "nome": "Universidade Federal Rural do Semi-Árido", "uf": "RN", "sistema": "cafe"},
+  {"sigla": "UERN", "nome": "Universidade do Estado do Rio Grande do Norte", "uf": "RN", "sistema": "cafe"}
 ]

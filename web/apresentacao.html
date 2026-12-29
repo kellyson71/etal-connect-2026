@@ -12,7 +12,7 @@
         };
         if (['qr', 'abrir', 'inscrever', 'voltar', 'perfil', 'origem', 'tela', 'mapa'].some(tem) || q.get('login') === 'ok')
           location.replace('/e/etal/' + location.search + location.hash);
-        else if (tem('login')) location.replace('/painel.html' + location.search);
+        else if (tem('login')) location.replace('/painel' + location.search);
       })();
     </script>
     <title>Connect: inscrição, crachá e presença para eventos acadêmicos</title>
@@ -20,7 +20,7 @@
       name="description"
       content="Crie a página, o crachá e a presença por QR do evento da sua turma, do seu projeto ou do seu departamento."
     />
-    <meta name="theme-color" content="#0b6b4c" />
+    <meta name="theme-color" content="#e6edf9" />
     <style>
       .sem-js {
         max-width: 42rem;
@@ -49,8 +49,8 @@
           departamento.
         </h1>
         <p>
-          <a style="text-decoration: underline" href="painel.html#/novo">Criar meu evento</a> ou
-          <a style="text-decoration: underline" href="painel.html">entrar</a>.
+          <a style="text-decoration: underline" href="/painel/novo">Criar meu evento</a> ou
+          <a style="text-decoration: underline" href="/painel">entrar</a>.
         </p>
         <h2>Como funciona</h2>
         <p>

@@ -123,9 +123,8 @@ def plataforma(request: Request, db: Session = Depends(sessao)):
 def entradas(db: Session = Depends(sessao)):
     """Mostra as instituições e as entradas disponíveis neste evento."""
     entradas = credenciais.todas(db)
-    sigaa = entradas['sigaa']['pronta']
     base = entradas['suap']['base'].rstrip('/')
-    return {'instituicoes': [{k: i[k] for k in ('sigla', 'nome', 'uf', 'sistema')} | {'pronta': i['sistema'] == 'suap' or sigaa, 'padrao': i.get('url') == base}
+    return {'instituicoes': [{k: i[k] for k in ('sigla', 'nome', 'uf', 'sistema')} | {'pronta': i['sistema'] == 'suap' or entradas[i['sistema']]['pronta'], 'padrao': i.get('url') == base}
                              for i in marca.instituicoes()],
             **{n: entradas[n]['pronta'] for n in ('google', 'microsoft', 'cafe', 'suap')}}
 

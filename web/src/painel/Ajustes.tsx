@@ -1,37 +1,44 @@
 /* Ajustes: cada coisa num lugar só. Uma parte por vez, com o próprio botão de salvar. */
-import { Blocks, CalendarDays, Check, CircleDashed, CloudUpload, Globe, Images, KeyRound, Map as MapIcon, Palette, Star, Trash2, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
+import { PAINEL, irPara } from '@/lib/rota';
+import { Blocks, CalendarDays, Check, CircleDashed, CloudUpload, Eye, Globe, Images, KeyRound, Map as MapIcon, Palette, Star, Trash2, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
+import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
+import PillNav from '@/components/bits/PillNav';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { EXEMPLO, api, enderecoCurto, ferramenta, mensagem, useDados, corVars } from '@/lib/api';
 import { periodo } from '@/lib/datas';
 import { Cracha } from '@/lib/cracha';
+import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
-import { podeSair, useEvento, useSujo } from './App';
-import { Cores } from './Eventos';
-import { Abrindo, BotaoCopiar, Campo, Chave, Confirmar, Escolha, Falhou, Periodo, entrada } from './pecas';
+import { useEvento, useSujo } from './App';
+import { Entrada } from './Entrada';
+import { Celular, Previa } from './Previas';
+import { Local } from './Local';
+import { Cores, EscolherLogo } from './Identidade';
+import { Abrindo, BarraSalvar, BotaoCopiar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
 
 type Ajuste = { app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
-type Config = { ajustes: Ajuste; emUso: { login?: { metodos?: Record<string, boolean> }; modulos?: Record<string, boolean> } };
+export type Config = { ajustes: Ajuste; emUso: { login?: { metodos?: Record<string, boolean> }; modulos?: Record<string, boolean> } };
 
-const Titulo = ({ t }: { t: string }) => <h2 className="sr-only">{t}</h2>;
-function Salvar({ sujo, salvar, children }: { sujo: boolean; salvar: () => Promise<unknown>; children: ReactNode }) {
+export const Titulo = ({ t }: { t: string }) => <h2 className="sr-only">{t}</h2>;
+export function Salvar({ sujo, salvar, children }: { sujo: boolean; salvar: () => Promise<unknown>; children: ReactNode }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   useSujo(sujo);
   return (
-    <form noValidate className="grid gap-5" onSubmit={async (x: FormEvent) => { x.preventDefault(); setErro(''); setIndo(true); try { await salvar(); toast.success('Salvo'); } catch (y) { setErro(mensagem(y)); } finally { setIndo(false); } }}>
-      {children}<div className={cn('mt-1 flex items-center gap-4 border-t pt-5', !sujo && !erro && 'hidden')}><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
+    <form noValidate className="grid gap-5" onSubmit={async (x: FormEvent) => { x.preventDefault(); setErro(''); setIndo(true); try { await salvar(); } catch (y) { setErro(mensagem(y)); } finally { setIndo(false); } }}>
+      {children}<BarraSalvar sujo={sujo} indo={indo} erro={erro} />
     </form>
   );
 }
 
 function Basico() {
   const { evento: e, recarregar } = useEvento();
-  const ler = () => ({ nome: e.nome, sigla: e.sigla, modalidade: e.modalidade as string, inicio: e.inicio, fim: e.fim, horaInicio: e.horaInicio ?? '', horaFim: e.horaFim ?? '', local: e.local, cidade: e.cidade, linkOnline: e.linkOnline, resumo: e.resumo, descricao: e.descricao });
+  const ler = () => ({ nome: e.nome, sigla: e.sigla, modalidade: e.modalidade as string, inicio: e.inicio, fim: e.fim, horaInicio: e.horaInicio ?? '', horaFim: e.horaFim ?? '', local: e.local, cidade: e.cidade, lugar: e.lugar ?? null, linkOnline: e.linkOnline, resumo: e.resumo, descricao: e.descricao });
   const [salvo, setSalvo] = useState(ler);
   const [f, setF] = useState(salvo);
   const [apagar, setApagar] = useState(false);
@@ -40,16 +47,17 @@ function Basico() {
   return <>
     <Titulo t="Nome, data e local" />
     <Salvar sujo={JSON.stringify(f) !== JSON.stringify(salvo)} salvar={async () => { if (f.nome.trim().length < 3) throw new Error('O nome precisa de pelo menos 3 letras.'); await api.patch(`/eventos/${e.slug}`, { ...f, horaInicio: f.horaInicio || null, horaFim: f.horaFim || null }); setSalvo(f); await recarregar(); }}>
+      <div className="grid gap-x-8 gap-y-5 xl:grid-cols-2"><div className="grid content-start gap-5">
       <Campo rotulo="Nome">{texto('nome', 120)}</Campo>
       <div className="grid gap-4 sm:grid-cols-2"><Campo rotulo="Nome curto">{texto('sigla', 20)}</Campo><div><span className="mb-1.5 block text-[15px] font-semibold">Formato</span><Escolha rotulo="Formato" valor={f.modalidade} mudar={(modalidade) => p({ modalidade })} opcoes={[['presencial', 'Presencial'], ['online', 'On-line'], ['hibrido', 'Presencial e on-line']]} /></div></div>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_130px_130px]"><div><span className="mb-1.5 block text-[15px] font-semibold">Quando</span><Periodo inicio={f.inicio} fim={f.fim} mudar={(inicio, fim) => p({ inicio, fim })} /></div><Campo rotulo="Começa às"><Input type="time" value={f.horaInicio} onChange={(x) => p({ horaInicio: x.target.value })} className={entrada} /></Campo><Campo rotulo="Termina às"><Input type="time" value={f.horaFim} onChange={(x) => p({ horaFim: x.target.value })} className={entrada} /></Campo></div>
-      {f.modalidade !== 'online' && <div className="grid gap-4 sm:grid-cols-2"><Campo rotulo="Local">{texto('local', 160)}</Campo><Campo rotulo="Cidade">{texto('cidade', 120)}</Campo></div>}
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_130px_130px]"><div><span className="mb-1.5 block text-[15px] font-semibold">Quando</span><Periodo inicio={f.inicio} fim={f.fim} mudar={(inicio, fim) => p({ inicio, fim })} /></div><div><span className="mb-1.5 block text-[15px] font-semibold">Começa às</span><Hora rotulo="Começa às" valor={f.horaInicio} mudar={(horaInicio) => p({ horaInicio })} /></div><div><span className="mb-1.5 block text-[15px] font-semibold">Termina às</span><Hora rotulo="Termina às" valor={f.horaFim} mudar={(horaFim) => p({ horaFim })} /></div></div>
       {f.modalidade !== 'presencial' && <Campo rotulo="Link da transmissão">{texto('linkOnline', 1000, { type: 'url', placeholder: 'https://' })}</Campo>}
       <Campo rotulo="Convite em uma frase">{texto('resumo', 180, { placeholder: 'Três dias de oficinas e experimentos abertos' })}</Campo>
-      <Campo rotulo="Sobre"><Textarea rows={6} maxLength={6000} value={f.descricao} onChange={(x) => p({ descricao: x.target.value })} className="bg-white text-base md:text-base" /></Campo>
+      <Campo rotulo="Sobre"><Textarea rows={6} maxLength={6000} value={f.descricao} onChange={(x) => p({ descricao: x.target.value })} className="bg-white text-base md:text-base" /></Campo></div>
+      {f.modalidade !== 'online' && <div className="flex flex-col"><span className="mb-1.5 block text-[15px] font-semibold">Local</span><Local valor={f} mudar={p} className="h-80 xl:h-auto xl:min-h-80 xl:flex-1" /></div>}</div>
     </Salvar>
     {e.papel === 'dono' && e.situacao === 'rascunho' && !e.numeros.inscritos && <><Button variant="ghost" className="mt-8 -ml-3 text-destructive hover:text-destructive" onClick={() => setApagar(true)}><Trash2 />Apagar este rascunho</Button>
-      <Confirmar aberto={apagar} fechar={() => setApagar(false)} titulo="Apagar o rascunho?" acao="Apagar" perigo fazer={async () => { await api.del(`/eventos/${e.slug}`); location.hash = '#/'; }}><b>{e.nome}</b> e a programação dele somem para sempre.</Confirmar></>}
+      <Confirmar aberto={apagar} fechar={() => setApagar(false)} titulo="Apagar o rascunho?" acao="Apagar" perigo fazer={async () => { await api.del(`/eventos/${e.slug}`); irPara(PAINEL); }}><b>{e.nome}</b> e a programação dele somem para sempre.</Confirmar></>}
   </>;
 }
 
@@ -101,45 +109,16 @@ function Aparencia() {
   if (erro) return <Falhou erro={erro} denovo={ler} />;
   if (!g) return <Abrindo />;
   const atual = logo ?? ((g.ajustes.app?.icone as string) || e.logo);
-  const escolher = async (arq?: File) => {
-    if (!arq) return;
-    setFalha('');
-    if (arq.size > 2 * 1024 * 1024) return setFalha('A imagem passa de 2 MB. Escolha uma menor.');
-    const dados = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(arq); });
-    try { setLogo(EXEMPLO ? dados : (await ev.post<{ url: string }>('/org/configuracoes/logo', { dados })).url); } catch (x) { setFalha(mensagem(x)); }
-  };
+  const escolher = async (dados: string) => { setFalha(''); try { setLogo(EXEMPLO ? dados : (await ev.post<{ url: string }>('/org/configuracoes/logo', { dados })).url); } catch (x) { setFalha(mensagem(x)); } };
   return <>
     <Titulo t="Aparência" />
     <div style={corVars(cor)} className="grid gap-8 md:grid-cols-[minmax(0,1fr)_250px]">
       <Salvar sujo={cor !== e.cor || logo !== null} salvar={async () => { await ev.put('/org/configuracoes', { ...g.ajustes, app: { ...g.ajustes.app, cor, ...(logo ? { icone: logo } : {}) } }); if (EXEMPLO) await api.patch(`/eventos/${e.slug}`, { cor }); await recarregar(); await ler(); setLogo(null); }}>
         <div><span className="mb-2.5 block text-[15px] font-semibold">Cor do evento</span><Cores cor={cor} mudar={setCor} /></div>
-        <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><div className="flex items-center gap-4"><span className="grid size-18 place-items-center overflow-hidden rounded-2xl bg-secondary font-titulo text-2xl font-semibold">{atual ? <img src={atual.startsWith('/api/') ? ev.url(atual.slice(4)) : atual} alt="Logo atual" className="size-full object-contain" /> : e.sigla.slice(0, 2)}</span><label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-input bg-white px-4 font-medium focus-within:ring-3 focus-within:ring-ring/50">Escolher imagem<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(x) => escolher(x.target.files?.[0])} /></label></div><p role="alert" className="mt-1 font-medium text-destructive">{falha}</p></div>
+        <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><EscolherLogo nome={e.nome} cor={cor} logo={urlDaLogo(atual, e.slug)} escolher={escolher} /><p role="alert" className="mt-1 font-medium text-destructive empty:hidden">{falha}</p></div>
       </Salvar>
       <Cracha nome={e.sigla} linha={periodo(e.inicio, e.fim)} />
     </div>
-  </>;
-}
-
-type Integracao = { id: string; nome: string; situacao: string; detalhe: string; quemResolve: string };
-const metodo = (id: string) => (id === 'suap' ? 'instituicao' : id);
-function Entrada() {
-  const { ev } = useEvento();
-  const { dados, erro, recarregar } = useDados(async () => { const [g, i] = await Promise.all([ev.get<Config>('/org/configuracoes'), ev.get<Integracao[]>('/org/integracoes')]); return { g, i }; }, [ev]);
-  const [mud, setMud] = useState<Record<string, boolean>>({});
-  const [teste, setTeste] = useState<Record<string, { ok: boolean; detalhe: string } | 'indo'>>({});
-  if (erro) return <Falhou erro={erro} denovo={recarregar} />;
-  if (!dados) return <Abrindo />;
-  const on = dados.g.emUso.login?.metodos || {};
-  const usa = dados.i.filter((x) => metodo(x.id) in on);
-  const prontas = usa.filter((x) => x.situacao === 'pronta' || x.situacao === 'desligada');
-  const faltam = usa.filter((x) => !prontas.includes(x));
-  const testar = async (id: string) => { setTeste((t) => ({ ...t, [id]: 'indo' })); try { const r = await ev.post<{ ok: boolean; detalhe: string }>(`/org/integracoes/${id}/testar`); setTeste((t) => ({ ...t, [id]: r })); } catch (x) { setTeste((t) => ({ ...t, [id]: { ok: false, detalhe: mensagem(x) } })); } };
-  return <>
-    <Titulo t="Como as pessoas entram" />
-    <Salvar sujo={Object.entries(mud).some(([k, v]) => v !== on[k])} salvar={async () => { const m = { ...on, ...mud }; if (!prontas.some((x) => m[metodo(x.id)])) throw new Error('Deixe pelo menos uma forma de entrar ligada.'); const aj = dados.g.ajustes; await ev.put('/org/configuracoes', { ...aj, login: { ...aj.login, metodos: { ...aj.login?.metodos, ...mud } } }); await recarregar(); setMud({}); }}>
-      <div>{prontas.map((x) => { const k = metodo(x.id); const t = teste[x.id]; return <div key={x.id} className="border-t first:border-0"><Chave titulo={x.nome} nota={x.detalhe} ligado={mud[k] ?? on[k]} mudar={(v) => setMud({ ...mud, [k]: v })} extra={<Button type="button" variant="outline" size="sm" disabled={t === 'indo'} onClick={() => testar(x.id)}>Testar</Button>} /><p role="status" className={cn('pb-3 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t === 'indo' ? 'Testando…' : t?.detalhe}</p></div>; })}</div>
-    </Salvar>
-    {faltam.length > 0 && <section className="mt-9"><h3 className="mb-1 text-lg">Ainda não dá para ligar</h3><ul>{faltam.map((x) => <li key={x.id} className="grid gap-x-5 border-t py-3.5 first:border-0 sm:grid-cols-[120px_minmax(0,1fr)]"><b className="font-semibold">{x.nome}</b><span className="text-muted-foreground">{x.detalhe}</span></li>)}</ul></section>}
   </>;
 }
 
@@ -147,21 +126,29 @@ const RECURSOS = [
   ['publicacoes', 'Mural', Images, 'comunidade', 'Moderar'],
   ['avaliacoes', 'Avaliações', Star, 'avaliacoes', 'Ver notas'],
   ['campeonatos', 'Campeonatos', Trophy, 'campeonatos', 'Montar'],
-  ['mapa', 'Mapa do IFRN Pau dos Ferros', MapIcon, 'planta', 'Abrir'],
+  ['mapa', 'Mapa do lugar', MapIcon, 'planta', 'Abrir'],
   ['suap', 'Presenças no SUAP', CloudUpload, 'suap', 'Configurar'],
 ] as const;
 function Recursos() {
   const { evento: e, ev } = useEvento();
   const { dados: g, erro, recarregar } = useConfig();
   const [mud, setMud] = useState<Record<string, boolean>>({});
+  const [ver, setVer] = useState<(typeof RECURSOS)[number] | null>(null);
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!g) return <Abrindo />;
   const on = g.emUso.modulos || {};
   return <>
     <Titulo t="Recursos do app" />
     <Salvar sujo={Object.entries(mud).some(([k, v]) => v !== !!on[k])} salvar={async () => { await ev.put('/org/configuracoes', { ...g.ajustes, modulos: { ...g.ajustes.modulos, ...mud } }); await recarregar(); setMud({}); }}>
-      <div>{RECURSOS.map(([k, t, Ic, sec, bt]) => <Chave key={k} titulo={t} Ic={Ic} ligado={mud[k] ?? !!on[k]} mudar={(v) => setMud({ ...mud, [k]: v })} extra={on[k] ? <Button asChild variant="outline" size="sm"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button> : undefined} />)}</div>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{RECURSOS.map((r) => { const [k, t, Ic, sec, bt] = r; const ligado = mud[k] ?? !!on[k]; return (
+        <li key={k} className="overflow-hidden rounded-3xl bg-secondary/60">
+          <button type="button" aria-label={`Ver como fica: ${t}`} onClick={() => setVer(r)} className="group relative block h-44 w-full overflow-hidden bg-[color-mix(in_srgb,var(--ev)_13%,white)] outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3">
+            <span className={cn('absolute top-6 left-1/2 w-60 -translate-x-1/2 transition duration-300 group-hover:-translate-y-2', !ligado && 'opacity-55 grayscale')}><Previa de={k} /></span>
+            <span className="vidro absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-semibold"><Eye aria-hidden className="size-4" />Ver</span></button>
+          <div className="px-4"><Chave titulo={t} Ic={Ic} ligado={ligado} mudar={(v) => setMud({ ...mud, [k]: v })} extra={on[k] ? <Button asChild variant="outline" size="sm" className="bg-white"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button> : undefined} /></div></li>); })}</ul>
     </Salvar>
+    <Dialog open={!!ver} onOpenChange={(v) => !v && setVer(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] bg-[color-mix(in_srgb,var(--ev)_13%,white)] sm:max-w-md"><DialogHeader><DialogTitle className="text-2xl">{ver?.[1]}</DialogTitle><DialogDescription className="sr-only">Como aparece no celular de quem participa</DialogDescription></DialogHeader>
+      {ver && <Celular>{<Previa de={ver[0]} grande />}</Celular>}</DialogContent></Dialog>
   </>;
 }
 
@@ -188,16 +175,16 @@ function Equipe() {
 
 const PARTES: [string, string, LucideIcon, ComponentType][] = [['evento', 'Evento', CalendarDays, Basico], ['endereco', 'Endereço', Globe, Endereco], ['aparencia', 'Aparência', Palette, Aparencia], ['entrada', 'Login', KeyRound, Entrada], ['recursos', 'Recursos', Blocks, Recursos], ['equipe', 'Equipe', UsersRound, Equipe]];
 export function Ajustes() {
-  const { q } = useEvento();
-  const ir = q.get('ir');
-  const inicial = useMemo(() => (PARTES.some(([k]) => k === ir) ? ir! : 'evento'), [ir]);
-  const [parte, setParte] = useState(inicial);
-  useEffect(() => setParte(inicial), [inicial]);
+  const { q, evento: e } = useEvento();
+  const pedida = q.get('ir');
+  const parte = PARTES.some(([k]) => k === pedida) ? pedida! : 'evento';
   const Tela = PARTES.find(([k]) => k === parte)![3];
+  const parado = useReducedMotion();
+  const base = `${PAINEL}/${e.slug}/ajustes`;
   return (
     <>
-      <Tabs value={parte} onValueChange={(v) => podeSair() && setParte(v)} className="mb-4"><div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]"><TabsList className="h-auto! gap-1 bg-transparent p-0">{PARTES.map(([k, t, Ic]) => <TabsTrigger key={k} value={k} className="h-19 min-w-22 flex-col gap-1.5 rounded-2xl px-3 text-[15px] text-muted-foreground data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:[&>svg]:text-(--ev-forte)"><Ic className="size-6" strokeWidth={1.8} aria-hidden />{t}</TabsTrigger>)}</TabsList></div></Tabs>
-      <section className="placa max-w-4xl p-5 sm:p-8"><Tela key={parte} /></section>
+      <div className="-mx-4 mb-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"><PillNav items={PARTES.map(([k, t, Ic]) => ({ label: t, href: `${base}?ir=${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${base}?ir=${parte}`} theme="light" size="md" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor="#141b2b" highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" intro={false} ariaLabel="Partes dos ajustes" /></div>
+      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', !['evento', 'recursos'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
     </>
   );
 }

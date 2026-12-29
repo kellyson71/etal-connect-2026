@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { corValida, tinta } from './datas';
+import { tinta } from './datas';
+import { corDeTela } from '@/lib/cor';
 
+export type Lugar = { lat: number; lon: number };
+export type Entradas = { instituicoes: { sigla: string; nome: string; uf: string; sistema: 'suap' | 'sigaa' | 'cafe'; pronta: boolean; padrao: boolean }[]; google: boolean; microsoft: boolean };
 export type Evento = {
   slug: string; nome: string; sigla: string; resumo: string; descricao: string; inicio: string; fim: string; horaInicio: string | null; horaFim: string | null; fuso: string; padrao: boolean;
-  local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; logo: string | null;
+  local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; logo: string | null; lugar?: Lugar | null;
   situacao: 'rascunho' | 'publicado' | 'encerrado'; fase: 'rascunho' | 'antes' | 'aovivo' | 'depois'; papel: 'dono' | 'organizacao' | 'monitor';
   url: string; urlCaminho: string; dominio: string | null; publicacaoPedidaEm: string | null;
   faltas: { campo: string; texto: string }[]; numeros: { inscritos: number; credenciados: number; atividades: number };
@@ -24,7 +27,10 @@ export type Inscrito = {
   pessoa: { id: number; nome: string; email: string | null; matricula: string | null; curso: string | null; instituicao: string | null };
   situacao: string | null; inscritoEm: string | null; credenciadoEm: string | null; atividades: string[]; respostas: Record<string, unknown>;
 };
+export type Campos = { email: boolean; matricula: boolean; curso: boolean; instituicao: boolean; telefone: boolean };
+export type DadosDaPessoa = Partial<Record<keyof Campos, string | null>>;
 export type FormInscricao = {
+  campos?: Campos;
   modo: 'app' | 'externa' | 'livre'; link: string; abre: string | null; fecha: string | null; vagas: number | null;
   espera: boolean; aprovacao: boolean; perguntas: Pergunta[]; mensagem: string;
 };
@@ -104,7 +110,7 @@ export function useDados<T>(buscar: () => Promise<T>, deps: unknown[]) {
   return { dados, erro, recarregar, setDados };
 }
 
-export const corVars = (c?: string | null) => ({ '--ev': corValida(c), '--ev-tinta': tinta(c), '--ev-forte': 'color-mix(in oklab, var(--ev) 78%, #141b2b)' }) as CSSProperties;
+export const corVars = (c?: string | null) => ({ '--ev': corDeTela(c), '--ev-tinta': '#ffffff', '--ev-forte': 'color-mix(in oklab, var(--ev) 78%, #141b2b)' }) as CSSProperties;
 export const enderecoCurto = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 /** Ferramentas que ainda moram no painel anterior, abertas já no evento certo. */
 export const ferramenta = (e: Evento, secao: string) => `${EXEMPLO ? '' : e.urlCaminho}admin.html#${secao}`;

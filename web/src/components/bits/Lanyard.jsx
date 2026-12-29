@@ -199,6 +199,7 @@ const traceRoundedRect = (path, x, y, width, height, radius) => {
 
 const loadImage = (cache, url) => {
   if (!url) return Promise.resolve(null);
+  if (typeof url !== 'string') return Promise.resolve(url);
   const cached = cache.get(url);
   if (cached) return cached;
   const promise = new Promise(resolve => {
@@ -572,11 +573,11 @@ const placeHanging = (sim, layout, intro) => {
   nodes[0].copy(anchor);
   for (let i = 1; i <= JOINTS; i++) {
     nodes[i].copy(nodes[i - 1]);
-    if (intro) nodes[i].x += sim.rest;
+    if (intro) nodes[i].x += sim.rest * 0.3;
     else nodes[i].y -= sim.rest;
   }
   body.quaternion.identity();
-  if (intro) body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  if (intro) body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 9);
   body.hang.set(0, layout.hangY, 0);
   const offset = scratch.a.copy(body.hang).applyQuaternion(body.quaternion);
   body.position.copy(nodes[JOINTS]).sub(offset);
@@ -714,6 +715,8 @@ const Lanyard = ({
   strapImage,
   strapColor = '#111111',
   strapWidth = 0.65,
+  lugar = null,
+  verso = false,
   metal = 'silver',
   gravity = 1,
   damping = 0.5,
@@ -722,6 +725,8 @@ const Lanyard = ({
   interactive = true,
   intro = true,
   virar = 0,
+  versao = 0,
+  versaoVerso = 0,
   className = '',
   style
 }) => {
@@ -743,6 +748,8 @@ const Lanyard = ({
     strapImage,
     strapColor,
     strapWidth,
+    lugar,
+    verso,
     metal,
     gravity,
     damping,
@@ -750,7 +757,9 @@ const Lanyard = ({
     breeze,
     interactive,
     intro,
-    virar
+    virar,
+    versao,
+    versaoVerso
   };
 
   useEffect(() => {
@@ -883,7 +892,7 @@ const Lanyard = ({
     let imageToken = 0;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-    const paintFaces = () => {
+    const paintFaces = soFrente => {
       const s = settingsRef.current;
       const color = parseColor(s.cardColor, [1, 1, 1]);
       const width = FACE_WIDTH;
@@ -897,9 +906,11 @@ const Lanyard = ({
         backTexture.dispose();
       }
       paintFace(frontCanvas, images.front, color, s.imageFit);
-      paintFace(backCanvas, images.back || images.front, color, s.imageFit);
       frontTexture.needsUpdate = true;
-      backTexture.needsUpdate = true;
+      if (soFrente !== true) {
+        paintFace(backCanvas, images.back || images.front, color, s.imageFit);
+        backTexture.needsUpdate = true;
+      }
       start();
     };
 
@@ -927,7 +938,7 @@ const Lanyard = ({
       foilUniforms.foilKey.value.set(-2.5, 4, 6).normalize().transformDirection(camera.matrixWorldInverse);
       foilUniforms.foilFill.value.set(3, -1, 4).normalize().transformDirection(camera.matrixWorldInverse);
       foilUniforms.foilTop.value.set(0.5, 4.5, 8).normalize().transformDirection(camera.matrixWorldInverse);
-      const anchorX = ((ANCHORS[s.anchor] ?? 0.5) - 0.5) * viewWidth;
+      const anchorX = (s.lugar !== null ? s.lugar : (ANCHORS[s.anchor] ?? 0.5) - 0.5) * viewWidth;
       const anchorY = viewHeight / 2 + 0.2;
       const cardTop = viewHeight / 2 - viewHeight * mix(0.12, 0.42, clamp(s.strapLength, 0, 1));
       const hangTop = cardTop + (layout.hangY - layout.height / 2);
@@ -966,8 +977,14 @@ const Lanyard = ({
         }
       }
 
-      const imageKey = `${s.frontImage}|${s.backImage}|${s.strapImage}`;
+      const backKey = `${s.backImage}|${s.versaoVerso}`;
+      const imageKey = `${s.frontImage}|${s.versao}|${backKey}|${s.strapImage}`;
       if (imageKey !== applied.imageKey) {
+        // Telas (canvas) prontas entram na hora: o texto acompanha quem digita.
+        if (s.frontImage && typeof s.frontImage !== 'string' && images.front && applied.backKey === backKey) {
+          images.front = s.frontImage;
+          paintFaces(true);
+        } else {
         const token = ++imageToken;
         Promise.all([
           loadImage(imageCache, s.frontImage),
@@ -981,6 +998,7 @@ const Lanyard = ({
           paintFaces();
           repaintStrap();
         });
+        }
       }
       const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}`;
       if (faceKey !== applied.faceKey) paintFaces();
@@ -1014,7 +1032,14 @@ const Lanyard = ({
 
       // Mudança nossa: quem usa o crachá pode girá-lo trocando o número em `virar`.
       const girar = applied.virar !== undefined && s.virar !== applied.virar;
-      applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale, virar: s.virar };
+      if (applied.verso !== undefined && s.verso !== applied.verso) {
+        const up = scratch.a.set(0, 1, 0).applyQuaternion(sim.body.quaternion);
+        sim.turn = s.verso ? Math.PI : 0;
+        sim.body.angular.addScaledVector(up, FLIP_SPIN * (s.verso ? 1 : -1));
+        start();
+      }
+      if (s.lugar !== applied.lugar) start();
+      applied = { layoutKey, framingKey, imageKey, backKey, faceKey, strapColor: s.strapColor, strapScale, virar: s.virar, verso: s.verso, lugar: s.lugar };
       if (girar) flip(sim.body.position.clone().add(new THREE.Vector3(0.3, 0, 0)));
       start();
     };
@@ -1049,14 +1074,14 @@ const Lanyard = ({
       for (let i = 0; i < SAMPLES; i++) curve.getPointAt(i / (SAMPLES - 1), points[i]);
       const length = curve.getLength();
       const held = 1 - mouth.distanceTo(tuck) / Math.max(length, 0.001);
-      const position = bandGeometry.getAttribute('position');
-      const normal = bandGeometry.getAttribute('normal');
-      const uv = bandGeometry.getAttribute('uv');
       const columns = BAND_COLUMNS.length;
       const restLength = sim.rest * JOINTS;
       const repeats = restLength / (strapScale * tileRatio);
       const width = strapScale / Math.pow(Math.max(1, length / Math.max(restLength, 0.001)), 0.35);
       const { tangent, toCamera, across, facing } = work;
+      const position = bandGeometry.getAttribute('position');
+      const normal = bandGeometry.getAttribute('normal');
+      const uv = bandGeometry.getAttribute('uv');
       for (let i = 0; i < SAMPLES; i++) {
         tangent.subVectors(points[Math.min(SAMPLES - 1, i + 1)], points[Math.max(0, i - 1)]);
         if (tangent.lengthSq() < 1e-12) tangent.set(0, -1, 0);
@@ -1086,10 +1111,10 @@ const Lanyard = ({
           uv.setXY(k, BAND_COLUMNS[c], v);
         }
       }
-      work.end.copy(across);
       position.needsUpdate = true;
       normal.needsUpdate = true;
       uv.needsUpdate = true;
+      work.end.copy(across);
 
       across.copy(work.end).addScaledVector(axis, -work.end.dot(axis)).normalize();
       facing.crossVectors(across, axis).normalize();
@@ -1139,6 +1164,15 @@ const Lanyard = ({
       last = now;
       time += dt;
       const current = physics();
+      const alvo = settingsRef.current.lugar;
+      if (alvo !== null) {
+        const x = alvo * camera.aspect * 2 * camera.position.z * Math.tan((FOV * Math.PI) / 360);
+        const passo = clamp((x - sim.anchor.x) * 3.2, -4.5, 4.5) * dt;
+        if (Math.abs(x - sim.anchor.x) > 0.002) sim.calm = 0;
+        sim.anchor.x += reducedMotion ? x - sim.anchor.x : passo;
+        sim.nodes[0].copy(sim.anchor);
+        sim.previous[0].copy(sim.anchor);
+      }
       stepSimulation(sim, dt, current, time);
       const body = sim.body;
       if (!Number.isFinite(body.position.x + body.position.y + body.position.z + body.quaternion.w)) {
@@ -1250,7 +1284,7 @@ const Lanyard = ({
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setSize(view.width, view.height, false);
       apply();
       render();

@@ -338,7 +338,9 @@ def metodos(db: Session = Depends(sessao)):
     m = marca.metodos_de_entrada()
     entradas = credenciais.todas(db)
     prontas = {n: p['ligada'] and p['pronta'] for n, p in entradas.items()}
-    return {'instituicao': m['instituicao'], 'pagina': prontas.pop('suap'),
+    # Na apresentação, o SUAP segue pedindo matrícula e senha (simulacao.senha_de_teste).
+    pagina = prontas.pop('suap') and not entradas['suap']['simulada']
+    return {'instituicao': m['instituicao'], 'pagina': pagina,
             'suap': (entradas['suap']['outra'] or {}).get('sigla'), 'email': m['email'], **prontas,
             'nomes': {n: entradas[n]['nome'] for n in ('microsoft', 'sigaa', 'cafe')},
             'outras': [{'sigla': o['sigla'], 'nome': o.get('nome') or o['sigla']} for o in marca.outras()]}
