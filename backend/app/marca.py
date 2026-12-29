@@ -44,6 +44,20 @@ def ajustes() -> dict:
     return e.ajustes if e else _ajustes
 
 
+def _pergunta(id, rotulo, tipo, opcoes=(), ajuda=''):
+    return {'id': id, 'rotulo': rotulo, 'ajuda': ajuda, 'tipo': tipo, 'obrigatoria': False, 'opcoes': list(opcoes)}
+
+
+# O que um evento novo pergunta na primeira vez que a pessoa abre o app. A organização muda tudo em Ajustes, Perfil.
+PERFIL = {'pedir': True, 'titulo': 'Monte seu perfil', 'texto': 'Quem ler o QR do seu crachá vê seus interesses e como falar com você.',
+          'perguntas': [
+              _pergunta('areas', 'O que te interessa?', 'varias', ('Palestras', 'Oficinas', 'Pesquisa', 'Tecnologia', 'Cultura',
+                                                                   'Esportes', 'Jogos', 'Empreendedorismo'), 'Toque em quantos quiser'),
+              _pergunta('open', 'Está aberto a…', 'varias', ('Conhecer gente', 'Estágio', 'Projetos', 'Grupo de estudo')),
+              _pergunta('contato', 'Como falar com você', 'contato', ajuda='Só aparece para quem você deixar ver'),
+              _pergunta('bio', 'Uma frase sobre você', 'texto')]}
+
+
 def do_evento(e) -> dict:
     """Só o evento padrão herda os textos e módulos da edição original."""
     m = base()
@@ -53,7 +67,7 @@ def do_evento(e) -> dict:
              'evento': {'edicao': e.sigla or e.nome, 'logo': '', 'sobre': e.descricao,
                         'inscricao': e.inscricao.get('link', ''), 'areas': [], 'edicoes': []},
              'instituicao': {'nome': e.local, 'sigla': e.sigla, 'cidade': e.cidade, 'endereco': e.local},
-             'login': m['login'], 'presenca': m.get('presenca', {}), 'grupo': {}, 'visual': {'horizonte': 'serra'},
+             'login': m['login'], 'presenca': m.get('presenca', {}), 'grupo': {}, 'visual': {'horizonte': 'serra'}, 'perfil': PERFIL,
              'modulos': {'mapa': False, 'campeonatos': False, 'suap': False, 'publicacoes': True, 'avaliacoes': True}}
     m = _mesclar(m, e.ajustes)
     periodo = e.inicio.strftime('%d/%m/%Y')

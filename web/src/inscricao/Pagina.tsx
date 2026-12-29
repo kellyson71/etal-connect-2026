@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { EXEMPLO, api, corVars, doEvento, mensagem, vagasDaAtividade, useDados, type Atividade, type Campos, type DadosDaPessoa, type ErroApi, type Evento, type FormInscricao, type Pergunta } from '@/lib/api';
 import { Cracha } from '@/lib/cracha';
 import { conta, dataLonga, periodo, quando } from '@/lib/datas';
-import { DadosPedidos, Opcao, Resposta, bate, grupo } from '@/lib/formulario';
+import { DadosPedidos, erroDoCampo, Opcao, Resposta, bate, grupo } from '@/lib/formulario';
 import { FormasDeEntrar } from '@/lib/entrar';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +24,14 @@ type Rascunho = { nome: string; dados: DadosDaPessoa; atividades: string[]; resp
 const VAZIO: Rascunho = { nome: '', dados: {}, atividades: [], respostas: {}, porAtividade: {} };
 const guardado = (): Rascunho => { try { return { ...VAZIO, ...JSON.parse(localStorage.getItem(CHAVE) || '{}') }; } catch { return VAZIO; } };
 const guardar = (r: Rascunho | null) => { try { if (r) localStorage.setItem(CHAVE, JSON.stringify(r)); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento, segue só na memória */ } };
+
+/* Leva ao campo com erro, com o cursor no fim do que já foi escrito. */
+function irPara(id: string) {
+  const el = document.getElementById(id);
+  el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el?.focus({ preventScroll: true });
+  if (el instanceof HTMLInputElement && ['text', 'tel'].includes(el.type)) el.setSelectionRange(el.value.length, el.value.length);
+}
 
 export function Pagina() {
   const { dados: d, erro, recarregar } = useDados(() => ev.get<Dados>('/pagina'), []);
@@ -76,8 +84,8 @@ function Formulario({ d, eu, reler, pronto }: { d: Dados; eu: { nome: string } |
   const vazia = (v: unknown) => v === undefined || v === '' || (Array.isArray(v) && !v.length);
   const enviar = async () => {
     setErro(''); setRuim('');
-    const semDado = semLogin && r.nome.trim().length < 2 ? 'nome' : pedidos.find((k) => !r.dados[k]?.trim());
-    if (semDado) { setErro('Preencha seus dados.'); document.getElementById('dados')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    const semDado = semLogin && r.nome.trim().length < 2 ? 'nome' : pedidos.find((k) => erroDoCampo(k, r.dados[k]?.trim() || ''));
+    if (semDado) { setErro(semDado === 'nome' ? 'Preencha seus dados.' : erroDoCampo(semDado, r.dados[semDado]?.trim() || '')); irPara(semDado === 'nome' ? 'p-nome' : `d-${semDado}`); return; }
     const falta = i.perguntas.find((p) => p.obrigatoria && vazia(r.respostas[p.id])) ;
     const faltaAt = escolhidas.flatMap((a) => (a.inscricao!.perguntas || []).filter((p) => p.obrigatoria && vazia(r.porAtividade[a.id]?.[p.id])).map((p) => ({ p, id: `${a.id}-${p.id}` })))[0];
     const alvo = falta ? { p: falta, id: falta.id } : faltaAt;

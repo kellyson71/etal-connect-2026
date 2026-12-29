@@ -32,46 +32,20 @@ const linkLine = (p = D.person) =>
   `${ic('lock')}<span><b>${esc(officialName(p))}</b><small>${isGuest(p) ? 'Cadastro de visitante' : 'Nome no SUAP'} · ${isGuest(p) ? esc(p.email || p.id) : `Matrícula ${esc(p.id)}`}</small></span>`;
 
 /* Cartão de contato: opcional, fica neste aparelho e só aparece para quem trocar contato pelo QR do crachá. */
-const CARD_LANGS = [
-  'Python',
-  'JavaScript',
-  'TypeScript',
-  'Java',
-  'C',
-  'C++',
-  'C#',
-  'PHP',
-  'Kotlin',
-  'Dart',
-  'Go',
-  'Rust',
-  'SQL',
-  'GDScript',
-];
-const CARD_AREAS = [
-  'Web',
-  'Mobile',
-  'Jogos',
-  'IA',
-  'Dados',
-  'Redes',
-  'Segurança',
-  'Design e UX',
-  'Robótica',
-  'Hardware',
-];
+/* O que o perfil pergunta vem do evento (painel, Ajustes, Perfil). `areas`, `langs`, `open`, `nadic`, `contato` e `bio`
+   têm lugar próprio no cartão; as perguntas que o evento cria ficam em `respostas`. */
+const PERFIL = M.perfil || { pedir: true, titulo: 'Monte seu perfil', texto: '', perguntas: [] };
+const CARD_PROPRIAS = ['areas', 'langs', 'open', 'nadic', 'contato', 'bio'];
+const CARD_PERGUNTAS = PERFIL.perguntas.filter((q) => q.id !== 'nadic' || GRUPO);
+const CARD_NOVAS = CARD_PERGUNTAS.filter((q) => !CARD_PROPRIAS.includes(q.id));
+const cardTem = (id) => CARD_PERGUNTAS.some((q) => q.id === id);
 /* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
 const nadicSelo = (bolsista) =>
   bolsista && GRUPO
     ? `<img class="nadic-selo" src="${GRUPO.logo}" alt="Bolsista do ${GRUPO.sigla}" title="Bolsista do ${GRUPO.sigla}">`
     : '';
 const souBolsista = () => !!GRUPO && cardGet()?.nadic === 'bolsista';
-const CARD_OPEN = ['Estágio', 'Projetos de pesquisa', 'Grupo de estudo', 'Hackathons', 'Monitoria'];
-const CARD_NADIC = [
-  ['bolsista', 'Sou bolsista'],
-  ['ex', 'Já fui'],
-  ['nao', 'Não sou'],
-];
+const CARD_NADIC = ['bolsista', 'ex', 'nao'];
 const cardKey = (id) => `etal-cartao:${id}`;
 const cardGet = (id = D.person.id) => {
   try {
@@ -87,7 +61,8 @@ const cardSkip = (id = D.person.id) => {
   prefs.set(`etal-cartao-pulado:${id}`, '1');
   if (API) API.post('/api/eu/convite-perfil').catch(() => {}); // vale também em outro aparelho
 };
-const cardAsk = () => S.auth && D.person.id && !cardGet() && !cardSkipped();
+const cardAsk = () =>
+  PERFIL.pedir !== false && CARD_PERGUNTAS.length > 0 && S.auth && D.person.id && !cardGet() && !cardSkipped();
 const cardIntro = (ms) =>
   setTimeout(() => {
     if (cardAsk() && !ov.classList.contains('open') && S.tab === 'home' && top().s !== 'cartao') {
@@ -117,15 +92,15 @@ async function cardSave(v) {
   return '';
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
-const CARD_PARTES = [
-  ...(GRUPO ? [['nadic', (c) => !!c.nadic]] : []),
-  ['areas', (c) => !!c.areas?.length],
-  ['langs', (c) => !!c.langs?.length],
-  ['open', (c) => !!c.open?.length],
-  ['contato', (c) => !!(c.phone || c.email || c.link)],
-  ['bio', (c) => !!c.bio],
-];
-const cardProgresso = (c) => Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100);
+const cardTemResposta = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
+const CARD_PARTES = CARD_PERGUNTAS.map((q) => [
+  q.id,
+  q.id === 'contato'
+    ? (c) => !!(c.phone || c.email || c.link)
+    : (c) => cardTemResposta(CARD_PROPRIAS.includes(q.id) ? c[q.id] : c.respostas?.[q.id]),
+]);
+const cardProgresso = (c) =>
+  CARD_PARTES.length ? Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100) : 100;
 /* Fundos do crachá: o participante escolhe um e ele aparece quando mostra o crachá a alguém. */
 const CRACHA_TEMAS = [
   ['', EVT],
@@ -161,7 +136,11 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
     ['mail', c.email],
     ['link', c.link],
   ].filter(([, v]) => v);
-  const nada = !c.bio && !tags.length && !c.open?.length && !rows.length && !nadic;
+  const extras = CARD_NOVAS.filter((q) => cardTemResposta(c.respostas?.[q.id])).map((q) => {
+    const v = c.respostas[q.id];
+    return [q.rotulo, v === true ? 'Sim' : v === false ? 'Não' : Array.isArray(v) ? v.join(', ') : v];
+  });
+  const nada = !extras.length && !c.bio && !tags.length && !c.open?.length && !rows.length && !nadic;
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
@@ -189,6 +168,7 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
             : ''
       }
       ${c.open?.length ? `<p class="ct-open">${ic('flag')}Aberto a ${esc(c.open.join(', ').replace(/, ([^,]*)$/, ' e $1'))}</p>` : ''}
+      ${extras.length ? `<dl class="ct-extras">${extras.map(([t, v]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${rows.length ? `<ul class="ct-rows">${rows.map(([i, v]) => `<li>${ic(i)}<span>${esc(v)}</span></li>`).join('')}</ul>` : `<p class="ct-none">${ic('contact')}${own ? 'Nenhum contato adicionado' : 'Sem contato público'}</p>`}`
       }
       ${taught ? taughtActivityCard(p) : ''}
@@ -196,26 +176,42 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
 }
 /* Perfil público de outra pessoa: dados de exemplo da comunidade ou colegas de teste. */
 const otherProfile = (id) => (window.DATA.demoProfiles || {})[id] || D.peers.find((x) => x.id === id) || null;
+const cardUma = (name, list, on) =>
+  `<div class="ct-chips">${list.map(([v, t]) => `<label class="ct-chip"><input type="radio" name="${esc(name)}" value="${esc(v)}" ${on === v ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 const cardChips = (name, list, on) =>
-  `<div class="ct-chips">${list.map((v) => `<label class="ct-chip"><input type="checkbox" name="${name}" value="${esc(v)}" ${on?.includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div>`;
+  `<div class="ct-chips">${list.map((v) => `<label class="ct-chip"><input type="checkbox" name="${esc(name)}" value="${esc(v)}" ${on?.includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div>`;
+/* Só muda o que está na tela: o que o evento não pergunta continua como a pessoa deixou em outro. */
 function cardRead(f) {
   const d = new FormData(f);
   const t = (k, n) =>
     String(d.get(k) || '')
       .trim()
       .slice(0, n);
-  return {
+  const c = cardGet() || {};
+  const lido = {
     publish: d.get('publish') === 'on',
-    phone: t('phone', 20),
-    email: t('email', 80),
-    link: t('link', 80),
-    nadic: t('nadic', 10),
-    langs: d.getAll('langs'),
-    areas: d.getAll('areas'),
-    open: d.getAll('open'),
-    bio: t('bio', 140),
+    phone: c.phone || '',
+    email: c.email || '',
+    link: c.link || '',
+    nadic: c.nadic || '',
+    langs: c.langs || [],
+    areas: c.areas || [],
+    open: c.open || [],
+    bio: c.bio || '',
     tema: t('tema', 20),
+    respostas: {},
   };
+  if (cardTem('contato')) Object.assign(lido, { phone: t('phone', 20), email: t('email', 80), link: t('link', 80) });
+  if (cardTem('nadic')) lido.nadic = t('nadic', 10);
+  if (cardTem('bio')) lido.bio = t('bio', 140);
+  for (const k of ['langs', 'areas', 'open']) if (cardTem(k)) lido[k] = d.getAll(k);
+  for (const q of CARD_NOVAS) {
+    const k = `r-${q.id}`;
+    const v = q.tipo === 'varias' ? d.getAll(k) : t(k, q.tipo === 'longo' ? 5000 : 500);
+    if (!cardTemResposta(v)) continue;
+    lido.respostas[q.id] = q.tipo === 'sim_nao' ? v === 's' : q.tipo === 'numero' ? Number(v) : v;
+  }
+  return lido;
 }
 
 function profileEditOpen() {

@@ -1,6 +1,6 @@
 /* Ajustes: cada coisa num lugar só. Uma parte por vez, com o próprio botão de salvar. */
 import { PAINEL, irPara } from '@/lib/rota';
-import { Blocks, CalendarDays, Check, CircleDashed, CloudUpload, Eye, Globe, Images, KeyRound, Map as MapIcon, Palette, Star, Trash2, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
+import { Blocks, CalendarDays, CloudUpload, Eye, Globe, IdCard, Images, KeyRound, Map as MapIcon, Palette, Star, Trash2, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
 import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
@@ -9,20 +9,23 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { EXEMPLO, api, enderecoCurto, ferramenta, mensagem, useDados, corVars } from '@/lib/api';
+import { EXEMPLO, api, ferramenta, mensagem, useDados, corVars, type Pergunta } from '@/lib/api';
 import { periodo } from '@/lib/datas';
 import { Cracha } from '@/lib/cracha';
 import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
 import { useEvento, useSujo } from './App';
+import { Endereco } from './Dominio';
 import { Entrada } from './Entrada';
+import { Perfil } from './Perfil';
 import { Celular, Previa } from './Previas';
 import { Local } from './Local';
 import { Cores, EscolherLogo } from './Identidade';
-import { Abrindo, BarraSalvar, BotaoCopiar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
+import { Abrindo, BarraSalvar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
 
 type Ajuste = { app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
-export type Config = { ajustes: Ajuste; emUso: { login?: { metodos?: Record<string, boolean> }; modulos?: Record<string, boolean> } };
+export type PerfilDoApp = { pedir: boolean; titulo: string; texto: string; perguntas: Pergunta[] };
+export type Config = { ajustes: Ajuste; arquivo: { perfil: PerfilDoApp }; emUso: { login?: { metodos?: Record<string, boolean> }; modulos?: Record<string, boolean>; perfil: PerfilDoApp } };
 
 export const Titulo = ({ t }: { t: string }) => <h2 className="sr-only">{t}</h2>;
 export function Salvar({ sujo, salvar, children }: { sujo: boolean; salvar: () => Promise<unknown>; children: ReactNode }) {
@@ -58,43 +61,6 @@ function Basico() {
     </Salvar>
     {e.papel === 'dono' && e.situacao === 'rascunho' && !e.numeros.inscritos && <><Button variant="ghost" className="mt-8 -ml-3 text-destructive hover:text-destructive" onClick={() => setApagar(true)}><Trash2 />Apagar este rascunho</Button>
       <Confirmar aberto={apagar} fechar={() => setApagar(false)} titulo="Apagar o rascunho?" acao="Apagar" perigo fazer={async () => { await api.del(`/eventos/${e.slug}`); irPara(PAINEL); }}><b>{e.nome}</b> e a programação dele somem para sempre.</Confirmar></>}
-  </>;
-}
-
-type Registro = { tipo: string; nome: string; esperado: string | string[]; encontrado: string[] | null; situacao: string };
-type Dominio = { dominio: string | null; situacao?: string | null; erro?: string | null; registros?: Registro[] };
-function Endereco() {
-  const { evento: e, ev, recarregar } = useEvento();
-  const { dados: d, erro, recarregar: ler, setDados } = useDados(() => ev.get<Dominio>('/org/dominio'), [ev]);
-  const [novo, setNovo] = useState('');
-  const [falha, setFalha] = useState('');
-  const [indo, setIndo] = useState(false);
-  const [tirar, setTirar] = useState(false);
-  if (erro) return <Falhou erro={erro} denovo={ler} />;
-  if (!d) return <Abrindo />;
-  const fixo = EXEMPLO ? `https://connect.exemplo.br${e.urlCaminho}` : new URL(e.urlCaminho, location.origin).href;
-  const pronto = d.situacao === 'conferido';
-  const fazer = async (f: () => Promise<Dominio>, aviso?: (n: Dominio) => void) => { setIndo(true); setFalha(''); try { const n = (await f()) || { dominio: null }; setDados(n); await recarregar(); aviso?.(n); } catch (x) { setFalha(mensagem(x)); } finally { setIndo(false); } };
-  const conferir = () => fazer(() => ev.post<Dominio>('/org/dominio/conferir'), (n) => (n.situacao === 'conferido' ? toast.success('Domínio funcionando') : toast(n.erro || 'Ainda falta um registro')));
-  return <>
-    <Titulo t="Endereço na internet" />
-    <div className="flex items-center gap-2 rounded-2xl bg-secondary/70 p-1.5 pl-4"><b className="min-w-0 flex-1 truncate font-medium">{enderecoCurto(fixo)}</b><BotaoCopiar texto={fixo} className="bg-white">Copiar</BotaoCopiar></div>
-    <h3 className="mt-9 mb-3 text-xl">Domínio próprio</h3>
-    {!d.dominio ? (e.papel !== 'dono' ? <p>Só quem criou o evento pode ligar um domínio próprio.</p> : <form onSubmit={(x) => { x.preventDefault(); fazer(() => ev.put<Dominio>('/org/dominio', { dominio: novo.trim().toLowerCase() })); }}>
-      <div className="flex gap-2.5 max-sm:flex-col"><Input aria-label="Seu domínio" name="dominio" value={novo} onChange={(x) => setNovo(x.target.value)} autoCapitalize="none" spellCheck={false} placeholder="semana.suaescola.edu.br" className={entrada} /><Button disabled={indo || novo.trim().length < 4} className="h-11 px-6">Continuar</Button></div></form>) : <>
-      <p className="mb-4 flex flex-wrap items-center gap-3 text-lg"><b className="font-semibold">{d.dominio}</b><span className={cn('rounded-full px-3 py-0.5 text-[15px] font-medium', pronto ? 'bg-[#e2f1e8] text-[#17653f]' : 'bg-[#fdeccd] text-[#6f3c00]')}>{pronto ? 'Funcionando' : 'Falta configurar'}</span></p>
-      {pronto ? <p>Quem abrir <a className="underline underline-offset-3" href={`https://${d.dominio}`} target="_blank" rel="noopener">{d.dominio}</a> cai direto no evento.</p> : <>
-        <p className="mb-4">No site onde o domínio foi comprado (Registro.br, Hostinger, Cloudflare), crie estes registros:</p>
-        <ol className="grid gap-3">{d.registros?.map((r) => { const ok = r.situacao === 'ok'; return (
-          <li key={r.tipo + r.nome} className={cn('registros rounded-2xl border p-4', ok && 'border-[#17653f] bg-[#f3faf6]')}>
-            <p className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><b className="font-semibold">{r.tipo === 'TXT' ? 'Provar que o domínio é seu' : 'Apontar o domínio para cá'}</b><span className={cn('flex items-center gap-1.5 text-[15px] font-medium', ok ? 'text-[#17653f]' : 'text-[#8a4b00]')}>{ok ? <Check className="size-4" /> : <CircleDashed className="size-4" />}{ok ? 'Encontrado' : r.situacao === 'diferente' ? 'Está diferente' : 'Ainda não encontrado'}</span></p>
-            <dl className="grid grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-x-3"><dt className="text-muted-foreground">Tipo</dt><dd className="col-span-2 flex min-h-10 items-center font-mono text-sm">{r.tipo}</dd>{([['Nome', r.nome], ['Valor', Array.isArray(r.esperado) ? r.esperado.join(', ') : r.esperado]] as const).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="font-mono text-sm [overflow-wrap:anywhere]">{v}</dd><dd><BotaoCopiar texto={v} variant="ghost" size="icon" /></dd></div>)}</dl>
-            {r.situacao === 'diferente' && r.encontrado && <p className="mt-2 text-[#8a4b00]">Hoje está em <code className="[overflow-wrap:anywhere]">{r.encontrado.join(', ')}</code>. Troque pelo valor acima.</p>}
-          </li>); })}</ol>
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">{e.papel === 'dono' && <Button data-conferir disabled={indo} className="h-11 px-6" onClick={conferir}>{indo ? 'Conferindo…' : 'Conferir agora'}</Button>}<p className="min-w-48 flex-1 text-[15px] text-muted-foreground">Mudança de DNS pode levar algumas horas.</p></div></>}
-      {e.papel === 'dono' && <Button variant="ghost" className="mt-6 -ml-3 text-destructive hover:text-destructive" onClick={() => setTirar(true)}>Parar de usar este domínio</Button>}</>}
-    <p role="alert" className="mt-3 font-medium text-destructive">{falha}</p>
-    <Confirmar aberto={tirar} fechar={() => setTirar(false)} titulo="Parar de usar o domínio?" acao="Parar de usar" perigo fazer={async () => { await ev.del('/org/dominio'); setDados({ dominio: null }); await recarregar(); }}>Links e QRs com <b>{d.dominio}</b> deixam de abrir. O endereço {e.urlCaminho} continua.</Confirmar>
   </>;
 }
 
@@ -173,7 +139,7 @@ function Equipe() {
   </>;
 }
 
-const PARTES: [string, string, LucideIcon, ComponentType][] = [['evento', 'Evento', CalendarDays, Basico], ['endereco', 'Endereço', Globe, Endereco], ['aparencia', 'Aparência', Palette, Aparencia], ['entrada', 'Login', KeyRound, Entrada], ['recursos', 'Recursos', Blocks, Recursos], ['equipe', 'Equipe', UsersRound, Equipe]];
+const PARTES: [string, string, LucideIcon, ComponentType][] = [['evento', 'Evento', CalendarDays, Basico], ['endereco', 'Endereço', Globe, Endereco], ['aparencia', 'Aparência', Palette, Aparencia], ['entrada', 'Login', KeyRound, Entrada], ['recursos', 'Recursos', Blocks, Recursos], ['perfil', 'Perfil', IdCard, Perfil], ['equipe', 'Equipe', UsersRound, Equipe]];
 export function Ajustes() {
   const { q, evento: e } = useEvento();
   const pedida = q.get('ir');
@@ -184,7 +150,7 @@ export function Ajustes() {
   return (
     <>
       <div className="-mx-4 mb-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"><PillNav items={PARTES.map(([k, t, Ic]) => ({ label: t, href: `${base}?ir=${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${base}?ir=${parte}`} theme="light" size="md" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor="#141b2b" highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" intro={false} ariaLabel="Partes dos ajustes" /></div>
-      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', !['evento', 'recursos'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
+      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', !['evento', 'recursos', 'perfil'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
     </>
   );
 }

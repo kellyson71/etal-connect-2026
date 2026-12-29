@@ -59,19 +59,53 @@ const cartaoEu = () =>
    achar. A barra de progresso e o crachá ao vivo no topo puxam para completar; na primeira vez, "Agora não" fica pequeno
    embaixo do botão principal, e o convite não volta depois. */
 const ctPasso = (n, parte, titulo, dica, corpo, c) =>
-  `<section class="ct-sec ct-passo ${CARD_PARTES.find(([k]) => k === parte)?.[1](c) ? 'feito' : ''}" data-parte="${parte}"><h3><span class="ct-n">${n}</span><span class="ct-tt"><b>${titulo}</b>${dica ? `<small>${dica}</small>` : ''}</span><i class="ct-ok">${ic('check')}</i></h3>${corpo}</section>`;
+  `<section class="ct-sec ct-passo ${CARD_PARTES.find(([k]) => k === parte)?.[1](c) ? 'feito' : ''}" data-parte="${esc(parte)}"><h3><span class="ct-n">${n}</span><span class="ct-tt"><b>${esc(titulo)}</b>${dica ? `<small>${esc(dica)}</small>` : ''}</span><i class="ct-ok">${ic('check')}</i></h3>${corpo}</section>`;
 const ctProg = (c) => {
   const p = cardProgresso(c);
   const falta = CARD_PARTES.find(([, f]) => !f(c));
-  const prox = {
-    nadic: `Comece dizendo se você é do ${GRUPO?.sigla}`,
-    areas: 'Agora seus interesses: é o que mais ajuda a te achar',
-    langs: 'Marque as linguagens que você usa',
-    open: 'Conte o que você procura no evento',
-    contato: 'Deixe um jeito de falarem com você',
-    bio: 'Uma frase sobre você e pronto',
-  }[falta?.[0]];
-  return `<div class="ct-prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><p><b>${p === 100 ? 'Perfil completo!' : `${p}% completo`}</b><small>${p === 100 ? 'Seu crachá está com a sua cara.' : prox}</small></p>`;
+  const prox =
+    {
+      areas: 'Seus interesses são o que mais ajuda a te achar',
+      open: 'Conte o que você procura no evento',
+      contato: 'Deixe um jeito de falarem com você',
+      bio: 'Uma frase sobre você e pronto',
+    }[falta?.[0]] || CARD_PERGUNTAS.find((q) => q.id === falta?.[0])?.rotulo;
+  return `<div class="ct-prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><p><b>${p === 100 ? 'Perfil completo!' : `${p}% completo`}</b><small>${p === 100 ? 'Seu crachá está com a sua cara.' : esc(prox)}</small></p>`;
+};
+/* O corpo de cada pergunta. As do evento usam o prefixo r- para não se misturar com as de origem. */
+const ctCorpo = (q, c) => {
+  if (q.id === 'nadic')
+    return `<div class="ct-seg ct-seg-big">${CARD_NADIC.map((v, i) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' ? `<img src="${GRUPO.logo}" alt="">` : ''}${esc(q.opcoes[i] || v)}</span></label>`).join('')}</div>`;
+  if (q.id === 'contato')
+    return `<label class="ct-field">${ic('phone')}<input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="WhatsApp ou telefone" value="${esc(c.phone || '')}" autocomplete="tel"></label>
+          <label class="ct-field">${ic('mail')}<input name="email" type="email" maxlength="80" placeholder="E-mail" value="${esc(c.email || '')}" autocomplete="email"></label>
+          <label class="ct-field">${ic('link')}<input name="link" maxlength="80" placeholder="GitHub, LinkedIn ou portfólio" value="${esc(c.link || '')}" autocomplete="url"></label>`;
+  if (q.id === 'bio')
+    return `<label class="ct-field area"><textarea name="bio" maxlength="140" rows="2" aria-label="${esc(q.rotulo)}">${esc(c.bio || '')}</textarea><em class="ct-count">${(c.bio || '').length}/140</em></label>`;
+  if (CARD_PROPRIAS.includes(q.id)) return cardChips(q.id, q.opcoes, c[q.id]);
+  const nome = `r-${q.id}`;
+  const v = c.respostas?.[q.id];
+  const texto = v === undefined || v === null ? '' : String(v);
+  if (q.tipo === 'varias') return cardChips(nome, q.opcoes, v);
+  if (q.tipo === 'escolha')
+    return cardUma(
+      nome,
+      q.opcoes.map((o) => [o, o]),
+      v,
+    );
+  if (q.tipo === 'sim_nao')
+    return cardUma(
+      nome,
+      [
+        ['s', 'Sim'],
+        ['n', 'Não'],
+      ],
+      v === true ? 's' : v === false ? 'n' : '',
+    );
+  if (q.tipo === 'longo')
+    return `<label class="ct-field area"><textarea name="${esc(nome)}" maxlength="5000" rows="3" aria-label="${esc(q.rotulo)}">${esc(texto)}</textarea></label>`;
+  const tipo = q.tipo === 'telefone' ? 'tel' : q.tipo === 'numero' ? 'number' : 'text';
+  return `<label class="ct-field"><input name="${esc(nome)}" type="${tipo}" ${tipo === 'number' ? 'step="any"' : ''} maxlength="${tipo === 'tel' ? 24 : 500}" aria-label="${esc(q.rotulo)}" value="${esc(texto)}"></label>`;
 };
 Screens.cartao = (pp = {}) => {
   const c = cardGet() || { publish: true, email: D.person.email || '', nadic: '', langs: [], areas: [], open: [] };
@@ -80,25 +114,11 @@ Screens.cartao = (pp = {}) => {
   return {
     html: `${header(intro ? '' : 'Editar perfil')}
       <form class="ct-form pad ct-guiado" id="ct-form" data-form="cartao" novalidate>
-        ${intro ? `<div class="ct-hello st" ${st(0)}><small>Leva 1 minuto</small><h2>Monte seu perfil do ${EVT}</h2><p>Quem ler o QR do seu crachá vê seus interesses e como falar com você. É assim que se acha dupla, estágio e grupo de estudo.</p></div>` : ''}
+        ${intro ? `<div class="ct-hello st" ${st(0)}><small>Leva 1 minuto</small><h2>${esc(PERFIL.titulo)}</h2>${PERFIL.texto ? `<p>${esc(PERFIL.texto)}</p>` : ''}</div>` : ''}
         <div class="ct-preview st" ${st(1)}>${cardPreview(c)}</div>
         <div class="ct-prog st" ${st(1)}>${ctProg(c)}</div>
         ${intro ? '' : `<div class="st" ${st(2)}>${cartaoEu()}</div>`}
-        ${GRUPO ? ctPasso(1, 'nadic', `Você é do ${GRUPO.sigla}?`, '', `<div class="ct-seg ct-seg-big">${CARD_NADIC.map(([v, t]) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' ? `<img src="${GRUPO.logo}" alt="">` : ''}${t}</span></label>`).join('')}</div>`, c) : ''}
-        ${ctPasso(2 - SEM_GRUPO, 'areas', 'O que te interessa?', 'Toque em quantos quiser', cardChips('areas', CARD_AREAS, c.areas), c)}
-        ${ctPasso(3 - SEM_GRUPO, 'langs', 'Linguagens que você usa', 'Mesmo que esteja começando', cardChips('langs', CARD_LANGS, c.langs), c)}
-        ${ctPasso(4 - SEM_GRUPO, 'open', 'Está aberto a…', '', cardChips('open', CARD_OPEN, c.open), c)}
-        ${ctPasso(
-          5 - SEM_GRUPO,
-          'contato',
-          'Como falar com você',
-          'Só aparece para quem você deixar ver',
-          `<label class="ct-field">${ic('phone')}<input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="WhatsApp ou telefone" value="${esc(c.phone || '')}" autocomplete="tel"></label>
-          <label class="ct-field">${ic('mail')}<input name="email" type="email" maxlength="80" placeholder="E-mail" value="${esc(c.email || '')}" autocomplete="email"></label>
-          <label class="ct-field">${ic('link')}<input name="link" maxlength="80" placeholder="GitHub, LinkedIn ou portfólio" value="${esc(c.link || '')}" autocomplete="url"></label>`,
-          c,
-        )}
-        ${ctPasso(6, 'bio', 'Uma frase sobre você', '', `<label class="ct-field area"><textarea name="bio" maxlength="140" rows="2" placeholder="Ex.: Curto jogos e estou aprendendo Godot.">${esc(c.bio || '')}</textarea><em class="ct-count">${(c.bio || '').length}/140</em></label>`, c)}
+        ${CARD_PERGUNTAS.map((q, i) => ctPasso(i + 1, q.id, q.rotulo, q.ajuda, ctCorpo(q, c), c)).join('')}
         <section class="ct-sec ct-extra st"><h3><span class="ct-n">${ic('id')}</span><span class="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>${temas}</section>
         <label class="ct-switch st"><span><b>Perfil visível</b><small>Para quem buscar seu nome ou ler seu QR</small></span><input type="checkbox" name="publish" ${c.publish !== false ? 'checked' : ''}><i></i></label>
       </form>
@@ -109,7 +129,8 @@ Screens.cartao = (pp = {}) => {
       const live = () => {
         const v = cardRead(f);
         $('.ct-preview', page).innerHTML = cardPreview(v);
-        $('.ct-count', page).textContent = `${v.bio.length}/140`;
+        const conta = $('.ct-count', page);
+        if (conta) conta.textContent = `${v.bio.length}/140`;
         $('.ct-prog', page).innerHTML = ctProg(v);
         page
           .querySelectorAll('.ct-passo')

@@ -337,7 +337,8 @@ def baixar(q: str = '', situacao: Filtro | None = None, atividade: str = '', db:
     """Baixa todas as inscrições do filtro com as respostas ao formulário."""
     perguntas = configuracao()['perguntas']
     ativos = campos()
-    colunas = [k for k in ('matricula', 'email', 'curso', 'instituicao', 'telefone') if ativos[k]]
+    colunas = [k for k in ('matricula', 'email', 'curso', 'instituicao', 'telefone', 'idade', 'nascimento', 'nacionalidade',
+                           'cidade', 'genero', 'escolaridade') if ativos[k]]
     if 'campos' not in atual.get().inscricao:
         colunas.remove('instituicao')
     cab = ['nome', *colunas, 'situacao', 'inscrito_em'] + [x['rotulo'] for x in perguntas]

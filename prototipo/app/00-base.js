@@ -27,7 +27,6 @@ let METODOS_SERVIDOR = null;
 let suapReserva = false;
 /* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
 const GRUPO = M.grupo || null;
-const SEM_GRUPO = GRUPO ? 0 : 1;
 /* Nome do app em duas partes, como no cabeçalho: "etal" em negrito e "connect" ao lado. */
 /* Marca sem os hexágonos do ETAL: o crachá perde o desenho de favos do canto (a pessoa ainda pode escolher a colmeia). */
 document.documentElement.dataset.simbolo = M.app.simbolo === 'hexagonos' ? 'hexagonos' : 'logo';

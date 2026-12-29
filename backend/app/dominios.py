@@ -113,16 +113,45 @@ def consultar(nome: str, tipo: str) -> list[str]:
         return [b''.join(r.strings).decode(errors='replace') for r in resposta]
     if tipo == 'CNAME':
         return [str(r.target).lower().rstrip('.') for r in resposta]
+    if tipo == 'NS':
+        return sorted(str(r.target).lower().rstrip('.') for r in resposta)
     return sorted({r.address for r in resposta})
 
 
-def _relativo(nome: str) -> str:
-    """Sugestão para a zona do domínio registrado, inclusive com.br e edu.br."""
+def _registravel(nome: str) -> str:
+    """O domínio que se compra: de semana.escola.edu.br, é escola.edu.br."""
     partes = nome.split('.')
     tamanho = 3 if len(partes[-1]) == 2 and partes[-2] in {
         'com', 'org', 'net', 'gov', 'edu', 'co', 'ac', 'gob', 'mil', 'jus', 'leg', 'escola', 'eng'
     } else 2
-    return '.'.join(partes[:-tamanho]) or '@'
+    return '.'.join(partes[-tamanho:])
+
+
+def _relativo(nome: str) -> str:
+    """Sugestão para a zona do domínio registrado, inclusive com.br e edu.br."""
+    return nome.removesuffix(_registravel(nome)).rstrip('.') or '@'
+
+
+# Quem responde pelo DNS diz em que site a pessoa precisa entrar.
+PROVEDORES = {'registro.br': 'registro', 'dns.br': 'registro', 'cloudflare.com': 'cloudflare',
+              'dns-parking.com': 'hostinger', 'hostinger.com': 'hostinger', 'domaincontrol.com': 'godaddy'}
+
+
+def provedor(nome: str) -> str | None:
+    """O serviço que cuida do DNS do domínio, pelos servidores de nome. Sem resposta, a pessoa escolhe na tela."""
+    try:
+        partes = nome.split('.')
+        servidores = []
+        while len(partes) >= len(_registravel(nome).split('.')) and not servidores:
+            servidores = consultar('.'.join(partes), 'NS')
+            partes = partes[1:]
+    except (dns.exception.DNSException, OSError):
+        return None
+    for servidor in servidores:
+        for fim, quem in PROVEDORES.items():
+            if servidor.endswith('.' + fim):
+                return quem
+    return 'outro' if servidores else None
 
 
 def _registro(tipo, nome, relativo, esperado, encontrado, certo, consultado):
@@ -140,6 +169,30 @@ def _registro(tipo, nome, relativo, esperado, encontrado, certo, consultado):
             'encontrado': encontrado, 'situacao': situacao, 'detalhe': frase}
 
 
+def _por_ip(nome, relativo, destino, consultar_dns):
+    """Na raiz do domínio quase nenhum provedor aceita CNAME: lá se usa o IP da plataforma. Não aceite IPs a mais."""
+    try:
+        certos = consultar(destino, 'A')
+    except (dns.exception.DNSException, OSError):
+        if consultar_dns:
+            raise
+        return None
+    ips = consultar(nome, 'A') if consultar_dns else []
+    ipv6 = consultar(nome, 'AAAA') if consultar_dns else []
+    if relativo != '@':
+        if not ips and not ipv6:
+            return None
+        # O nome já aponta para outro lugar: o registro antigo precisa sair para o CNAME entrar.
+        return [_registro('CNAME', nome, relativo, destino, ips + ipv6, False, True)]
+    if not certos and not ips:
+        return None
+    itens = [_registro('A', nome, relativo, certos, ips, bool(ips) and set(ips) == set(certos), consultar_dns)]
+    if ipv6:
+        certos6 = consultar(destino, 'AAAA')
+        itens.append(_registro('AAAA', nome, relativo, certos6, ipv6, set(ipv6) == set(certos6), True))
+    return itens
+
+
 def registros(evento: Evento, consultar_dns=False) -> list[dict]:
     nome, token, destino = evento.dominio, evento.dominio_token, alvo()
     if not nome:
@@ -154,17 +207,8 @@ def registros(evento: Evento, consultar_dns=False) -> list[dict]:
     curto = '_evento' if relativo == '@' else '_evento.' + relativo
     apontamento = [_registro('CNAME', nome, relativo, destino, cnames,
                              bool(destino) and cnames == [destino], consultar_dns)]
-    if consultar_dns and not cnames and relativo == '@' and destino:
-        # Na raiz o provedor pode entregar os IPs diretamente. Não aceite IPs a mais.
-        ips = consultar(nome, 'A')
-        ipv6 = consultar(nome, 'AAAA')
-        if ips or ipv6:
-            esperados = consultar(destino, 'A')
-            apontamento = [_registro('A', nome, '@', esperados, ips,
-                                     bool(ips) and set(ips) == set(esperados), True)]
-            if ipv6:
-                esperados = consultar(destino, 'AAAA')
-                apontamento.append(_registro('AAAA', nome, '@', esperados, ipv6, set(ipv6) == set(esperados), True))
+    if destino and not cnames and (consultar_dns or relativo == '@'):
+        apontamento = _por_ip(nome, relativo, destino, consultar_dns) or apontamento
     itens = [*apontamento, _registro('TXT', txt, curto, token, textos, bool(token) and token in textos, consultar_dns)]
     if not consultar_dns and evento.dominio_situacao == 'conferido':
         for item in itens:
@@ -174,16 +218,17 @@ def registros(evento: Evento, consultar_dns=False) -> list[dict]:
 
 def resumo(evento: Evento, itens=None) -> dict:
     return {'dominio': evento.dominio, 'situacao': evento.dominio_situacao, 'erro': evento.dominio_erro,
-            'conferidoEm': evento.dominio_conferido_em, 'registros': registros(evento) if itens is None else itens}
+            'conferidoEm': evento.dominio_conferido_em, 'destino': alvo() or None,
+            'registros': registros(evento) if itens is None else itens}
 
 
 def diagnosticar(evento: Evento) -> tuple[list[dict], str | None]:
     if not alvo():
-        return [], 'Peça à equipe do servidor para configurar o endereço de destino.'
+        return registros(evento), 'Peça à equipe do servidor para configurar o endereço de destino.'
     try:
         itens = registros(evento, True)
     except (dns.exception.DNSException, OSError):
-        return [], 'Não foi possível consultar os registros agora. Tente de novo em instantes.'
+        return registros(evento), 'Não foi possível consultar os registros agora. Tente de novo em instantes.'
     erros = [r['tipo'] + ' — ' + r['detalhe'] for r in itens if r['situacao'] != 'ok']
     return itens, ' '.join(erros) or None
 

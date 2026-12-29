@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .. import arquivos, marca
 from ..db import sessao
 from ..formularios import travar
+from ..perfil import Perfil
 from ..modelos import Arquivo, Credencial, Evento, Pessoa
 from ..evento_atual import atual, evento_id
 from ..seguranca import agora, organizacao
@@ -94,6 +95,7 @@ class Ajustes(_Base):
     login: Login | None = None
     modulos: Modulos | None = None
     visual: Visual | None = None
+    perfil: Perfil | None = None
 
 
 def _vazios_fora(d):
@@ -109,7 +111,8 @@ def _resumo(m: dict) -> dict:
     return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'icone')},
             'login': {'metodos': marca.PADRAO_METODOS | m['login'].get('metodos', {}), 'instituicao': m['login'].get('instituicao')},
             'modulos': {'mapa': True, 'campeonatos': True, 'publicacoes': True, 'avaliacoes': True, 'suap': True} | m.get('modulos', {}),
-            'visual': {'horizonte': m.get('visual', {}).get('horizonte')}}
+            'visual': {'horizonte': m.get('visual', {}).get('horizonte')},
+            'perfil': m.get('perfil') or marca.PERFIL}
 
 
 def carregar(db: Session) -> None:
@@ -163,6 +166,8 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
             db.delete(credencial)
     if 'suap' not in a.model_fields_set and 'suap' in c.ajustes:
         dados['suap'] = c.ajustes['suap']
+    if 'perfil' not in a.model_fields_set and 'perfil' in c.ajustes:  # o painel anterior não conhece esta parte
+        dados['perfil'] = c.ajustes['perfil']
     if 'lugar' in c.ajustes:  # o ponto no mapa é dos dados do evento, não desta tela
         dados['lugar'] = c.ajustes['lugar']
     c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id

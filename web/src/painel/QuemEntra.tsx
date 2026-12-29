@@ -4,18 +4,21 @@ import { Building2, Check, Plus, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { api, useDados, type Campos, type Entradas } from '@/lib/api';
+import { api, useDados, type Campo, type Entradas, type Pergunta } from '@/lib/api';
 import { LogoConta, type Conta } from '@/lib/contas';
 import { CAMPOS } from '@/lib/formulario';
 import { cn } from '@/lib/utils';
 import { Instituicoes, LogoInstituicao, PELO, SISTEMA, sugerida } from './Instituicoes';
+import { PRONTAS, novaPergunta } from './Perguntas';
+import { Celular, TelaInscricao } from './Telas';
 
 type Inst = Entradas['instituicoes'][number];
-export type Entra = { instituicao: Inst | null; google: boolean; microsoft: boolean; email: boolean; campos: (keyof Campos)[]; perguntas: string[] };
-export const ABERTO: Entra = { instituicao: null, google: false, microsoft: false, email: false, campos: ['email'], perguntas: [] };
+export type Entra = { instituicao: Inst | null; google: boolean; microsoft: boolean; email: boolean; campos: Campo[]; perguntas: Pergunta[] };
+export const ABERTO: Entra = { instituicao: null, google: false, microsoft: false, email: false, campos: ['email', 'telefone', 'idade'], perguntas: [] };
+const CURTO: Record<string, string> = { 'Tamanho da camiseta': 'Camiseta', 'Tem alguma restrição alimentar?': 'Restrição alimentar', 'Precisa de algum recurso de acessibilidade?': 'Acessibilidade' };
 const OUTRAS: [Conta & ('google' | 'microsoft' | 'email'), string][] = [['google', 'Google'], ['microsoft', 'Microsoft'], ['email', 'E-mail']];
 /** O que cada sistema já entrega: a pessoa não digita de novo. */
-const DO_SISTEMA: Record<Inst['sistema'], (keyof Campos)[]> = { suap: ['email', 'matricula', 'curso'], sigaa: ['email', 'matricula'], cafe: ['email'] };
+export const DO_SISTEMA: Record<Inst['sistema'], Campo[]> = { suap: ['email', 'matricula', 'curso'], sigaa: ['email', 'matricula'], cafe: ['email'] };
 
 function Linha({ rotulo, vem, tirar }: { rotulo: string; vem?: string; tirar?: () => void }) {
   return <li className="flex h-13 items-center gap-3 rounded-2xl bg-secondary/60 pr-2 pl-5"><b className="min-w-0 flex-1 truncate font-medium">{rotulo}</b>{vem && <span className="flex shrink-0 items-center gap-1.5 text-[15px] text-[#17653f]"><Check aria-hidden className="size-4" />vem {vem}</span>}
@@ -36,17 +39,18 @@ export function QuemEntra({ valor, mudar, local }: { valor: Entra; mudar: (e: En
   useEffect(() => { if (inst) setOutra(false); }, [inst]);
   const escolher = (i: Inst | null) => mudar({ ...valor, instituicao: i });
   const visiveis = [inst, boa, ...['IFRN', 'UFERSA', 'UERN'].map((s) => lista.find((i) => i.sigla === s))].filter((i, n, l): i is Inst => !!i && l.findIndex((x) => x?.sigla === i.sigla) === n).slice(0, 3);
-  const juntar = () => { const t = nova.trim(); if (t && !valor.perguntas.includes(t)) mudar({ ...valor, perguntas: [...valor.perguntas, t] }); setNova(''); };
-  const vem = (k: keyof Campos) => (inst && DO_SISTEMA[inst.sistema].includes(k) ? PELO[inst.sistema] : undefined);
+  const juntar = () => { const t = nova.trim(); if (t && !valor.perguntas.some((p) => p.rotulo === t)) mudar({ ...valor, perguntas: [...valor.perguntas, novaPergunta(t)] }); setNova(''); };
+  const vem = (k: Campo) => (inst && DO_SISTEMA[inst.sistema].includes(k) ? PELO[inst.sistema] : undefined);
   return (
     <div className="grid content-start gap-4">
       <section aria-labelledby="qe-form" className="rounded-3xl bg-white p-4 shadow-sm sm:p-5">
         <h2 id="qe-form" className="mb-3 px-1 text-xl">O que a pessoa preenche</h2>
         <ul className="grid gap-2 sm:grid-cols-2"><Linha rotulo="Nome" vem={inst ? PELO[inst.sistema] : undefined} />
           {CAMPOS.filter(([k]) => valor.campos.includes(k)).map(([k, t]) => <Linha key={k} rotulo={t} vem={vem(k)} tirar={() => mudar({ ...valor, campos: valor.campos.filter((x) => x !== k) })} />)}
-          {valor.perguntas.map((t) => <Linha key={t} rotulo={t} tirar={() => mudar({ ...valor, perguntas: valor.perguntas.filter((x) => x !== t) })} />)}
+          {valor.perguntas.map((p) => <Linha key={p.id} rotulo={p.rotulo} tirar={() => mudar({ ...valor, perguntas: valor.perguntas.filter((x) => x.id !== p.id) })} />)}
           <li className="flex h-13 items-center rounded-2xl border-2 border-dashed border-input pr-1.5 pl-4.5 focus-within:border-(--ev)"><input aria-label="Outra pergunta" value={nova} maxLength={200} placeholder="Outra pergunta" onChange={(x) => setNova(x.target.value)} onBlur={juntar} onKeyDown={(x) => { if (x.key === 'Enter') { x.preventDefault(); juntar(); } }} className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />{nova.trim() && <Button type="button" size="icon" aria-label="Juntar pergunta" className="size-9 rounded-full" onClick={juntar}><Plus /></Button>}</li></ul>
-        <div className="mt-3 flex flex-wrap gap-2 empty:hidden">{CAMPOS.filter(([k]) => !valor.campos.includes(k)).map(([k, t]) => <button key={k} type="button" onClick={() => mudar({ ...valor, campos: [...valor.campos, k] })} className="flex h-10 items-center gap-1.5 rounded-full bg-secondary/60 px-4 text-[15px] font-medium outline-ring hover:bg-secondary focus-visible:outline-3"><Plus aria-hidden className="size-4" />{t}</button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2 empty:hidden">{CAMPOS.filter(([k]) => !valor.campos.includes(k)).map(([k, t]) => <button key={k} type="button" onClick={() => mudar({ ...valor, campos: [...valor.campos, k] })} className="flex h-10 items-center gap-1.5 rounded-full bg-secondary/60 px-4 text-[15px] font-medium outline-ring hover:bg-secondary focus-visible:outline-3"><Plus aria-hidden className="size-4" />{t}</button>)}
+          {PRONTAS.filter(([t]) => !valor.perguntas.some((p) => p.rotulo === t)).slice(0, 3).map(([t, k, o]) => <button key={t} type="button" onClick={() => mudar({ ...valor, perguntas: [...valor.perguntas, novaPergunta(t, k, o)] })} className="flex h-10 items-center gap-1.5 rounded-full bg-secondary/60 px-4 text-[15px] font-medium outline-ring hover:bg-secondary focus-visible:outline-3"><Plus aria-hidden className="size-4" />{CURTO[t] || t}</button>)}</div>
       </section>
       <section aria-labelledby="qe-conta" className="rounded-3xl bg-white p-4 shadow-sm sm:p-5">
         <h2 id="qe-conta" className="mb-3 flex items-baseline gap-2 px-1 text-xl">Entrar com uma conta que já tem<span className="font-sans text-[15px] font-normal text-muted-foreground">opcional</span></h2>
@@ -60,4 +64,14 @@ export function QuemEntra({ valor, mudar, local }: { valor: Entra; mudar: (e: En
       <Dialog open={outra} onOpenChange={setOutra}><DialogContent className="rounded-[2rem] sm:max-w-xl"><DialogHeader><DialogTitle className="text-2xl">Qual instituição?</DialogTitle><DialogDescription className="sr-only">Escolha de onde são as contas</DialogDescription></DialogHeader><Instituicoes lista={lista} valor={inst?.sigla || null} mudar={(s) => { escolher(lista.find((i) => i.sigla === s) || null); setOutra(false); }} className={cn('h-[min(26rem,60dvh)] shadow-[inset_0_0_0_1px_#d5dae3]')} /></DialogContent></Dialog>
     </div>
   );
+}
+
+/* O formulário como a pessoa vai ver, com o que está marcado agora. */
+export function CelularDeQuemEntra({ valor: v, e, className }: { valor: Entra; e: { nome: string; cor: string; logo?: string; quando: string; local?: string }; className?: string }) {
+  const i = v.instituicao, contas = [...(i ? [i.sigla] : []), ...OUTRAS.filter(([k]) => v[k]).map(([, t]) => t)];
+  const campos = CAMPOS.map(([k]) => k).filter((k) => v.campos.includes(k) && !(contas.length && k === 'email') && !(i && DO_SISTEMA[i.sistema].includes(k)));
+  return <Celular chaves={[...v.campos, ...v.perguntas.map((p) => p.id)]} className={className}>
+    <TelaInscricao e={e} campos={campos} perguntas={v.perguntas} comNome={!contas.length} contas={contas.length ? <div className="grid gap-2.5">
+      {i && <span className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoInstituicao i={i} className="h-8 max-w-14" />Sou do {i.sigla}</span>}
+      {OUTRAS.filter(([k]) => v[k]).map(([k, t]) => <span key={k} className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoConta de={k} />{t}</span>)}</div> : undefined} /></Celular>;
 }

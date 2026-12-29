@@ -203,5 +203,96 @@
     "publicacoes": true,
     "avaliacoes": true,
     "suap": true
+  },
+  "perfil": {
+    "pedir": true,
+    "titulo": "Monte seu perfil",
+    "texto": "Quem ler o QR do seu crachá vê seus interesses e como falar com você. É assim que se acha dupla, estágio e grupo de estudo.",
+    "perguntas": [
+      {
+        "id": "nadic",
+        "rotulo": "Você é do NADIC?",
+        "ajuda": "",
+        "tipo": "escolha",
+        "obrigatoria": false,
+        "opcoes": [
+          "Sou bolsista",
+          "Já fui",
+          "Não sou"
+        ]
+      },
+      {
+        "id": "areas",
+        "rotulo": "O que te interessa?",
+        "ajuda": "Toque em quantos quiser",
+        "tipo": "varias",
+        "obrigatoria": false,
+        "opcoes": [
+          "Web",
+          "Mobile",
+          "Jogos",
+          "IA",
+          "Dados",
+          "Redes",
+          "Segurança",
+          "Design e UX",
+          "Robótica",
+          "Hardware"
+        ]
+      },
+      {
+        "id": "langs",
+        "rotulo": "Linguagens que você usa",
+        "ajuda": "Mesmo que esteja começando",
+        "tipo": "varias",
+        "obrigatoria": false,
+        "opcoes": [
+          "Python",
+          "JavaScript",
+          "TypeScript",
+          "Java",
+          "C",
+          "C++",
+          "C#",
+          "PHP",
+          "Kotlin",
+          "Dart",
+          "Go",
+          "Rust",
+          "SQL",
+          "GDScript"
+        ]
+      },
+      {
+        "id": "open",
+        "rotulo": "Está aberto a…",
+        "ajuda": "",
+        "tipo": "varias",
+        "obrigatoria": false,
+        "opcoes": [
+          "Estágio",
+          "Projetos de pesquisa",
+          "Grupo de estudo",
+          "Hackathons",
+          "Monitoria"
+        ]
+      },
+      {
+        "id": "contato",
+        "rotulo": "Como falar com você",
+        "ajuda": "Só aparece para quem você deixar ver",
+        "tipo": "contato",
+        "obrigatoria": false,
+        "opcoes": []
+      },
+      {
+        "id": "bio",
+        "rotulo": "Uma frase sobre você",
+        "ajuda": "",
+        "tipo": "texto",
+        "obrigatoria": false,
+        "opcoes": []
+      }
+    ]
   }
 }

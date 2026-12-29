@@ -876,7 +876,7 @@ async function apiStart() {
   if (me.pedirMatricula) setTimeout(() => pedirMatricula(me.pedirMatricula), 900);
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
-  if (!abrirLinkPendente() && login === 'ok') cardIntro(900);
+  if (!abrirLinkPendente()) cardIntro(900);
 }
 function abrirLinkPendente() {
   if (abrirQrDeEntrada() || abrirPerfilPendente()) return true;

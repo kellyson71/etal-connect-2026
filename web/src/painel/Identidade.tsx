@@ -1,9 +1,10 @@
 /* Cor, logo e endereço: as mesmas peças em "Novo evento" e em Ajustes. */
-import { Check, CircleHelp, ExternalLink, ImagePlus, LoaderCircle, X } from 'lucide-react';
+import { Check, CircleHelp, Crop, ExternalLink, ImagePlus, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { corDeTela, PALETA } from '@/lib/cor';
 import { cn } from '@/lib/utils';
 import { Marca } from '@/lib/marca';
+import { RecortarLogo } from './RecortarLogo';
 
 export const CORES = PALETA.map((x) => x.cor);
 export function Cores({ cor, mudar }: { cor: string; mudar: (c: string) => void }) {
@@ -15,25 +16,31 @@ export function Cores({ cor, mudar }: { cor: string; mudar: (c: string) => void 
   );
 }
 
-export const LOGO_MAX = 2 * 1024 * 1024;
+// O recorte sai pequeno (512 px): a imagem de origem pode ser grande.
+const LOGO_MAX = 15 * 1024 * 1024;
 export function EscolherLogo({ nome, cor, logo, escolher, tirar }: { nome: string; cor: string; logo: string; escolher: (dados: string) => void; tirar?: () => void }) {
   const [erro, setErro] = useState('');
   const [sobre, setSobre] = useState(false);
+  // A imagem inteira fica guardada: ajustar de novo parte dela, não do recorte.
+  const [origem, setOrigem] = useState('');
+  const [aberta, setAberta] = useState<string | null>(null);
   const ler = (arq?: File) => {
     setErro('');
     if (!arq) return;
     if (!/^image\/(png|jpeg|webp)$/.test(arq.type)) return setErro('Use uma imagem PNG, JPG ou WebP.');
-    if (arq.size > LOGO_MAX) return setErro('A imagem passa de 2 MB. Escolha uma menor.');
-    const r = new FileReader(); r.onload = () => escolher(String(r.result)); r.readAsDataURL(arq);
+    if (arq.size > LOGO_MAX) return setErro('A imagem passa de 15 MB. Escolha uma menor.');
+    const r = new FileReader(); r.onload = () => { const d = String(r.result); setOrigem(d); setAberta(d); }; r.readAsDataURL(arq);
   };
   return (
     <div>
       <div onDragOver={(e) => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={(e) => { e.preventDefault(); setSobre(false); ler(e.dataTransfer.files[0]); }} className={cn('flex items-center gap-5 rounded-3xl bg-white p-4 shadow-sm transition-shadow', sobre && 'shadow-[0_0_0_3px_var(--ev)]')}>
         <Marca nome={nome} cor={cor} logo={logo} className="size-24 bg-secondary shadow-none" />
         <div className="flex flex-wrap items-center gap-2"><label className="flex h-12 cursor-pointer items-center gap-2 rounded-full bg-secondary px-6 font-semibold outline-ring transition-colors focus-within:outline-3 hover:bg-[#d5dbe5]"><ImagePlus aria-hidden className="size-5" />{logo ? 'Trocar logo' : 'Enviar logo'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { ler(e.target.files?.[0]); e.target.value = ''; }} /></label>
-          {logo && tirar && <button type="button" onClick={tirar} className="grid size-12 place-items-center rounded-full text-muted-foreground outline-ring hover:bg-secondary focus-visible:outline-3" aria-label="Tirar logo"><X className="size-5" /></button>}</div>
+          {logo && <button type="button" onClick={() => setAberta(origem || logo)} className="flex h-12 items-center gap-2 rounded-full bg-secondary px-6 font-semibold outline-ring transition-colors hover:bg-[#d5dbe5] focus-visible:outline-3"><Crop aria-hidden className="size-5" />Ajustar</button>}
+          {logo && tirar && <button type="button" onClick={() => { setOrigem(''); tirar(); }} className="grid size-12 place-items-center rounded-full text-muted-foreground outline-ring hover:bg-secondary focus-visible:outline-3" aria-label="Tirar logo"><X className="size-5" /></button>}</div>
       </div>
       <p role="alert" className="mt-2 font-medium text-destructive empty:hidden">{erro}</p>
+      <RecortarLogo src={aberta} cor={cor} fechar={() => setAberta(null)} pronto={escolher} />
     </div>
   );
 }
@@ -61,7 +68,7 @@ export function DominioProprio({ valor, mudar, sugestao }: { valor: string; muda
     <div>
       <label className="flex h-15 items-center gap-3 rounded-2xl bg-white pr-4 pl-5 text-lg shadow-sm focus-within:outline-3 focus-within:outline-ring"><input aria-label="Seu domínio" value={valor} onChange={(e) => mudar(e.target.value.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))} autoCapitalize="none" spellCheck={false} placeholder={sugestao} className="h-full min-w-0 flex-1 bg-transparent font-semibold outline-none placeholder:font-normal" />{ok && (atual ? atual.livre ? <Check aria-hidden className="size-5 text-[#17653f]" /> : <CircleHelp aria-hidden className="size-5 text-muted-foreground" /> : <LoaderCircle aria-hidden className="size-5 animate-spin text-muted-foreground" />)}</label>
       {!valor && <button type="button" onClick={() => mudar(sugestao)} className="mt-2 rounded-full px-1 font-medium underline underline-offset-4 outline-ring focus-visible:outline-3">Usar {sugestao}</button>}
-      <div aria-live="polite">{atual && <div className="mt-3 flex min-h-11 flex-wrap items-center gap-2"><span className="mr-1">{atual.livre ? <><b className="font-semibold text-[#17653f]">Livre.</b> Compre em</> : atual.livre === false ? <><b className="font-semibold">{atual.d}</b> já tem dono. Se é você, é só criar o evento e copiar os registros.</> : 'Não deu para conferir se está livre.'}</span>
+      <div aria-live="polite">{atual && <div className="mt-3 flex min-h-11 flex-wrap items-center gap-2"><span className="mr-1">{atual.livre ? <><b className="font-semibold text-[#17653f]">Livre.</b> Compre em</> : atual.livre === false ? <><b className="font-semibold">{atual.d}</b> já tem dono. Se é seu, é só conectar.</> : 'Não deu para conferir se está livre.'}</span>
         {atual.livre !== false && lojas.map(([t, u]) => <a key={t} href={u} target="_blank" rel="noopener noreferrer" className="flex h-10 items-center gap-2 rounded-full bg-white px-4 font-semibold shadow-sm outline-ring hover:shadow-md focus-visible:outline-3">{t}<ExternalLink aria-hidden className="size-4" /></a>)}</div>}</div>
     </div>
   );

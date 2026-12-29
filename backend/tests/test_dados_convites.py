@@ -28,7 +28,8 @@ def test_campos_legados_e_dados_do_evento(feira):
     c, base = feira
     outra = criar(c, 'outra')
     p = TestClient(app)
-    padrao = dict(email=True, matricula=True, curso=True, instituicao=True, telefone=False)
+    padrao = dict(email=True, matricula=True, curso=True, instituicao=True, telefone=False, idade=False,
+                  nascimento=False, nacionalidade=False, cidade=False, genero=False, escolaridade=False)
     assert c.get(base + '/org/inscricao').json()['campos'] == padrao
     assert c.put(outra + '/org/inscricao', json={'modo': 'app'}).json()['campos'] == padrao
     assert p.get(base + '/pagina').json()['meusDados'] is None

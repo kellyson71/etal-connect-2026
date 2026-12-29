@@ -63,12 +63,13 @@ def conferir(evento: Evento = Depends(evento_atual), db: Session = Depends(sessa
     if not nome or not token:
         raise HTTPException(409, 'Informe o domínio primeiro.')
     itens, erro = dominios.diagnosticar(evento)
+    quem = dominios.provedor(nome)
     atualizar(db, evento)
     if (nome, token) != (evento.dominio, evento.dominio_token):
         raise HTTPException(409, 'O domínio mudou. Confira de novo.')
     dominios.registrar(evento, erro)
     db.commit()
-    return dominios.resumo(evento, itens)
+    return dict(dominios.resumo(evento, itens), provedor=quem)
 
 
 @rota.get('/api/plataforma/tls', include_in_schema=False)

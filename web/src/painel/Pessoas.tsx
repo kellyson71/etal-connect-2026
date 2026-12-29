@@ -11,6 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { programacao, mensagem, useDados, type Atividade, type FormInscricao, type Inscrito } from '@/lib/api';
 import { conta, quando } from '@/lib/datas';
+import { telefoneLegivel } from '@/lib/campos';
+import { CAMPOS } from '@/lib/formulario';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
 import { Abrindo, Busca, Confirmar, Escolha, Falhou } from './pecas';
@@ -84,7 +86,7 @@ function Pessoa({ p, i, as, fechar, mudou }: { p: Inscrito; i: FormInscricao; as
   const x = p.pessoa;
   const feito = (msg: string) => { toast.success(msg); mudou(); fechar(); };
   const fazer = async (f: () => Promise<unknown>, msg: string) => { setIndo(true); try { await f(); feito(msg); } catch (y) { toast.error(mensagem(y)); setIndo(false); } };
-  const dados: [string, string | null][] = [['E-mail', x.email], ['Matrícula', x.matricula], ['Curso', x.curso], ['Instituição', x.instituicao], ['Inscrita em', quando(p.inscritoEm)], ['Chegada', p.credenciadoEm ? quando(p.credenciadoEm) : 'Ainda não chegou']];
+  const dados: [string, string | null][] = [['E-mail', x.email], ['Matrícula', x.matricula], ['Curso', x.curso], ['Instituição', x.instituicao], ...CAMPOS.filter(([k]) => !['email', 'matricula', 'curso', 'instituicao'].includes(k) && x[k]).map(([k, t]): [string, string] => [t, k === 'telefone' ? telefoneLegivel(String(x[k])) : k === 'nascimento' ? String(x[k]).split('-').reverse().join('/') : String(x[k])]), ['Inscrita em', quando(p.inscritoEm)], ['Chegada', p.credenciadoEm ? quando(p.credenciadoEm) : 'Ainda não chegou']];
   const respostas = i.perguntas.filter((k) => p.respostas?.[k.id] != null && p.respostas[k.id] !== '');
   const situar = (situacao: string) => ev.patch(`/org/inscritos/${x.id}`, { situacao });
   const Lista = ({ l }: { l: [string, string | null][] }) => <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-2.5">{l.filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="[overflow-wrap:anywhere]">{v}</dd></div>)}</dl>;

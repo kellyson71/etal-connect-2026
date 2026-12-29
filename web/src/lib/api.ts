@@ -24,10 +24,11 @@ export function vagasDaAtividade(a: Atividade): Atividade {
   return { ...a, seats: i.vagas === undefined ? a.seats : i.vagas, taken: i.ocupadas ?? a.taken };
 }
 export type Inscrito = {
-  pessoa: { id: number; nome: string; email: string | null; matricula: string | null; curso: string | null; instituicao: string | null };
+  pessoa: { id: number; nome: string; email: string | null; matricula: string | null; curso: string | null; instituicao: string | null } & Partial<Record<Campo, string | number | null>>;
   situacao: string | null; inscritoEm: string | null; credenciadoEm: string | null; atividades: string[]; respostas: Record<string, unknown>;
 };
-export type Campos = { email: boolean; matricula: boolean; curso: boolean; instituicao: boolean; telefone: boolean };
+export type Campo = 'email' | 'telefone' | 'idade' | 'nascimento' | 'nacionalidade' | 'cidade' | 'genero' | 'escolaridade' | 'matricula' | 'curso' | 'instituicao';
+export type Campos = Record<Campo, boolean>;
 export type DadosDaPessoa = Partial<Record<keyof Campos, string | null>>;
 export type FormInscricao = {
   campos?: Campos;

@@ -1,5 +1,5 @@
 /* Inscrição: à esquerda as regras e perguntas; à direita, a página como a pessoa vê no celular. */
-import { Check, DoorOpen, MapPin, CalendarDays, Plus, ExternalLink, ListOrdered, TicketCheck, UserCheck } from 'lucide-react';
+import { Check, DoorOpen, Plus, ExternalLink, ListOrdered, TicketCheck, UserCheck } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,9 +7,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { EXEMPLO, mensagem, programacao, useDados, type Atividade, type Campos, type FormInscricao } from '@/lib/api';
 import { periodo } from '@/lib/datas';
-import { FundoVivo } from '@/components/FundoVivo';
-import { CAMPOS, DadosPedidos, Opcao, Resposta } from '@/lib/formulario';
-import { Marca, urlDaLogo } from '@/lib/marca';
+import { CAMPOS } from '@/lib/formulario';
+import { Celular, TelaInscricao } from './Telas';
+import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
 import { useEvento, useSujo } from './App';
 import { Abrindo, BarraSalvar, BotaoCopiar, Campo, Chave, Dia, Falhou, Vagas, entrada } from './pecas';
@@ -17,7 +17,7 @@ import { Perguntas, conferirPerguntas } from './Perguntas';
 
 const MODOS = [['app', 'Aqui no app', TicketCheck], ['externa', 'Outro site', ExternalLink], ['livre', 'Entrada livre', DoorOpen]] as const;
 
-const PADRAO: Campos = { email: true, matricula: true, curso: true, instituicao: true, telefone: false };
+const PADRAO = Object.fromEntries(CAMPOS.map(([k]) => [k, ['email', 'matricula', 'curso', 'instituicao'].includes(k)])) as Campos;
 const ficha = 'flex h-11 items-center gap-2 rounded-full px-4.5 font-medium';
 
 export function Inscricao() {
@@ -77,28 +77,9 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
   );
 }
 
-/* A mesma página que a pessoa vai abrir, em tamanho de celular, com o que ainda não foi salvo. */
+/* A mesma página que a pessoa vai abrir, com o que ainda não foi salvo. */
 function Previa({ f, as }: { f: FormInscricao; as: Atividade[] }) {
   const { evento: e } = useEvento();
-  const botao = f.modo === 'livre' ? 'Fazer meu crachá' : f.modo === 'externa' ? 'Ir para a inscrição' : 'Confirmar inscrição';
-  const campos = f.campos || PADRAO;
-  const nada = () => {};
-  return (
-    <div aria-label="Prévia da página de inscrição" className="h-[660px] w-[322px] overflow-hidden rounded-[46px] border-[9px] border-[#141b2b] bg-background shadow-[0_30px_60px_-28px_#141b2b80]">
-      <div inert className="h-full overflow-y-auto [scrollbar-width:none]" style={{ pointerEvents: 'auto' }}><div className="w-[390px]" style={{ zoom: 304 / 390 }}>
-        <div className="relative isolate overflow-hidden px-6 pt-16 pb-24 text-ev-tinta"><div aria-hidden className="absolute inset-0 -z-10 bg-ev"><FundoVivo cor={e.cor} /></div>
-          <Marca nome={e.nome} cor={e.cor} logo={urlDaLogo(e.logo, e.slug)} className="mb-5 size-18" />
-          <b className="block font-titulo text-[2.4rem] leading-[1.03] font-semibold tracking-[-0.03em]">{e.nome}</b>
-          <span className="mt-4 flex items-center gap-2 text-[17px] font-medium"><CalendarDays className="size-5" />{periodo(e.inicio, e.fim, false)}</span>{e.local && <span className="mt-1.5 flex items-center gap-2 text-[17px] font-medium"><MapPin className="size-5 shrink-0" />{e.local}</span>}</div>
-        <div className="relative -mt-14 grid gap-4 px-4 pb-8">
-          {f.modo !== 'app' && <div className="placa p-6 font-titulo text-2xl font-semibold">{f.modo === 'livre' ? 'Entrada livre, é só chegar' : 'A inscrição é feita em outro site'}</div>}
-          {f.modo === 'app' && <>
-            {as.length > 0 && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">O que você quer fazer?</b><div className="grid gap-2.5">{as.slice(0, 3).map((a, i) => <Opcao key={a.id} a={a} escolhida={!i} troca={nada}>{null}</Opcao>)}</div></div>}
-            <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">Seus dados</b><DadosPedidos lista={CAMPOS.map(([k]) => k).filter((k) => campos[k])} valor={{}} mudar={nada} nome="" mudarNome={nada} /></div>
-            {f.perguntas.length > 0 && <div className="placa grid gap-6 p-5"><b className="font-titulo text-2xl font-semibold">Sobre você</b>{f.perguntas.map((p) => <Resposta key={p.id} p={{ ...p, rotulo: p.rotulo || 'Sua pergunta' }} id={`previa-${p.id}`} valor={undefined} mudar={nada} ruim={false} />)}</div>}
-          </>}
-          <span className="flex h-15 items-center justify-center rounded-full bg-ev text-lg font-semibold text-ev-tinta shadow-lg">{botao}</span></div>
-      </div></div>
-    </div>
-  );
+  const campos = f.campos || PADRAO, lista = CAMPOS.map(([k]) => k).filter((k) => campos[k]);
+  return <Celular chaves={[...lista, ...f.perguntas.map((p) => p.id)]} className="max-w-[322px]"><TelaInscricao e={{ nome: e.nome, cor: e.cor, logo: urlDaLogo(e.logo, e.slug), quando: periodo(e.inicio, e.fim, false), local: e.local }} modo={f.modo} campos={lista} perguntas={f.perguntas} atividades={as} /></Celular>;
 }

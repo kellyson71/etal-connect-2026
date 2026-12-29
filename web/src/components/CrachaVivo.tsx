@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import seda from '@/assets/seda.webp';
 import { corDeTela } from '@/lib/cor';
 import { corValida, tinta } from '@/lib/datas';
-import { desenharSimbolo } from '@/lib/marca';
+import { desenharSimbolo, temFundo } from '@/lib/marca';
 import { desenharRetrato } from '@/lib/retrato';
 
 const Lanyard = lazy(() => import('@/components/bits/Lanyard'));
@@ -91,7 +91,7 @@ function desenharFrente(tela: HTMLCanvasElement, { cor, evento, data, pessoa, re
     const rosto = foto ? logos.get(foto) : null;
     if (rosto) { const k = Math.max((r * 2) / rosto.width, (r * 2) / rosto.height); ctx.drawImage(rosto, cx - (rosto.width * k) / 2, cy - (rosto.height * k) / 2, rosto.width * k, rosto.height * k); }
     else if (!doEvento) desenharRetrato(ctx, retrato, cx - r, cy - r, r * 2);
-    else if (logo) { const u = r * 1.32, k = Math.min(u / logo.width, u / logo.height), w = logo.width * k, h = logo.height * k; ctx.drawImage(logo, cx - w / 2, cy - h / 2, w, h); }
+    else if (logo) { const u = temFundo(logo) ? r * 2 : r * 1.32, k = Math.min(u / logo.width, u / logo.height), w = logo.width * k, h = logo.height * k; ctx.drawImage(logo, cx - w / 2, cy - h / 2, w, h); }
     else { const u = r * 1.24; ctx.fillStyle = tinta(cor) === '#ffffff' ? '#ffffff' : corValida(cor); ctx.fillRect(cx - r, cy - r, r * 2, r * 2); desenharSimbolo(ctx, semente ?? evento, cor, cx - u / 2, cy - u / 2, u); }
     ctx.restore();
   }

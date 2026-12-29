@@ -4,17 +4,38 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import type { Atividade, Campos, DadosDaPessoa, Pergunta } from '@/lib/api';
+import { Cidade, Lista, Nacionalidade, Telefone } from '@/lib/campos';
+import type { Atividade, Campo, DadosDaPessoa, Pergunta } from '@/lib/api';
 import { conta } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 
-export const CAMPOS: [keyof Campos, string, string, string][] = [['email', 'E-mail', 'email', 'email'], ['matricula', 'Matrícula', 'text', 'off'], ['curso', 'Curso', 'text', 'off'], ['instituicao', 'Instituição', 'text', 'organization'], ['telefone', 'Telefone', 'tel', 'tel']];
+export const CAMPOS: [Campo, string][] = [['email', 'E-mail'], ['telefone', 'Telefone'], ['idade', 'Idade'], ['nascimento', 'Data de nascimento'], ['nacionalidade', 'Nacionalidade'], ['cidade', 'Cidade'], ['genero', 'Gênero'], ['escolaridade', 'Escolaridade'], ['matricula', 'Matrícula'], ['curso', 'Curso'], ['instituicao', 'Instituição']];
+const LISTAS: Partial<Record<Campo, string[]>> = { genero: ['Feminino', 'Masculino', 'Não binário', 'Outro', 'Prefiro não dizer'], escolaridade: ['Ensino fundamental', 'Ensino médio', 'Ensino técnico', 'Ensino superior', 'Pós-graduação'] };
+const hojeIso = () => new Date().toLocaleDateString('sv');
+/** O que está errado neste campo, ou vazio se está certo. O servidor confere de novo. */
+export function erroDoCampo(k: Campo, v: string) {
+  if (!v) return 'Preencha seus dados.';
+  if (k === 'email' && !/^\S+@\S+\.\S{2,}$/.test(v)) return 'Confira o e-mail.';
+  if (k === 'telefone' && !(v.startsWith('+55') ? /^\+55[1-9][1-9](9\d{8}|[2-8]\d{7})$/.test(v) : /^\+\d{8,15}$/.test(v))) return 'Confira o telefone, com DDD.';
+  if (k === 'idade' && !(Number.isInteger(+v) && +v >= 1 && +v <= 120)) return 'Confira a idade.';
+  if (k === 'nascimento' && !(v >= '1900-01-01' && v <= hojeIso())) return 'Confira a data de nascimento.';
+  return '';
+}
+const campo = 'h-12 bg-white text-base md:text-base';
 /** Só o que o evento pede e a conta ainda não tem. */
-export function DadosPedidos({ lista, valor, mudar, nome, mudarNome }: { lista: (keyof Campos)[]; valor: DadosDaPessoa; mudar: (d: DadosDaPessoa) => void; nome?: string; mudarNome?: (n: string) => void }) {
-  const campo = 'h-12 bg-white text-base md:text-base';
-  return <div className="grid gap-4 sm:grid-cols-2">
-    {mudarNome && <label className="block sm:col-span-2"><span className="mb-1.5 block text-[17px] font-semibold">Seu nome</span><Input id="p-nome" autoComplete="name" maxLength={120} value={nome} onChange={(x) => mudarNome(x.target.value)} className={campo} /></label>}
-    {CAMPOS.filter(([k]) => lista.includes(k)).map(([k, t, tipo, auto]) => <label key={k} className="block"><span className="mb-1.5 block text-[17px] font-semibold">{t}</span><Input type={tipo} autoComplete={auto} maxLength={k === 'email' ? 254 : 120} value={valor[k] || ''} onChange={(x) => mudar({ ...valor, [k]: x.target.value })} className={campo} /></label>)}</div>;
+export function DadosPedidos({ lista, valor, mudar, nome, mudarNome }: { lista: Campo[]; valor: DadosDaPessoa; mudar: (d: DadosDaPessoa) => void; nome?: string; mudarNome?: (n: string) => void }) {
+  return <div className="@container"><div className="grid grid-cols-[minmax(0,1fr)] gap-4 @md:grid-cols-[repeat(2,minmax(0,1fr))]">
+    {mudarNome && <label className="block @md:col-span-2"><span className="mb-1.5 block text-[17px] font-semibold">Seu nome</span><Input id="p-nome" autoComplete="name" maxLength={120} value={nome} onChange={(x) => mudarNome(x.target.value)} className={campo} /></label>}
+    {CAMPOS.filter(([k]) => lista.includes(k)).map(([k, t]) => {
+      const v = String(valor[k] ?? ''), id = `d-${k}`, troca = (x: string) => mudar({ ...valor, [k]: x });
+      return <div key={k} data-campo={k} className="min-w-0 animate-in duration-300 fade-in slide-in-from-bottom-3 motion-reduce:animate-none"><label htmlFor={id} className="mb-1.5 block text-[17px] font-semibold">{t}</label>
+        {k === 'telefone' ? <Telefone id={id} valor={v} mudar={troca} />
+          : k === 'nacionalidade' ? <Nacionalidade id={id} valor={v} mudar={troca} />
+          : k === 'cidade' ? <Cidade id={id} valor={v} mudar={troca} />
+          : LISTAS[k] ? <Lista id={id} valor={v} mudar={troca} opcoes={LISTAS[k]} />
+          : k === 'nascimento' ? <Input id={id} type="date" autoComplete="bday" min="1900-01-01" max={hojeIso()} value={v} onChange={(x) => troca(x.target.value)} className={campo} />
+          : k === 'idade' ? <Input id={id} inputMode="numeric" autoComplete="off" maxLength={3} value={v} onChange={(x) => troca(x.target.value.replace(/\D/g, ''))} className={campo} />
+          : <Input id={id} type={k === 'email' ? 'email' : 'text'} autoComplete={k === 'email' ? 'email' : k === 'instituicao' ? 'organization' : 'off'} maxLength={k === 'email' ? 254 : k === 'matricula' ? 40 : 120} value={v} onChange={(x) => troca(x.target.value)} className={campo} />}</div>; })}</div></div>;
 }
 
 export const bate = (a: Atividade, b: Atividade) => a.id !== b.id && a.date === b.date && a.time < b.end && b.time < a.end;
@@ -40,7 +61,6 @@ export function Opcao({ a, escolhida, choca, troca, children }: { a: Atividade; 
 }
 
 export function Resposta({ p, id, valor, mudar, ruim }: { p: Pergunta; id: string; valor: unknown; mudar: (v: unknown) => void; ruim: boolean }) {
-  const campo = 'h-12 bg-white text-base md:text-base';
   const opcao = 'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-input bg-white px-5 py-2 font-medium has-[[data-state=checked]]:border-ev has-[[data-state=checked]]:bg-ev has-[[data-state=checked]]:text-ev-tinta has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ring';
   const v = valor as string | undefined;
   const lista = (valor as string[]) || [];
@@ -54,7 +74,8 @@ export function Resposta({ p, id, valor, mudar, ruim }: { p: Pergunta; id: strin
         : p.tipo === 'varias' ? <div className="flex flex-wrap gap-2">{p.opcoes.map((o) => <label key={o} className={opcao}><Checkbox checked={lista.includes(o)} onCheckedChange={(x) => mudar(x === true ? [...lista, o] : lista.filter((y) => y !== o))} className="size-5" />{o}</label>)}</div>
         : p.tipo === 'longo' ? <Textarea id={`c-${id}`} rows={4} maxLength={5000} value={v || ''} onChange={(x) => mudar(x.target.value)} className="bg-white text-base md:text-base" />
         : p.tipo === 'numero' ? <Input id={`c-${id}`} type="number" step="any" value={(valor as number) ?? ''} onChange={(x) => mudar(x.target.value === '' ? undefined : x.target.valueAsNumber)} className={cn(campo, 'max-w-52')} />
-        : <Input id={`c-${id}`} type={p.tipo === 'telefone' ? 'tel' : 'text'} autoComplete={p.tipo === 'telefone' ? 'tel' : undefined} maxLength={p.tipo === 'telefone' ? 24 : 500} value={v || ''} onChange={(x) => mudar(x.target.value)} className={campo} />}
+        : p.tipo === 'telefone' ? <Telefone id={`c-${id}`} valor={v || ''} mudar={(x) => mudar(x || undefined)} />
+        : <Input id={`c-${id}`} type="text" maxLength={500} value={v || ''} onChange={(x) => mudar(x.target.value)} className={campo} />}
     </div>
   );
 }

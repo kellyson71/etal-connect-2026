@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { useCorDaPagina } from './App';
 import { CORES, Cores, DominioProprio, EscolherLogo, dominioValido } from './Identidade';
 import { Local, type Onde } from './Local';
-import { ABERTO, QuemEntra, type Entra } from './QuemEntra';
+import { ABERTO, CelularDeQuemEntra, QuemEntra, type Entra } from './QuemEntra';
 
 const PASSOS = [['O evento', CalendarDays], ['Onde', MapPin], ['Quem entra', KeyRound], ['Identidade', Sparkles]] as const;
 const dataDe = (s: string) => new Date(`${s}T12:00:00`);
@@ -88,7 +88,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
     try {
       const f = await ev.get<FormInscricao>('/org/inscricao');
       const campos = Object.fromEntries(CAMPOS.map(([k]) => [k, entra.campos.includes(k)])) as Campos;
-      await ev.put('/org/inscricao', { ...f, modo: 'app', campos, perguntas: entra.perguntas.map((rotulo, n2) => ({ id: `p${Date.now().toString(36)}${n2}`, rotulo, ajuda: '', tipo: 'texto', obrigatoria: false, opcoes: [] })) });
+      await ev.put('/org/inscricao', { ...f, modo: 'app', campos, perguntas: entra.perguntas });
     } catch { falhou.push('o formulário'); }
     if (proprio && dominio) try { await ev.put('/org/dominio', { dominio }); } catch (y) { falhou.push(`o domínio (${mensagem(y)})`); }
     if (falhou.length) toast.error(`O evento foi criado, mas faltou salvar ${falhou.join(' e ')}. Refaça em Ajustes.`, { duration: 9000 });
@@ -96,6 +96,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
   };
   useCorDaPagina(cor);
   const duracao = dias(data.inicio, data.fim) + 1;
+  const doApp = { nome: nome.trim() || 'Seu evento', cor, logo, quando: periodo(data.inicio, data.fim, false), local: modalidade === 'online' ? 'On-line' : onde.local.trim() };
   const telas = [
     <div key="0" className="grid content-start gap-5">
       <Input ref={campoNome} autoFocus aria-label="Nome do evento" value={nome} onChange={(x) => setNome(x.target.value)} maxLength={120} autoComplete="off" placeholder="Nome do evento" className={cn(caixa, 'h-20 px-6 font-titulo text-2xl font-semibold md:text-3xl')} />
@@ -109,8 +110,8 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
       {modalidade !== 'presencial' && <Input type="url" aria-label="Link da transmissão" value={linkOnline} onChange={(x) => setLink(x.target.value)} maxLength={1000} placeholder="Link da transmissão, se já tiver" className={cn(caixa, 'h-15 shrink-0 px-5 text-lg md:text-lg')} />}
       {modalidade !== 'online' && <Local valor={onde} mudar={(o) => setOnde((x) => ({ ...x, ...o }))} foco={modalidade === 'presencial'} className="min-h-80 flex-1 shadow-sm" />}
     </div>,
-    <QuemEntra key="2" valor={entra} mudar={setEntra} local={modalidade === 'online' ? '' : `${onde.local}, ${onde.cidade}`} />,
-    <div key="3" className="grid content-start gap-6">
+    <div key="2" className="grid grid-cols-[minmax(0,1fr)] content-start gap-8"><QuemEntra valor={entra} mudar={setEntra} local={modalidade === 'online' ? '' : `${onde.local}, ${onde.cidade}`} /><CelularDeQuemEntra valor={entra} e={doApp} className="mx-auto max-w-80 lg:hidden" /></div>,
+    <div key="3" className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
       <EscolherLogo nome={semente || 'Seu evento'} cor={cor} logo={logo} escolher={setLogo} tirar={() => setLogo('')} />
       <Cores cor={cor} mudar={setCor} />
       <div><ToggleGroup type="single" value={proprio ? 's' : 'n'} onValueChange={(v) => v && setProprio(v === 's')} aria-label="Endereço na internet" spacing={2} className="mb-3 grid w-full grid-cols-2">{[['n', 'Endereço grátis'], ['s', 'Domínio próprio']].map(([k, t]) => <ToggleGroupItem key={k} value={k} className={cn(caixa, 'h-13 text-base data-[state=on]:bg-ev data-[state=on]:text-ev-tinta')}>{t}</ToggleGroupItem>)}</ToggleGroup>
@@ -120,13 +121,14 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
             {livre && !livre.ok && <p className="mt-2 flex flex-wrap items-center gap-3 font-medium text-destructive">{livre.motivo}<Button type="button" variant="outline" size="sm" className="text-foreground" onClick={() => setSlug(livre.sugestao)}>Usar {livre.sugestao}</Button></p>}</>}</div>
     </div>,
   ];
-  const ultimo = passo === PASSOS.length - 1;
+  const ultimo = passo === PASSOS.length - 1, noCelular = passo === 2;
+  const mola = parado ? { duration: 0 } : { type: 'spring' as const, stiffness: 150, damping: 22 };
   return (
     <div style={corVars(cor)}><Casca p={p} voltar>
       <aside aria-hidden className="absolute inset-y-0 right-0 -z-[5] w-[46vw] overflow-hidden rounded-l-[48px] bg-ev max-lg:hidden"><FundoVivo cor={cor} /></aside>
-      <main className="mx-auto grid max-w-[1320px] gap-x-14 lg:h-[calc(100dvh-5.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.82fr)]">
+      <main className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)] gap-x-14 lg:h-[calc(100dvh-5.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.82fr)]">
         <h1 className="sr-only">Novo evento</h1>
-        <form className="flex min-h-0 flex-col gap-5 pt-5 pb-28 lg:pb-6" onSubmit={(x) => { x.preventDefault(); if (indo) return; if (ultimo) criar(); else if (passo === 0 && curto) { setErro('Dê um nome ao evento.'); campoNome.current?.focus(); } else irAo(passo + 1); }}>
+        <form className="flex min-h-0 min-w-0 flex-col gap-5 pt-5 pb-28 lg:pb-6" onSubmit={(x) => { x.preventDefault(); if (indo) return; if (ultimo) criar(); else if (passo === 0 && curto) { setErro('Dê um nome ao evento.'); campoNome.current?.focus(); } else irAo(passo + 1); }}>
           <PillNav items={PASSOS.map(([t, Ic], i) => ({ label: t, href: `#passo-${i}`, icon: <Ic aria-hidden /> }))} activeHref={`#passo-${passo}`} onItemClick={(_, i, x) => { x.preventDefault(); irAo(i); }} theme="light" size="lg" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor={corDeTela(cor)} highlightTextColor="#ffffff" textColor="#141b2b" barColor="#ffffff" collapse="never" intro={false} ariaLabel="Passos" className="max-sm:[&_svg]:hidden max-sm:[--pn-font:13px]! max-sm:[--pn-x:10px]!" />
           <div className="relative flex min-h-0 flex-1 flex-col"><AnimatePresence mode="wait" initial={false}><motion.div key={passo} initial={parado ? false : { x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={parado ? undefined : { x: -24, opacity: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} className="flex min-h-0 flex-1 flex-col lg:-m-1 lg:overflow-y-auto lg:p-1 [scrollbar-width:thin]">{telas[passo]}</motion.div></AnimatePresence></div>
           <p role="alert" className="font-medium text-destructive empty:hidden">{erro}</p>
@@ -136,7 +138,8 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
             {!ultimo && !curto && <Button type="button" variant="ghost" disabled={indo} onClick={criar} className="h-14 rounded-full px-5 text-base hover:bg-white/70">Criar já</Button>}
           </div>
         </form>
-        <aside aria-label="Como fica o crachá" className="relative max-lg:hidden lg:-mt-22 lg:h-dvh"><CrachaVivo arte={{ cor, evento: nome.trim() || 'Seu evento', semente: semente || 'Seu evento', data: periodo(data.inicio, data.fim, false), pessoa: '', retrato: null, marca: logo, campos: [['Onde', modalidade === 'online' ? 'On-line' : onde.local.trim() || 'A definir']], qr: `https://${proprio && dominioValido(dominio) ? dominio : `${base}/e/${slug}`}` }} size={0.62} strapLength={0.42} breeze={0} damping={0.7} className="absolute! inset-0" /></aside>
+        <aside aria-label={noCelular ? 'Como fica o formulário' : 'Como fica o crachá'} className="relative overflow-hidden max-lg:hidden lg:-mt-22 lg:h-dvh"><motion.div className="absolute inset-0" initial={false} animate={{ y: noCelular ? '-112%' : 0, rotate: noCelular ? -7 : 0 }} transition={mola}><CrachaVivo arte={{ cor, evento: nome.trim() || 'Seu evento', semente: semente || 'Seu evento', data: periodo(data.inicio, data.fim, false), pessoa: '', retrato: null, marca: logo, campos: [['Onde', modalidade === 'online' ? 'On-line' : onde.local.trim() || 'A definir']], qr: `https://${proprio && dominioValido(dominio) ? dominio : `${base}/e/${slug}`}` }} size={0.62} strapLength={0.42} breeze={0} damping={0.7} className="absolute! inset-0" /></motion.div>
+          <AnimatePresence initial={false}>{noCelular && <motion.div key="celular" className="absolute inset-x-0 top-24 bottom-6 grid place-items-center" initial={{ y: '112%', rotate: 9 }} animate={{ y: 0, rotate: 0 }} exit={{ y: '112%', rotate: 7 }} transition={mola}><div style={{ width: 'min(68%, calc((100dvh - 8rem) * 436 / 904))' }}><CelularDeQuemEntra valor={entra} e={doApp} /></div></motion.div>}</AnimatePresence></aside>
       </main>
     </Casca></div>
   );

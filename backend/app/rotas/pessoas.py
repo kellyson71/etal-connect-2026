@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import formatos
+from .. import formatos, perfil as perfil_do_app
 from ..db import sessao
 from ..limite import contar
 from ..modelos import Participacao
@@ -24,7 +24,7 @@ def _dobra(s: str | None) -> str:
 def _publico(p: Pessoa) -> dict:
     nome = formatos.nome_de(p)
     partes = nome.split()
-    card = p.cartao or {}
+    card = perfil_do_app.cartao(p) or {}
     visivel = card.get('publish', True) is not False
     return {'id': p.id, 'name': nome, 'initials': ''.join(x[0] for x in partes[:1] + partes[-1:]).upper() if partes else '',
             'course': p.curso, 'campus': p.campus, 'source': p.tipo, 'photo': formatos.foto_de(p), 'public': visivel,

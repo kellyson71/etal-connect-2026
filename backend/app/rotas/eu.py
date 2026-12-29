@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import arquivos, formatos, marca, suap_inscricoes
+from .. import arquivos, formatos, marca, perfil, suap_inscricoes
 from .. import cadastro_evento
 from ..modelos import CadastroEventoSuap
 from ..ao_vivo import canal
@@ -67,7 +67,7 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
             saidas[a] = saida.strftime('%H:%M')
     notas = {v.atividade_id: formatos.avaliacao(v) for v in db.scalars(select(Avaliacao).where(Avaliacao.pessoa_id == p.id))}
     return {'cadastroSuap': cadastro_evento.estado(db, p), 'person': formatos.pessoa(p), 'saved': list(agenda), 'inscricoes': sorted(inscricoes), 'present': pres,
-            'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
+            'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': perfil.cartao(p),
             'profileInviteSeen': bool(p.convite_perfil_em or p.cartao),
             # o painel do professor também abre para a organização (todos os participantes, por curso)
             'teacher': p.organiza or db.get(TurmasProfessor, p.id) is not None,
@@ -255,11 +255,12 @@ class Cartao(BaseModel):
     email: str = Field(default='', max_length=80)
     link: str = Field(default='', max_length=80)
     nadic: str = Field(default='', max_length=12)
-    langs: list[str] = Field(default_factory=list, max_length=20)
-    areas: list[str] = Field(default_factory=list, max_length=20)
-    open: list[str] = Field(default_factory=list, max_length=10)
+    langs: list[str] = Field(default_factory=list, max_length=40)
+    areas: list[str] = Field(default_factory=list, max_length=40)
+    open: list[str] = Field(default_factory=list, max_length=40)
     bio: str = Field(default='', max_length=140)
     tema: str = Field(default='', max_length=20, description='Fundo do crachá escolhido no app.')
+    respostas: dict | None = Field(default=None, max_length=20, description='Perguntas que o evento criou, pelo identificador.')
 
 
 class Visual(BaseModel):
@@ -306,10 +307,10 @@ async def salvar_visual(v: Visual, p: Pessoa = Depends(pessoa_atual), db: Sessio
 @rota.put('/eu/cartao')
 def salvar_cartao(c: Cartao, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Guarda o perfil preenchido no app: é o que colegas veem ao buscar a pessoa e o que alimenta os números do painel."""
-    dados = c.model_dump()
+    dados = c.model_dump(exclude={'respostas'})
     for k in ('langs', 'areas', 'open'):
         dados[k] = [x.strip()[:40] for x in dict.fromkeys(dados[k]) if x.strip()]
-    p.cartao = dados
+    dados = perfil.guardar(p, dados, c.respostas)
     db.commit()
     return dados
 

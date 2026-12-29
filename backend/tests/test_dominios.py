@@ -211,3 +211,16 @@ def test_nao_aceita_ip_de_subdominio_sem_delegacao(painel):
     r = c.post(CAMINHO + '/conferir').json()
     assert r['situacao'] == 'conferido'
     assert [i['nomeRelativo'] for i in r['registros']] == ['@', '_evento']
+
+
+def test_raiz_ja_mostra_o_ip_e_registro_antigo_aparece(painel):
+    c, e, dns = painel
+    dns[ALVO, 'A'] = ['192.0.2.1']
+    a = c.put(CAMINHO, json={'dominio': 'feira.com.br'}).json()['registros'][0]
+    assert (a['tipo'], a['nomeRelativo'], a['esperado'], a['situacao']) == ('A', '@', ['192.0.2.1'], 'falta')
+    _hist.clear()
+    c.put(CAMINHO, json={'dominio': 'semana.feira.com.br'})
+    dns['semana.feira.com.br', 'A'] = ['203.0.113.9']
+    r = c.post(CAMINHO + '/conferir').json()
+    assert r['destino'] == ALVO and r['provedor'] is None
+    assert (r['registros'][0]['tipo'], r['registros'][0]['situacao'], r['registros'][0]['encontrado']) == ('CNAME', 'diferente', ['203.0.113.9'])
