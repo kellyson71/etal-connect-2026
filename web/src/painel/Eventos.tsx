@@ -21,7 +21,7 @@ function Mais({ e, duplicar, className }: { e: Evento; duplicar: () => void; cla
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações de ${e.nome}`} className={cn('absolute rounded-full', className)}><MoreHorizontal /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => copiar(e.url)}><Link2 />Copiar link</DropdownMenuItem><DropdownMenuItem onSelect={duplicar}><CopyPlus />Usar como modelo</DropdownMenuItem></DropdownMenuContent>
+      <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => copiar(e.url)}><Link2 />Copiar link</DropdownMenuItem>{e.papel !== 'monitor' && <DropdownMenuItem onSelect={duplicar}><CopyPlus />Usar como modelo</DropdownMenuItem>}</DropdownMenuContent>
     </DropdownMenu>
   );
 }

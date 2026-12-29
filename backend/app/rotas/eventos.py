@@ -110,6 +110,14 @@ def plataforma(request: Request, db: Session = Depends(sessao)):
             'pessoa': {'id': p.id, 'nome': formatos.nome_de(p), 'email': p.email, 'foto': formatos.foto_de(p)} if p else None}
 
 
+def _curto(nome):
+    """Nome curto do crachá: até 20 letras, sem cortar palavra nem terminar em 'de' ou 'e'."""
+    if len(nome) <= 20:
+        return nome
+    corte = nome[:21].rpartition(' ')[0] or nome[:20]
+    return re.sub(r'(\s+(de|da|do|das|dos|e|a|o|em|na|no|para))+$', '', corte, flags=re.I)
+
+
 def _sugestao(db, nome):
     base = _slug(nome)[:40].rstrip('-')
     if len(base) < 3:
@@ -123,8 +131,10 @@ def _sugestao(db, nome):
 
 
 @rota.get('/eventos/endereco')
-def endereco(slug: str = Query(max_length=200), db: Session = Depends(sessao)):
+def endereco(request: Request, slug: str | None = Query(None, max_length=200), db: Session = Depends(sessao)):
     """Verifica se o endereço está livre e sugere uma alternativa."""
+    if slug is None:  # "endereco" também pode ser o slug de um evento.
+        return ler('endereco', pessoa_atual(request, db), db)
     motivo = ''
     if not re.fullmatch(SLUG, slug):
         motivo = 'Use de 3 a 40 letras minúsculas, números ou hífens.'
@@ -190,7 +200,7 @@ def _criar(db, p, dados):
         slug = _sugestao(db, dados['nome'])
     if not re.fullmatch(SLUG, slug):
         raise HTTPException(422, 'Use de 3 a 40 letras minúsculas, números ou hífens no endereço.')
-    e = Evento(slug=slug, criado_por=p.id, fuso=config().fuso, sigla=dados['nome'][:20], inscricao={'modo': 'app'})
+    e = Evento(slug=slug, criado_por=p.id, fuso=config().fuso, sigla=_curto(dados['nome']), inscricao={'modo': 'app'})
     _editar(e, dados)
     db.add(e)
     try:
@@ -269,6 +279,8 @@ def mudar(slug: str, request: Request, p: Pessoa = Depends(pessoa_atual), db: Se
                        'reabrir': ('encerrado', 'publicado')}[request.url.path.rsplit('/', 1)[-1]]
     if e.situacao != origem or (e.padrao and destino == 'rascunho'):
         raise HTTPException(409, 'Esta mudança não está disponível na situação atual do evento.')
+    if destino == 'publicado' and _faltas(e):
+        raise HTTPException(422, _faltas(e)[0]['texto'])
     e.situacao = destino
     db.commit()
     return formato(db, e, p)

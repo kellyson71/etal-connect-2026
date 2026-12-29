@@ -335,7 +335,8 @@ class NovoMembro(BaseModel):
 
 
 def _limpo(identificador: str) -> str:
-    return unquote(identificador).strip().lower()
+    # O corpo é JSON e o caminho já chega decodificado pelo servidor.
+    return identificador.strip().lower()
 
 
 def _pessoas_por_id(db: Session, ids: set[str]) -> dict[str, Pessoa]:
@@ -387,7 +388,7 @@ def adicionar_membro(n: NovoMembro, eu: Pessoa = Depends(organizacao), db: Sessi
     return _equipe(db)
 
 
-@rota.delete('/equipe/{identificador}', summary='Tirar o acesso de um membro da equipe')
+@rota.delete('/equipe/{identificador:path}', summary='Tirar o acesso de um membro da equipe')
 def remover_membro(identificador: str, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
     """Tira o acesso de organização dado pelo painel. A lista fixa do servidor só muda no ETAL_ORGANIZACAO."""
     ident = _limpo(identificador)

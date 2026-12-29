@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { EXEMPLO, ferramenta, mensagem, useDados, type Atividade, type Evento, type Inscrito } from '@/lib/api';
+import { programacao, EXEMPLO, ferramenta, mensagem, useDados, type Atividade, type Evento, type Inscrito } from '@/lib/api';
 import { conta, diaDe, hoje, mesCurto, quando, semana } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
@@ -84,7 +84,7 @@ function Avisar({ as, avisos, novo }: { as: Atividade[]; avisos: Aviso[]; novo: 
 
 export function Dia() {
   const { evento: e, ev } = useEvento();
-  const { dados, erro, recarregar } = useDados(async () => { const [p, avisos] = await Promise.all([ev.get<{ sessions: Atividade[] }>('/programacao'), ev.get<Aviso[]>('/avisos')]); return { as: [...p.sessions].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), avisos }; }, [ev]);
+  const { dados, erro, recarregar } = useDados(async () => { const [p, avisos] = await Promise.all([programacao(ev), ev.get<Aviso[]>('/avisos')]); return { as: [...p].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), avisos }; }, [ev]);
   const [, passa] = useState(0);
   useEffect(() => { const t = setInterval(() => passa((x) => x + 1), 60_000); return () => clearInterval(t); }, []);
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;

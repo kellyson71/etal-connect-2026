@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { mensagem, useDados, type Atividade, type FormInscricao, type Inscrito } from '@/lib/api';
+import { programacao, mensagem, useDados, type Atividade, type FormInscricao, type Inscrito } from '@/lib/api';
 import { conta, quando } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
@@ -27,7 +27,7 @@ export function Pessoas() {
   const [paginas, setPaginas] = useState(1);
   const [aberta, setAberta] = useState<Inscrito | null>(null);
   useEffect(() => { const t = setTimeout(() => { setF((x) => ({ ...x, q: busca.trim() })); setPaginas(1); }, 250); return () => clearTimeout(t); }, [busca]);
-  const base = useDados(async () => { const [p, i] = await Promise.all([ev.get<{ sessions: Atividade[] }>('/programacao'), ev.get<FormInscricao>('/org/inscricao')]); return { as: p.sessions, i }; }, [ev]);
+  const base = useDados(async () => { const [p, i] = await Promise.all([programacao(ev), ev.get<FormInscricao>('/org/inscricao')]); return { as: p, i }; }, [ev]);
   const lista = useDados(async () => {
     const r = await Promise.all(Array.from({ length: paginas }, (_, n) => ev.get<{ itens: Inscrito[]; total: number }>(`/org/inscritos?${new URLSearchParams({ todos: '1', ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), pagina: String(n + 1) })}`)));
     return { total: r[0].total, itens: r.flatMap((x) => x.itens) };

@@ -8,19 +8,19 @@ const H2 = 'titulo scroll-mt-28 text-[clamp(34px,4vw,60px)]';
 const TELAS = [
   [
     'tela-inicio.webp',
-    'O crachá e a atividade de agora ficam no início.',
+    'Crachá e atividade de agora',
     'Tela inicial do app: crachá da participante, credenciamento pendente e o minicurso que está acontecendo',
     '',
   ],
   [
     'tela-agenda.webp',
-    'O que você salva na agenda avisa dez minutos antes.',
+    'Aviso dez minutos antes',
     'Agenda do dia com horários, salas, palestrantes e filtros por tipo de atividade',
     'lg:mt-16',
   ],
   [
     'tela-presenca.webp',
-    'Leu o QR da sala, a presença aparece na hora.',
+    'Presença na hora',
     'Confirmação de presença em um minicurso, com sala e horário da leitura',
     'lg:mt-6',
   ],
@@ -36,9 +36,9 @@ export function TelasDoApp() {
         <h2 id="t-telas" className={`${H2} lg:text-[3.1vw]!`}>
           O que o participante vê
         </h2>
-        <p>O app abre no navegador, pode ser instalado no celular e abre mesmo quando a internet do campus cai.</p>
+        <p>Abre no navegador e continua abrindo se a internet cair.</p>
         <p className="text-[0.88em]">
-          Telas do ETAL, com dados de demonstração. No seu evento entram o seu nome, a sua cor e a sua marca.
+          Telas do ETAL, com dados de demonstração.
         </p>
       </div>
       <div className="-mx-(--margem) flex snap-x gap-5 overflow-x-auto px-(--margem) pb-3 lg:mx-0 lg:h-[620px] lg:gap-[2.200vw] lg:overflow-visible lg:px-0 lg:pb-0">
@@ -81,20 +81,16 @@ export function Organizacao() {
           O que a organização vê
         </h2>
         <p>
-          Inscritos, credenciados e lotação das salas durante o evento. Dali também saem a troca de sala, os avisos e o
-          credenciamento manual de quem chegou sem celular.
+          Você abre e já sabe quantos vêm e o que falta fazer.
         </p>
-        <p>
-          Você divide o trabalho por papéis: a organização gerencia tudo com você, e os monitores só abrem o que
-          precisam no dia, que é QR, credenciamento e presença.
-        </p>
+        
       </div>
       <img
         src={imagem('painel.webp')}
         width={1440}
         height={900}
         loading="lazy"
-        alt="Painel da organização em modo de demonstração, com credenciamento por hora, origem do público e salas ocupadas"
+        alt="Resumo de um evento de exemplo no painel: 134 inscritos de 200, curva de inscrições e vagas por atividade"
         className="w-full max-w-none rounded-l-2xl shadow-[0_30px_70px_-30px_rgb(20_19_15/.5)] ring-1 ring-black/10 max-lg:w-[175%]"
       />
     </section>
@@ -111,7 +107,7 @@ export function Enderecos({ slug }: { slug: string }) {
         <wbr />
         <b className={evento}>{slug}</b>
       </>,
-      'Todo evento já nasce com este. Não precisa configurar nada.',
+      'Já vem pronto',
     ],
     [
       <>
@@ -119,7 +115,7 @@ export function Enderecos({ slug }: { slug: string }) {
         <wbr />
         <span className="whitespace-nowrap">.{DOMINIO}</span>
       </>,
-      'O nome do evento vem na frente, como um site só dele.',
+      'Com o nome na frente',
     ],
     [
       <>
@@ -127,7 +123,7 @@ export function Enderecos({ slug }: { slug: string }) {
         <wbr />
         <span className="whitespace-nowrap">.suainstituicao.edu.br</span>
       </>,
-      'O domínio que você já tem. O painel mostra os dois registros de DNS para copiar, confere se estão certos e diz qual falta. O certificado de segurança sai sozinho.',
+      'No domínio que você já tem',
     ],
   ] as const;
   return (
@@ -160,16 +156,13 @@ export function Contas() {
       </h2>
       <div className="mt-11 grid gap-x-[4.400vw] gap-y-5 lg:grid-cols-[1fr_1fr_1.35fr]">
         <p>
-          <b>SUAP</b> é para quem é de instituto federal. A senha é digitada na página do próprio SUAP, e a TI da
-          instituição precisa cadastrar o app uma vez.
+          <b>SUAP</b> precisa que a TI da instituição cadastre o app uma vez.
         </p>
         <p>
-          <b>E-mail</b> não pede senha: a pessoa recebe um link e entra por ele. Serve para quem vem de fora.
+          <b>E-mail</b> não pede senha: chega um link para entrar.
         </p>
         <p>
-          <b>SIGAA e CAFe</b> dependem da sua instituição. O SIGAA não tem um acesso único, cada universidade libera o
-          seu. A CAFe precisa que a instituição faça parte da federação e prepare a ligação. Sem isso, os outros
-          caminhos continuam valendo.
+          <b>SIGAA e CAFe</b> dependem de a sua instituição liberar o acesso.
         </p>
       </div>
     </section>
@@ -203,8 +196,7 @@ export function Etal() {
           O primeiro crachá foi do ETAL.
         </h2>
         <p className="max-w-[34em]">
-          O app nasceu para o encontro de tecnologia do IFRN em Pau dos Ferros, no Alto Oeste Potiguar. Agora outros
-          eventos podem usar o mesmo sistema, cada um com seus dados separados.
+          O encontro de tecnologia do IFRN em Pau dos Ferros, onde o app nasceu.
         </p>
         <a href="./e/etal/" className="py-2 text-[1.1em] font-semibold underline decoration-2 underline-offset-4">
           Abrir o app do ETAL

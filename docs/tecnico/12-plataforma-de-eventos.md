@@ -42,9 +42,10 @@ e a página de apresentação.
 | `GET /api/eventos` | Eventos em que a pessoa é da equipe: lista de Evento com `papel` e `numeros {inscritos, credenciados, atividades}` |
 | `POST /api/eventos` | `{nome, sigla?, slug?, inicio, fim, horaInicio?, horaFim?, local?, cidade?, modalidade?, cor?}` → 201 Evento |
 | `GET /api/eventos/endereco?slug=` | `{slug, livre, motivo, sugestao}` |
-| `GET/PATCH /api/eventos/{slug}` | Lê e muda o evento (organização) |
+| `GET /api/eventos/{slug}` | Lê o evento para a equipe, inclusive monitor |
+| `PATCH /api/eventos/{slug}` | Dono e organização alteram os campos enviados. `horaInicio` e `horaFim` aceitam `HH:MM` ou `null`. Para online e híbrido, `linkOnline` é obrigatório ao publicar |
 | `POST /api/eventos/{slug}/publicar` | Publica, ou registra o pedido. Volta o Evento |
-| `POST /api/eventos/{slug}/{despublicar,encerrar,reabrir}` | Muda a situação |
+| `POST /api/eventos/{slug}/{despublicar,encerrar,reabrir}` | Volta o Evento. Não se pode despublicar o evento padrão. Transição inválida devolve 409 |
 | `POST /api/eventos/{slug}/duplicar` | `{nome, slug?, inicio}`: copia marca, formulário e atividades (datas deslocadas), nunca pessoas |
 | `DELETE /api/eventos/{slug}` | Só rascunho sem inscritos, só dono |
 
@@ -52,24 +53,45 @@ e a página de apresentação.
 modalidade, linkOnline, situacao, fase, padrao, cor, logo, url, urlCaminho, dominio, publicacaoPedidaEm, papel, numeros,
 faltas}`. `fase`: rascunho | antes | aovivo | depois. `url` é o melhor endereço que funciona agora. `faltas` lista o que
 impede publicar: `[{campo, texto}]`.
+`urlCaminho` termina em `/e/<slug>/` e pode incluir a origem. As ferramentas do painel anterior abrem em
+`<urlCaminho>admin.html#<seção>`. Em `numeros`, `inscritos` conta só as inscrições confirmadas.
 
 ## API do evento (com `/e/<slug>` na frente)
 
 | Rota | O que faz |
 | --- | --- |
 | `GET /api/pagina` | Página pública: evento, inscrição (perguntas, vagas, prazo, situação), atividades e a minha inscrição |
-| `POST /api/eu/inscricao` | `{respostas, atividades: [id]}` → inscreve no evento e nas atividades, numa transação só |
+| `POST /api/eu/inscricao` | `{respostas, atividades: [id], formularios: {<id>: {respostas}}}` → inscreve no evento e nas atividades, numa transação só. Cada formulário deve ser de uma atividade escolhida |
 | `DELETE /api/eu/inscricao` | Cancela; chama a próxima pessoa da espera |
 | `GET/PUT /api/org/inscricao` | Configuração da inscrição do evento |
-| `GET /api/org/inscritos` | `?q=&situacao=&atividade=&pagina=` → `{total, itens}`; `.csv` para baixar |
+| `GET /api/org/inscritos` | `?q=&situacao=&atividade=&pagina=1&todos=1` → `{total, itens}`. Páginas de 50. Sem `todos`, só inscrições, inclusive canceladas |
+| `GET /api/org/inscritos/por-dia` | `[{dia: "AAAA-MM-DD", n}]` em ordem crescente. Conta confirmadas e em espera, sem as canceladas |
+| `GET /api/org/inscritos.csv`, `GET /api/org/presencas.csv` | Planilhas da organização. A primeira aceita `q`, `situacao` e `atividade` e inclui as respostas do evento. A segunda traz as presenças por atividade |
 | `PATCH /api/org/inscritos/{pessoa_id}` | `{situacao}` |
 | `PUT /api/org/atividades/{id}/inscricao` | Inscrição de uma atividade: `{aberta, vagas, abre, fecha, grupo, perguntas}` |
+| `DELETE /api/org/atividades/{id}` | Apaga a atividade e suas inscrições. Devolve 204 sem corpo, 404 se não existe neste evento ou 409 se já houve presença |
+| `GET/PUT /api/org/configuracoes` | `{arquivo, ajustes, emUso, atualizadoEm}`. O PUT recebe diretamente os ajustes completos, inclusive `app`, `login.metodos` e `modulos` |
+| `POST /api/org/configuracoes/logo` | `{dados}` com a imagem em data URL → `{url}` para salvar em `app.icone`. A leitura usa o prefixo do evento |
+| `GET/POST /api/org/equipe`, `DELETE /api/org/equipe/{identificador}` | Volta `{membros}`. O POST recebe `{identificador, papel}` para dar acesso de organização ou monitor |
+| `POST /api/org/credenciar/{pessoa_id}` | Registra a chegada. Também disponível para monitor |
+| `POST /api/org/avisos` | `{titulo, texto, atividade}` com id ou `null` → 201. Em `GET /api/avisos` cada aviso traz `id`, `title`, `text`, `activity`, `time` e `at` |
 | `GET/PUT/DELETE /api/org/dominio`, `POST /api/org/dominio/conferir` | Domínio próprio (só dono muda) |
 | `GET /api/org/integracoes` | `[{id, nome, situacao: pronta\|desligada\|falta_configurar\|erro, detalhe, quemResolve: voce\|servidor\|instituicao}]` |
 | `POST /api/org/integracoes/{id}/testar` | Testa sem mudar nada: `{ok, detalhe}` |
 
 **Inscrição do evento** (`eventos.inscricao`): `{modo: "app"|"externa"|"livre", link, abre, fecha, vagas, espera,
 aprovacao, perguntas: [Pergunta], mensagem}`.
+`abre` e `fecha` são datas e horas locais do evento ou `null` para deixar o limite em aberto.
+Em `/pagina`, `inscricao.situacao` pode ser `antes`, `aberta`, `espera`, `esgotada`, `fechada`, `externa` ou `livre`.
+Quando as vagas acabam, `espera` permite entrar na fila. Com aprovação manual, a inscrição da pessoa também fica
+em `espera` até a equipe confirmar, mesmo com vagas. Nesse caso, uma desistência não promove ninguém automaticamente.
+Na atividade, `inscricao.ocupadas` é só de leitura. O PUT preserva os campos omitidos.
+
+**Lista de pessoas.** Cada item traz `{pessoa: {id, nome, matricula, email, curso, instituicao}, situacao, respostas,
+inscritoEm, credenciadoEm, atividades: [id]}`. Com `todos=1` entram também participantes que só abriram o app
+(`situacao: null`). A equipe só aparece se tiver inscrição ou chegada. O filtro `credenciada` busca por chegada.
+Monitor precisa de pelo menos dois caracteres em `q` e recebe `email: null` e `respostas: {}`.
+
 **Pergunta**: `{id, rotulo, ajuda, tipo: "texto"|"longo"|"escolha"|"varias"|"sim_nao"|"numero"|"telefone",
 obrigatoria, opcoes: []}`. Nome, e-mail, matrícula e curso vêm da conta e nunca viram pergunta.
 
@@ -82,6 +104,9 @@ conferido, subdomínio de evento publicado ou o próprio endereço da plataforma
 
 Entrada por OAuth volta sempre para o endereço principal (é o único cadastrado nos provedores) e dali segue para o
 domínio do evento com um passe de uso único, preso ao domínio de destino e válido por 60 segundos.
+Na abertura do OAuth, `volta` indica a página de destino. Aceita `inscricao`, `professor` ou `painel.html` com
+fragmento opcional, como `painel.html#/feira/pessoas`. O cliente codifica o valor inteiro na consulta.
+O servidor preserva o prefixo do evento e põe `?login=ok` antes do fragmento. Outros destinos voltam à raiz do evento.
 
 ## SUAP, SIGAA e celular
 

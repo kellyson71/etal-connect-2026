@@ -27,7 +27,7 @@ const AREAS = [
   ['ajustes', 'Ajustes', Settings2, Ajustes],
 ] as const;
 
-type Contexto = { evento: Evento; ev: Api; q: URLSearchParams; recarregar: () => Promise<void>; mudarEstado: (a: Acao) => void };
+type Contexto = { evento: Evento; podePublicar: boolean; ev: Api; q: URLSearchParams; recarregar: () => Promise<void>; mudarEstado: (a: Acao) => void };
 const Ctx = createContext<Contexto | null>(null);
 export const useEvento = () => useContext(Ctx)!;
 
@@ -67,8 +67,8 @@ function useHash() {
     return () => { removeEventListener('hashchange', f); removeEventListener('beforeunload', g); };
   }, []);
   const [cam, busca] = hash.replace(/^#\/?/, '').split('?');
-  const [slug = '', area = 'resumo'] = cam.split('/').map(decodeURIComponent);
-  return { slug, area, q: new URLSearchParams(busca) };
+  const [slug = '', area = 'resumo'] = cam.split('/');
+  return { slug, area, novo: cam === 'novo', q: new URLSearchParams(busca) };
 }
 
 function Topo({ p, voltar, children }: { p: Plataforma; voltar?: boolean; children?: ReactNode }) {
@@ -81,7 +81,7 @@ function Topo({ p, voltar, children }: { p: Plataforma; voltar?: boolean; childr
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" className={cn('max-w-52 shrink-0 rounded-full px-1.5 hover:bg-white/60', !temAcoes && (EXEMPLO ? 'max-lg:ml-auto' : 'ml-auto'))}>
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background">{p.pessoa?.nome.slice(0, 1)}</span><span className={cn('truncate', temAcoes ? 'sr-only' : 'max-sm:sr-only')}>{p.pessoa?.nome.split(' ')[0]}</span></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end"><DropdownMenuItem onSelect={async () => { await api.post('/auth/sair').catch(() => {}); location.href = './'; }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
+        <DropdownMenuContent align="end"><DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
       </DropdownMenu>
     </header>
   );
@@ -89,7 +89,7 @@ function Topo({ p, voltar, children }: { p: Plataforma; voltar?: boolean; childr
 
 export type Acao = 'publicar' | 'encerrar' | 'reabrir' | 'despublicar';
 const PERGUNTA: Partial<Record<Acao, [string, string, string]>> = {
-  encerrar: ['Encerrar o evento?', 'A inscrição fecha e as presenças param de contar. A página continua no ar e você pode reabrir quando quiser.', 'Encerrar'],
+  encerrar: ['Encerrar o evento?', 'A inscrição fecha. A página continua no ar e você pode reabrir quando quiser.', 'Encerrar'],
   despublicar: ['Tirar do ar?', 'O link para de abrir para quem não é da equipe. Quem se inscreveu continua inscrito.', 'Tirar do ar'],
 };
 
@@ -99,13 +99,13 @@ function DoEvento({ e, mudar }: { e: Evento; mudar: (a: Acao) => void }) {
     <Button asChild variant="ghost" size="icon" className="-ml-2 shrink-0 rounded-full hover:bg-white/60"><a href="#/" aria-label="Meus eventos"><ChevronLeft className="size-5" /></a></Button>
     <a href={`#/${e.slug}/resumo`} className="min-w-0 truncate rounded-lg font-titulo text-lg font-semibold tracking-tight outline-ring focus-visible:outline-3">{e.nome}</a>
     <span className={cn('shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-sm:hidden', e.fase === 'aovivo' ? 'bg-[#dcefe4] text-[#17653f]' : e.fase === 'rascunho' ? 'bg-[#fdeccd] text-[#6f3c00]' : 'bg-white/70')}>{faseTexto(e)}</span>
-    {e.papel !== 'monitor' && <div className="ml-auto flex shrink-0 items-center gap-1">
+    {e.papel === 'monitor' ? <span className="ml-auto" /> : <div className="ml-auto flex shrink-0 items-center gap-1">
       <Button variant="ghost" className="rounded-full hover:bg-white/60 max-sm:size-10 max-sm:p-0" onClick={() => copiar(e.url)}><Link2 /><span className="max-sm:sr-only">Copiar link</span></Button>
       <Button asChild variant="ghost" size="icon" className="rounded-full hover:bg-white/60 max-sm:hidden"><a href={EXEMPLO ? '#/' : e.urlCaminho} target="_blank" rel="noopener" aria-label="Abrir a página do evento"><ExternalLink /></a></Button>
       {e.situacao !== 'rascunho' && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Mais ações do evento" className="rounded-full hover:bg-white/60"><MoreHorizontal /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">{e.situacao === 'encerrado' ? <DropdownMenuItem onSelect={() => mudar('reabrir')}>Reabrir evento</DropdownMenuItem>
-          : <><DropdownMenuItem onSelect={() => mudar('encerrar')}>Encerrar evento</DropdownMenuItem><DropdownMenuItem onSelect={() => mudar('despublicar')}>Tirar do ar</DropdownMenuItem></>}</DropdownMenuContent>
+          : <><DropdownMenuItem onSelect={() => mudar('encerrar')}>Encerrar evento</DropdownMenuItem>{!e.padrao && <DropdownMenuItem onSelect={() => mudar('despublicar')}>Tirar do ar</DropdownMenuItem>}</>}</DropdownMenuContent>
       </DropdownMenu>}
     </div>}
   </>;
@@ -133,8 +133,8 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
   return (
     <div>
       <Casca p={p} voltar topo={<DoEvento e={e} mudar={mudar} />}>
-        <div className="mt-2 grid gap-7 lg:grid-cols-[190px_minmax(0,1fr)]">
-          <nav aria-label="Áreas do evento" className="z-30 flex gap-1 max-lg:vidro max-lg:rounded-3xl max-lg:p-2 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:justify-between lg:sticky lg:top-4 lg:flex-col lg:self-start">
+        <div className={cn('mt-2 grid gap-7', areas.length > 1 && 'lg:grid-cols-[190px_minmax(0,1fr)]')}>
+          <nav aria-label="Áreas do evento" className="z-30 flex gap-1 [&[hidden]]:hidden max-lg:vidro max-lg:rounded-3xl max-lg:p-2 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:justify-between lg:sticky lg:top-4 lg:flex-col lg:self-start" hidden={areas.length < 2}>
             {areas.map(([k, t, Ic]) => (
               <a key={k} href={`#/${slug}/${k}`} aria-current={k === real[0] ? 'page' : undefined}
                 className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl px-3.5 font-medium outline-ring text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-3 aria-[current]:bg-white aria-[current]:font-semibold aria-[current]:text-foreground aria-[current]:shadow-sm aria-[current]:[&>svg]:text-(--ev-forte) max-lg:flex-col max-lg:justify-center max-lg:gap-0.5 max-lg:px-0.5 max-lg:py-1.5 max-lg:text-[11px] lg:flex-none">
@@ -144,7 +144,7 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
           </nav>
           <main id="conteudo" className="min-w-0 pb-28 lg:pb-16">
             <h1 className="sr-only">{real[1]}</h1>
-            <div><Ctx value={{ evento: e, ev, q, recarregar, mudarEstado: mudar }}><Tela key={real[0]} /></Ctx></div>
+            <div><Ctx value={{ evento: e, podePublicar: p.podePublicar, ev, q, recarregar, mudarEstado: mudar }}><Tela key={real[0]} /></Ctx></div>
           </main>
         </div>
       </Casca>
@@ -164,13 +164,13 @@ function Casca({ p, voltar, topo, children }: { p: Plataforma; voltar?: boolean;
 }
 
 export function App() {
-  const { slug, area, q } = useHash();
+  const { slug, area, novo, q } = useHash();
   const { dados: p, erro, recarregar } = useDados(() => api.get<Plataforma>('/plataforma'), []);
   if (erro) return <div className="mx-auto max-w-xl p-6 pt-24"><Falhou erro={erro} denovo={recarregar} /></div>;
   if (!p) return <div className="p-6"><Abrindo /></div>;
   return (
     <TooltipProvider delayDuration={300}>
-      {!p.pessoa ? <Entrar q={q} /> : !slug ? <Casca p={p}><MeusEventos p={p} /></Casca> : slug === 'novo' ? <Novo p={p} q={q} Casca={Casca} /> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
+      {!p.pessoa ? <Entrar q={q} /> : !slug || (novo && !p.podeCriar) ? <Casca p={p}><MeusEventos p={p} /></Casca> : novo ? <Novo p={p} q={q} Casca={Casca} /> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
       <Toaster position="top-center" richColors />
     </TooltipProvider>
   );

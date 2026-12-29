@@ -236,27 +236,22 @@ export function App() {
           )}
 
           <div className="pointer-events-none relative z-20 px-(--margem) lg:w-(--coluna) lg:pr-0 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_p]:max-w-[35em]">
-            <section className="flex flex-col justify-center gap-5 pt-4 pb-16 lg:min-h-[78vh] lg:py-16">
+            <section className="flex flex-col justify-center gap-5 pt-4 pb-16 lg:min-h-[58vh] lg:py-16">
               <h2 className={H2}>Comece com nome, data e&nbsp;local.</h2>
               <p>
-                O evento nasce como rascunho, e só a sua equipe vê. No painel você monta a programação, escreve as
-                perguntas da inscrição, define vagas e prazo e põe a sua marca.
+                Ele nasce como rascunho: só a sua equipe vê até você publicar.
               </p>
-              <p>
-                Servidor da instituição publica na hora. Estudantes e outras pessoas também criam o rascunho e pedem a
-                publicação, que a administração da plataforma aprova.
-              </p>
+              
             </section>
 
             <section ref={inscricao} className="flex flex-col justify-center gap-5 py-8 lg:min-h-[78vh] lg:py-16">
               <h2 className={H2}>A inscrição imprime o&nbsp;crachá.</h2>
               <p>
-                A pessoa abre o endereço do evento, responde às suas perguntas, escolhe as atividades e fica com o
-                crachá no celular. Com a lista de espera ligada, quem ficou sem vaga é chamado quando alguém cancela.
+                Suas perguntas, suas vagas, sua lista de espera. Teste com o seu nome:
               </p>
               <div className="max-w-[480px]">
                 <label htmlFor="pessoa" className="font-semibold">
-                  Faça a sua inscrição de teste. Como você se chama?
+                  Como você se chama?
                 </label>
                 <Input
                   id="pessoa"
@@ -272,7 +267,7 @@ export function App() {
                   placeholder="Seu nome"
                   className="mt-2 h-14 rounded-xl border-black/50 bg-white px-4 text-xl placeholder:text-[#66645c] md:text-[22px]"
                 />
-                <p className="mt-2 text-[0.86em]">Fica só nesta página. Nada é enviado.</p>
+                
               </div>
               {!largo && <CrachaParado ev={{ ...ev, hora: null }} artes={artes} largura={236} className="mt-2" />}
             </section>
@@ -280,14 +275,10 @@ export function App() {
             <section className="flex flex-col justify-center gap-5 py-14 lg:min-h-[90vh] lg:py-16">
               <h2 className={H2}>Na sala, o QR muda a cada 15&nbsp;segundos.</h2>
               <p>
-                Ele aparece no telão ou no notebook da porta. Cada pessoa lê com o próprio celular, e a foto mandada no
-                grupo da turma chega vencida.
+                A foto mandada no grupo da turma chega vencida.
               </p>
               <Telao nome={nome} hora={hora} ler={ler} />
-              <p>
-                Prefere papel? O evento também pode aceitar QR impresso. E os monitores conseguem registrar a presença
-                lendo o crachá de quem está sem câmera.
-              </p>
+              
               {!largo && hora && <CrachaParado ev={ev} artes={artes} largura={236} className="mt-2" />}
             </section>
 
@@ -295,8 +286,7 @@ export function App() {
               <h2 className={H2}>A leitura vira lista de&nbsp;presença.</h2>
               <Lista nome={nome} pessoa={limpo(pessoa) || 'Seu nome'} hora={hora} />
               <p>
-                No painel você vê quem se inscreveu, quem chegou e quantas pessoas há em cada sala, e baixa a planilha
-                no fim do dia. Com ela a sua instituição emite os certificados: essa parte continua sendo dela.
+                Baixe a planilha no fim do dia e mande para quem emite os certificados.
               </p>
             </section>
           </div>
@@ -371,7 +361,7 @@ function Lista({ nome, pessoa, hora }: { nome: string; pessoa: string; hora: str
       <tbody>
         <tr className="border-b text-[1.1em] font-semibold">
           <td className="px-5 py-3 [overflow-wrap:anywhere]">{pessoa}</td>
-          <td className="px-5 py-3">{hora ?? 'sem leitura'}</td>
+          <td className="px-5 py-3 whitespace-nowrap">{hora ?? 'sem leitura'}</td>
         </tr>
         {[0, 1, 2].map((i) => (
           <tr key={i} aria-hidden="true" className="h-12 border-b last:border-0">

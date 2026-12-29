@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { corValida, tinta } from './datas';
 
 export type Evento = {
-  slug: string; nome: string; sigla: string; resumo: string; descricao: string; inicio: string; fim: string; horaInicio: string; horaFim: string;
+  slug: string; nome: string; sigla: string; resumo: string; descricao: string; inicio: string; fim: string; horaInicio: string | null; horaFim: string | null; fuso: string; padrao: boolean;
   local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; logo: string | null;
   situacao: 'rascunho' | 'publicado' | 'encerrado'; fase: 'rascunho' | 'antes' | 'aovivo' | 'depois'; papel: 'dono' | 'organizacao' | 'monitor';
   url: string; urlCaminho: string; dominio: string | null; publicacaoPedidaEm: string | null;
@@ -10,12 +10,18 @@ export type Evento = {
 };
 export type Pergunta = { id: string; rotulo: string; ajuda: string; tipo: string; obrigatoria: boolean; opcoes: string[] };
 export type Atividade = {
-  id: string; title: string; short: string; type: string; date: string; time: string; end: string; room: string; speaker: string;
-  seats: number | null; taken: number; description: string;
-  inscricao: { aberta: boolean; vagas?: number | null; grupo?: string; perguntas: Pergunta[] } | null;
+  id: string; title: string; short: string; type: string; date: string; time: string; end: string; room: string | null; speaker: string | null;
+  seats?: number | null; taken: number; description: string | null;
+  inscricao?: { aberta?: boolean; vagas?: number | null; ocupadas?: number; grupo?: string | null; perguntas?: Pergunta[] } | null;
 };
+/** Na inscrição vale a lotação do formulário. A agenda também conta quem só salvou a atividade. */
+export function vagasDaAtividade(a: Atividade): Atividade {
+  const i = a.inscricao;
+  if (!i?.aberta) return a;
+  return { ...a, seats: i.vagas === undefined ? a.seats : i.vagas, taken: i.ocupadas ?? a.taken };
+}
 export type Inscrito = {
-  pessoa: { id: number; nome: string; email: string; matricula: string | null; curso: string | null; instituicao: string | null };
+  pessoa: { id: number; nome: string; email: string | null; matricula: string | null; curso: string | null; instituicao: string | null };
   situacao: string | null; inscritoEm: string | null; credenciadoEm: string | null; atividades: string[]; respostas: Record<string, unknown>;
 };
 export type FormInscricao = {
@@ -28,10 +34,11 @@ declare global {
   interface Window { ETAL_CONFIG?: { api: string | null } }
 }
 const cfg = window.ETAL_CONFIG;
-/** Sem config.js apontando para uma API, as páginas abrem com um exemplo que vive só na memória. */
-export const EXEMPLO = cfg?.api == null;
+/** Só é exemplo quando o config.js diz que não há API. Se o arquivo não carregou (rede caiu), as páginas tentam a
+    API da mesma origem: melhor um erro visível do que alguém editar dados de mentira achando que são os dele. */
+export const EXEMPLO = cfg ? cfg.api == null : import.meta.env.DEV;
 // Dentro de /e/<slug>/ o config.js já traz o prefixo do evento. Aqui cada chamada diz de que evento é.
-const base = String(cfg?.api || '').replace(/\/?(e\/[a-z0-9-]+\/?)?$/, '');
+const base = String(cfg?.api || '').replace(/(\/e\/[a-z0-9-]+)?\/?$/, '');
 
 export class ErroApi extends Error {
   constructor(texto: string, public status: number) { super(texto); }
@@ -70,6 +77,10 @@ const metodos = (pre: string) => ({
 });
 export type Api = ReturnType<typeof metodos>;
 export const api = metodos('/api');
+export async function programacao(ev: Api) {
+  const { sessions } = await ev.get<{ sessions: Atividade[] }>('/programacao');
+  return sessions.map(vagasDaAtividade);
+}
 export const doEvento = (slug: string) => metodos(`/e/${slug}/api`);
 export const mensagem = (x: unknown) => (x instanceof Error ? x.message : 'Algo deu errado.');
 

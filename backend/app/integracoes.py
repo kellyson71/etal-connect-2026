@@ -49,13 +49,13 @@ def listar(db: Session) -> list[Integracao]:
     c = config()
     m = marca.metodos()
     presencas = marca.marca().get('modulos', {}).get('suap', True)
-    acesso = (c.suap_org_usuario and c.suap_org_senha) or suap_sincronia.sessao_salva(db)
+    acesso = suap_sincronia.login_automatico() or suap_sincronia.sessao_salva(db)
     smtp = c.smtp_host and (c.smtp_remetente or c.smtp_usuario) and (not c.smtp_usuario or c.smtp_senha)
     itens = [
         Integracao('suap', 'SUAP (entrada)', m['instituicao'], bool(c.suap_api_url and
                    (not c.suap_client_id or c.suap_client_secret)), c.suap_api_url),
         Integracao('suap-presencas', 'SUAP (presenças)', presencas,
-                   bool(acesso and c.suap_evento and c.suap_tipo_participante and c.suap_api_url), c.suap_api_url),
+                   bool(acesso and suap_sincronia.codigo_evento() and c.suap_tipo_participante and c.suap_api_url), c.suap_api_url),
         Integracao('email', 'E-mail (SMTP)', m['email'], bool(smtp), ''),
         Integracao('google', 'Google', m['google'], bool(c.google_client_id and c.google_client_secret), GOOGLE_AUTORIZAR),
     ]

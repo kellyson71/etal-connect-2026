@@ -62,6 +62,15 @@ def _comeco(a: Atividade) -> datetime:
     return datetime.combine(a.data, datetime.strptime(a.inicio, '%H:%M').time())
 
 
+def impedimento(a, c, hora):
+    """Mesma janela para mostrar e aceitar a inscrição."""
+    if not c.get('aberta', True):
+        return 'As inscrições desta atividade estão fechadas.'
+    if hora >= _comeco(a):
+        return 'As inscrições desta atividade já fecharam.'
+    return prazo(c, hora)
+
+
 def _limpar(d: Dados, c: dict) -> dict:
     """Confere o formulário contra o que a atividade pede e devolve só esses campos, sem espaços sobrando."""
     if not d.aceite and ('campos' in c or 'regulamento' in c):
@@ -167,10 +176,9 @@ def reservar(db, p, atividade_id, d, pelo_evento=False):
     c = (a.extra or {}).get('inscricao')
     if not isinstance(c, dict):
         c = {'vagas': a.vagas} if pelo_evento else config_de(a)
-    if not c.get('aberta', True) or prazo(c, agora()):
-        raise HTTPException(409, prazo(c, agora()) or 'As inscrições desta atividade estão fechadas.')
-    if agora() >= _comeco(a):
-        raise HTTPException(409, 'As inscrições desta atividade já fecharam.')
+    erro = impedimento(a, c, agora())
+    if erro:
+        raise HTTPException(409, erro)
     grupo = c.get('grupo') or a.id
     dados = _limpar(d, c)
     outra = _equipe_com(db, grupo, p.matricula, fora=p.id)

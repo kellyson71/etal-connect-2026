@@ -162,7 +162,7 @@ function rotaEvento(slug, c, m, b, q) {
     } else if (m === 'POST') {
       const d = DOM[slug];
       const r = d.registros.find((x) => x.situacao !== 'ok');
-      if (r) Object.assign(r, { situacao: 'ok', encontrado: r.esperado });
+      if (r) Object.assign(r, { situacao: 'ok', encontrado: [r.esperado] });
       if (d.registros.every((x) => x.situacao === 'ok')) {
         d.situacao = 'conferido';
         e.dominio = d.dominio;

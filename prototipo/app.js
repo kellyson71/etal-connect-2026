@@ -270,7 +270,8 @@ const pessoasDe = (x) =>
     { name: x.speakerShort, initials: x.initials, role: x.speakerBio || x.role, speakerPhoto: x.speakerPhoto },
     ...(x.guests || []),
   ].filter((p) => p.name);
-const whereOf = (x) => (x.floor === undefined ? x.room : `${x.room} · ${floorOf(x.floor).label}`);
+const whereOf = (x) =>
+  x.floor === undefined ? x.room || 'Local a definir' : `${x.room} · ${floorOf(x.floor).label}`;
 const isNow = (x) => x.day === D.now.day && x.time <= D.now.time && D.now.time < x.end;
 /* Mapa novo: a rota sai da sala da atividade em que a pessoa está inscrita acontecendo agora; sem ela, da portaria. */
 const origemAgora = () => {

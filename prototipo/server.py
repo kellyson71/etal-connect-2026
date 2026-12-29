@@ -243,6 +243,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    # A fila padrão (5) derruba conexões quando várias abas abrem juntas.
+    ThreadingHTTPServer.request_queue_size = 128
     srv = ThreadingHTTPServer(('0.0.0.0' if REDE else '127.0.0.1', PORT), Handler)
     if HTTPS:
         import ssl

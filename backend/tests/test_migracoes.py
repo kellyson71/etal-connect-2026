@@ -117,3 +117,26 @@ command.upgrade(Config('alembic.ini'), '0019')
         assert con.execute('SELECT nome FROM pessoas ORDER BY id').fetchall() == [('Bia',), ('Cris',)]
         assert con.execute('SELECT pessoa_id,evento_id,papel,credenciado_em FROM participacoes ORDER BY pessoa_id').fetchall() == [
             (7, 1, 'organizacao', '2025-05-04 09:20:00'), (8, 1, 'organizacao', None)]
+
+
+def test_sql_postgresql_da_plataforma():
+    sql = _rodar('postgresql+psycopg://localhost/eventos', """
+from alembic.config import Config
+from alembic import command
+command.upgrade(Config('alembic.ini'), '0019:0021', sql=True)
+""")
+    assert 'CREATE TABLE eventos (\n    id SERIAL NOT NULL' in sql
+    assert 'INSERT INTO eventos (slug,' in sql  # a sequência gera o id do evento padrão
+    assert 'PRIMARY KEY (pessoa_id, evento_id)' in sql
+    assert 'email_confirmado BOOLEAN DEFAULT false NOT NULL' in sql
+    assert 'UNIQUE (evento_id, pessoa_id, grupo)' in sql
+    assert 'PRIMARY KEY (identificador, evento_id)' in sql
+    assert 'token_hash VARCHAR(64) NOT NULL' in sql and 'PRIMARY KEY (token_hash)' in sql
+    assert 'dados JSON NOT NULL' in sql and 'CREATE INDEX ix_passes_expira_em ON passes (expira_em)' in sql
+    ordem = ['LEFT JOIN configuracao_evento', 'DROP TABLE configuracao_evento', 'UPDATE atividades SET evento_id=1',
+             'ALTER COLUMN evento_id SET NOT NULL', 'FOREIGN KEY(evento_id) REFERENCES eventos (id) ON DELETE CASCADE;',
+             'CREATE INDEX ix_atividades_evento_id', 'UPDATE pessoas SET email_confirmado', 'INSERT INTO participacoes',
+             'DROP COLUMN papel', 'DROP COLUMN credenciado_em', 'CREATE TABLE passes', 'COMMIT;']
+    pos = 0
+    for trecho in ordem:
+        pos = sql.index(trecho, pos) + len(trecho)

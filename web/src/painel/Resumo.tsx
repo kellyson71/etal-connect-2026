@@ -6,7 +6,7 @@ import { Confetti, type ConfettiRef } from '@/components/bits/Confetti';
 import CountUp from '@/components/bits/CountUp';
 import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-import { useDados, type Atividade, type Evento, type FormInscricao } from '@/lib/api';
+import { programacao, useDados, type Atividade, type Evento, type FormInscricao } from '@/lib/api';
 import { conta, dataLonga, diaDe, dias, hoje, mesCurto, somaDias } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
@@ -23,12 +23,12 @@ function passos(e: Evento): Passo[] {
 }
 
 function Preparo() {
-  const { evento: e, mudarEstado } = useEvento();
+  const { evento: e, podePublicar, mudarEstado } = useEvento();
   const confete = useRef<ConfettiRef>(null);
   const l = passos(e);
   const prox = l.find((p) => !p.feito);
-  const pedido = !!e.publicacaoPedidaEm;
-  const publicar = () => { confete.current?.fire({ particleCount: 120, spread: 90, origin: { y: 0.55 }, disableForReducedMotion: true }); mudarEstado('publicar'); };
+  const pedido = !!e.publicacaoPedidaEm && !podePublicar;
+  const publicar = () => { if (podePublicar) confete.current?.fire({ particleCount: 120, spread: 90, origin: { y: 0.55 }, disableForReducedMotion: true }); mudarEstado('publicar'); };
   return <>
     <Confetti ref={confete} manualstart className="pointer-events-none fixed inset-0 z-50 size-full" />
     <section className="foco flex items-center gap-10 p-7 max-md:flex-col max-md:items-start max-md:gap-6 sm:p-10 lg:min-h-80 lg:p-14">
@@ -37,7 +37,7 @@ function Preparo() {
         <h2 className="max-w-[16ch] text-[clamp(2rem,5vw,3.6rem)] leading-[1.02] tracking-[-0.03em]">{pedido ? 'Esperando a administração liberar' : prox ? prox.pergunta : 'Pronto para ir ao ar'}</h2>
         {!pedido && <div className="mt-7 flex flex-wrap items-center gap-3">
           {prox && <Button asChild size="lg" className="botao-foco"><a href={`#/${e.slug}/${prox.ir}`}>{prox.botao}<ArrowRight /></a></Button>}
-          {!e.faltas.length && <Button size="lg" variant={prox ? 'ghost' : 'default'} className={prox ? 'h-13 rounded-full px-5 text-base text-inherit hover:bg-white/15 hover:text-inherit' : 'botao-foco'} onClick={publicar}>{prox ? 'Publicar assim mesmo' : <><Send />Publicar</>}</Button>}
+          {!e.faltas.length && <Button size="lg" variant={prox ? 'ghost' : 'default'} className={prox ? 'h-13 rounded-full px-5 text-base text-inherit hover:bg-white/15 hover:text-inherit' : 'botao-foco'} onClick={publicar}>{prox ? (podePublicar ? 'Publicar assim mesmo' : 'Pedir publicação assim mesmo') : <><Send />{podePublicar ? 'Publicar' : 'Pedir publicação'}</>}</Button>}
         </div>}
       </div>
     </section>
@@ -71,6 +71,7 @@ const Numero = ({ n }: { n: number }) => <CountUp to={n} separator="." duration=
 
 function Antes({ e, i, r }: { e: Evento; i: FormInscricao; r: PorDia[] }) {
   const n = e.numeros.inscritos;
+  const abre = i.modo === 'app' && i.abre ? dias(hoje(), i.abre.slice(0, 10)) : 0;
   const fecha = i.modo === 'app' && i.fecha ? dias(hoje(), i.fecha.slice(0, 10)) : null;
   const hojeN = r.find((x) => x.dia === hoje())?.n || 0;
   const Divulgar = <Button size="lg" className="botao-foco" onClick={() => copiar(e.url)}><Copy />Copiar link do evento</Button>;
@@ -78,7 +79,7 @@ function Antes({ e, i, r }: { e: Evento; i: FormInscricao; r: PorDia[] }) {
   return (
     <section className="foco grid items-end gap-x-12 gap-y-7 p-7 sm:p-10 lg:grid-cols-[auto_minmax(0,1fr)]">
       <div><h2><Numero n={n} /><span className="mt-3 block text-2xl font-medium">{n === 1 ? 'inscrito' : 'inscritos'}{i.vagas ? <span className="opacity-75"> de {i.vagas}</span> : ''}</span></h2>
-        <p className="mt-4 flex flex-wrap gap-2 text-[15px] font-semibold empty:hidden">{hojeN > 0 && <span className="vidro-cor rounded-full px-3 py-1">+{hojeN} hoje</span>}{fecha !== null && <span className="vidro-cor rounded-full px-3 py-1">{fecha < 0 ? 'Inscrição fechada' : fecha === 0 ? 'Fecha hoje' : `Fecha em ${conta(fecha, 'dia', 'dias')}`}</span>}</p></div>
+        <p className="mt-4 flex flex-wrap gap-2 text-[15px] font-semibold empty:hidden">{hojeN > 0 && <span className="vidro-cor rounded-full px-3 py-1">+{hojeN} hoje</span>}{abre > 0 ? <span className="vidro-cor rounded-full px-3 py-1">Abre em {conta(abre, 'dia', 'dias')}</span> : fecha !== null && <span className="vidro-cor rounded-full px-3 py-1">{fecha < 0 ? 'Inscrição fechada' : fecha === 0 ? 'Fecha hoje' : `Fecha em ${conta(fecha, 'dia', 'dias')}`}</span>}</p></div>
       <Curva itens={r} total={n} />
       <div className="lg:col-span-2">{Divulgar}</div>
     </section>
@@ -120,8 +121,8 @@ export function Resumo() {
 function Andamento() {
   const { evento: e, ev } = useEvento();
   const { dados, erro, recarregar } = useDados(async () => {
-    const [p, i, r] = await Promise.all([ev.get<{ sessions: Atividade[] }>('/programacao'), ev.get<FormInscricao>('/org/inscricao'), ev.get<PorDia[]>('/org/inscritos/por-dia')]);
-    return { as: p.sessions, i, r };
+    const [p, i, r] = await Promise.all([programacao(ev), ev.get<FormInscricao>('/org/inscricao'), ev.get<PorDia[]>('/org/inscritos/por-dia')]);
+    return { as: p, i, r };
   }, [ev, e.situacao]);
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!dados) return <Abrindo />;

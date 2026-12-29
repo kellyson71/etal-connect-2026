@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ferramenta, mensagem, useDados, type Atividade } from '@/lib/api';
+import { ferramenta, mensagem, programacao, useDados, type Atividade } from '@/lib/api';
 import { conta, dataLonga, diaDe, hoje, listaDias, semana } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
@@ -58,7 +58,7 @@ function LinhaDoTempo({ as, dia, abrir }: { as: Atividade[]; dia: string; abrir:
 
 export function Programacao() {
   const { evento: e, ev, q, recarregar: doEvento } = useEvento();
-  const { dados, erro, recarregar } = useDados(async () => (await ev.get<{ sessions: Atividade[] }>('/programacao')).sessions, [ev]);
+  const { dados, erro, recarregar } = useDados(() => programacao(ev), [ev]);
   const [dia, setDia] = useState(e.inicio);
   const [aberta, setAberta] = useState<Atividade | 'nova' | null>(null);
   const ds = useMemo(() => [...new Set([...listaDias(e.inicio, e.fim), ...(dados || []).map((a) => a.date)])].sort(), [e.inicio, e.fim, dados]);
@@ -112,15 +112,17 @@ function Ficha({ a, dia, ds, todas, fechar, salvo }: { a: Atividade | null; dia:
   const enviar = async (x: FormEvent) => {
     x.preventDefault(); setErro('');
     if (f.titulo.trim().length < 2) return setErro('Escreva o título da atividade.');
-    if (f.fim <= f.inicio) return setErro('O fim precisa ser depois do começo.');
+    if (!f.inicio || !f.fim || f.fim <= f.inicio) return setErro('O fim precisa ser depois do começo.');
     setIndo(true);
     try {
       const perguntas = f.aberta ? conferirPerguntas(f.perguntas) : f.perguntas.filter((y) => y.rotulo.trim());
-      const n = +f.vagas || null;
+      const n = f.vagas ? Number(f.vagas) : null;
+      if (n !== null && (!Number.isInteger(n) || n < 1 || n > 5000)) throw new Error('Informe de 1 a 5000 vagas.');
+      if (a?.inscricao?.aberta && n !== null && n < a.taken) throw new Error('O limite é menor que o número de inscritos.');
       const d = { titulo: f.titulo.trim(), tipo: f.tipo, palestrante: f.palestrante.trim(), data: f.data, inicio: f.inicio, fim: f.fim, sala: f.sala.trim(), descricao: f.descricao.trim(), vagas: n };
       const r = id ? await ev.patch<Atividade>(`/org/atividades/${id}`, d) : await ev.post<Atividade>('/org/atividades', d);
       setId(r.id); // se a segunda parte falhar, salvar de novo edita em vez de criar outra
-      if (f.aberta || a?.inscricao?.aberta) await ev.put(`/org/atividades/${r.id}/inscricao`, { ...a?.inscricao, aberta: f.aberta, vagas: n, grupo: f.grupo.trim(), perguntas });
+      if (f.aberta || a?.inscricao?.aberta) await ev.put(`/org/atividades/${r.id}/inscricao`, { aberta: f.aberta, vagas: n, grupo: f.grupo.trim(), perguntas });
       await salvo(f.data);
       toast.success('Programação salva');
       fechar();
@@ -134,7 +136,7 @@ function Ficha({ a, dia, ds, todas, fechar, salvo }: { a: Atividade | null; dia:
           <Input autoFocus={!a} aria-label="Título" placeholder="Nome da atividade" value={f.titulo} maxLength={300} onChange={(x) => p('titulo', x.target.value)} className="h-14 border-0 border-b bg-transparent px-0 font-titulo text-2xl font-semibold shadow-none md:text-2xl" />
           <div className="grid grid-cols-2 gap-4"><div><span className="mb-1.5 block text-[15px] font-semibold">Tipo</span><Escolha rotulo="Tipo" valor={f.tipo} mudar={(v) => p('tipo', v)} opcoes={[...new Set([...TIPOS, f.tipo])].map((t) => [t, t])} /></div><Campo rotulo="Quem conduz"><Input value={f.palestrante} maxLength={200} onChange={(x) => p('palestrante', x.target.value)} className={entrada} /></Campo></div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1.2fr_1fr_1fr]"><div className="max-sm:col-span-2"><span className="mb-1.5 block text-[15px] font-semibold">Dia</span><Escolha rotulo="Dia" valor={f.data} mudar={(v) => p('data', v)} opcoes={ds.map((d) => [d, `${semana(d)}, ${diaDe(d)}`])} /></div><Campo rotulo="Começa"><Input type="time" value={f.inicio} onChange={(x) => p('inicio', x.target.value)} className={entrada} /></Campo><Campo rotulo="Termina"><Input type="time" value={f.fim} onChange={(x) => p('fim', x.target.value)} className={entrada} /></Campo></div>
-          <div className="grid grid-cols-2 gap-4"><Campo rotulo="Local"><Input value={f.sala} list="locais" maxLength={120} placeholder="Auditório" onChange={(x) => p('sala', x.target.value)} className={entrada} /><datalist id="locais">{[...new Set(todas.map((x) => x.room).filter(Boolean))].map((r) => <option key={r} value={r} />)}</datalist></Campo><Campo rotulo="Vagas"><Input type="number" min={1} max={5000} value={f.vagas} placeholder="Sem limite" onChange={(x) => p('vagas', x.target.value)} className={entrada} /></Campo></div>
+          <div className="grid grid-cols-2 gap-4"><Campo rotulo="Local"><Input value={f.sala} list="locais" maxLength={120} placeholder="Auditório" onChange={(x) => p('sala', x.target.value)} className={entrada} /><datalist id="locais">{[...new Set(todas.map((x) => x.room || '').filter(Boolean))].map((r) => <option key={r} value={r} />)}</datalist></Campo><Campo rotulo="Vagas"><Input type="number" min={1} max={5000} value={f.vagas} placeholder="Sem limite" onChange={(x) => p('vagas', x.target.value)} className={entrada} /></Campo></div>
           <Campo rotulo="Descrição"><Textarea rows={4} maxLength={4000} value={f.descricao} onChange={(x) => p('descricao', x.target.value)} className="bg-white text-base md:text-base" /></Campo>
           <div className="rounded-2xl bg-secondary/60 px-4 py-1.5"><Chave titulo="Pedir inscrição" ligado={f.aberta} mudar={(v) => p('aberta', v)} />
             {f.aberta && <div className="grid gap-5 border-t py-4"><Campo rotulo="Só uma do grupo" nota="Atividades com o mesmo nome de grupo aceitam uma inscrição por pessoa."><Input value={f.grupo} maxLength={64} placeholder="Ex.: oficinas de quinta" onChange={(x) => p('grupo', x.target.value)} className={entrada} /></Campo><Perguntas titulo="Perguntas só desta atividade" lista={f.perguntas} mudar={(v) => p('perguntas', v)} /></div>}</div>

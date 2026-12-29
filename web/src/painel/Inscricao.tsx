@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { EXEMPLO, mensagem, useDados, type Atividade, type FormInscricao, type Pergunta } from '@/lib/api';
+import { EXEMPLO, mensagem, programacao, useDados, type Atividade, type FormInscricao, type Pergunta } from '@/lib/api';
 import { conta, diaDe, mesCurto, periodo } from '@/lib/datas';
 import { useEvento, useSujo } from './App';
 import { Abrindo, BotaoCopiar, Campo, Chave, Falhou, entrada } from './pecas';
@@ -17,8 +17,8 @@ const MODOS = [['app', 'Aqui no app', TicketCheck], ['externa', 'Outro site', Ex
 export function Inscricao() {
   const { ev } = useEvento();
   const { dados, erro, recarregar } = useDados(async () => {
-    const [i, p] = await Promise.all([ev.get<FormInscricao>('/org/inscricao'), ev.get<{ sessions: Atividade[] }>('/programacao')]);
-    return { i, as: p.sessions.filter((a) => a.inscricao?.aberta).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) };
+    const [i, p] = await Promise.all([ev.get<FormInscricao>('/org/inscricao'), programacao(ev)]);
+    return { i, as: p.filter((a) => a.inscricao?.aberta).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) };
   }, [ev]);
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   return dados ? <Editor {...dados} /> : <Abrindo />;
@@ -37,7 +37,8 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
     x.preventDefault(); setErro('');
     try {
       if (f.modo === 'externa' && !/^https?:\/\/\S+\.\S+/.test(f.link)) throw new Error('Cole o link completo da inscrição, começando com https://.');
-      if (f.abre && f.fecha && f.fecha <= f.abre) throw new Error('A inscrição precisa fechar depois de abrir.');
+      if (f.abre && f.fecha && new Date(f.fecha) <= new Date(f.abre)) throw new Error('A inscrição precisa fechar depois de abrir.');
+      if (f.vagas !== null && (!Number.isInteger(f.vagas) || f.vagas < 1 || f.vagas > 1000000)) throw new Error('Informe de 1 a 1.000.000 de vagas.');
       const corpo = { ...f, link: f.link.trim(), perguntas: f.modo === 'app' ? conferirPerguntas(f.perguntas) : f.perguntas.filter((y) => y.rotulo.trim()) };
       setIndo(true);
       const r = await ev.put<FormInscricao>('/org/inscricao', corpo);
@@ -54,7 +55,7 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
         </RadioGroup>
         {f.modo === 'externa' && <Campo rotulo="Link da inscrição"><Input type="url" value={f.link} placeholder="https://" onChange={(x) => p({ link: x.target.value })} className={entrada} /></Campo>}
         {f.modo === 'app' && <>
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_150px]"><Campo rotulo="Abre em"><Input type="datetime-local" value={f.abre?.slice(0, 16) || ''} onChange={(x) => p({ abre: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Fecha em"><Input type="datetime-local" value={f.fecha?.slice(0, 16) || ''} onChange={(x) => p({ fecha: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Vagas no evento"><Input type="number" min={1} max={50000} placeholder="Sem limite" value={f.vagas ?? ''} onChange={(x) => p({ vagas: +x.target.value || null })} className={entrada} /></Campo></div>
+          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_150px]"><Campo rotulo="Abre em"><Input type="datetime-local" value={f.abre?.slice(0, 16) || ''} onChange={(x) => p({ abre: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Fecha em"><Input type="datetime-local" value={f.fecha?.slice(0, 16) || ''} onChange={(x) => p({ fecha: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Vagas no evento"><Input type="number" min={1} max={1000000} placeholder="Sem limite" value={f.vagas ?? ''} onChange={(x) => p({ vagas: x.target.value ? x.target.valueAsNumber : null })} className={entrada} /></Campo></div>
           <div><Chave titulo="Lista de espera" Ic={ListOrdered} ligado={f.espera} mudar={(espera) => p({ espera })} /><Chave titulo="Aprovar uma por uma" Ic={UserCheck} ligado={f.aprovacao} mudar={(aprovacao) => p({ aprovacao })} /></div>
           <Perguntas titulo="Perguntas" fixas={['Nome', 'E-mail', 'Matrícula', 'Curso']} lista={f.perguntas} mudar={(perguntas) => p({ perguntas })} />
           <Campo rotulo="Mensagem depois de se inscrever"><Textarea rows={2} maxLength={600} value={f.mensagem} placeholder="Ex.: traga jaleco para as oficinas de laboratório" onChange={(x) => p({ mensagem: x.target.value })} className="bg-white text-base md:text-base" /></Campo>
@@ -84,7 +85,7 @@ function Previa({ f, as }: { f: FormInscricao; as: Atividade[] }) {
         {f.modo === 'externa' && <p>A inscrição é feita em outro site.</p>}
         {f.modo === 'app' && <>
           <p><b className="block font-semibold">Você</b><span className="text-muted-foreground">nome, e-mail e curso da conta</span></p>
-          {as.length > 0 && <><p className="mt-5 mb-1 font-titulo font-semibold">Escolha as atividades</p>{as.slice(0, 4).map((a) => <p key={a.id} className="flex justify-between gap-2 border-t py-2"><span><b className="block font-semibold">{a.title}</b>{diaDe(a.date)} {mesCurto(a.date)}, {a.time}</span><span className="shrink-0 text-muted-foreground">{a.seats && a.taken >= a.seats ? 'Espera' : a.seats ? conta(a.seats - a.taken, 'vaga', 'vagas') : ''}</span></p>)}</>}
+          {as.length > 0 && <><p className="mt-5 mb-1 font-titulo font-semibold">Escolha as atividades</p>{as.slice(0, 4).map((a) => <p key={a.id} className="flex justify-between gap-2 border-t py-2"><span><b className="block font-semibold">{a.title}</b>{diaDe(a.date)} {mesCurto(a.date)}, {a.time}</span><span className="shrink-0 text-muted-foreground">{a.seats && a.taken >= a.seats ? 'Lotada' : a.seats ? conta(a.seats - a.taken, 'vaga', 'vagas') : ''}</span></p>)}</>}
           {f.perguntas.map((p) => <div key={p.id} className="mt-4"><b className="font-semibold">{p.rotulo || 'Pergunta sem texto'}</b>{!p.obrigatoria && <span className="text-muted-foreground"> (opcional)</span>}{p.ajuda && <span className="block text-muted-foreground">{p.ajuda}</span>}<Caixa p={p} /></div>)}
         </>}
         <p className="mt-6 rounded-xl bg-ev py-3 text-center font-semibold text-ev-tinta">{botao}</p>

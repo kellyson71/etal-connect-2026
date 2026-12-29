@@ -70,14 +70,15 @@ def pagina(request: Request, db: Session = Depends(sessao)):
     e = atual.get()
     p = pessoa_da_sessao(request, db)
     c = _config(e)
+    hora = agora()
     ocupadas = _ocupadas(db)
     cheia = bool(c['vagas'] and ocupadas >= c['vagas'])
     situacao = c['modo']
     if e.situacao != 'publicado':
         situacao = 'fechada'
     elif c['modo'] == 'app':
-        if prazo(c, agora()):
-            situacao = 'antes' if c['abre'] and agora() < datetime.fromisoformat(c['abre']) else 'fechada'
+        if prazo(c, hora):
+            situacao = 'antes' if c['abre'] and hora < datetime.fromisoformat(c['abre']) else 'fechada'
         else:
             situacao = ('espera' if c['espera'] else 'esgotada') if cheia else 'aberta'
     contagem = Counter()
@@ -87,7 +88,11 @@ def pagina(request: Request, db: Session = Depends(sessao)):
     for a in db.scalars(select(Atividade).order_by(Atividade.data, Atividade.inicio)):
         item = formatos.atividade(a, contagem[a.id])
         if isinstance(item.get('inscricao'), dict):
-            item['inscricao']['ocupadas'] = item['taken']
+            ficha = item['inscricao']
+            ficha['ocupadas'] = item['taken']
+            # Não ofereça na página uma reserva que o formulário não pode concluir.
+            ficha['aberta'] = ('campos' not in ficha and 'regulamento' not in ficha
+                               and not inscricoes.impedimento(a, ficha, hora))
         atividades.append(item)
     return dict(evento=eventos.formato(db, e, p, publico=True), atividades=atividades,
                 inscricao=dict(c, ocupadas=ocupadas, situacao=situacao),
@@ -199,6 +204,8 @@ def configurar_atividade(atividade_id: str, c: InscricaoAtividade, db: Session =
     except ValueError:
         raise HTTPException(422, 'Revise os prazos e as perguntas da atividade.')
     dados = antiga | novos
+    if not antiga:
+        dados.setdefault('aberta', c.aberta)
     if dados.get('vagas') and dados['vagas'] < inscricoes.ocupadas(db, a.id):
         raise HTTPException(409, 'O limite é menor que o número de inscritos.')
     if (dados.get('grupo') or a.id) != (antiga.get('grupo') or a.id) and inscricoes.ocupadas(db, a.id):
@@ -216,8 +223,8 @@ def _consulta(q, situacao, atividade, todos=False):
     else:
         consulta = consulta.where(Participacao.situacao.is_not(None))
     if q.strip():
-        termo = f'%{q.strip()}%'
-        consulta = consulta.where(or_(Pessoa.nome.ilike(termo), Pessoa.email.ilike(termo), Pessoa.matricula.ilike(termo)))
+        consulta = consulta.where(or_(*(campo.icontains(q.strip(), autoescape=True)
+                                        for campo in (Pessoa.nome, Pessoa.nome_exibido, Pessoa.email, Pessoa.matricula))))
     if situacao == 'credenciada':
         consulta = consulta.where(Participacao.credenciado_em.is_not(None))
     elif situacao:

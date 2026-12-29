@@ -1,5 +1,6 @@
 """Separa a conta da participação e vincula os dados existentes ao ETAL."""
 from datetime import date
+import json
 import re
 
 from alembic import op
@@ -14,11 +15,23 @@ TABELAS = (
     'denuncias', 'moderacao', 'suap_envios', 'suap_situacoes', 'resultados_jogos', 'inscritos_suap',
     'turmas_professor', 'decisoes_professor', 'pareceres_professor', 'suap_formatos', 'cadastros_evento_suap',
 )
+# Chaves da revisão 0019. No modo --sql não há conexão para consultar o catálogo.
 COMPOSTAS = {
-    'configuracoes', 'numeros_sala', 'equipe', 'cenarios_demo', 'suap_envios', 'suap_situacoes',
-    'resultados_jogos', 'turmas_professor', 'decisoes_professor', 'pareceres_professor', 'suap_formatos',
-    'cadastros_evento_suap',
+    'configuracoes': ['chave'], 'numeros_sala': ['chave'], 'equipe': ['identificador'], 'cenarios_demo': ['id'],
+    'suap_envios': ['pessoa_id', 'alvo'], 'suap_situacoes': ['pessoa_id', 'alvo'], 'resultados_jogos': ['jogo'],
+    'turmas_professor': ['pessoa_id'], 'decisoes_professor': ['professor_id', 'matricula', 'atividade_id'],
+    'pareceres_professor': ['professor_id', 'matricula'], 'suap_formatos': ['endpoint'],
+    'cadastros_evento_suap': ['pessoa_id'],
 }
+
+
+def _periodo(evento):
+    meses = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split()
+    periodo = evento.get('periodo', '').lower()
+    mes = next((i for i, nome in enumerate(meses, 1) if nome in periodo), 12)
+    dias = [int(n) for n in re.findall(r'\b[0-9]{1,2}\b', periodo)] or [3, 4]
+    ano = int(evento.get('ano', 2026))
+    return date(ano, mes, dias[0]), date(ano, mes, dias[-1])
 
 
 def _padrao(con, eventos):
@@ -28,45 +41,55 @@ def _padrao(con, eventos):
     marca = base()
     evento, instituicao = marca['evento'], marca['instituicao']
     atividades = sa.table('atividades', sa.column('data', sa.Date))
-    inicio, fim = con.execute(sa.select(sa.func.min(atividades.c.data), sa.func.max(atividades.c.data))).one()
-    if not inicio:
-        meses = 'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split()
-        periodo = evento.get('periodo', '').lower()
-        mes = next((i for i, nome in enumerate(meses, 1) if nome in periodo), 12)
-        dias = [int(n) for n in re.findall(r'\b[0-9]{1,2}\b', periodo)] or [3, 4]
-        ano = int(evento.get('ano', 2026))
-        inicio, fim = date(ano, mes, dias[0]), date(ano, mes, dias[-1])
-    antiga = sa.Table('configuracao_evento', sa.MetaData(), autoload_with=con)
-    linha = con.execute(sa.select(antiga).where(antiga.c.id == 1)).first()
-    ajustes = dict(linha.ajustes) if linha else {}
-    ajustes.setdefault('suap', {'evento': config().suap_evento})
+    datas = sa.select(sa.func.min(atividades.c.data).label('inicio'), sa.func.max(atividades.c.data).label('fim'))
     dados = dict(slug='etal', nome=evento['nome'], sigla=evento['sigla'], resumo='', descricao=evento.get('sobre', ''),
-                 inicio=inicio, fim=fim, fuso=config().fuso, local=instituicao.get('nome', ''),
-                 cidade=instituicao.get('cidade', ''), modalidade='presencial', situacao='publicado', padrao=True,
-                 link_online='', ajustes=ajustes, inscricao={'modo': 'externa', 'link': evento.get('inscricao', '')})
-    if linha:
-        dados.update(atualizado_por=linha.atualizado_por, atualizado_em=linha.atualizado_em)
-    con.execute(eventos.insert().values(**dados))
+                 fuso=config().fuso, local=instituicao.get('nome', ''), cidade=instituicao.get('cidade', ''),
+                 modalidade='presencial', situacao='publicado', padrao=True, link_online='')
+    ajustes = {'suap': {'evento': config().suap_evento}}
+    inscricao = {'modo': 'externa', 'link': evento.get('inscricao', '')}
+    if con.dialect.name == 'postgresql':
+        # O próprio banco lê os dados antigos, inclusive ao executar o script gerado por --sql.
+        inicio, fim = _periodo(evento)
+        con.execute(sa.text("""
+            INSERT INTO eventos (slug, nome, sigla, resumo, descricao, fuso, local, cidade, modalidade, situacao,
+                                 padrao, link_online, inicio, fim, ajustes, inscricao, atualizado_por, atualizado_em)
+            SELECT :slug, :nome, :sigla, :resumo, :descricao, :fuso, :local, :cidade, :modalidade, :situacao,
+                   :padrao, :link_online, coalesce(d.inicio, :inicio), coalesce(d.fim, :fim),
+                   CAST(CAST(:ajustes AS jsonb) || coalesce(CAST(c.ajustes AS jsonb), '{}'::jsonb) AS json),
+                   CAST(:inscricao AS json), c.atualizado_por, coalesce(c.atualizado_em, now())
+            FROM (SELECT min(data) AS inicio, max(data) AS fim FROM atividades) d
+            LEFT JOIN configuracao_evento c ON c.id = 1
+        """).bindparams(**dados, inicio=inicio, fim=fim, ajustes=json.dumps(ajustes), inscricao=json.dumps(inscricao)))
+    else:
+        inicio, fim = con.execute(datas).one()
+        if not inicio:
+            inicio, fim = _periodo(evento)
+        antiga = sa.Table('configuracao_evento', sa.MetaData(), autoload_with=con)
+        linha = con.execute(sa.select(antiga).where(antiga.c.id == 1)).first()
+        if linha:
+            ajustes.update(linha.ajustes)
+            dados.update(atualizado_por=linha.atualizado_por, atualizado_em=linha.atualizado_em)
+        con.execute(eventos.insert().values(**dados, inicio=inicio, fim=fim, ajustes=ajustes, inscricao=inscricao))
     op.drop_table('configuracao_evento')
 
 
 def _vincular(con, nome):
-    insp = sa.inspect(con)
+    insp = None if op.get_context().as_sql else sa.inspect(con)
     op.add_column(nome, sa.Column('evento_id', sa.Integer()))
-    tabela = sa.table(nome, sa.column('evento_id'))
+    tabela = sa.table(nome, sa.column('evento_id', sa.Integer))
     con.execute(tabela.update().values(evento_id=1))
-    pk = insp.get_pk_constraint(nome)
     nomes = {'pk': 'pk_%(table_name)s', 'uq': 'uq_%(table_name)s'}
     with op.batch_alter_table(nome, naming_convention=nomes) as lote:
         lote.alter_column('evento_id', existing_type=sa.Integer(), nullable=False)
         lote.create_foreign_key(f'fk_{nome}_evento', 'eventos', ['evento_id'], ['id'], ondelete='CASCADE')
         lote.create_index(f'ix_{nome}_evento_id', ['evento_id'])
         if nome in COMPOSTAS:
-            lote.drop_constraint(pk['name'] or f'pk_{nome}', type_='primary')
-            lote.create_primary_key(f'pk_{nome}', [*pk['constrained_columns'], 'evento_id'])
+            chave = insp.get_pk_constraint(nome)['name'] if insp else f'{nome}_pkey'
+            lote.drop_constraint(chave or f'pk_{nome}', type_='primary')
+            lote.create_primary_key(f'pk_{nome}', [*COMPOSTAS[nome], 'evento_id'])
         if nome == 'inscricoes':
-            unica = insp.get_unique_constraints(nome)[0]
-            lote.drop_constraint(unica['name'] or 'uq_inscricoes', type_='unique')
+            chave = insp.get_unique_constraints(nome)[0]['name'] if insp else 'inscricoes_pessoa_id_grupo_key'
+            lote.drop_constraint(chave or 'uq_inscricoes', type_='unique')
             lote.create_unique_constraint('uq_inscricoes_grupo', ['evento_id', 'pessoa_id', 'grupo'])
         if nome == 'equipe':
             lote.add_column(sa.Column('papel', sa.String(16), nullable=False, server_default='organizacao'))
