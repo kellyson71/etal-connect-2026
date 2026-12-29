@@ -1,0 +1,51 @@
+/* Página de apresentação. A cor do evento chega pelas variáveis abaixo, calculadas em cor.ts. */
+.font-cartaz {
+  font-family: 'Anybody Variable', 'Arial Narrow', sans-serif;
+}
+.pagina {
+  --margem: clamp(20px, 4.4vw, 72px);
+  background: var(--papel);
+  color: #14130f;
+  font-size: clamp(17px, 1.2vw, 19px);
+  line-height: 1.55;
+}
+.titulo {
+  font-family: 'Anybody Variable', 'Arial Narrow', sans-serif;
+  font-weight: 760;
+  font-stretch: 82%;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+}
+/* Vidro: usado só onde há algo passando por trás. */
+.vidro {
+  background: rgb(255 255 255 / 0.66);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 0 0 1px rgb(255 255 255 / 0.4),
+    0 18px 44px -22px rgb(20 19 15 / 0.45);
+}
+.vidro-escuro {
+  background: rgb(20 19 15 / 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vidro {
+    background: #fff;
+  }
+  .vidro-escuro {
+    background: #14130f;
+  }
+}
+.pagina :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
