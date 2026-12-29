@@ -1,13 +1,15 @@
 /* Peças do painel: rótulos, seletores, confirmação e estados de espera, todas em cima do shadcn/ui. */
-import { CalendarDays, Check, Copy } from 'lucide-react';
+import { CalendarDays, Check, Copy, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ptBR } from 'react-day-picker/locale';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AnimatedCircularProgressBar } from '@/components/bits/AnimatedCircularProgressBar';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { mensagem, type ErroApi, type Evento } from '@/lib/api';
 import { dias, hoje, periodo } from '@/lib/datas';
@@ -35,11 +37,12 @@ export function Escolha({ valor, mudar, opcoes, rotulo, className }: { valor: st
   );
 }
 
-export function Chave({ ligado, mudar, titulo, nota, extra }: { ligado: boolean; mudar: (v: boolean) => void; titulo: string; nota?: string; extra?: ReactNode }) {
+export function Chave({ ligado, mudar, titulo, nota, extra, Ic }: { ligado: boolean; mudar: (v: boolean) => void; titulo: string; nota?: string; extra?: ReactNode; Ic?: LucideIcon }) {
   return (
     <div className="flex items-center gap-4 border-t py-3.5 first:border-t-0">
       <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-5">
-        <span><b className="block font-semibold">{titulo}</b>{nota && <span className="block text-sm text-muted-foreground">{nota}</span>}</span>
+        {Ic && <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl transition-colors', ligado ? 'bg-[color-mix(in_srgb,var(--ev)_13%,white)] text-(--ev-forte)' : 'bg-secondary text-muted-foreground')}><Ic className="size-5" aria-hidden /></span>}
+        <span className="mr-auto"><b className="block font-semibold">{titulo}</b>{nota && <span className="block text-sm text-muted-foreground">{nota}</span>}</span>
         <Switch checked={ligado} onCheckedChange={mudar} aria-label={titulo} className="scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />
       </label>
       {extra}
@@ -50,24 +53,30 @@ export function Chave({ ligado, mudar, titulo, nota, extra }: { ligado: boolean;
 const isoDe = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
 const dataDe = (s: string) => new Date(`${s}T12:00:00`);
 /** Começo e fim no mesmo calendário: escolher o período é um gesto só. */
-export function Periodo({ inicio, fim, mudar }: { inicio: string; fim: string; mudar: (i: string, f: string) => void }) {
+export function Periodo({ inicio, fim, mudar, className }: { inicio: string; fim: string; mudar: (i: string, f: string) => void; className?: string }) {
   const [aberto, setAberto] = useState(false);
   const n = dias(inicio, fim) + 1;
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className="h-11 w-full justify-start bg-white text-base font-normal">
+        <Button type="button" variant="outline" className={cn('h-11 w-full justify-start bg-white text-base font-normal', className)}>
           <CalendarDays className="text-muted-foreground" />{periodo(inicio, fim)}<span className="ml-auto text-sm text-muted-foreground">{n === 1 ? '1 dia' : `${n} dias`}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
         <Calendar mode="range" locale={ptBR} defaultMonth={dataDe(inicio)} selected={{ from: dataDe(inicio), to: dataDe(fim) }}
           onSelect={(r) => r?.from && mudar(isoDe(r.from), isoDe(r.to || r.from))} className="[--cell-size:2.5rem]" />
-        <p className="px-3 pb-2 text-sm text-muted-foreground">Toque no primeiro e no último dia.</p>
       </PopoverContent>
     </Popover>
   );
 }
+
+/** Anel de progresso, sempre sobre o painel na cor do evento. */
+export const Anel = ({ valor, de, pct, className }: { valor: number; de: number; pct?: boolean; className?: string }) => (
+  <AnimatedCircularProgressBar max={Math.max(1, de)} value={valor} gaugePrimaryColor="var(--ev-tinta)" gaugeSecondaryColor="color-mix(in srgb, var(--ev-tinta) 24%, transparent)" className={cn('shrink-0 font-titulo tracking-tight tabular-nums', className)}>
+    {pct ? `${Math.round((valor / Math.max(1, de)) * 100)}%` : `${valor}/${de}`}
+  </AnimatedCircularProgressBar>
+);
 
 export async function copiar(texto: string, aviso = 'Link copiado') {
   try { await navigator.clipboard.writeText(texto); toast.success(aviso); } catch { toast.error(`Não deu para copiar. Selecione e copie: ${texto}`); }
@@ -103,7 +112,7 @@ export function Confirmar({ aberto, fechar, titulo, children, acao, perigo, faze
   );
 }
 
-export const Abrindo = () => <p className="abrindo py-10 text-muted-foreground" role="status">Abrindo…</p>;
+export const Abrindo = () => <div className="abrindo grid gap-4" role="status"><span className="sr-only">Abrindo…</span><Skeleton className="h-72 rounded-[28px] bg-white/70" /><Skeleton className="h-14 rounded-2xl bg-white/70" /></div>;
 export const Falhou = ({ erro, denovo }: { erro: ErroApi; denovo: () => void }) => (
   <div className="placa p-8"><p className="mb-4">{erro.message}</p><Button variant="outline" onClick={denovo}>Tentar de novo</Button></div>
 );

@@ -1,5 +1,5 @@
 /* Inscrição: à esquerda as regras e perguntas; à direita, a página como a pessoa vê no celular. */
-import { ExternalLink } from 'lucide-react';
+import { DoorOpen, ExternalLink, ListOrdered, TicketCheck, UserCheck } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -12,11 +12,7 @@ import { useEvento, useSujo } from './App';
 import { Abrindo, BotaoCopiar, Campo, Chave, Falhou, entrada } from './pecas';
 import { Perguntas, conferirPerguntas } from './Perguntas';
 
-const MODOS = [
-  ['app', 'Pela nossa página', 'Formulário, vagas e lista de espera por aqui.'],
-  ['externa', 'Em outro site', 'SUAP, Google Forms ou outro. O botão leva para lá.'],
-  ['livre', 'Sem inscrição', 'É só chegar e fazer o crachá no app.'],
-] as const;
+const MODOS = [['app', 'Aqui no app', TicketCheck], ['externa', 'Outro site', ExternalLink], ['livre', 'Entrada livre', DoorOpen]] as const;
 
 export function Inscricao() {
   const { ev } = useEvento();
@@ -53,18 +49,17 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <form onSubmit={enviar} noValidate className="placa grid gap-7 p-5 sm:p-7">
-        <RadioGroup value={f.modo} onValueChange={(v) => p({ modo: v as FormInscricao['modo'] })} aria-label="Como as pessoas se inscrevem" className="grid gap-2.5 sm:grid-cols-3">
-          {MODOS.map(([v, t, n]) => <label key={v} className="flex cursor-pointer gap-3 rounded-2xl border border-input p-4 has-[[data-state=checked]]:border-ev has-[[data-state=checked]]:bg-[color-mix(in_srgb,var(--ev)_7%,white)] has-[[data-state=checked]]:ring-1 has-[[data-state=checked]]:ring-ev"><RadioGroupItem value={v} className="mt-1 border-input text-ev" /><span><b className="block leading-snug font-semibold">{t}</b><span className="mt-1 block text-sm text-muted-foreground">{n}</span></span></label>)}
+        <RadioGroup value={f.modo} onValueChange={(v) => p({ modo: v as FormInscricao['modo'] })} aria-label="Como as pessoas se inscrevem" className="grid grid-cols-3 gap-2">
+          {MODOS.map(([v, t, Ic]) => <label key={v} className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl p-4 text-center font-semibold text-muted-foreground transition-colors hover:bg-secondary/60 has-[:focus-visible]:outline-3 has-[[data-state=checked]]:bg-[color-mix(in_srgb,var(--ev)_10%,white)] has-[[data-state=checked]]:text-(--ev-forte) max-sm:px-1 max-sm:text-sm"><RadioGroupItem value={v} className="sr-only" /><Ic className="size-7" strokeWidth={1.8} aria-hidden />{t}</label>)}
         </RadioGroup>
         {f.modo === 'externa' && <Campo rotulo="Link da inscrição"><Input type="url" value={f.link} placeholder="https://" onChange={(x) => p({ link: x.target.value })} className={entrada} /></Campo>}
         {f.modo === 'app' && <>
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_150px]"><Campo rotulo="Abre em" nota="Vazio: ao publicar"><Input type="datetime-local" value={f.abre?.slice(0, 16) || ''} onChange={(x) => p({ abre: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Fecha em" nota="Vazio: quando começar"><Input type="datetime-local" value={f.fecha?.slice(0, 16) || ''} onChange={(x) => p({ fecha: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Vagas no evento"><Input type="number" min={1} max={50000} placeholder="Sem limite" value={f.vagas ?? ''} onChange={(x) => p({ vagas: +x.target.value || null })} className={entrada} /></Campo></div>
-          <div><Chave titulo="Lista de espera" nota="Quando alguém desiste, a próxima pessoa entra sozinha." ligado={f.espera} mudar={(espera) => p({ espera })} /><Chave titulo="Aprovar uma por uma" nota="A inscrição espera a equipe confirmar em Pessoas." ligado={f.aprovacao} mudar={(aprovacao) => p({ aprovacao })} /></div>
-          <p className="rounded-2xl bg-secondary/60 px-4 py-3.5"><b className="font-semibold">Já vem da conta:</b> nome, e-mail, matrícula e curso. Ninguém digita de novo.</p>
-          <Perguntas titulo="Perguntas" lista={f.perguntas} mudar={(perguntas) => p({ perguntas })} />
+          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[1fr_1fr_150px]"><Campo rotulo="Abre em"><Input type="datetime-local" value={f.abre?.slice(0, 16) || ''} onChange={(x) => p({ abre: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Fecha em"><Input type="datetime-local" value={f.fecha?.slice(0, 16) || ''} onChange={(x) => p({ fecha: x.target.value || null })} className={entrada} /></Campo><Campo rotulo="Vagas no evento"><Input type="number" min={1} max={50000} placeholder="Sem limite" value={f.vagas ?? ''} onChange={(x) => p({ vagas: +x.target.value || null })} className={entrada} /></Campo></div>
+          <div><Chave titulo="Lista de espera" Ic={ListOrdered} ligado={f.espera} mudar={(espera) => p({ espera })} /><Chave titulo="Aprovar uma por uma" Ic={UserCheck} ligado={f.aprovacao} mudar={(aprovacao) => p({ aprovacao })} /></div>
+          <Perguntas titulo="Perguntas" fixas={['Nome', 'E-mail', 'Matrícula', 'Curso']} lista={f.perguntas} mudar={(perguntas) => p({ perguntas })} />
           <Campo rotulo="Mensagem depois de se inscrever"><Textarea rows={2} maxLength={600} value={f.mensagem} placeholder="Ex.: traga jaleco para as oficinas de laboratório" onChange={(x) => p({ mensagem: x.target.value })} className="bg-white text-base md:text-base" /></Campo>
         </>}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center gap-4 rounded-b-[22px] border-t bg-white px-5 py-4 max-lg:bottom-20 sm:-mx-7 sm:-mb-7 sm:px-7"><Button disabled={!sujo || indo} className="h-11 px-6">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
+        <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center gap-4 rounded-b-[22px] border-t bg-white px-5 py-4 max-lg:bottom-20 sm:-mx-7 sm:-mb-7 sm:px-7"><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
       </form>
       <aside className="grid justify-items-center gap-4 xl:sticky xl:top-4">
         <Previa f={f} as={as} />

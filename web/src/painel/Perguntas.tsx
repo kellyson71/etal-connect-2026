@@ -1,5 +1,5 @@
 /* Editor de perguntas, o mesmo na inscrição do evento e na de cada atividade. */
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -21,11 +21,12 @@ export function conferirPerguntas(ps: Pergunta[]) {
   });
 }
 
-export function Perguntas({ titulo, lista, mudar }: { titulo: string; lista: Pergunta[]; mudar: (l: Pergunta[]) => void }) {
+export function Perguntas({ titulo, fixas, lista, mudar }: { titulo: string; fixas?: string[]; lista: Pergunta[]; mudar: (l: Pergunta[]) => void }) {
   const troca = (i: number, d: Partial<Pergunta>) => mudar(lista.map((p, j) => (j === i ? { ...p, ...d } : p)));
   const move = (i: number, j: number) => { const l = [...lista]; [l[i], l[j]] = [l[j], l[i]]; mudar(l); };
   return (
     <section><h3 className="mb-3 text-lg">{titulo}</h3>
+      {fixas && <ul className="mb-3 flex flex-wrap gap-2" aria-label="Já vêm da conta">{fixas.map((x) => <li key={x} className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-[15px] text-muted-foreground"><Lock className="size-3.5" aria-hidden />{x}</li>)}</ul>}
       <ol className="grid gap-3">{lista.map((p, i) => (
         <li key={p.id} className="rounded-2xl border bg-white p-3.5">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]"><Input autoFocus={!p.rotulo} value={p.rotulo} maxLength={200} placeholder="Escreva a pergunta" aria-label={`Pergunta ${i + 1}`} onChange={(e) => troca(i, { rotulo: e.target.value })} className={`${entrada} font-semibold`} /><Escolha rotulo="Tipo de resposta" valor={p.tipo} mudar={(tipo) => troca(i, { tipo })} opcoes={TIPOS} /></div>

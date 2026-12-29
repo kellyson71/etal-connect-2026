@@ -1,41 +1,56 @@
-/* Meus eventos (cada um é um ingresso com canhoto) e a criação, com o crachá mudando ao lado. */
-import { CopyPlus, Link2, MoreHorizontal, Plus } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
+/* Meus eventos (o próximo em destaque, o resto em linhas) e a criação, uma pergunta por vez, com o crachá mudando ao lado. */
+import { Check, CopyPlus, Link2, MapPin, MoreHorizontal, Plus, Shuffle, Video } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import CountUp from '@/components/bits/CountUp';
+import Stepper, { Step } from '@/components/bits/Stepper';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { api, corVars, enderecoCurto, mensagem, useDados, type Evento, type Plataforma } from '@/lib/api';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { api, corVars, mensagem, useDados, type Evento, type Plataforma } from '@/lib/api';
 import { conta, diaDe, dias, hoje, mesCurto, periodo, somaDias } from '@/lib/datas';
 import { Cracha } from '@/lib/cracha';
 import { cn } from '@/lib/utils';
-import { Abrindo, Campo, Escolha, Falhou, Periodo, copiar, entrada, faseTexto } from './pecas';
+import { useCorDaPagina } from './App';
+import { Abrindo, Campo, Falhou, Periodo, copiar, entrada, faseTexto } from './pecas';
 
-function Ingresso({ e, duplicar }: { e: Evento; duplicar: () => void }) {
-  const passou = e.fase === 'depois';
-  const lado = e.fase === 'rascunho' ? (e.faltas.length ? `${conta(e.faltas.length, 'item', 'itens')} para publicar` : 'Só a equipe vê') : `${conta(e.numeros.inscritos, 'inscrição', 'inscrições')}, ${conta(e.numeros.atividades, 'atividade', 'atividades')}`;
+const ir = (e: Evento) => `#/${e.slug}/${e.fase === 'aovivo' ? 'dia' : 'resumo'}`;
+function Mais({ e, duplicar, className }: { e: Evento; duplicar: () => void; className?: string }) {
   return (
-    <li style={corVars(e.cor)} className="group relative drop-shadow-[0_10px_18px_#141b2b1c]">
-      <div className={cn('grid grid-cols-[92px_minmax(0,1fr)] rounded-2xl bg-white transition-transform duration-200 group-hover:-translate-y-0.5 sm:grid-cols-[132px_minmax(0,1fr)]',
-        '[mask:radial-gradient(circle_10px_at_92px_0,#0000_97%,#000)_top/100%_51%_no-repeat,radial-gradient(circle_10px_at_92px_100%,#0000_97%,#000)_bottom/100%_51%_no-repeat] sm:[mask:radial-gradient(circle_10px_at_132px_0,#0000_97%,#000)_top/100%_51%_no-repeat,radial-gradient(circle_10px_at_132px_100%,#0000_97%,#000)_bottom/100%_51%_no-repeat]')}>
-        <p aria-hidden className={cn('grid content-center border-r-2 border-dotted border-white text-center font-titulo leading-none', passou ? 'bg-secondary text-muted-foreground' : e.fase === 'rascunho' ? 'border-ev bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-ev text-ev-tinta')}>
-          <b className={cn('font-semibold tracking-tighter', passou ? 'text-3xl' : 'text-4xl sm:text-[56px]')}>{diaDe(e.inicio)}</b><span className="mt-1 text-lg">{mesCurto(e.inicio)}</span>
-        </p>
-        <div className={cn('flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 pr-14 pl-5 sm:pl-7', passou ? 'py-4' : 'py-5 sm:min-h-36')}>
-          <div className="min-w-0 flex-1 basis-72">
-            <h2 className={cn('leading-tight [overflow-wrap:anywhere]', passou ? 'text-lg' : 'text-xl sm:text-2xl')}>
-              <a href={`#/${e.slug}/${e.fase === 'aovivo' ? 'dia' : 'resumo'}`} className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:outline-3 focus-visible:after:outline-ring">{e.nome}</a></h2>
-            <p className="mt-1.5">{periodo(e.inicio, e.fim, passou)}{e.local && `, ${e.local}`}</p>
-            {!passou && <p className="mt-0.5 truncate text-[15px] text-muted-foreground">{enderecoCurto(e.url)}</p>}
-          </div>
-          <p className="sm:text-right"><b className="block font-titulo font-semibold">{faseTexto(e)}</b><span className="text-[15px] text-muted-foreground">{lado}</span></p>
-        </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações de ${e.nome}`} className={cn('absolute rounded-full', className)}><MoreHorizontal /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => copiar(e.url)}><Link2 />Copiar link</DropdownMenuItem><DropdownMenuItem onSelect={duplicar}><CopyPlus />Usar como modelo</DropdownMenuItem></DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/* O próximo evento é o que importa ao abrir o painel: ganha a tela. */
+function Proximo({ e, duplicar }: { e: Evento; duplicar: () => void }) {
+  const n = dias(hoje(), e.inicio);
+  const [numero, rotulo] = e.fase === 'aovivo' ? [e.numeros.credenciados, e.numeros.credenciados === 1 ? 'chegou' : 'chegaram'] : e.fase === 'rascunho' ? [null, ''] : [e.numeros.inscritos, e.numeros.inscritos === 1 ? 'inscrito' : 'inscritos'];
+  return (
+    <article style={corVars(e.cor)} className="foco group flex min-h-80 flex-col justify-between gap-10 p-7 transition-transform duration-300 hover:-translate-y-1 sm:p-10">
+      <p className="vidro-cor w-fit rounded-full px-4 py-1.5 font-semibold">{e.fase === 'antes' && n > 1 ? `Em ${n} dias` : faseTexto(e)}</p>
+      <div className="flex items-end justify-between gap-x-10 gap-y-6 max-sm:flex-col max-sm:items-start">
+        <div className="min-w-0"><h2 className="max-w-[18ch] text-[clamp(2rem,5vw,3.6rem)] leading-[1.02] tracking-[-0.03em] [overflow-wrap:anywhere]"><a href={ir(e)} className="outline-none after:absolute after:inset-0 after:rounded-[28px] focus-visible:after:outline-4 focus-visible:after:-outline-offset-6 focus-visible:after:outline-current">{e.nome}</a></h2>
+          <p className="mt-3 text-lg opacity-90">{periodo(e.inicio, e.fim, false)}{e.local && `, ${e.local}`}</p></div>
+        {numero !== null && <p className="shrink-0 sm:text-right"><CountUp to={numero} duration={1} separator="." className="font-titulo text-7xl leading-none font-semibold tracking-[-0.05em] tabular-nums" /><span className="mt-1 block text-lg font-medium">{rotulo}</span></p>}
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações de ${e.nome}`} className="absolute top-3 right-3"><MoreHorizontal /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => copiar(e.url)}><Link2 />Copiar link</DropdownMenuItem><DropdownMenuItem onSelect={duplicar}><CopyPlus />Usar como modelo</DropdownMenuItem></DropdownMenuContent>
-      </DropdownMenu>
+      <Mais e={e} duplicar={duplicar} className="top-6 right-6 text-inherit hover:bg-white/20 hover:text-inherit" />
+    </article>
+  );
+}
+
+function Linha({ e, duplicar }: { e: Evento; duplicar: () => void }) {
+  const passou = e.fase === 'depois';
+  return (
+    <li style={corVars(e.cor)} className="group relative flex min-h-22 items-center gap-5 rounded-2xl pr-14 pl-3 transition-colors hover:bg-white">
+      <span aria-hidden className={cn('grid size-16 shrink-0 content-center rounded-2xl text-center font-titulo leading-none', passou ? 'bg-secondary text-muted-foreground' : 'bg-ev text-ev-tinta')}><b className="text-2xl font-semibold tracking-tight">{diaDe(e.inicio)}</b><span className="mt-0.5 text-sm">{mesCurto(e.inicio)}</span></span>
+      <h3 className={cn('min-w-0 flex-1 text-lg leading-tight [overflow-wrap:anywhere]', passou ? 'font-medium text-muted-foreground' : 'sm:text-xl')}><a href={ir(e)} className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:outline-3 focus-visible:after:outline-ring">{e.nome}</a></h3>
+      <span className={cn('shrink-0 text-[15px] max-sm:hidden', e.fase === 'rascunho' ? 'rounded-full bg-[#fdeccd] px-3 py-1 font-medium text-[#6f3c00]' : 'text-muted-foreground')}>{passou ? conta(e.numeros.credenciados, 'pessoa veio', 'pessoas vieram') : faseTexto(e)}</span>
+      <Mais e={e} duplicar={duplicar} className="top-1/2 right-2 -translate-y-1/2" />
     </li>
   );
 }
@@ -49,7 +64,7 @@ function Duplicar({ e, fechar }: { e: Evento; fechar: () => void }) {
   return (
     <Dialog open onOpenChange={(v) => !v && fechar()}>
       <DialogContent>
-        <DialogHeader><DialogTitle className="text-xl">Novo evento a partir deste</DialogTitle><DialogDescription className="text-base">Leva aparência, formulário e atividades, com as datas ajustadas. Pessoas e presenças não vão junto.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle className="text-xl">Novo evento a partir deste</DialogTitle><DialogDescription className="text-base">Leva aparência, formulário e atividades, com as datas ajustadas.</DialogDescription></DialogHeader>
         <form id="duplicar" className="grid gap-4" onSubmit={async (x) => {
           x.preventDefault(); setIndo(true);
           try { const n = await api.post<Evento>(`/eventos/${e.slug}/duplicar`, { nome: nome.trim(), inicio: ini }); toast.success('Cópia criada como rascunho'); location.hash = `#/${n.slug}/resumo`; } catch (y) { setErro(mensagem(y)); setIndo(false); }
@@ -73,18 +88,21 @@ export function MeusEventos({ p }: { p: Plataforma }) {
   const peso = { aovivo: 0, antes: 1, rascunho: 1, depois: 2 };
   const ativos = dados.filter((e) => e.fase !== 'depois').sort((a, b) => peso[a.fase] - peso[b.fase] || a.inicio.localeCompare(b.inicio));
   const passados = dados.filter((e) => e.fase === 'depois').sort((a, b) => b.inicio.localeCompare(a.inicio));
-  const criar = p.podeCriar && <Button asChild size="lg" className="h-11 rounded-xl"><a href="#/novo"><Plus />Criar evento</a></Button>;
-  if (!dados.length) return <main className="max-w-xl pt-[12vh]"><h1 className="text-4xl leading-[1.1] tracking-tight">Seu primeiro evento começa pelo nome e pela data</h1><p className="mt-4 mb-7 text-lg">Ele nasce como rascunho, com um link só seu. Programação, inscrição e aparência você ajusta depois.</p>{criar}</main>;
+  const criar = p.podeCriar && <Button asChild size="lg" className="h-12 rounded-full px-6 text-base"><a href="#/novo"><Plus />Criar evento</a></Button>;
+  if (!dados.length) return <main className="grid min-h-[70vh] place-content-center justify-items-center text-center"><div style={corVars('#22386f')} className="mb-8 w-52 -rotate-6"><Cracha nome="Seu evento" linha="Em breve" /></div><h1 className="max-w-[14ch] text-[clamp(2.2rem,6vw,4rem)] leading-[1.02] tracking-[-0.03em]">Qual vai ser o primeiro?</h1><div className="mt-7">{criar}</div></main>;
+  const [prox, ...outros] = ativos;
   return (
-    <main className="mx-auto max-w-5xl pt-6 pb-20">
-      <div className="mb-7 flex items-center justify-between gap-4"><h1 className="text-3xl tracking-tight sm:text-[40px]">Meus eventos</h1>{criar}</div>
-      {ativos.length ? <ul className="grid gap-4">{ativos.map((e) => <Ingresso key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul> : <p className="py-8 text-muted-foreground">Nenhum evento marcado. Crie um novo ou use um que já passou como modelo.</p>}
-      {passados.length > 0 && <><h2 className="mt-12 mb-4 text-xl">Já aconteceram</h2><ul className="grid gap-3">{passados.map((e) => <Ingresso key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul></>}
+    <main className="mx-auto max-w-5xl pt-4 pb-20">
+      <div className="mb-5 flex items-center justify-between gap-4"><h1 className="text-2xl tracking-tight">Meus eventos</h1>{criar}</div>
+      {prox && <Proximo e={prox} duplicar={() => setCopia(prox)} />}
+      {outros.length > 0 && <ul className="mt-5 grid gap-1">{outros.map((e) => <Linha key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul>}
+      {passados.length > 0 && <><h2 className="mt-10 mb-2 px-3 font-sans text-base font-semibold text-muted-foreground">Já aconteceram</h2><ul className="grid gap-1">{passados.map((e) => <Linha key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul></>}
       {copia && <Duplicar e={copia} fechar={() => setCopia(null)} />}
     </main>
   );
 }
 
+const Pergunta = ({ children }: { children: ReactNode }) => <h2 className="mb-6 text-[clamp(1.9rem,4.5vw,3rem)] leading-[1.05] tracking-[-0.03em]">{children}</h2>;
 const CORES = ['#22386f', '#0b6b57', '#8a1c3b', '#d9480f', '#5b3a1e', '#1a1a1a', '#f2b705', '#2f7dd1'];
 export function Cores({ cor, mudar }: { cor: string; mudar: (c: string) => void }) {
   return (
@@ -123,33 +141,39 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
     }, 300);
     return () => { vale = false; clearTimeout(t); };
   }, [pedido, mexeu]);
-  const criar = async (x: FormEvent) => {
-    x.preventDefault();
-    if (nome.trim().length < 3) { setErro('Dê um nome ao evento, com pelo menos 3 letras.'); return campoNome.current?.focus(); }
+  const [passo, setPasso] = useState(1);
+  const curto = nome.trim().length < 3;
+  useEffect(() => { if (passo === 1) campoNome.current?.focus(); setErro(''); }, [passo]);
+  const criar = async () => {
     if (livre && !livre.ok) return setErro(livre.motivo);
     setIndo(true); setErro('');
     try { const n = await api.post<Evento>('/eventos', { nome: nome.trim(), ...data, modalidade, local: modalidade === 'online' ? '' : local.trim(), cor, slug: slug || undefined }); location.hash = `#/${n.slug}/resumo`; } catch (y) { setErro(mensagem(y)); setIndo(false); }
   };
+  useCorDaPagina(cor);
   return (
     <div style={corVars(cor)}><Casca p={p} voltar>
-      <main className="mx-auto grid max-w-5xl gap-10 pt-6 pb-20 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-16">
-        <form onSubmit={criar} noValidate className="placa grid gap-6 p-6 sm:p-9">
-          <h1 className="text-3xl tracking-tight sm:text-4xl">Novo evento</h1>
-          <Campo rotulo="Como ele se chama?"><Input ref={campoNome} value={nome} onChange={(x) => setNome(x.target.value)} maxLength={120} autoComplete="off" placeholder="Semana de Química do Alto Oeste" className="h-14 bg-white font-titulo text-xl md:text-xl" /></Campo>
-          <div><span className="mb-1.5 block text-[15px] font-semibold">Quando?</span><Periodo {...data} mudar={(inicio, fim) => setData({ inicio, fim })} /></div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div><span className="mb-1.5 block text-[15px] font-semibold">Formato</span><Escolha rotulo="Formato" valor={modalidade} mudar={setModalidade} opcoes={[['presencial', 'Presencial'], ['online', 'On-line'], ['hibrido', 'Presencial e on-line']]} /></div>
-            {modalidade !== 'online' && <Campo rotulo="Local"><Input value={local} onChange={(x) => setLocal(x.target.value)} maxLength={160} placeholder="Pode decidir depois" className={entrada} /></Campo>}
-          </div>
-          <Campo rotulo="Endereço na internet" erro={livre && !livre.ok ? livre.motivo : undefined} nota={livre?.ok ? 'Livre. Dá para ligar um domínio seu depois.' : 'Sai do nome. Dá para ligar um domínio seu depois.'}>
-            <span className="flex h-11 items-center rounded-lg border border-input bg-white pl-3 focus-within:ring-3 focus-within:ring-ring/50"><span className="shrink-0 text-muted-foreground max-sm:max-w-[45%] max-sm:truncate">{base}/e/</span>
-              <input value={slug} onChange={(x) => { setMexeu(true); setSlug(x.target.value.toLowerCase()); }} maxLength={40} autoCapitalize="none" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent font-medium outline-none" /></span>
-          </Campo>
-          {livre && !livre.ok && <Button type="button" variant="outline" className="-mt-3 w-fit" onClick={() => setSlug(livre.sugestao)}>Usar {livre.sugestao}</Button>}
-          <div><span className="mb-2.5 block text-[15px] font-semibold">Cor</span><Cores cor={cor} mudar={setCor} /></div>
-          <div><p role="alert" className="mb-3 font-medium text-destructive empty:hidden">{erro}</p><Button size="lg" disabled={indo} className="h-12 rounded-xl px-7 text-base">Criar rascunho</Button></div>
-        </form>
-        <aside aria-label="Como fica o crachá" className="justify-self-center max-lg:hidden"><div className="sticky top-0 -mt-20 grid justify-items-center"><div aria-hidden className="h-44 w-6 bg-ev [clip-path:polygon(0_0,100%_0,100%_100%,50%_92%,0_100%)]" /><div className="-mt-1.5 w-72"><Cracha nome={nome.trim() || 'Seu evento'} linha={periodo(data.inicio, data.fim)} /></div></div></aside>
+      <main className="mx-auto grid max-w-5xl items-center gap-10 pt-8 pb-20 lg:min-h-[76vh] lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-20">
+        <h1 className="sr-only">Novo evento</h1>
+        <div onKeyDown={(x) => { if (x.key === 'Enter' && x.target instanceof HTMLInputElement && x.target.type === 'text') { x.preventDefault(); if (passo === 3) criar(); else if (!curto) setPasso(passo + 1); } }}>
+          <Stepper step={passo} onStepChange={setPasso} onFinalStepCompleted={criar} linear indicator="bars" theme="light" frame={false} accentColor={cor} width="100%"
+            backButtonText="Voltar" nextButtonText="Continuar" completeButtonText="Criar evento" contentClassName="pt-6" nextButtonProps={{ disabled: curto || indo, className: 'h-13! rounded-full! px-7! text-base!' }} backButtonProps={{ className: 'h-13! rounded-full! text-base!' }}>
+            <Step title="Nome"><Pergunta>Como ele se chama?</Pergunta>
+              <Input ref={campoNome} aria-label="Nome do evento" value={nome} onChange={(x) => setNome(x.target.value)} maxLength={120} autoComplete="off" placeholder="Semana de Química" className="h-18 rounded-2xl border-0 bg-white px-6 font-titulo text-2xl shadow-sm md:text-2xl" /></Step>
+            <Step title="Quando e onde"><Pergunta>Quando e onde?</Pergunta>
+              <div className="grid gap-3"><Periodo {...data} mudar={(inicio, fim) => setData({ inicio, fim })} className="h-15 rounded-2xl border-0 px-5 text-lg shadow-sm" />
+                <ToggleGroup type="single" value={modalidade} onValueChange={(v) => v && setModalidade(v)} aria-label="Formato" spacing={2} className="grid w-full grid-cols-3">
+                  {([['presencial', 'Presencial', MapPin], ['online', 'On-line', Video], ['hibrido', 'Os dois', Shuffle]] as const).map(([k, x, Ic]) => <ToggleGroupItem key={k} value={k} className="h-22 flex-col gap-2 rounded-2xl bg-white text-base shadow-sm data-[state=on]:bg-ev data-[state=on]:text-ev-tinta [&_svg]:size-6"><Ic aria-hidden />{x}</ToggleGroupItem>)}
+                </ToggleGroup>
+                {modalidade !== 'online' && <Input aria-label="Local" value={local} onChange={(x) => setLocal(x.target.value)} maxLength={160} placeholder="Local, se já souber" className="h-15 rounded-2xl border-0 bg-white px-5 text-lg shadow-sm md:text-lg" />}</div></Step>
+            <Step title="Aparência"><Pergunta>Com que cara?</Pergunta>
+              <Cores cor={cor} mudar={setCor} />
+              <label className="mt-6 flex h-15 items-center rounded-2xl bg-white pl-5 text-lg shadow-sm focus-within:outline-3 focus-within:outline-ring"><span className="shrink-0 text-muted-foreground max-sm:max-w-[45%] max-sm:truncate">{base}/e/</span>
+                <input aria-label="Endereço na internet" value={slug} onChange={(x) => { setMexeu(true); setSlug(x.target.value.toLowerCase()); }} maxLength={40} autoCapitalize="none" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent font-semibold outline-none" />{livre?.ok && <Check className="mr-5 size-5 shrink-0 text-[#17653f]" aria-label="Livre" />}</label>
+              {livre && !livre.ok && <p className="mt-2 flex flex-wrap items-center gap-3 font-medium text-destructive">{livre.motivo}<Button type="button" variant="outline" size="sm" className="text-foreground" onClick={() => setSlug(livre.sugestao)}>Usar {livre.sugestao}</Button></p>}</Step>
+          </Stepper>
+          <p role="alert" className="mt-4 font-medium text-destructive empty:hidden">{erro}</p>
+        </div>
+        <aside aria-label="Como fica o crachá" className="grid justify-items-center max-lg:hidden"><div aria-hidden className="h-24 w-6 bg-ev [clip-path:polygon(0_0,100%_0,100%_100%,50%_92%,0_100%)]" /><div className="-mt-1.5 w-72"><Cracha nome={nome.trim() || 'Seu evento'} linha={periodo(data.inicio, data.fim)} /></div></aside>
       </main>
     </Casca></div>
   );
