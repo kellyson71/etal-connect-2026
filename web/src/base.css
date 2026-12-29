@@ -67,3 +67,26 @@
   h1, h2, h3 { @apply font-titulo font-semibold text-balance; }
   button:not(:disabled), [role='button'] { cursor: pointer; }
 }
+
+/* Vidro: usado só no que flutua por cima da cor do evento (barra, capa, dock). O conteúdo fica em superfície sólida. */
+@utility vidro {
+  background: color-mix(in srgb, white 58%, transparent);
+  backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow: inset 0 0 0 1px #ffffffa6, inset 0 1px 0 #fff, 0 10px 30px -14px #141b2b40;
+}
+@utility vidro-cor {
+  background: color-mix(in srgb, white 20%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ev-tinta) 26%, transparent);
+}
+@utility placa {
+  background: var(--card);
+  border-radius: calc(var(--radius) + 10px);
+  box-shadow: 0 1px 2px #141b2b12, 0 14px 34px -26px #141b2b59;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vidro { background: #fff; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

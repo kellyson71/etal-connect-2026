@@ -1,0 +1,14 @@
+export const hoje: () => string;
+export const dias: (a: string, b: string) => number;
+export const somaDias: (iso: string, n: number) => string;
+export const mesCurto: (iso: string) => string;
+export const diaDe: (iso: string) => number;
+export const semana: (iso: string, longo?: boolean) => string;
+export const dataLonga: (iso: string) => string;
+export const quando: (s?: string | null) => string;
+export function periodo(a: string, b: string, ano?: boolean): string;
+export const listaDias: (a: string, b: string) => string[];
+export const conta: (n: number, um: string, varios: string) => string;
+export const contraste: (a: string, b: string) => number;
+export const corValida: (c?: string | null) => string;
+export const tinta: (c?: string | null) => string;

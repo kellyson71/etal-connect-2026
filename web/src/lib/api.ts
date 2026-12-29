@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { corValida, tinta } from './datas';
+
+export type Evento = {
+  slug: string; nome: string; sigla: string; resumo: string; descricao: string; inicio: string; fim: string; horaInicio: string; horaFim: string;
+  local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; logo: string | null;
+  situacao: 'rascunho' | 'publicado' | 'encerrado'; fase: 'rascunho' | 'antes' | 'aovivo' | 'depois'; papel: 'dono' | 'organizacao' | 'monitor';
+  url: string; urlCaminho: string; dominio: string | null; publicacaoPedidaEm: string | null;
+  faltas: { campo: string; texto: string }[]; numeros: { inscritos: number; credenciados: number; atividades: number };
+};
+export type Pergunta = { id: string; rotulo: string; ajuda: string; tipo: string; obrigatoria: boolean; opcoes: string[] };
+export type Atividade = {
+  id: string; title: string; short: string; type: string; date: string; time: string; end: string; room: string; speaker: string;
+  seats: number | null; taken: number; description: string;
+  inscricao: { aberta: boolean; vagas?: number | null; grupo?: string; perguntas: Pergunta[] } | null;
+};
+export type Inscrito = {
+  pessoa: { id: number; nome: string; email: string; matricula: string | null; curso: string | null; instituicao: string | null };
+  situacao: string | null; inscritoEm: string | null; credenciadoEm: string | null; atividades: string[]; respostas: Record<string, unknown>;
+};
+export type FormInscricao = {
+  modo: 'app' | 'externa' | 'livre'; link: string; abre: string | null; fecha: string | null; vagas: number | null;
+  espera: boolean; aprovacao: boolean; perguntas: Pergunta[]; mensagem: string;
+};
+export type Plataforma = { nome: string; dominioBase: string | null; podeCriar: boolean; podePublicar: boolean; administra: boolean; pessoa: { nome: string; foto: string | null } | null };
+
+declare global {
+  interface Window { ETAL_CONFIG?: { api: string | null } }
+}
+const cfg = window.ETAL_CONFIG;
+/** Sem config.js apontando para uma API, as páginas abrem com um exemplo que vive só na memória. */
+export const EXEMPLO = cfg?.api == null;
+const base = String(cfg?.api || '').replace(/\/$/, '');
+
+export class ErroApi extends Error {
+  constructor(texto: string, public status: number) { super(texto); }
+}
+
+async function pedir<T>(caminho: string, metodo = 'GET', corpo?: unknown): Promise<T> {
+  if (EXEMPLO) {
+    const { responder } = await import('./exemplo.js');
+    return responder(caminho, metodo, corpo === undefined ? undefined : structuredClone(corpo)) as Promise<T>;
+  }
+  let r: Response;
+  try {
+    r = await fetch(base + caminho, {
+      method: metodo, credentials: 'include',
+      headers: corpo === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+  } catch {
+    throw new ErroApi('Sem conexão com o servidor. O que você digitou continua aqui.', 0);
+  }
+  const j = await r.json().catch(() => null);
+  if (r.ok) return j as T;
+  const d = j?.detail;
+  throw new ErroApi(
+    typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => String(x.msg || '').replace(/^Value error, /, '')).join(' ') : d?.texto || 'O servidor não conseguiu fazer isso agora.',
+    r.status,
+  );
+}
+const metodos = (pre: string) => ({
+  get: <T,>(c: string) => pedir<T>(pre + c),
+  post: <T,>(c: string, b: unknown = {}) => pedir<T>(pre + c, 'POST', b),
+  put: <T,>(c: string, b: unknown) => pedir<T>(pre + c, 'PUT', b),
+  patch: <T,>(c: string, b: unknown) => pedir<T>(pre + c, 'PATCH', b),
+  del: <T,>(c: string) => pedir<T>(pre + c, 'DELETE'),
+  url: (c: string) => base + pre + c,
+});
+export type Api = ReturnType<typeof metodos>;
+export const api = metodos('/api');
+export const doEvento = (slug: string) => metodos(`/e/${slug}/api`);
+export const mensagem = (x: unknown) => (x instanceof Error ? x.message : 'Algo deu errado.');
+
+/** Busca com recarga; resposta antiga nunca passa por cima da nova. */
+export function useDados<T>(buscar: () => Promise<T>, deps: unknown[]) {
+  const [dados, setDados] = useState<T | null>(null);
+  const [erro, setErro] = useState<ErroApi | null>(null);
+  const vez = useRef(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fn = useCallback(buscar, deps);
+  const recarregar = useCallback(async () => {
+    const eu = ++vez.current;
+    try {
+      const d = await fn();
+      if (eu === vez.current) { setDados(d); setErro(null); }
+    } catch (x) {
+      if (eu === vez.current) setErro(x as ErroApi);
+    }
+  }, [fn]);
+  useEffect(() => { recarregar(); return () => { vez.current++; }; }, [recarregar]);
+  return { dados, erro, recarregar, setDados };
+}
+
+export const corVars = (c?: string | null) => ({ '--ev': corValida(c), '--ev-tinta': tinta(c) }) as CSSProperties;
+export const enderecoCurto = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+/** Ferramentas que ainda moram no painel anterior, abertas já no evento certo. */
+export const ferramenta = (e: Evento, secao: string) => `${EXEMPLO ? '' : e.urlCaminho}admin.html#${secao}`;
