@@ -55,7 +55,7 @@ const communityTime = (p) =>
 const communityAvatar = (p) => {
   const own = p.author === String(D.person.id);
   const photo = own ? D.person.photo : p.photo;
-  return `<span class="community-avatar">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : esc(own ? D.person.initials : p.initials || '?')}</span>`;
+  return `<span class="community-avatar">${photo ? `<img src="${esc(assetUrl(photo))}" alt="" loading="lazy">` : esc(own ? D.person.initials : p.initials || '?')}</span>`;
 };
 const communityPosts = (v) => SOCIAL.posts(v);
 const communityGate = () =>

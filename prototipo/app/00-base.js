@@ -1,6 +1,8 @@
 /* app/00-base.js · dados, utilitários e ícones.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+const EVENTO = window.ETAL_EVENTO;
+const { localStorage, sessionStorage } = EVENTO;
 const D = window.DATA;
 /* Marca do app: nomes do evento, da instituição, do login e do grupo (backend/app/marca.json, gerada em marca.js). */
 const M = window.MARCA;
@@ -155,7 +157,7 @@ const mark = (cls = 'mark') =>
     <g class="hx hx3" transform="translate(30 59)"><path d="${hexPath}" fill="#65b32e"/><rect x="-6.500" y="-5" width="13" height="9" rx="1.500" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M-1.600-2.800V1.800L2.400-.500Z" fill="#fff"/><path d="M-3 6.500h6" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g></svg>`;
 const meAv = (cls = 'av') =>
   D.person.photo
-    ? `<span class="${cls} has-photo"><img src="${esc(D.person.photo)}" alt=""></span>`
+    ? `<span class="${cls} has-photo"><img src="${esc(assetUrl(D.person.photo))}" alt=""></span>`
     : `<span class="${cls}">${esc(D.person.initials)}</span>`;
 const TINTS = [
   '#dfe8fa,#22386f',
@@ -339,8 +341,11 @@ const buzz = (p) => {
 };
 const SAVE_KEY = 'etal-perfil';
 const API = window.ETAL_API; // null: só dados de exemplo
+/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
+const assetUrl = (p) => window.ASSET_DATA?.[p] || (API ? API.url(p) : p);
+const linkAtividade = (id) => new URL(`?abrir=${encodeURIComponent(id)}`, location.href).href;
 /* /demo (ou ?demo=1): ferramentas de teste, como os botões que simulam a leitura dos QRs. */
-const DEMO = /^\/(demo|homologacao)(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('demo');
+const DEMO = /^\/(demo|homologacao)(\/|$)/.test(EVENTO.caminho) || new URLSearchParams(location.search).has('demo');
 const DEMO_PERSON = { ...D.person };
 const store = {
   get(k) {

@@ -6,8 +6,8 @@
   const M = window.MARCA;
   if (!M) return;
   const CHAVE = 'marca-ajustes';
-  const cfg = window.ETAL_CONFIG || {};
-  const base = cfg.api == null || window.ETAL_DEMO ? null : String(cfg.api).replace(/\/$/, '');
+  const { localStorage, sessionStorage, url, demo } = window.ETAL_EVENTO;
+  const comApi = window.ETAL_CONFIG?.api != null && !demo;
   const ler = () => {
     try {
       return JSON.parse(localStorage.getItem(CHAVE)) || null;
@@ -75,17 +75,20 @@
       '--marca-grafico-2': h >= 70 && h <= 175 ? '#b36b14' : '#4f9a22',
     };
   };
-  const endereco = (u) => (u && u.startsWith('/api/') && base !== null ? base + u : u);
-
   /* a marca do arquivo, antes dos ajustes: é o "padrão" da tela de configurações */
   window.MARCA_BASE = JSON.parse(JSON.stringify(M));
   const guardado = ler();
   const aj = guardado?.ajustes || {};
   const nomeAntigo = M.app.nome;
   mesclar(M, JSON.parse(JSON.stringify(aj)));
+  if (comApi) {
+    if (M.visual?.horizonte) M.visual.horizonte = url(M.visual.horizonte);
+    if (M.grupo?.logo) M.grupo.logo = url(M.grupo.logo);
+    if (M.evento.logo) M.evento.logo = url(M.evento.logo);
+  }
   if (aj.app?.icone) {
     /* logo enviada no painel: entra no lugar dos hexágonos do ETAL */
-    M.app.icone = endereco(aj.app.icone);
+    M.app.icone = comApi ? url(aj.app.icone) : aj.app.icone;
     M.app.simbolo = 'logo';
     M.evento.logo = M.app.icone;
   }
@@ -133,8 +136,8 @@
     atual: guardado,
     tons,
   };
-  if (base === null || typeof fetch !== 'function') return;
-  fetch(`${base}/api/marca`, { credentials: 'include' })
+  if (!comApi || typeof fetch !== 'function') return;
+  fetch(url('/api/marca'), { credentials: 'include' })
     .then((r) => (r.ok ? r.json() : null))
     .then((novo) => {
       if (!novo) return;

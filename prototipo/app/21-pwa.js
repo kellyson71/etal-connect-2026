@@ -9,17 +9,18 @@ const swAllowed =
   (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
 if (swAllowed) {
   navigator.serviceWorker
-    .register('sw.js')
+    .register('sw.js', { scope: './' })
     .then((reg) => {
+      PWA.reg = reg;
       const watch = (w) =>
         w &&
         w.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) {
+          if (w.state === 'installed' && reg.active) {
             PWA.waiting = w;
             offerUpdate();
           }
         });
-      if (reg.waiting && navigator.serviceWorker.controller) {
+      if (reg.waiting && reg.active) {
         PWA.waiting = reg.waiting;
         offerUpdate();
       }
@@ -33,6 +34,7 @@ if (swAllowed) {
       /* sem service worker, o app segue online */
     });
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.source?.scriptURL !== new URL('sw.js', location.href).href) return;
     if (e.data?.type === 'ready') {
       PWA.ready = true;
       PWA.version = e.data.version;

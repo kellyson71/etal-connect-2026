@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { aplicar, daCamera, mistura, suave } from './camera.js';
 import { DESAT, VEU, VEUS } from './texturas.js';
 
+const { sessionStorage } = window.ETAL_EVENTO;
+
 const CHAVE = 'etal-mapa-novo-abertura';
 const clamp = (t) => Math.min(1, Math.max(0, t));
 const salto = (k) => {

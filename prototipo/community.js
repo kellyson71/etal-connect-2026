@@ -2,7 +2,7 @@
    (app/05-publicacoes-servidor.js), o estado vem da API neste mesmo formato e os exemplos saem, menos no /demo. */
 (() => {
   'use strict';
-  const key = 'etal-comunidade-v1';
+  const key = window.ETAL_EVENTO?.chave('etal-comunidade-v1') || 'etal-comunidade-v1';
   const blank = () => ({
     posts: [],
     messages: [],

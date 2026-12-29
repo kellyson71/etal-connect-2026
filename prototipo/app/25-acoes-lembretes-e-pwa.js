@@ -48,10 +48,9 @@ ACOES['update'] = (el, e, a) => {
   atualizandoTela();
   const recarregarDoZero = async () => {
     try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      await reg?.update();
+      await PWA.reg?.update();
       const ks = await caches.keys();
-      await Promise.all(ks.filter((k) => k.startsWith('etal-app-')).map((k) => caches.delete(k)));
+      await Promise.all(ks.filter((k) => k.startsWith(EVENTO.cache)).map((k) => caches.delete(k)));
     } catch (_) {
       /* segue para o recarregamento */
     }

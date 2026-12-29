@@ -96,7 +96,7 @@
     if (janela !== mostrada) {
       const qr = dados.qrs.find((q) => q.janela === janela);
       if (qr) {
-        $('qr').innerHTML = window.QRCode.svg(qr.url, { margin: 1, dark: '#0e1726' });
+        $('qr').innerHTML = window.QRCode.svg(window.ETAL_EVENTO.qr(qr.url), { margin: 1, dark: '#0e1726' });
         mostrada = janela;
       } else {
         $('qr').innerHTML = '';

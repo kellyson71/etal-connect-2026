@@ -120,6 +120,7 @@ export function montarManifest(m = lerMarca()) {
     short_name: m.app.curto,
     description: m.app.descricao,
     lang: 'pt-BR',
+    // O id implícito é a start_url resolvida na pasta de cada evento. Um id './' apontaria para a raiz da origem.
     start_url: './?origem=app',
     scope: './',
     display: 'standalone',

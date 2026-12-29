@@ -26,8 +26,10 @@ function abrir(guardado, marca) {
     document,
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     sessionStorage: { getItem: () => null, setItem() {} },
-    location: { reload() {} },
+    location: { pathname: '/', reload() {} },
   });
+  vm.runInContext(readFileSync(new URL('../evento.js', import.meta.url), 'utf8'), ctx);
+  window.ETAL_EVENTO = ctx.ETAL_EVENTO;
   vm.runInContext(codigo, ctx);
   return { M: window.MARCA, base: window.MARCA_BASE, estilos, titulo: document.title, api: window.MARCA_AJUSTES };
 }

@@ -18,6 +18,7 @@ def local(monkeypatch, tmp_path):
         (tmp_path / (nome + '.html')).write_text(nome)
     monkeypatch.setattr(servidor, 'PLATAFORMA', 'localhost')
     monkeypatch.setattr(servidor, 'ROOT', tmp_path)
+    monkeypatch.setattr(servidor, 'DIST', tmp_path / 'dist')
     monkeypatch.setattr(servidor, 'API', 'http://127.0.0.1:8011')
 
     def pedir(path, metodo='GET', origem='localhost', corpo=b''):
@@ -49,6 +50,20 @@ def test_arquivos_do_evento_e_da_plataforma(local):
     assert b'api: "/e/feira"' in pedir('/e/feira/config.js').corpo
     assert pedir('/e/feira/../server.py').codigo == 404
     assert pedir('/e/feira/api/eu', origem='estranho.org').codigo == 403
+
+
+def test_paginas_e_recursos_da_web(local):
+    servidor, pedir = local
+    dist = servidor.DIST
+    (dist / 'web').mkdir(parents=True)
+    for nome in ('painel', 'inscricao', 'apresentacao'):
+        (dist / (nome + '.html')).write_text('web ' + nome)
+        assert pedir('/e/feira/' + nome).corpo == ('web ' + nome).encode()
+    (dist / 'web/app.js').write_text('ok')
+    assert pedir('/').corpo == b'web apresentacao'
+    assert pedir('/e/feira/').corpo == b'index'
+    assert pedir('/e/feira/web/app.js?v=1').corpo == pedir('/web/app.js').corpo == b'ok'
+    assert pedir('/web/../../index.html').codigo == 404
 
 
 def test_proxy_conserva_cookie_prefixo_e_avisos(local, monkeypatch):

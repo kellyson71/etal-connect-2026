@@ -78,6 +78,7 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
   <div id="lista"></div>
 </main>
 <script src="config.js"></script>
+<script src="evento.js"></script>
 <script src="marca.js"></script>
 <script src="marca-ajustes.js"></script>
 <script src="plan-data.js"></script>
@@ -91,6 +92,7 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
   if (window.ETAL_CONFIG && window.ETAL_CONFIG.api !== null) $('#com-api').hidden = false;
 
   /* endereço do app: a pasta desta página; dá para trocar (IP do computador na rede) e fica guardado */
+  const { localStorage } = window.ETAL_EVENTO;
   const aqui = location.origin + location.pathname.replace(/[^/]*$/, '');
   const ler = () => { try { return localStorage.getItem('etal-qrs-base'); } catch (_) { return null; } };
   const salvar = (v) => { try { localStorage.setItem('etal-qrs-base', v); } catch (_) { /* opcional */ } };
@@ -106,7 +108,12 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
     lista.push({ grupo: 'Contato', id: 'colega', titulo: 'Crachá de um colega', onde: 'Troca de contato', quando: 'Leia pelo leitor do app', tag: '' });
     return lista;
   };
-  const link = (id) => { let b = $('#base').value.trim() || aqui; if (!b.endsWith('/')) b += '/'; return `${b}?qr=etal:${id}`; };
+  const link = (id) => {
+    let b = ($('#base').value.trim() || aqui).replace(/\/$/, '');
+    const { prefixo } = window.ETAL_EVENTO;
+    if (!b.endsWith(prefixo)) b += prefixo;
+    return `${b}/?qr=etal:${id}`;
+  };
 
   function pintar() {
     $('#dica-local').hidden = !local();

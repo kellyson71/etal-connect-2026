@@ -155,15 +155,15 @@ function idPerfilQr(texto) {
   }
 }
 function abrirPerfilPendente() {
-  const id = sessionStorage.getItem('etal-perfil');
+  const id = sessionStorage.getItem('etal-perfil-qr');
   if (!id || !S.auth) return false;
-  sessionStorage.removeItem('etal-perfil');
+  sessionStorage.removeItem('etal-perfil-qr');
   push('pessoa', { id });
   return true;
 }
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
   const av = p.photo
-    ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
   const nadic = !GRUPO
     ? ''
