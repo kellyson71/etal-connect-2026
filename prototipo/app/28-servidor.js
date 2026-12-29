@@ -747,7 +747,7 @@ async function apiStart() {
     } catch (e) {
       if (demo) throw e;
       try {
-        prog = JSON.parse(prefs.get(chave));
+        prog = EVENTO.limpar(JSON.parse(prefs.get(chave)));
       } catch (_) {
         prog = null;
       }

@@ -41,7 +41,7 @@ async function demoProgramacao() {
   try {
     const r = await fetch(EVENTO.url('/api/programacao'), { credentials: 'omit' });
     if (!r.ok) return;
-    const prog = await r.json();
+    const prog = EVENTO.limpar(await r.json());
     if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
     D.sessions.length = 0;
     prog.sessions.forEach((x) => D.sessions.push({ ...x }));

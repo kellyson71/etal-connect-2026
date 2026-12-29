@@ -16,6 +16,7 @@ from ..config import config
 from ..db import sessao
 from ..formularios import Campos, travar
 from ..evento_atual import no_evento
+from ..limite import contar
 from ..modelos import Arquivo, Atividade, Evento, Participacao, Pessoa
 from ..seguranca import administra_plataforma, agora, pessoa_atual, pessoa_da_sessao
 from .configuracoes import COR, IMAGEM
@@ -202,9 +203,14 @@ def _criar(db, p, dados):
     return e
 
 
+def _barrar_excesso(p):
+    contar('criar-evento', str(p.id), 20, janela=3600, msg='Você criou muitos eventos agora. Espere um pouco para criar outro.')
+
+
 @rota.post('/eventos', status_code=201)
 def criar(n: Novo, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Cria um rascunho e dá ao autor o papel de dono."""
+    _barrar_excesso(p)
     e = _criar(db, p, n.model_dump(exclude_unset=True))
     db.commit()
     return formato(db, e, p)
@@ -272,6 +278,7 @@ def mudar(slug: str, request: Request, p: Pessoa = Depends(pessoa_atual), db: Se
 def duplicar(slug: str, n: Copia, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Copia marca, formulário e programação, deslocando as datas."""
     origem = _gerenciar(db, slug, p)
+    _barrar_excesso(p)
     intervalo = n.inicio - origem.inicio
     with no_evento(origem):
         atividades = list(db.scalars(select(Atividade)))

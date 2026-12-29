@@ -28,7 +28,18 @@ globalThis.ETAL_EVENTO = (() => {
     if (prefixo && u.pathname.startsWith('/q/')) return location.origin + prefixo + u.pathname + u.search + u.hash;
     return u.href;
   };
+  /* O app monta as telas com HTML em texto. Nome, local, título e aviso são escritos por quem organiza cada evento,
+     então tudo o que vem de fora perde os sinais que abririam uma etiqueta ou um atributo. */
+  const SINAIS = { '<': '‹', '>': '›', '"': '”' };
+  const limpar = (v) => {
+    if (typeof v === 'string') return v.replace(/[<>"]/g, (c) => SINAIS[c]);
+    if (Array.isArray(v)) return v.map(limpar);
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [limpar(k), limpar(x)]));
+    return v;
+  };
   return {
+    limpar,
     prefixo,
     caminho,
     demo,

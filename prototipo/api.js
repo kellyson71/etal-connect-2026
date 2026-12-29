@@ -49,6 +49,8 @@ window.ETAL_API = (() => {
   /* Com servidor é o app de verdade: sem moldura de celular nem enfeites de demonstração (ver app.css, html.prod). */
   if (!cfg.demo) document.documentElement.classList.add('prod');
   const { url } = window.ETAL_EVENTO;
+  /* Só no app: o painel, o professor e o telão escapam cada texto na hora de mostrar. */
+  const limpar = document.documentElement.dataset?.textos === 'limpos' ? window.ETAL_EVENTO.limpar : (v) => v;
   async function req(path, opts = {}) {
     const init = { method: opts.method || 'GET', credentials: 'include', headers: {} };
     if (opts.body !== undefined) {
@@ -64,7 +66,7 @@ window.ETAL_API = (() => {
       const retryAfter = +r.headers.get('Retry-After') || 0;
       throw Object.assign(new Error(msg || 'Não foi possível falar com o servidor.'), { status: r.status, retryAfter });
     }
-    return j;
+    return limpar(j);
   }
   /* Sem conexão contínua (hospedagem em funções, como a Vercel): consulta a cada minuto, só com a aba visível, e avisa
      só do que mudou. A programação e os avisos vêm com ETag: sem mudança, o servidor responde 304, sem corpo. No plano
@@ -150,7 +152,7 @@ window.ETAL_API = (() => {
       Object.entries(handlers).forEach(([k, f]) =>
         es.addEventListener(k, (e) => {
           try {
-            f(JSON.parse(e.data));
+            f(limpar(JSON.parse(e.data)));
           } catch (_) {
             /* evento malformado */
           }

@@ -80,7 +80,7 @@
   const guardado = ler();
   const aj = guardado?.ajustes || {};
   const nomeAntigo = M.app.nome;
-  mesclar(M, JSON.parse(JSON.stringify(aj)));
+  mesclar(M, window.ETAL_EVENTO.limpar(JSON.parse(JSON.stringify(aj))));
   if (comApi) {
     if (M.visual?.horizonte) M.visual.horizonte = url(M.visual.horizonte);
     if (M.grupo?.logo) M.grupo.logo = url(M.grupo.logo);
