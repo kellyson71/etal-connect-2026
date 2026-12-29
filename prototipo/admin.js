@@ -3,6 +3,7 @@
    Avisos, trocas de sala e credenciamentos ficam em localStorage (etal-org) e chegam ao app aberto no mesmo navegador. */
 (() => {
   'use strict';
+  const { localStorage, sessionStorage, chave } = window.ETAL_EVENTO;
   const D = window.DATA,
     P = window.PLAN;
   /* Nomes do evento, da instituição e do grupo (backend/app/marca.json, gerada em marca.js). */
@@ -169,7 +170,7 @@
       render();
       return;
     }
-    if (e.key === KEY) {
+    if (e.key === chave(KEY)) {
       ORG = load();
       applyMoves();
       applyRooms();
@@ -1218,7 +1219,7 @@
   };
   const cfgPrevia = () => {
     const a = cfgRasc.app;
-    const logo = a.icone || 'assets/icon.svg';
+    const logo = window.ETAL_EVENTO.url(a.icone) || 'assets/icon.svg';
     const metodos = CFG_METODOS.filter(([k]) => cfgRasc.login.metodos[k]);
     return `<div class="cfg-previa" style="--p:${esc(a.cor)}">
         <div class="cfg-previa-topo"><img src="${esc(logo)}" alt=""><b>${esc(a.palavra)}</b> ${esc(a.complemento || '')}</div>
@@ -1253,7 +1254,7 @@
                   <option value="campus" ${cfgRasc.visual.horizonte === 'campus' ? 'selected' : ''}>Prédio do campus de Pau dos Ferros</option>
                 </select></label>
               </div>
-              <div class="cfg-logo"><img src="${esc(a.icone || 'assets/icon.svg')}" alt="Logo atual">
+              <div class="cfg-logo"><img src="${esc(window.ETAL_EVENTO.url(a.icone) || 'assets/icon.svg')}" alt="Logo atual">
                 <span><b>Logo</b><small>PNG, JPG ou WebP, até 2 MB. Fica quadrada, até 512 px.</small></span>
                 <label class="btn soft sm">Trocar<input type="file" accept="image/png,image/jpeg,image/webp" data-cfg-logo hidden></label>
                 ${a.icone ? '<button type="button" class="btn ghost sm" data-act="cfg-sem-logo">Usar a do arquivo</button>' : ''}
@@ -3021,7 +3022,7 @@
      navegador, junto com o /demo. */
   async function demoProgramacao() {
     try {
-      const r = await fetch('/api/programacao', { credentials: 'omit' });
+      const r = await fetch(window.ETAL_EVENTO.url('/api/programacao'), { credentials: 'omit' });
       const prog = r.ok ? await r.json() : null;
       if (prog?.sessions?.length) {
         D.sessions.splice(0, D.sessions.length, ...prog.sessions.map((x) => ({ ...x })));

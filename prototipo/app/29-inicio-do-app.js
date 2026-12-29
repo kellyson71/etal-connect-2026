@@ -39,7 +39,7 @@ if (mapSaved && mapSaved.seen ? mapSaved.flat : UI.view === '2d') window.Campus3
    ficam neste navegador, como no protótipo: nada é gravado no banco nem vai para o SUAP. */
 async function demoProgramacao() {
   try {
-    const r = await fetch('/api/programacao', { credentials: 'omit' });
+    const r = await fetch(EVENTO.url('/api/programacao'), { credentials: 'omit' });
     if (!r.ok) return;
     const prog = await r.json();
     if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
@@ -68,7 +68,7 @@ async function demoProgramacao() {
 if (window.ETAL_DEMO) demoProgramacao();
 const perfilQr = idPerfilQr(location.href);
 if (perfilQr) {
-  sessionStorage.setItem('etal-perfil', perfilQr);
+  sessionStorage.setItem('etal-perfil-qr', perfilQr);
   const url = new URL(location.href);
   url.searchParams.delete('perfil');
   history.replaceState(history.state, '', url);

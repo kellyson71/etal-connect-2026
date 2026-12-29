@@ -75,6 +75,17 @@ function destaqueCard(s) {
             <div class="now-actions">${here ? `<button class="btn primary" data-go="activity" data-id="${s.id}">Abrir aula</button>` : comoChegar + segundo}</div>
           </article>`;
 }
+function inscricaoEvento(pagina) {
+  if (pagina?.inscricao?.modo !== 'app') return '';
+  const minha = pagina.minhaInscricao ?? pagina.minha;
+  const texto = {
+    confirmada: 'Inscrição confirmada',
+    espera: 'Inscrição na lista de espera',
+    cancelada: 'Inscrição cancelada',
+  }[minha?.situacao ?? minha];
+  return `<a class="org-cta" href="inscricao">${ic('id')}<span><b>${texto || 'Inscreva-se no evento'}</b><small>${texto ? 'Ver inscrição' : 'Abrir formulário'}</small></span>${ic('chev')}</a>`;
+}
+
 Screens.home = () => {
   const d = destaqueHome();
   const speakers = speakersList();
@@ -97,7 +108,7 @@ Screens.home = () => {
         </section>
         <div class="pad stack home">
           ${badge()}
-          ${formularioEventoSuap()}
+          ${S.inscricaoEvento || formularioEventoSuap()}
           ${inscBanner()}
           ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
@@ -271,7 +282,6 @@ Screens.agenda = () => {
      visualizador dentro do app; o GitHub vira um cartão com os dados públicos do repositório. */
 const GH = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 const YT = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/i;
-const matUrl = (u) => (u && u.startsWith('/api/') && API ? API.url(u) : u || '');
 
 function formularioEventoSuap() {
   const cadastro = S.cadastroSuap;

@@ -189,12 +189,12 @@ function credResult() {
 }
 
 Overlays.share = (id) => {
-  const s = byId(id);
+  const link = esc(linkAtividade(id));
   return `<div class="sheet" role="dialog" aria-label="Abrir no computador"><i class="grab"></i>
       <h2>Abrir no computador</h2>
       <p class="sh-p">Digite este endereço no navegador do computador para ver todos os materiais da aula.</p>
-      <div class="shortlink"><b>${s.link}</b><button class="btn soft sm" data-act="copy" data-text="https://${s.link}">${ic('copy')}<span>Copiar</span></button></div>
-      <div class="share-row"><button data-act="toast" data-msg="Link enviado para o seu e-mail">${ic('laptop')}<span>Por e-mail</span></button><button data-act="toast" data-msg="Compartilhando">${ic('share')}<span>Compartilhar</span></button></div>
+      <div class="shortlink"><b>${link}</b><button class="btn soft sm" data-act="copy" data-text="${link}">${ic('copy')}<span>Copiar</span></button></div>
+      <div class="share-row"><button data-act="link" data-url="mailto:?body=${encodeURIComponent(linkAtividade(id))}">${ic('laptop')}<span>Por e-mail</span></button><button data-act="compartilhar" data-id="${esc(id)}">${ic('share')}<span>Compartilhar</span></button></div>
     </div>`;
 };
 

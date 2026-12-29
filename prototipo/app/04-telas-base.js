@@ -137,7 +137,7 @@ const CRACHA_TEMAS = [
 ];
 const personAv = (p) =>
   p.photo
-    ? `<span class="av has-photo"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="av has-photo"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="av">${esc(p.initials || '?')}</span>`;
 function taughtActivity(person) {
   return D.sessions.find((a) =>
@@ -235,7 +235,7 @@ function profileEditOpen() {
 function profileEditRefresh() {
   const target = $('.profile-edit-photo', ov);
   if (!target || !profileEditDraft) return;
-  target.innerHTML = `<span class="av">${profileEditDraft.photo ? `<img src="${esc(profileEditDraft.photo)}" alt="Prévia da foto de perfil">` : esc(D.person.initials)}</span>`;
+  target.innerHTML = `<span class="av">${profileEditDraft.photo ? `<img src="${esc(assetUrl(profileEditDraft.photo))}" alt="Prévia da foto de perfil">` : esc(D.person.initials)}</span>`;
   const save = $('[data-form="profile-edit"] button[type="submit"]', ov);
   if (save) save.disabled = profilePhotoBusy;
   const remove = $('[data-act="profile-remove-photo"]', ov);

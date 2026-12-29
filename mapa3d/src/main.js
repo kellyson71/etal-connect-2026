@@ -21,6 +21,8 @@ import { construirEntorno } from './entorno.js';
 import { Lote, tris } from './geo.js';
 import { sunAt, NORTH, EAST, BUILDINGS } from './dados.js';
 
+const { sessionStorage } = window.ETAL_EVENTO;
+
 const $ = (s) => document.querySelector(s);
 const canvas = $('#tela');
 const movel = matchMedia('(pointer: coarse)').matches;

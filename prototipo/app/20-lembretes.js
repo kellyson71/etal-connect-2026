@@ -48,12 +48,12 @@ async function deliver(x, test) {
     body,
     icon: 'assets/pwa/icon-192.png',
     badge: 'assets/pwa/icon-192.png',
-    tag: `lembrete-${x.id}`,
+    tag: EVENTO.chave(`lembrete-${x.id}`),
     data: { id: x.id },
     vibrate: [60, 40, 60],
   };
   try {
-    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    const reg = PWA.reg;
     if (reg) await reg.showNotification(title, opts);
     else new Notification(title, opts);
   } catch (_) {

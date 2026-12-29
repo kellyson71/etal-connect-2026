@@ -7,6 +7,8 @@
 /* app/00-base.js · dados, utilitários e ícones.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+const EVENTO = window.ETAL_EVENTO;
+const { localStorage, sessionStorage } = EVENTO;
 const D = window.DATA;
 /* Marca do app: nomes do evento, da instituição, do login e do grupo (backend/app/marca.json, gerada em marca.js). */
 const M = window.MARCA;
@@ -161,7 +163,7 @@ const mark = (cls = 'mark') =>
     <g class="hx hx3" transform="translate(30 59)"><path d="${hexPath}" fill="#65b32e"/><rect x="-6.500" y="-5" width="13" height="9" rx="1.500" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M-1.600-2.800V1.800L2.400-.500Z" fill="#fff"/><path d="M-3 6.500h6" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g></svg>`;
 const meAv = (cls = 'av') =>
   D.person.photo
-    ? `<span class="${cls} has-photo"><img src="${esc(D.person.photo)}" alt=""></span>`
+    ? `<span class="${cls} has-photo"><img src="${esc(assetUrl(D.person.photo))}" alt=""></span>`
     : `<span class="${cls}">${esc(D.person.initials)}</span>`;
 const TINTS = [
   '#dfe8fa,#22386f',
@@ -345,8 +347,11 @@ const buzz = (p) => {
 };
 const SAVE_KEY = 'etal-perfil';
 const API = window.ETAL_API; // null: só dados de exemplo
+/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
+const assetUrl = (p) => window.ASSET_DATA?.[p] || (API ? API.url(p) : p);
+const linkAtividade = (id) => new URL(`?abrir=${encodeURIComponent(id)}`, location.href).href;
 /* /demo (ou ?demo=1): ferramentas de teste, como os botões que simulam a leitura dos QRs. */
-const DEMO = /^\/(demo|homologacao)(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('demo');
+const DEMO = /^\/(demo|homologacao)(\/|$)/.test(EVENTO.caminho) || new URLSearchParams(location.search).has('demo');
 const DEMO_PERSON = { ...D.person };
 const store = {
   get(k) {
@@ -919,7 +924,7 @@ const CRACHA_TEMAS = [
 ];
 const personAv = (p) =>
   p.photo
-    ? `<span class="av has-photo"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="av has-photo"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="av">${esc(p.initials || '?')}</span>`;
 function taughtActivity(person) {
   return D.sessions.find((a) =>
@@ -1017,7 +1022,7 @@ function profileEditOpen() {
 function profileEditRefresh() {
   const target = $('.profile-edit-photo', ov);
   if (!target || !profileEditDraft) return;
-  target.innerHTML = `<span class="av">${profileEditDraft.photo ? `<img src="${esc(profileEditDraft.photo)}" alt="Prévia da foto de perfil">` : esc(D.person.initials)}</span>`;
+  target.innerHTML = `<span class="av">${profileEditDraft.photo ? `<img src="${esc(assetUrl(profileEditDraft.photo))}" alt="Prévia da foto de perfil">` : esc(D.person.initials)}</span>`;
   const save = $('[data-form="profile-edit"] button[type="submit"]', ov);
   if (save) save.disabled = profilePhotoBusy;
   const remove = $('[data-act="profile-remove-photo"]', ov);
@@ -1161,7 +1166,7 @@ const communityTime = (p) =>
 const communityAvatar = (p) => {
   const own = p.author === String(D.person.id);
   const photo = own ? D.person.photo : p.photo;
-  return `<span class="community-avatar">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : esc(own ? D.person.initials : p.initials || '?')}</span>`;
+  return `<span class="community-avatar">${photo ? `<img src="${esc(assetUrl(photo))}" alt="" loading="lazy">` : esc(own ? D.person.initials : p.initials || '?')}</span>`;
 };
 const communityPosts = (v) => SOCIAL.posts(v);
 const communityGate = () =>
@@ -2027,7 +2032,7 @@ function badgeFace(p) {
   const av = blank
     ? `<span class="bx-av ph">${ic('user')}</span>`
     : p.photo
-      ? `<span class="bx-av"><img src="${p.photo}" alt=""></span>`
+      ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
       : `<span class="bx-av ini">${esc(p.initials)}</span>`;
   const role = blank ? ['ph', 'Credencial'] : p.source === 'visitante' ? ['guest', 'Visitante'] : ['', 'Participante'];
   return `<i class="bx-slot"></i>
@@ -2260,7 +2265,7 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      if (!abrirQrDeEntrada() && !abrirPerfilPendente()) {
+      if (!abrirLinkPendente()) {
         qrPendente();
         cardIntro(660);
       }
@@ -2533,6 +2538,17 @@ function destaqueCard(s) {
             <div class="now-actions">${here ? `<button class="btn primary" data-go="activity" data-id="${s.id}">Abrir aula</button>` : comoChegar + segundo}</div>
           </article>`;
 }
+function inscricaoEvento(pagina) {
+  if (pagina?.inscricao?.modo !== 'app') return '';
+  const minha = pagina.minhaInscricao ?? pagina.minha;
+  const texto = {
+    confirmada: 'Inscrição confirmada',
+    espera: 'Inscrição na lista de espera',
+    cancelada: 'Inscrição cancelada',
+  }[minha?.situacao ?? minha];
+  return `<a class="org-cta" href="inscricao">${ic('id')}<span><b>${texto || 'Inscreva-se no evento'}</b><small>${texto ? 'Ver inscrição' : 'Abrir formulário'}</small></span>${ic('chev')}</a>`;
+}
+
 Screens.home = () => {
   const d = destaqueHome();
   const speakers = speakersList();
@@ -2555,7 +2571,7 @@ Screens.home = () => {
         </section>
         <div class="pad stack home">
           ${badge()}
-          ${formularioEventoSuap()}
+          ${S.inscricaoEvento || formularioEventoSuap()}
           ${inscBanner()}
           ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
@@ -2729,7 +2745,6 @@ Screens.agenda = () => {
      visualizador dentro do app; o GitHub vira um cartão com os dados públicos do repositório. */
 const GH = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 const YT = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/i;
-const matUrl = (u) => (u && u.startsWith('/api/') && API ? API.url(u) : u || '');
 
 function formularioEventoSuap() {
   const cadastro = S.cadastroSuap;
@@ -2799,7 +2814,7 @@ async function ghRepo(o, r) {
 const numK = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')} mil` : String(n));
 async function matAbrir(m) {
   const inf = matInfo(m);
-  let url = matUrl(m.url);
+  let url = assetUrl(m.url);
   if (!url) {
     toast('Este material ainda não tem arquivo nem link.');
     return;
@@ -2823,9 +2838,9 @@ async function matAbrir(m) {
     corpo = `<div class="mv-card"><span class="mat-ic ${inf.cls} big">${ic(inf.icon)}</span><b>${esc(m.name)}</b><small>${esc(inf.rot)}</small></div>`;
   const acoes =
     inf.tipo === 'github'
-      ? `<a class="btn primary" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('github')}Abrir no GitHub</a><button class="btn soft" data-act="mv-clone" data-url="${esc(m.url.replace(/\/$/, ''))}.git">${ic('copy')}Copiar git clone</button>`
+      ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${ic('github')}Abrir no GitHub</a><button class="btn soft" data-act="mv-clone" data-url="${esc(m.url.replace(/\/$/, ''))}.git">${ic('copy')}Copiar git clone</button>`
       : inf.tipo === 'link' || inf.tipo === 'youtube'
-        ? `<a class="btn primary" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('open')}Abrir ${inf.tipo === 'youtube' ? 'no YouTube' : 'o link'}</a>`
+        ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${ic('open')}Abrir ${inf.tipo === 'youtube' ? 'no YouTube' : 'o link'}</a>`
         : `<a class="btn soft" href="${esc(url)}" target="_blank" rel="noopener">${ic('open')}Nova aba</a><a class="btn primary" href="${esc(baixar)}" download="${esc(m.name)}">${ic('download')}Baixar</a>`;
   openOverlay(
     `<div class="mv" role="dialog" aria-label="${esc(m.name)}"><header><span class="mat-ic ${inf.cls}">${ic(inf.icon)}</span><span><b>${esc(m.name)}</b><small>${esc(inf.rot)}</small></span><button class="iconbtn" data-act="closeov" aria-label="Fechar">${ic('x')}</button></header><div class="mv-corpo">${corpo}</div><footer>${acoes}</footer></div>`,
@@ -2887,7 +2902,7 @@ function taughtShow(x) {
   const vagas = x.seats && contagemReal(x) ? Math.max(0, x.seats - (x.taken || 0)) : null;
   return `<h2 class="h st" ${st(1)}>Ministrando no ${EVT}</h2>
       <article class="mc-show st" ${st(2)}>
-        <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(x.speakerPhoto)}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
+        <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(assetUrl(x.speakerPhoto))}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
         <div class="mc-body"><h3>${esc(x.title)}</h3>
           <ul class="mc-meta"><li>${ic('cal')}${d.long} · ${x.time} às ${x.end}</li><li>${ic('pin')}${esc(whereOf(x))}</li>${vagas !== null ? `<li>${ic('users')}${vagas} de ${x.seats} vagas</li>` : x.seats ? `<li>${ic('users')}${x.seats} vagas</li>` : ''}</ul>
           <p class="mc-desc">${esc(x.description)}</p>
@@ -2977,7 +2992,7 @@ Screens.activity = ({ id }) => {
           <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
           <div class="co-rapido st" ${st(1)}><button data-act="rolar" data-alvo=".mats">${ic('file')}Materiais${s.materials?.length ? ` <em>${s.materials.length}</em>` : ''}</button><button data-act="ask" data-id="${id}">${ic('chat')}Perguntar</button><button data-act="${S.left[id] ? 'avaliar' : 'rolar'}" data-id="${id}" data-alvo=".rate-lock">${ic('star')}${notaDe(id) ? `${notaDe(id)}/5` : 'Avaliar'}</button></div>
           <button class="teacher st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, true)}<span><b>${s.speakerShort}</b><small>${s.role}</small></span><span class="time"><b>${s.time}–${s.end}</b><small>${d.week}, ${diaMes(s.day)}</small></span></button>
-          <button class="sendpc st" ${st(3)} data-act="share" data-id="${id}"><span class="sp-ic">${ic('laptop')}</span><span><b>Abrir no computador</b><small>${s.link}</small></span>${ic('chev')}</button>
+          <button class="sendpc st" ${st(3)} data-act="share" data-id="${id}"><span class="sp-ic">${ic('laptop')}</span><span><b>Abrir no computador</b><small>${esc(linkAtividade(id))}</small></span>${ic('chev')}</button>
           <section class="st" ${st(4)}><h2 class="h">Materiais</h2></section>
           <ul class="mats">${s.materials.map(materialRow).join('')}</ul>
           <section class="block st" ${st(10)}><h2 class="h">Nesta aula</h2><ul class="learn">${s.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></section>
@@ -3163,7 +3178,7 @@ const dadosMapa = (extra = {}) => ({
   tema: isDark() ? 'escuro' : 'claro',
   proxima: proximaMinha(),
   origem: origemAgora(),
-  foto: D.person.photo || null,
+  foto: assetUrl(D.person.photo) || null,
   nome: D.person.name || '',
   hour: skyHour,
   reduced: reduce,
@@ -3293,7 +3308,7 @@ const dadosAba = (type, pedida = {}) => ({
   tema: isDark() ? 'escuro' : 'claro',
   proxima: proximaMinha(),
   origem: origemAgora(),
-  foto: D.person.photo || null,
+  foto: assetUrl(D.person.photo) || null,
   nome: D.person.name || '',
   hour: skyHour,
   reduced: reduce,
@@ -4417,13 +4432,18 @@ const semAcesso = () => ({
 let oqItens = [];
 let oqI = 0;
 async function oqCarregar() {
-  if (API) return (await API.get('/api/org/qrs/lista')).map((q) => ({ ...q, texto: q.token }));
+  if (API)
+    return (await API.get('/api/org/qrs/lista')).map((q) => ({
+      ...q,
+      texto: EVENTO.qr(q.url || `/q/${q.token}`),
+    }));
+  const exemplo = (id) => (EVENTO.prefixo ? new URL(`?qr=etal:${id}`, location.href).href : `etal:${id}`);
   return [
-    { id: null, title: 'Credenciamento', where: 'Recepção', texto: 'etal:recepcao' },
+    { id: null, title: 'Credenciamento', where: 'Recepção', texto: exemplo('recepcao') },
     ...D.sessions
       .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
-      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: `etal:${x.id}` })),
+      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: exemplo(x.id) })),
   ];
 }
 const oqOnde = (q) => [q.where, q.day ? `${dayOf(q.day).week} ${q.day}` : '', q.time].filter(Boolean).join(' · ');
@@ -4460,7 +4480,7 @@ async function oqMudar(q) {
     if (j === mostrada) return;
     const x = t.qrs.find((k) => k.janela === j);
     if (!x) return clearInterval(oqTimer);
-    $('.oq-qr', el).innerHTML = window.QRCode.svg(x.url, { margin: 2 });
+    $('.oq-qr', el).innerHTML = window.QRCode.svg(EVENTO.qr(x.url), { margin: 2 });
     mostrada = j;
   };
   quadro();
@@ -4934,15 +4954,15 @@ function idPerfilQr(texto) {
   }
 }
 function abrirPerfilPendente() {
-  const id = sessionStorage.getItem('etal-perfil');
+  const id = sessionStorage.getItem('etal-perfil-qr');
   if (!id || !S.auth) return false;
-  sessionStorage.removeItem('etal-perfil');
+  sessionStorage.removeItem('etal-perfil-qr');
   push('pessoa', { id });
   return true;
 }
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
   const av = p.photo
-    ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
   const nadic = !GRUPO
     ? ''
@@ -5315,7 +5335,7 @@ Screens.network = () => ({
   html: `${header('Contatos')}<div class="pad stack">
       ${
         S.contacts.length
-          ? `<ul class="splist">${S.contacts.map((c, i) => `<li class="st" ${st(i)} ${c.card ? `data-go="peer" data-id="${esc(c.id)}"` : ''}>${c.photo ? `<span class="ava lg has-photo"><img src="${esc(c.photo)}" alt=""></span>` : `<span class="ava lg">${c.initials}</span>`}<span><b>${c.name}</b><small>${c.course}${c.nadic ? ' · NADIC' : ''}</small><em>${[c.interest, ...(c.langs || [])].join(' · ')}</em></span></li>`).join('')}</ul>`
+          ? `<ul class="splist">${S.contacts.map((c, i) => `<li class="st" ${st(i)} ${c.card ? `data-go="peer" data-id="${esc(c.id)}"` : ''}>${c.photo ? `<span class="ava lg has-photo"><img src="${esc(assetUrl(c.photo))}" alt=""></span>` : `<span class="ava lg">${c.initials}</span>`}<span><b>${c.name}</b><small>${c.course}${c.nadic ? ' · NADIC' : ''}</small><em>${[c.interest, ...(c.langs || [])].join(' · ')}</em></span></li>`).join('')}</ul>`
           : `<div class="empty st" ${st(0)}>${illo('people')}<h3>Nenhum contato ainda</h3><p>Leia o QR do crachá de um colega para trocar contatos.</p></div>`
       }
       <div class="net-actions st" ${st(1)}><button class="btn primary" data-act="scan" data-mode="ler">${ic('qr')}Ler QR de um colega</button><button class="btn soft" data-act="scan" data-mode="meu">Mostrar meu crachá</button><button class="btn soft" data-go="pessoas">${ic('search')}Encontrar pelo nome</button></div>
@@ -5365,8 +5385,6 @@ Screens.materials = () => {
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---- campeonatos ---- */
-/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
-const assetUrl = (p) => (window.ASSET_DATA || {})[p] || p;
 /* Banner: se existir assets/banner-mk.jpg ou banner-fifa.jpg, a imagem cobre a arte original. */
 function gameArt(t) {
   return `${gameBase(t)}<img class="art art-photo" src="${assetUrl(t.banner || `assets/banner-${t.theme}.jpg`)}" alt="" onerror="this.remove()"><span class="art art-scrim"></span>`;
@@ -5379,7 +5397,7 @@ function gameBase(t) {
 
 const titleOf = (t, cls = '') =>
   t.logo
-    ? `<img class="p-logo ${cls}" src="${t.logo}" alt="${t.name}">`
+    ? `<img class="p-logo ${cls}" src="${esc(assetUrl(t.logo))}" alt="${t.name}">`
     : t.hideName
       ? `<span class="sr">${t.name}</span>`
       : `<span class="p-name">${t.name}</span>`;
@@ -6275,12 +6293,12 @@ function credResult() {
 }
 
 Overlays.share = (id) => {
-  const s = byId(id);
+  const link = esc(linkAtividade(id));
   return `<div class="sheet" role="dialog" aria-label="Abrir no computador"><i class="grab"></i>
       <h2>Abrir no computador</h2>
       <p class="sh-p">Digite este endereço no navegador do computador para ver todos os materiais da aula.</p>
-      <div class="shortlink"><b>${s.link}</b><button class="btn soft sm" data-act="copy" data-text="https://${s.link}">${ic('copy')}<span>Copiar</span></button></div>
-      <div class="share-row"><button data-act="toast" data-msg="Link enviado para o seu e-mail">${ic('laptop')}<span>Por e-mail</span></button><button data-act="toast" data-msg="Compartilhando">${ic('share')}<span>Compartilhar</span></button></div>
+      <div class="shortlink"><b>${link}</b><button class="btn soft sm" data-act="copy" data-text="${link}">${ic('copy')}<span>Copiar</span></button></div>
+      <div class="share-row"><button data-act="link" data-url="mailto:?body=${encodeURIComponent(linkAtividade(id))}">${ic('laptop')}<span>Por e-mail</span></button><button data-act="compartilhar" data-id="${esc(id)}">${ic('share')}<span>Compartilhar</span></button></div>
     </div>`;
 };
 
@@ -6642,12 +6660,12 @@ async function deliver(x, test) {
     body,
     icon: 'assets/pwa/icon-192.png',
     badge: 'assets/pwa/icon-192.png',
-    tag: `lembrete-${x.id}`,
+    tag: EVENTO.chave(`lembrete-${x.id}`),
     data: { id: x.id },
     vibrate: [60, 40, 60],
   };
   try {
-    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    const reg = PWA.reg;
     if (reg) await reg.showNotification(title, opts);
     else new Notification(title, opts);
   } catch (_) {
@@ -6688,17 +6706,18 @@ const swAllowed =
   (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
 if (swAllowed) {
   navigator.serviceWorker
-    .register('sw.js')
+    .register('sw.js', { scope: './' })
     .then((reg) => {
+      PWA.reg = reg;
       const watch = (w) =>
         w &&
         w.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) {
+          if (w.state === 'installed' && reg.active) {
             PWA.waiting = w;
             offerUpdate();
           }
         });
-      if (reg.waiting && navigator.serviceWorker.controller) {
+      if (reg.waiting && reg.active) {
         PWA.waiting = reg.waiting;
         offerUpdate();
       }
@@ -6712,6 +6731,7 @@ if (swAllowed) {
       /* sem service worker, o app segue online */
     });
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.source?.scriptURL !== new URL('sw.js', location.href).href) return;
     if (e.data?.type === 'ready') {
       PWA.ready = true;
       PWA.version = e.data.version;
@@ -7987,10 +8007,9 @@ ACOES['update'] = (el, e, a) => {
   atualizandoTela();
   const recarregarDoZero = async () => {
     try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      await reg?.update();
+      await PWA.reg?.update();
       const ks = await caches.keys();
-      await Promise.all(ks.filter((k) => k.startsWith('etal-app-')).map((k) => caches.delete(k)));
+      await Promise.all(ks.filter((k) => k.startsWith(EVENTO.cache)).map((k) => caches.delete(k)));
     } catch (_) {
       /* segue para o recarregamento */
     }
@@ -8209,17 +8228,20 @@ ACOES['share'] = (el, e, a) => {
   openOverlay(Overlays.share(el.dataset.id), 'share');
 };
 
+ACOES['compartilhar'] = (el) => {
+  if (navigator.share) navigator.share({ url: linkAtividade(el.dataset.id) }).catch(() => {});
+  else $('.shortlink button', ov).click();
+};
+
 ACOES['copy'] = (el, e, a) => {
   const txt = el.dataset.text;
   const ok = () => {
     el.querySelector('span').textContent = 'Copiado';
     el.classList.add('done');
   };
-  try {
-    navigator.clipboard.writeText(txt).then(ok, ok);
-  } catch (_) {
-    ok();
-  }
+  const manual = () => window.prompt('Copie o link da atividade', txt);
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok, manual);
+  else manual();
 };
 
 ACOES['toast'] = (el, e, a) => {
@@ -9162,7 +9184,7 @@ document.addEventListener('submit', async (e) => {
       lgFilled(D.person);
       return;
     }
-    const r = await fetch('api/login', {
+    const r = await fetch(EVENTO.url('/api/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ matricula: mat, senha: pwd }),
@@ -9353,7 +9375,7 @@ function orgSync(first) {
 }
 orgSync(true);
 window.addEventListener('storage', (e) => {
-  if (e.key !== ORG_KEY) return;
+  if (e.key !== EVENTO.chave(ORG_KEY)) return;
   orgSync(false);
   if (S.auth && vp.querySelector('.tour, .poster, .duel')) rerender();
 });
@@ -9383,7 +9405,7 @@ function apiPerson(p) {
     serverId: p.id,
   };
 }
-function apiState(me) {
+function apiState(me, pagina) {
   Object.keys(D.person).forEach((k) => delete D.person[k]);
   applyProfile(apiPerson(me.person));
   /* código assinado que vai no QR do crachá, para o monitor registrar a presença lendo esse QR */
@@ -9409,7 +9431,21 @@ function apiState(me) {
   /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
   if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
   visualSincronizar(me.person);
+  S.inscricaoEvento = inscricaoEvento(pagina);
+  if (!pagina) carregarInscricaoEvento();
 }
+async function carregarInscricaoEvento() {
+  const pessoa = D.person.serverId;
+  const pagina = await API.get('/api/pagina').catch(() => null);
+  if (!pagina || pessoa !== D.person.serverId) return;
+  const aviso = inscricaoEvento(pagina);
+  if (aviso === (S.inscricaoEvento || '')) return;
+  S.inscricaoEvento = aviso;
+  if (S.auth && top().s === 'home' && !lgPending) rerender();
+}
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && API && S.auth) carregarInscricaoEvento();
+});
 /* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
    manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
 function visualSincronizar(p) {
@@ -10044,9 +10080,8 @@ async function camStart() {
 const VOLTAR = 'etal-voltar';
 function guardarDestino(v) {
   try {
-    const u = new URL(v, location.origin);
-    if (u.origin === location.origin && u.pathname !== location.pathname)
-      sessionStorage.setItem(VOLTAR, u.pathname + u.search + u.hash);
+    const d = EVENTO.destino(v);
+    if (d) sessionStorage.setItem(VOLTAR, d);
   } catch (_) {
     /* endereço inválido: fica no app */
   }
@@ -10054,7 +10089,8 @@ function guardarDestino(v) {
 function irParaDestino() {
   let d = null;
   try {
-    d = sessionStorage.getItem(VOLTAR);
+    const salvo = sessionStorage.getItem(VOLTAR);
+    if (salvo) d = EVENTO.destino(salvo);
     sessionStorage.removeItem(VOLTAR);
   } catch (_) {
     /* sem sessionStorage: fica no app */
@@ -10064,6 +10100,7 @@ function irParaDestino() {
   return true;
 }
 async function apiStart() {
+  let pagina;
   const qs0 = new URLSearchParams(location.search);
   const qr = qs0.get('qr');
   const login = qs0.get('login');
@@ -10083,7 +10120,12 @@ async function apiStart() {
     let prog;
     try {
       prog = await API.get('/api/programacao');
-      if (!Array.isArray(prog?.sessions) || !prog.sessions.length) throw new Error('Programação indisponível');
+      if (!Array.isArray(prog?.sessions)) throw new Error('Programação indisponível');
+      // As inscrições podem começar antes de a programação sair.
+      if (!prog.sessions.length) {
+        pagina = await API.get('/api/pagina');
+        if (pagina?.inscricao?.modo !== 'app') throw new Error('Programação indisponível');
+      }
       if (!demo) prefs.set(chave, JSON.stringify(prog));
     } catch (e) {
       if (demo) throw e;
@@ -10108,7 +10150,8 @@ async function apiStart() {
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
     prog.sessions.forEach((x) => D.sessions.push({ ...(demo && extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
-    const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
+    const datas = D.sessions.length ? D.sessions : [{ date: pagina.evento?.inicio }, { date: pagina.evento?.fim }];
+    const cal = !demo && API.calendario(D, datas);
     if (cal) {
       D.event = {
         name: `${EVT} ${cal.ano}`,
@@ -10210,20 +10253,25 @@ async function apiStart() {
   }
   if (login === 'ok') medir('login', { metodo: me.person.source === 'visitante' ? 'visitante' : 'suap' });
   if (irParaDestino()) return;
-  apiState(me);
+  apiState(me, pagina);
   S.auth = true;
   show(build(top()), 'fade');
   if (me.pedirMatricula) setTimeout(() => pedirMatricula(me.pedirMatricula), 900);
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
+  if (!abrirLinkPendente() && login === 'ok') cardIntro(900);
+}
+function abrirLinkPendente() {
+  if (abrirQrDeEntrada() || abrirPerfilPendente()) return true;
+  if (!API) return false;
   const abrirDepois = sessionStorage.getItem('etal-abrir');
   const inscreverDepois = sessionStorage.getItem('etal-inscrever');
   sessionStorage.removeItem('etal-abrir');
   sessionStorage.removeItem('etal-inscrever');
-  if (abrirQrDeEntrada() || abrirPerfilPendente()) return;
-  else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (login === 'ok') cardIntro(900);
+  else return false;
+  return true;
 }
 
 /* ===== app/29-inicio-do-app.js ===== */
@@ -10268,7 +10316,7 @@ if (mapSaved && mapSaved.seen ? mapSaved.flat : UI.view === '2d') window.Campus3
    ficam neste navegador, como no protótipo: nada é gravado no banco nem vai para o SUAP. */
 async function demoProgramacao() {
   try {
-    const r = await fetch('/api/programacao', { credentials: 'omit' });
+    const r = await fetch(EVENTO.url('/api/programacao'), { credentials: 'omit' });
     if (!r.ok) return;
     const prog = await r.json();
     if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
@@ -10297,7 +10345,7 @@ async function demoProgramacao() {
 if (window.ETAL_DEMO) demoProgramacao();
 const perfilQr = idPerfilQr(location.href);
 if (perfilQr) {
-  sessionStorage.setItem('etal-perfil', perfilQr);
+  sessionStorage.setItem('etal-perfil-qr', perfilQr);
   const url = new URL(location.href);
   url.searchParams.delete('perfil');
   history.replaceState(history.state, '', url);

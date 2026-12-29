@@ -508,7 +508,7 @@ document.addEventListener('submit', async (e) => {
       lgFilled(D.person);
       return;
     }
-    const r = await fetch('api/login', {
+    const r = await fetch(EVENTO.url('/api/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ matricula: mat, senha: pwd }),

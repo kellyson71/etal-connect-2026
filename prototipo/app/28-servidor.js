@@ -22,7 +22,7 @@ function apiPerson(p) {
     serverId: p.id,
   };
 }
-function apiState(me) {
+function apiState(me, pagina) {
   Object.keys(D.person).forEach((k) => delete D.person[k]);
   applyProfile(apiPerson(me.person));
   /* código assinado que vai no QR do crachá, para o monitor registrar a presença lendo esse QR */
@@ -48,7 +48,21 @@ function apiState(me) {
   /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
   if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
   visualSincronizar(me.person);
+  S.inscricaoEvento = inscricaoEvento(pagina);
+  if (!pagina) carregarInscricaoEvento();
 }
+async function carregarInscricaoEvento() {
+  const pessoa = D.person.serverId;
+  const pagina = await API.get('/api/pagina').catch(() => null);
+  if (!pagina || pessoa !== D.person.serverId) return;
+  const aviso = inscricaoEvento(pagina);
+  if (aviso === (S.inscricaoEvento || '')) return;
+  S.inscricaoEvento = aviso;
+  if (S.auth && top().s === 'home' && !lgPending) rerender();
+}
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && API && S.auth) carregarInscricaoEvento();
+});
 /* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
    manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
 function visualSincronizar(p) {
@@ -683,9 +697,8 @@ async function camStart() {
 const VOLTAR = 'etal-voltar';
 function guardarDestino(v) {
   try {
-    const u = new URL(v, location.origin);
-    if (u.origin === location.origin && u.pathname !== location.pathname)
-      sessionStorage.setItem(VOLTAR, u.pathname + u.search + u.hash);
+    const d = EVENTO.destino(v);
+    if (d) sessionStorage.setItem(VOLTAR, d);
   } catch (_) {
     /* endereço inválido: fica no app */
   }
@@ -693,7 +706,8 @@ function guardarDestino(v) {
 function irParaDestino() {
   let d = null;
   try {
-    d = sessionStorage.getItem(VOLTAR);
+    const salvo = sessionStorage.getItem(VOLTAR);
+    if (salvo) d = EVENTO.destino(salvo);
     sessionStorage.removeItem(VOLTAR);
   } catch (_) {
     /* sem sessionStorage: fica no app */
@@ -703,6 +717,7 @@ function irParaDestino() {
   return true;
 }
 async function apiStart() {
+  let pagina;
   const qs0 = new URLSearchParams(location.search);
   const qr = qs0.get('qr');
   const login = qs0.get('login');
@@ -722,7 +737,12 @@ async function apiStart() {
     let prog;
     try {
       prog = await API.get('/api/programacao');
-      if (!Array.isArray(prog?.sessions) || !prog.sessions.length) throw new Error('Programação indisponível');
+      if (!Array.isArray(prog?.sessions)) throw new Error('Programação indisponível');
+      // As inscrições podem começar antes de a programação sair.
+      if (!prog.sessions.length) {
+        pagina = await API.get('/api/pagina');
+        if (pagina?.inscricao?.modo !== 'app') throw new Error('Programação indisponível');
+      }
       if (!demo) prefs.set(chave, JSON.stringify(prog));
     } catch (e) {
       if (demo) throw e;
@@ -747,7 +767,8 @@ async function apiStart() {
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
     prog.sessions.forEach((x) => D.sessions.push({ ...(demo && extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
-    const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
+    const datas = D.sessions.length ? D.sessions : [{ date: pagina.evento?.inicio }, { date: pagina.evento?.fim }];
+    const cal = !demo && API.calendario(D, datas);
     if (cal) {
       D.event = {
         name: `${EVT} ${cal.ano}`,
@@ -849,18 +870,23 @@ async function apiStart() {
   }
   if (login === 'ok') medir('login', { metodo: me.person.source === 'visitante' ? 'visitante' : 'suap' });
   if (irParaDestino()) return;
-  apiState(me);
+  apiState(me, pagina);
   S.auth = true;
   show(build(top()), 'fade');
   if (me.pedirMatricula) setTimeout(() => pedirMatricula(me.pedirMatricula), 900);
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
+  if (!abrirLinkPendente() && login === 'ok') cardIntro(900);
+}
+function abrirLinkPendente() {
+  if (abrirQrDeEntrada() || abrirPerfilPendente()) return true;
+  if (!API) return false;
   const abrirDepois = sessionStorage.getItem('etal-abrir');
   const inscreverDepois = sessionStorage.getItem('etal-inscrever');
   sessionStorage.removeItem('etal-abrir');
   sessionStorage.removeItem('etal-inscrever');
-  if (abrirQrDeEntrada() || abrirPerfilPendente()) return;
-  else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (login === 'ok') cardIntro(900);
+  else return false;
+  return true;
 }

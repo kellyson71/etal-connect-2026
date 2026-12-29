@@ -121,7 +121,7 @@ function orgSync(first) {
 }
 orgSync(true);
 window.addEventListener('storage', (e) => {
-  if (e.key !== ORG_KEY) return;
+  if (e.key !== EVENTO.chave(ORG_KEY)) return;
   orgSync(false);
   if (S.auth && vp.querySelector('.tour, .poster, .duel')) rerender();
 });

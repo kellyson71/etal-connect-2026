@@ -6,6 +6,7 @@
    ver scripts/assets. Sem as imagens, o mapa cai para o desenho simples. */
 (() => {
   'use strict';
+  const { localStorage } = window.ETAL_EVENTO;
   /* Navegadores antigos não têm roundRect. */
   if (!CanvasRenderingContext2D.prototype.roundRect) {
     CanvasRenderingContext2D.prototype.roundRect = function roundRect(x, y, w, h, r) {

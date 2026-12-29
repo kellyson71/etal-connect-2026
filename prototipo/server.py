@@ -20,6 +20,8 @@ from pathlib import Path
 from suapy import Suap, SuapAuthError, SuapError
 
 ROOT = Path(__file__).resolve().parent
+DIST = ROOT.parent / 'web/dist'
+PAGINAS_WEB = {'painel.html', 'inscricao.html', 'apresentacao.html'}
 PORT = int(os.environ.get('PORT', '8770'))
 HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
 # REDE=<ip> libera o acesso pela rede local, só para esse endereço. Sem HTTPS: usar apenas em rede de confiança.
@@ -38,13 +40,13 @@ EVENTO = re.compile(r'^/e/[a-z0-9-]{3,40}(?=/|$)')
 ROTA_API = re.compile(r'^(/e/[a-z0-9-]{3,40})?/(api|q)/')
 SALTO = {'connection', 'transfer-encoding', 'keep-alive', 'upgrade', 'proxy-authenticate', 'proxy-authorization',
          'trailer', 'te'}
-TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+TYPES = {'.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
          '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.webmanifest': 'application/manifest+json'}
 PUBLIC = {'index.html', 'homologacao.html', 'homologacao.js', 'qrs.html', 'professor.html', 'professor.js', 'professor.css', 'vendor/qrcode.js', 'vendor/html-to-image.js', 'vendor/jsQR.js', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm', 'config.js', 'marca.js', 'api.js', 'admin.html', 'admin.js', 'admin.css', 'app.js', 'app.css', 'community.js', 'community.css', 'data.js', 'chaves-2026.js', 'resultados.js', 'plan-data.js', 'campus-data.js', 'campus-fundo.js', 'campus-limpo.js', 'campus-entorno.js', 'campus-verde.js', 'sprites.js', 'campus3d.js', 'sw.js', 'manifest.webmanifest', 'admin.html', 'admin.js', 'admin.css'}
 PUBLIC.update(f'{pagina}.{tipo}' for pagina in ('apresentacao', 'painel', 'inscricao', 'telao')
               for tipo in ('html', 'css', 'js'))
-PUBLIC.add('marca-ajustes.js')
+PUBLIC.update(('marca-ajustes.js', 'evento.js'))
 PREFIXES = ('Tecnologia em ', 'Técnico Integrado em ', 'Técnico Subsequente em ', 'Técnico em ', 'Bacharelado em ', 'Licenciatura em ')
 CAMPUS = {'PF': 'Campus Pau dos Ferros'}
 # Marca do evento (backend/app/marca.json, ou o arquivo em MARCA=): de onde vem a foto do perfil no login.
@@ -194,8 +196,13 @@ class Handler(BaseHTTPRequestHandler):
         rel = caminho[len(prefixo):].lstrip('/') or 'index.html'
         if caminho == '/' and PLATAFORMA and host.split(':')[0] == PLATAFORMA:
             rel = 'apresentacao.html'
-        if rel in ('homologacao', 'professor', 'painel', 'inscricao'):
+        if rel in ('homologacao', 'professor', 'painel', 'inscricao', 'apresentacao'):
             rel += '.html'
+        if rel in PAGINAS_WEB or rel.startswith('web/'):
+            arquivo = DIST / rel
+            if ('..' not in arquivo.parts and arquivo.suffix in TYPES
+                    and arquivo.resolve().is_relative_to(DIST) and arquivo.is_file()):
+                return self._send(200, arquivo.read_bytes(), TYPES[arquivo.suffix])
         rel = {'demo': 'index.html', 'demo-admin': 'admin.html'}.get(rel.rstrip('/'), rel)
         is_asset = rel.startswith('assets/') and '..' not in rel and Path(rel).suffix in ('.svg', '.png', '.jpg', '.webp', '.pdf')
         if rel == 'mapa3d/': rel = 'mapa3d/index.html'
@@ -212,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if API and ROTA_API.match(self.path):
             return self._encaminhar()
-        if self.path != '/api/login' or not self._host_ok():
+        if EVENTO.sub('', self.path) != '/api/login' or not self._host_ok():
             return self._json(403, {'erro': 'Requisição não permitida.'})
         if self.headers.get_content_type() != 'application/json':
             return self._json(415, {'erro': 'Envie JSON.'})

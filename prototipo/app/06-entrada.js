@@ -110,7 +110,7 @@ function badgeFace(p) {
   const av = blank
     ? `<span class="bx-av ph">${ic('user')}</span>`
     : p.photo
-      ? `<span class="bx-av"><img src="${p.photo}" alt=""></span>`
+      ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
       : `<span class="bx-av ini">${esc(p.initials)}</span>`;
   const role = blank ? ['ph', 'Credencial'] : p.source === 'visitante' ? ['guest', 'Visitante'] : ['', 'Participante'];
   return `<i class="bx-slot"></i>
@@ -343,7 +343,7 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      if (!abrirQrDeEntrada() && !abrirPerfilPendente()) {
+      if (!abrirLinkPendente()) {
         qrPendente();
         cardIntro(660);
       }

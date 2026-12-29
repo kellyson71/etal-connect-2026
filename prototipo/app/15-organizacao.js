@@ -36,13 +36,18 @@ const semAcesso = () => ({
 let oqItens = [];
 let oqI = 0;
 async function oqCarregar() {
-  if (API) return (await API.get('/api/org/qrs/lista')).map((q) => ({ ...q, texto: q.token }));
+  if (API)
+    return (await API.get('/api/org/qrs/lista')).map((q) => ({
+      ...q,
+      texto: EVENTO.qr(q.url || `/q/${q.token}`),
+    }));
+  const exemplo = (id) => (EVENTO.prefixo ? new URL(`?qr=etal:${id}`, location.href).href : `etal:${id}`);
   return [
-    { id: null, title: 'Credenciamento', where: 'Recepção', texto: 'etal:recepcao' },
+    { id: null, title: 'Credenciamento', where: 'Recepção', texto: exemplo('recepcao') },
     ...D.sessions
       .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
-      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: `etal:${x.id}` })),
+      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: exemplo(x.id) })),
   ];
 }
 const oqOnde = (q) => [q.where, q.day ? `${dayOf(q.day).week} ${q.day}` : '', q.time].filter(Boolean).join(' · ');
@@ -79,7 +84,7 @@ async function oqMudar(q) {
     if (j === mostrada) return;
     const x = t.qrs.find((k) => k.janela === j);
     if (!x) return clearInterval(oqTimer);
-    $('.oq-qr', el).innerHTML = window.QRCode.svg(x.url, { margin: 2 });
+    $('.oq-qr', el).innerHTML = window.QRCode.svg(EVENTO.qr(x.url), { margin: 2 });
     mostrada = j;
   };
   quadro();

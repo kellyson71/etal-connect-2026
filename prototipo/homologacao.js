@@ -56,7 +56,7 @@
             q,
             i,
           ) => `<article class="qr" data-i="${i}"><div class="img">${q.svg}</div><b>${esc(q.title)}</b><small>${esc(q.when || 'Vale para todo o evento')}</small>
-        <div class="acts"><button class="btn" data-read="${i}">Ler agora</button><a class="btn soft" href="${esc(q.url)}">Abrir link</a></div></article>`,
+        <div class="acts"><button class="btn" data-read="${i}">Ler agora</button><a class="btn soft" href="${esc(window.ETAL_EVENTO.qr(q.url))}">Abrir link</a></div></article>`,
         )
         .join('');
       $('#qrs').addEventListener('click', async (e) => {
