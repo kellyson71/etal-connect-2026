@@ -12,6 +12,8 @@ export default [
       'node_modules/**',
       '.contexto/**',
       'backend/**',
+      // páginas em React: conferidas pelo TypeScript (npm run build em web/)
+      'web/**',
       'docs/demos/**',
       'docs/comparacao-modelos/**',
       'prototipo/plan-data.js',

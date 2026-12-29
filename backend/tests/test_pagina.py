@@ -64,7 +64,7 @@ def test_ordem_da_espera_e_aprovacao_manual(feira):
     assert c.patch(base + f'/org/inscritos/{ids[1]}', json={'situacao': 'confirmada'}).status_code == 409
     assert clientes[0].delete(base + '/eu/inscricao').json()['situacao'] == 'cancelada'
     assert clientes[2].get(base + '/pagina').json()['minhaInscricao']['situacao'] == 'confirmada'
-    assert c.get(base + '/org/inscritos?situacao=espera').json()['itens'][0]['pessoaId'] == ids[1]
+    assert c.get(base + '/org/inscritos?situacao=espera').json()['itens'][0]['pessoa']['id'] == ids[1]
     assert c.patch(base + f'/org/inscritos/{ids[2]}', json={'situacao': 'cancelada'}).status_code == 200
     assert clientes[1].get(base + '/pagina').json()['minhaInscricao']['situacao'] == 'confirmada'
     assert c.put(base + '/org/inscricao', json={'aprovacao': True}).status_code == 200
@@ -145,3 +145,25 @@ def test_perguntas_junto_aos_campos_da_competicao(app_cliente):
     r = app_cliente.put('/api/eu/inscricoes/game-maker', json=dados)
     assert r.json()['data'] == {'curso': 'ADS', 'respostas': {'idade': 19}}
     assert r.json()['links'] == [{'url': 'privado'}]
+
+
+def test_recepcao_acha_quem_so_entrou_e_protege_as_respostas(feira):
+    c, base = feira
+    p, m = TestClient(app), TestClient(app)
+    pid = entrar(p, nome='Lia Visitante', matricula='lia-1').json()['id']
+    entrar(m, nome='Caio Monitor', matricula='caio-1')
+    assert p.get(base + '/eu').status_code == 200  # abriu o app do evento sem se inscrever
+    assert c.get(base + '/org/inscritos').json()['total'] == 0
+    assert m.get(base + '/org/inscritos?q=lia').status_code == 403
+    assert c.post(base + '/org/equipe', json={'identificador': 'caio-1', 'papel': 'monitor'}).status_code == 200
+    assert m.get(base + '/org/inscritos?todos=1').status_code == 403
+    slug = base.split('/')[2]
+    assert m.get(f'/api/eventos/{slug}').json()['papel'] == 'monitor'
+    assert m.patch(f'/api/eventos/{slug}', json={'nome': 'Outro nome'}).status_code == 403
+    item = m.get(base + '/org/inscritos?todos=1&q=lia').json()['itens'][0]
+    assert item['pessoa']['nome'] == 'Lia Visitante' and item['pessoa']['email'] is None and item['respostas'] == {}
+    assert m.post(base + f'/org/credenciar/{pid}').status_code == 200
+    assert [x['pessoa']['id'] for x in c.get(base + '/org/inscritos?todos=1&situacao=credenciada').json()['itens']] == [pid]
+    assert [x['papel'] for x in c.get(base + '/org/equipe').json()['membros']] == ['dono', 'monitor']
+    p.post(base + '/eu/inscricao', json={})
+    assert [x['n'] for x in c.get(base + '/org/inscritos/por-dia').json()] == [1]

@@ -30,7 +30,8 @@ declare global {
 const cfg = window.ETAL_CONFIG;
 /** Sem config.js apontando para uma API, as páginas abrem com um exemplo que vive só na memória. */
 export const EXEMPLO = cfg?.api == null;
-const base = String(cfg?.api || '').replace(/\/$/, '');
+// Dentro de /e/<slug>/ o config.js já traz o prefixo do evento. Aqui cada chamada diz de que evento é.
+const base = String(cfg?.api || '').replace(/\/?(e\/[a-z0-9-]+\/?)?$/, '');
 
 export class ErroApi extends Error {
   constructor(texto: string, public status: number) { super(texto); }

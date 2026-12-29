@@ -153,10 +153,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* Marca: três hexágonos do ETAL. O "E" em pixels fica no vermelho. */
 const hexPath = 'M0-15 13-7.500V7.500L0 15-13 7.500V-7.500Z';
-/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos. */
+/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos; sem logo, só o nome. */
 const mark = (cls = 'mark') =>
   M.app.simbolo !== 'hexagonos'
-    ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+    ? M.evento.logo
+      ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+      : ''
     : `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
     <g class="hx hx1" transform="translate(16 36)"><path d="${hexPath}" fill="#d6332c"/><path d="M-5-7h10v2.800h-6.800v2.800h5.400v2.800h-5.400v2.800h6.800V7H-5Z" fill="#fff"/></g>
     <g class="hx hx2" transform="translate(30 13)"><path d="${hexPath}" fill="#65b32e"/><path d="M0-7a4.600 4.600 0 0 1 2.700 8.300V3h-5.400V1.300A4.600 4.600 0 0 1 0-7ZM-2 5.200h4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g>
@@ -2455,7 +2457,7 @@ function badge() {
       ${
         ok
           ? `<button class="b-strip ok" data-go="credential">${ic('check', 'i dot')}<span><b>Credenciamento confirmado</b><small>Entrada às ${S.credAt} na recepção</small></span>${ic('chev')}</button>`
-          : `<button class="b-strip pend" data-act="scan">${ic('qr', 'i dot')}<span><b>Credenciamento pendente</b><small>Leia o QR da recepção, no térreo</small></span>${ic('chev')}</button>`
+          : `<button class="b-strip pend" data-act="scan">${ic('qr', 'i dot')}<span><b>Credenciamento pendente</b><small>Leia o QR da recepção</small></span>${ic('chev')}</button>`
       }
     </section>`;
 }
@@ -5095,7 +5097,9 @@ function linhaEstadoQr(s, entrou, saiu) {
 }
 function minhasLeituras() {
   const guardadas = new Set(pendentes().map((p) => p.q));
-  const atividades = D.sessions.filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  const atividades = D.sessions
+    .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo')
+    .sort(emOrdem);
   if (!atividades.length) return '';
   const linha = (s) =>
     `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
@@ -5119,7 +5123,9 @@ function pessoaConteudo(p, extra = {}) {
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
   const semEntrada = Array.isArray(extra.attended)
-    ? D.sessions.filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    ? D.sessions
+        .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s))
+        .sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
   return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>

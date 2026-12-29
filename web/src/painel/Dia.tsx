@@ -23,7 +23,7 @@ function Receber() {
   useEffect(() => {
     if (q.trim().length < 2) { setR(null); return; }
     let vale = true;
-    const t = setTimeout(async () => { try { const x = await ev.get<{ itens: Inscrito[] }>(`/org/inscritos?q=${encodeURIComponent(q.trim())}`); if (vale) { setR(x.itens); setErro(''); } } catch (y) { if (vale) setErro(mensagem(y)); } }, 200);
+    const t = setTimeout(async () => { try { const x = await ev.get<{ itens: Inscrito[] }>(`/org/inscritos?todos=1&q=${encodeURIComponent(q.trim())}`); if (vale) { setR(x.itens); setErro(''); } } catch (y) { if (vale) setErro(mensagem(y)); } }, 200);
     return () => { vale = false; clearTimeout(t); };
   }, [q, n, ev]);
   const chegou = async (p: Inscrito) => { try { await ev.post(`/org/credenciar/${p.pessoa.id}`); toast.success(`${p.pessoa.nome} chegou`); setN((x) => x + 1); campo.current?.select(); campo.current?.focus(); recarregar(); } catch (y) { toast.error(mensagem(y)); } };

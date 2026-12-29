@@ -27,7 +27,7 @@ export function Pessoas() {
   useEffect(() => { const t = setTimeout(() => { setF((x) => ({ ...x, q: busca.trim() })); setPaginas(1); }, 250); return () => clearTimeout(t); }, [busca]);
   const base = useDados(async () => { const [p, i] = await Promise.all([ev.get<{ sessions: Atividade[] }>('/programacao'), ev.get<FormInscricao>('/org/inscricao')]); return { as: p.sessions, i }; }, [ev]);
   const lista = useDados(async () => {
-    const r = await Promise.all(Array.from({ length: paginas }, (_, n) => ev.get<{ itens: Inscrito[]; total: number }>(`/org/inscritos?${new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), pagina: String(n + 1) })}`)));
+    const r = await Promise.all(Array.from({ length: paginas }, (_, n) => ev.get<{ itens: Inscrito[]; total: number }>(`/org/inscritos?${new URLSearchParams({ todos: '1', ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), pagina: String(n + 1) })}`)));
     return { total: r[0].total, itens: r.flatMap((x) => x.itens) };
   }, [ev, f, paginas]);
   const erro = base.erro || lista.erro;

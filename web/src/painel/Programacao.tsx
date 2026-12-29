@@ -67,6 +67,7 @@ export function Programacao() {
     if (!dados || viu) return;
     const a = dados.find((x) => x.id === pedida);
     if (a) { setDia(a.date); setAberta(a); } else if (ds.includes(hoje())) setDia(hoje());
+    else if (dados.length && !dados.some((x) => x.date === e.inicio)) setDia(dados.map((x) => x.date).sort()[0]);
     setViu(true);
   }, [dados, viu, pedida, ds]);
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;

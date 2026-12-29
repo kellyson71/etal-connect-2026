@@ -49,11 +49,11 @@ def do_evento(e) -> dict:
     m = base()
     if not e.padrao:
         m = {'app': {'nome': e.nome, 'curto': e.sigla, 'palavra': e.sigla, 'complemento': '',
-                     'descricao': e.resumo, 'cor': '#2353aa', 'icone': ''},
+                     'descricao': e.resumo, 'cor': '#2353aa', 'icone': '', 'simbolo': ''},
              'evento': {'edicao': e.sigla or e.nome, 'logo': '', 'sobre': e.descricao,
                         'inscricao': e.inscricao.get('link', ''), 'areas': [], 'edicoes': []},
              'instituicao': {'nome': e.local, 'sigla': e.sigla, 'cidade': e.cidade, 'endereco': e.local},
-             'login': m['login'], 'presenca': m.get('presenca', {}), 'grupo': {}, 'visual': {},
+             'login': m['login'], 'presenca': m.get('presenca', {}), 'grupo': {}, 'visual': {'horizonte': 'serra'},
              'modulos': {'mapa': False, 'campeonatos': False, 'suap': False, 'publicacoes': True, 'avaliacoes': True}}
     m = _mesclar(m, e.ajustes)
     periodo = e.inicio.strftime('%d/%m/%Y')

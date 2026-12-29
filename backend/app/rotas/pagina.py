@@ -14,13 +14,15 @@ from ..db import sessao
 from ..evento_atual import atual
 from ..formularios import Campos, Formulario, prazo, travar, validar
 from ..modelos import Agenda, Atividade, Inscricao, Participacao, Pessoa
-from ..seguranca import agora, organizacao, pessoa_atual, pessoa_da_sessao
+from ..seguranca import agora, equipe_do_dia, organizacao, pessoa_atual, pessoa_da_sessao
 from . import eventos, inscricoes
 from .org import _csv
 
 rota = APIRouter(prefix='/api', tags=['inscrição'])
 org = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
+recepcao = APIRouter(prefix='/api/org', tags=['organização'])
 Situacao = Literal['confirmada', 'espera', 'cancelada']
+Filtro = Literal['', 'confirmada', 'espera', 'cancelada', 'credenciada']
 
 
 class InscricaoEvento(Formulario):
@@ -206,37 +208,57 @@ def configurar_atividade(atividade_id: str, c: InscricaoAtividade, db: Session =
     return dados
 
 
-def _consulta(q, situacao, atividade):
-    consulta = select(Participacao, Pessoa).join(Pessoa).where(Participacao.situacao.is_not(None))
+def _consulta(q, situacao, atividade, todos=False):
+    consulta = select(Participacao, Pessoa).join(Pessoa)
+    if todos:  # quem só entrou no app também chega na recepção; a equipe só aparece se tiver inscrição ou chegada
+        consulta = consulta.where(or_(Participacao.situacao.is_not(None), Participacao.papel == 'participante',
+                                      Participacao.credenciado_em.is_not(None)))
+    else:
+        consulta = consulta.where(Participacao.situacao.is_not(None))
     if q.strip():
         termo = f'%{q.strip()}%'
         consulta = consulta.where(or_(Pessoa.nome.ilike(termo), Pessoa.email.ilike(termo), Pessoa.matricula.ilike(termo)))
-    if situacao:
+    if situacao == 'credenciada':
+        consulta = consulta.where(Participacao.credenciado_em.is_not(None))
+    elif situacao:
         consulta = consulta.where(Participacao.situacao == situacao)
     if atividade:
         consulta = consulta.where(Participacao.pessoa_id.in_(select(Inscricao.pessoa_id).where(Inscricao.atividade_id == atividade)))
     return consulta.order_by(Participacao.inscrito_em, Participacao.pessoa_id)
 
 
-@org.get('/inscritos')
-def listar(q: str = '', situacao: Situacao | Literal[''] | None = None, atividade: str = '', pagina: int = Query(1, ge=1),
-           db: Session = Depends(sessao)):
-    """Busca inscrições por nome, matrícula, e-mail, situação e atividade."""
-    consulta = _consulta(q, situacao, atividade)
+@recepcao.get('/inscritos')
+def listar(q: str = '', situacao: Filtro | None = None, atividade: str = '', todos: bool = False,
+           pagina: int = Query(1, ge=1), eu: Pessoa = Depends(equipe_do_dia), db: Session = Depends(sessao)):
+    """Busca pessoas por nome, matrícula, e-mail, situação e atividade. Com `todos`, inclui quem entrou no app sem se
+    inscrever. Quem só ajuda no dia precisa buscar por alguém e não recebe o e-mail nem as respostas do formulário."""
+    if not eu.organiza and len(q.strip()) < 2:
+        raise HTTPException(403, 'Busque pelo nome ou pela matrícula da pessoa.')
+    consulta = _consulta(q, situacao, atividade, todos)
     total = db.scalar(select(func.count()).select_from(consulta.order_by(None).subquery()))
     linhas = db.execute(consulta.offset((pagina - 1) * 50).limit(50)).all()
     atividades = defaultdict(list)
     ids = [p.id for _, p in linhas]
     for pid, aid in db.execute(select(Inscricao.pessoa_id, Inscricao.atividade_id).where(Inscricao.pessoa_id.in_(ids))):
         atividades[pid].append(aid)
-    itens = [dict(pessoaId=p.id, nome=p.nome, matricula=p.matricula, email=p.email, curso=p.curso,
-                  situacao=parte.situacao, respostas=parte.respostas, inscritoEm=parte.inscrito_em,
-                  atividades=atividades[p.id]) for parte, p in linhas]
+    itens = [dict(pessoa=dict(id=p.id, nome=formatos.nome_de(p), matricula=p.matricula, email=p.email if eu.organiza else None,
+                              curso=p.curso, instituicao=p.instituicao),
+                  situacao=parte.situacao, respostas=parte.respostas if eu.organiza else {}, inscritoEm=parte.inscrito_em,
+                  credenciadoEm=parte.credenciado_em, atividades=atividades[p.id]) for parte, p in linhas]
     return {'total': total, 'itens': itens}
 
 
+@org.get('/inscritos/por-dia')
+def por_dia(db: Session = Depends(sessao)):
+    """Inscrições de cada dia, sem as canceladas, para o gráfico do resumo."""
+    dia = func.date(Participacao.inscrito_em)
+    linhas = db.execute(select(dia, func.count()).where(Participacao.situacao.in_(['confirmada', 'espera']),
+                                                        Participacao.inscrito_em.is_not(None)).group_by(dia).order_by(dia))
+    return [{'dia': str(d), 'n': n} for d, n in linhas]
+
+
 @org.get('/inscritos.csv')
-def baixar(q: str = '', situacao: Situacao | Literal[''] | None = None, atividade: str = '', db: Session = Depends(sessao)):
+def baixar(q: str = '', situacao: Filtro | None = None, atividade: str = '', db: Session = Depends(sessao)):
     """Baixa todas as inscrições do filtro com as respostas ao formulário."""
     perguntas = configuracao()['perguntas']
     cab = ['nome', 'matricula', 'email', 'curso', 'situacao', 'inscrito_em'] + [x['rotulo'] for x in perguntas]

@@ -14,7 +14,7 @@ import { Abrindo, Campo, Escolha, Falhou, Periodo, copiar, entrada, faseTexto } 
 
 function Ingresso({ e, duplicar }: { e: Evento; duplicar: () => void }) {
   const passou = e.fase === 'depois';
-  const lado = e.fase === 'rascunho' ? (e.faltas.length ? `${conta(e.faltas.length, 'item', 'itens')} para publicar` : 'Pronto para publicar') : `${conta(e.numeros.inscritos, 'inscrição', 'inscrições')}, ${conta(e.numeros.atividades, 'atividade', 'atividades')}`;
+  const lado = e.fase === 'rascunho' ? (e.faltas.length ? `${conta(e.faltas.length, 'item', 'itens')} para publicar` : 'Só a equipe vê') : `${conta(e.numeros.inscritos, 'inscrição', 'inscrições')}, ${conta(e.numeros.atividades, 'atividade', 'atividades')}`;
   return (
     <li style={corVars(e.cor)} className="group relative drop-shadow-[0_10px_18px_#141b2b1c]">
       <div className={cn('grid grid-cols-[92px_minmax(0,1fr)] rounded-2xl bg-white transition-transform duration-200 group-hover:-translate-y-0.5 sm:grid-cols-[132px_minmax(0,1fr)]',

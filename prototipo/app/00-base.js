@@ -147,10 +147,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* Marca: três hexágonos do ETAL. O "E" em pixels fica no vermelho. */
 const hexPath = 'M0-15 13-7.500V7.500L0 15-13 7.500V-7.500Z';
-/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos. */
+/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos; sem logo, só o nome. */
 const mark = (cls = 'mark') =>
   M.app.simbolo !== 'hexagonos'
-    ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+    ? M.evento.logo
+      ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+      : ''
     : `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
     <g class="hx hx1" transform="translate(16 36)"><path d="${hexPath}" fill="#d6332c"/><path d="M-5-7h10v2.800h-6.800v2.800h5.400v2.800h-5.400v2.800h6.800V7H-5Z" fill="#fff"/></g>
     <g class="hx hx2" transform="translate(30 13)"><path d="${hexPath}" fill="#65b32e"/><path d="M0-7a4.600 4.600 0 0 1 2.700 8.300V3h-5.400V1.300A4.600 4.600 0 0 1 0-7ZM-2 5.200h4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g>

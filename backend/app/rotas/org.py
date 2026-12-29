@@ -356,8 +356,11 @@ def _equipe(db: Session) -> dict:
         return {'id': ident, 'fixo': ident in fixos, 'papel': m.papel if m else 'organizacao', 'nome': p.nome if p else None,
                 'adicionado_em': m.adicionado_em.isoformat() if m else None}
 
-    return {'membros': [linha(m.identificador, m) for m in extras if m.identificador not in fixos]
-            + [linha(i) for i in sorted(fixos)]}
+    donos = db.scalars(select(Pessoa).join(Participacao).where(Participacao.papel == 'dono')).all()
+    chaves = {x.lower() for p in donos for x in (p.matricula, p.email) if x}
+    return {'membros': [{'id': p.matricula or p.email or str(p.id), 'fixo': True, 'papel': 'dono', 'nome': p.nome, 'adicionado_em': None}
+                        for p in donos] + [linha(m.identificador, m) for m in extras if m.identificador not in fixos | chaves]
+            + [linha(i) for i in sorted(fixos - chaves)]}
 
 
 @rota.get('/equipe', summary='Listar a equipe com acesso de organização')

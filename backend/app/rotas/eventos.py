@@ -210,20 +210,20 @@ def criar(n: Novo, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sess
     return formato(db, e, p)
 
 
-def _gerenciar(db, slug, p, aprovar=False):
+def _gerenciar(db, slug, p, aprovar=False, monitor=False):
     e = db.scalar(select(Evento).where(Evento.slug == slug))
     if not e:
         raise HTTPException(404, 'Evento não encontrado.')
     with no_evento(e):
-        if not p.organiza and not (aprovar and e.publicacao_pedida_em and administra_plataforma(p)):
+        if not p.organiza and not (monitor and p.papel == 'monitor') and not (aprovar and e.publicacao_pedida_em and administra_plataforma(p)):
             raise HTTPException(403, 'Só a organização deste evento.')
     return e
 
 
 @rota.get('/eventos/{slug}')
 def ler(slug: str, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
-    """Lê os dados do evento para a organização."""
-    return formato(db, _gerenciar(db, slug, p), p)
+    """Lê os dados do evento para a equipe, inclusive quem só ajuda no dia."""
+    return formato(db, _gerenciar(db, slug, p, monitor=True), p)
 
 
 @rota.patch('/eventos/{slug}')

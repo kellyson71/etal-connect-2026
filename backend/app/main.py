@@ -37,7 +37,7 @@ app.add_middleware(Monitor)
 app.add_middleware(ResolverEvento)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in config().origens.split(',') if o.strip()],
                    allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
-for r in (eventos.rota, pagina.rota, pagina.org, dominios.rota, integracoes.rota, passe.rota, auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota,
+for r in (eventos.rota, pagina.rota, pagina.org, pagina.recepcao, dominios.rota, integracoes.rota, passe.rota, auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota,
           inscricoes.org, jogos.rota, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.dia, org.planilha,
           configuracoes.rota, configuracoes.publica, professor.rota, sala.rota, contingencia.rota, homologacao.rota,
           suap.rota, org_suap.rota):

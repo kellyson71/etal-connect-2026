@@ -296,7 +296,9 @@ function linhaEstadoQr(s, entrou, saiu) {
 }
 function minhasLeituras() {
   const guardadas = new Set(pendentes().map((p) => p.q));
-  const atividades = D.sessions.filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  const atividades = D.sessions
+    .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo')
+    .sort(emOrdem);
   if (!atividades.length) return '';
   const linha = (s) =>
     `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
@@ -320,7 +322,9 @@ function pessoaConteudo(p, extra = {}) {
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
   const semEntrada = Array.isArray(extra.attended)
-    ? D.sessions.filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    ? D.sessions
+        .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s))
+        .sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
   return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>

@@ -65,13 +65,7 @@ const MINHA = {};
 const CFG = {};
 const cfgDe = (s) => (CFG[s] ||= { metodos: { instituicao: true, email: true, google: true, microsoft: false, sigaa: false, cafe: false }, modulos: { mapa: false, campeonatos: false, publicacoes: true, avaliacoes: true, suap: false }, app: {} });
 
-const faltas = (e) => {
-  const f = [];
-  if (!e.local && e.modalidade !== 'online') f.push({ campo: 'local', texto: 'Diga onde o evento acontece' });
-  if (!A[e.slug].length) f.push({ campo: 'programacao', texto: 'Cadastre pelo menos uma atividade' });
-  if (!e.resumo) f.push({ campo: 'resumo', texto: 'Escreva uma frase que explique o evento' });
-  return f;
-};
+const faltas = (e) => (e.modalidade !== 'presencial' && !e.linkOnline ? [{ campo: 'linkOnline', texto: 'Informe o link para participar pela internet.' }] : []);
 const fase = (e) => (e.situacao === 'rascunho' ? 'rascunho' : e.situacao === 'encerrado' || e.fim < H ? 'depois' : e.inicio <= H ? 'aovivo' : 'antes');
 const sai = (e) => ({ ...e, fase: fase(e), url: e.dominio ? `https://${e.dominio}` : `https://connect.exemplo.br/e/${e.slug}/`, urlCaminho: `/e/${e.slug}/`, faltas: faltas(e), numeros: { inscritos: P[e.slug].filter((p) => p.situacao !== 'cancelada').length, credenciados: P[e.slug].filter((p) => p.credenciadoEm).length, atividades: A[e.slug].length } });
 const achar = (s) => E.find((e) => e.slug === s) || erro(404, 'Evento não encontrado.');
@@ -102,6 +96,11 @@ function rotaEvento(slug, c, m, b, q) {
     return a;
   }
   if (c === '/org/inscricao') return m === 'PUT' ? (I[slug] = b) : I[slug];
+  if (c === '/org/inscritos/por-dia') {
+    const n = {};
+    for (const p of P[slug]) if (p.inscritoEm && p.situacao !== 'cancelada') n[p.inscritoEm.slice(0, 10)] = (n[p.inscritoEm.slice(0, 10)] || 0) + 1;
+    return Object.entries(n).map(([dia, k]) => ({ dia, n: k }));
+  }
   if (c === '/org/inscritos') {
     const t = (q.get('q') || '').toLowerCase();
     const s = q.get('situacao');
