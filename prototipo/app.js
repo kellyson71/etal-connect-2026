@@ -4421,7 +4421,7 @@ async function oqCarregar() {
   return [
     { id: null, title: 'Credenciamento', where: 'Recepção', texto: 'etal:recepcao' },
     ...D.sessions
-      .filter((x) => x.id !== 'credenciamento')
+      .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
       .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: `etal:${x.id}` })),
   ];
@@ -5075,7 +5075,7 @@ function linhaEstadoQr(s, entrou, saiu) {
 }
 function minhasLeituras() {
   const guardadas = new Set(pendentes().map((p) => p.q));
-  const atividades = D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  const atividades = D.sessions.filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
   if (!atividades.length) return '';
   const linha = (s) =>
     `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
@@ -5099,7 +5099,7 @@ function pessoaConteudo(p, extra = {}) {
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
   const semEntrada = Array.isArray(extra.attended)
-    ? D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    ? D.sessions.filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
   return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
@@ -6137,7 +6137,7 @@ Overlays.scan = (mode = 'ler') => {
       ${
         canDebugQr() && !monitorLe
           ? `<details class="qr-debug"><summary>Debug · QR Codes</summary><div class="qr-debug-grid"><button type="button" data-act="simulate" data-q="recepcao">Credenciamento</button><button type="button" data-act="colega-teste"><b>Colega de teste</b><small>Crachá com perfil completo</small></button>${D.sessions
-              .filter((x) => x.id !== 'credenciamento')
+              .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
               .map(
                 (x) =>
                   `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${esc(diaMes(x.day))} ${x.time} · ${esc(x.room)}</small></button>`,

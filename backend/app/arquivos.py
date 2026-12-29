@@ -8,23 +8,28 @@ import tempfile
 from pathlib import Path
 
 from .config import config
+from .evento_atual import PADRAO, evento_id
 
 
-def pasta() -> Path:
+def pasta(perfil=False) -> Path:
     p = Path(config().arquivos)
+    if perfil:
+        p = p / 'perfis'
+    elif evento_id() != PADRAO:
+        p = p / str(evento_id())
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
-def caminho(arquivo_id: str) -> Path:
+def caminho(arquivo_id: str, perfil=False) -> Path:
     if not re.fullmatch(r'[0-9a-f]{32}', arquivo_id):
         raise ValueError('id de arquivo inválido')
-    return pasta() / arquivo_id
+    return pasta(perfil) / arquivo_id
 
 
-def gravar(arquivo_id: str, dados: bytes) -> None:
+def gravar(arquivo_id: str, dados: bytes, perfil=False) -> None:
     """Grava num temporário e troca de uma vez: nunca fica um arquivo pela metade."""
-    destino = caminho(arquivo_id)
+    destino = caminho(arquivo_id, perfil)
     fd, tmp = tempfile.mkstemp(dir=destino.parent, prefix='.envio-')
     with os.fdopen(fd, 'wb') as f:
         f.write(dados)

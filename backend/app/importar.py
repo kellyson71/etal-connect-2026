@@ -20,7 +20,8 @@ from pathlib import Path
 from sqlalchemy import delete, func, select
 
 from .db import SessionLocal, migrar
-from .modelos import Agenda, Atividade, InscritoSuap, Pessoa
+from .evento_atual import PADRAO, evento_id
+from .modelos import Agenda, Atividade, InscritoSuap, Participacao, Pessoa
 
 CAMPOS = {'id', 'type', 'title', 'short', 'description', 'speaker', 'role', 'date', 'day', 'time', 'end', 'floor', 'zone', 'room', 'seats', 'taken'}
 
@@ -30,7 +31,14 @@ def programacao(arquivo: str) -> int:
     n = 0
     with SessionLocal() as db:
         for s in dados['sessions']:
-            a = db.get(Atividade, s['id']) or Atividade(id=s['id'])
+            a = db.get(Atividade, s['id'])
+            if not a and evento_id() != PADRAO:
+                from .rotas.org import id_atividade
+                a = db.scalar(select(Atividade).where(Atividade.titulo == s['title'], Atividade.data == date.fromisoformat(s['date'])))
+                if not a:
+                    a = Atividade(id=id_atividade(s['id']))
+            if not a:
+                a = Atividade(id=s['id'])
             a.tipo, a.titulo, a.curto = s['type'], s['title'], s.get('short') or s['title'][:120]
             a.descricao, a.palestrante, a.papel_palestrante = s.get('description'), s.get('speaker'), s.get('role')
             a.data, a.inicio, a.fim = date.fromisoformat(s['date']), s['time'], s['end']
@@ -72,6 +80,7 @@ def inscritos(arquivo: str) -> tuple[int, int]:
                 db.add(p)
                 db.flush()
                 n += 1
+            p.participacao(True)
             for aid in l.get('atividades', '').replace('|', ' ').replace(',', ' ').split():
                 if db.get(Atividade, aid) and not db.scalar(select(Agenda).where(Agenda.pessoa_id == p.id, Agenda.atividade_id == aid)):
                     db.add(Agenda(pessoa_id=p.id, atividade_id=aid))
@@ -95,14 +104,17 @@ def inscricoes(atividade_id: str, arquivo: str | None = None, texto: str | None 
     e acha a inscrição no primeiro login. Quem já tem inscrição no grupo fica como está. Devolve (pessoas novas,
     inscrições novas)."""
     from .modelos import Inscricao
-    from .rotas.inscricoes import grupo_de
+    from .rotas.inscricoes import grupo_de, ocupadas
+    from .formularios import travar
     from .seguranca import agora as hora_local
 
+    pelo_painel = texto is not None
     texto = texto if texto is not None else Path(arquivo).read_text(encoding='utf-8-sig')
     texto = texto.lstrip('\ufeff')
     leitor = csv.DictReader(texto.splitlines(), delimiter=';' if texto.count(';') > texto.count(',') else ',')
     n = ins = 0
     with SessionLocal() as db:
+        travar(db)
         a = db.get(Atividade, atividade_id)
         if not a:
             raise ValueError(f'atividade não encontrada: {atividade_id}')
@@ -115,13 +127,19 @@ def inscricoes(atividade_id: str, arquivo: str | None = None, texto: str | None 
             if not nome or not matricula:
                 continue
             p = db.scalar(select(Pessoa).where(Pessoa.matricula == matricula))
+            if pelo_painel and p and not p.participacao():
+                # Uma planilha não autoriza consultar a conta de quem só entrou em outro evento.
+                continue
             if not p:
                 p = Pessoa(tipo='suap', matricula=matricula, nome=nome, nome_completo=nome)
                 db.add(p)
                 db.flush()
                 n += 1
+            p.participacao(True)
             if db.scalar(select(Inscricao).where(Inscricao.pessoa_id == p.id, Inscricao.grupo == grupo)):
                 continue
+            if c.get('vagas') and ocupadas(db, a.id) >= c['vagas']:
+                raise ValueError('As vagas da atividade se esgotaram. Nenhuma linha foi importada.')
             dados = {'origem': 'formulario'}
             for campo, pedacos in (('curso', ('curso',)), ('turno', ('turno',)), ('contato', ('contato', 'whatsapp', 'telefone', 'e-mail', 'email'))):
                 v = _coluna(cab, *pedacos)
@@ -144,7 +162,7 @@ def inscritos_por_nome(arquivo: str) -> tuple[int, int]:
     listas = json.loads(Path(arquivo).read_text(encoding='utf-8'))
     achadas = novas = 0
     with SessionLocal() as db:
-        pessoas = db.scalars(select(Pessoa)).all()
+        pessoas = db.scalars(select(Pessoa).join(Participacao)).all()
         for aid, nomes in listas.items():
             if not db.get(Atividade, aid):
                 print(f'atividade desconhecida: {aid}')
@@ -189,9 +207,75 @@ def ministrantes(arquivo: str) -> int:
     return n
 
 
-if __name__ == '__main__':
+def exemplo_plataforma():
+    """Prepara duas edições fictícias para testar o painel localmente."""
+    from datetime import timedelta
+    from .evento_atual import no_evento
+    from .modelos import Evento, Inscricao
+    from .seguranca import agora
+    from .rotas.org import id_atividade
+
+    from .config import config
+    if not config().login_dev or config().senha_homologacao:
+        raise SystemExit('Use exemplo-plataforma só em desenvolvimento, com ETAL_LOGIN_DEV=1.')
     migrar()
-    acao, arg = sys.argv[1], sys.argv[2]
+    hoje = agora()
+    with SessionLocal() as db:
+        dona = db.scalar(select(Pessoa).where(Pessoa.matricula == '20260001'))
+        if not dona:
+            dona = Pessoa(tipo='dev', nome='Pessoa de Teste', matricula='20260001')
+            db.add(dona)
+            db.flush()
+        for slug, nome, dias in [('semana-aberta', 'Semana de Ciência Aberta', 28),
+                                 ('mostra-cultural', 'Mostra Cultural', 70)]:
+            if db.scalar(select(Evento.id).where(Evento.slug == slug)):
+                continue
+            inicio = hoje.date() + timedelta(days=dias)
+            e = Evento(nome=nome, slug=slug, sigla='SCA' if dias == 28 else 'Mostra', criado_por=dona.id,
+                       inicio=inicio, fim=inicio + timedelta(days=1), local='Auditório central', cidade='Fortaleza')
+            db.add(e)
+            db.flush()
+            with no_evento(e):
+                db.add(Participacao(pessoa_id=dona.id, papel='dono'))
+                db.flush()
+                if dias != 28:
+                    continue
+                e.situacao = 'publicado'
+                e.inscricao = {'modo': 'app', 'vagas': 80, 'espera': True, 'perguntas': [
+                    {'id': 'area', 'rotulo': 'Área de interesse', 'tipo': 'escolha', 'obrigatoria': True,
+                     'opcoes': ['Pesquisa', 'Extensão']}]}
+                atividades = []
+                for i, titulo in enumerate(('Ciência cidadã', 'Dados abertos', 'Clima e cidades',
+                                             'Robótica livre', 'Arte digital', 'Feira de projetos')):
+                    hora = 9 + 2 * (i % 3)
+                    a = Atividade(id=id_atividade(titulo), titulo=titulo, curto=titulo, tipo='Oficina',
+                                  data=inicio + timedelta(days=i // 3), inicio=f'{hora:02}:00', fim=f'{hora+1:02}:00',
+                                  sala='Sala 1', extra={'inscricao': {'aberta': True, 'vagas': 20}})
+                    db.add(a)
+                    atividades.append(a)
+                db.flush()
+                for i in range(40):
+                    p = Pessoa(tipo='dev', nome=f'Participante {i+1:02}', matricula=f'exemplo-{e.id}-{i}')
+                    db.add(p)
+                    db.flush()
+                    parte = p.participacao(True)
+                    parte.situacao, parte.inscrito_em = 'confirmada', hoje - timedelta(minutes=40-i)
+                    parte.respostas = {'area': 'Pesquisa' if i % 2 else 'Extensão'}
+                    a = atividades[i % 6]
+                    db.add(Agenda(pessoa_id=p.id, atividade_id=a.id))
+                    db.add(Inscricao(pessoa_id=p.id, atividade_id=a.id, grupo=a.id, criada_em=hoje, atualizada_em=hoje))
+                db.flush()
+        db.commit()
+
+
+if __name__ == '__main__':
+    acao = sys.argv[1]
+    if acao == 'exemplo-plataforma':
+        exemplo_plataforma()
+        print('Exemplos preparados para a matrícula 20260001.')
+        raise SystemExit(0)
+    migrar()
+    arg = sys.argv[2]
     if acao == 'programacao':
         print(f'{programacao(arg)} atividades importadas')
     elif acao == 'inscritos':

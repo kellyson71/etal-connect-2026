@@ -16,7 +16,7 @@ XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 def _turmas(p: Pessoa, db: Session) -> tuple[TurmasProfessor | None, bool, list[dict]]:
     salvas = db.get(TurmasProfessor, p.id)
-    org = p.papel == 'organizacao'
+    org = p.organiza
     if not salvas and not org:
         raise HTTPException(403, 'Este painel é para professores. Entre com a sua conta de servidor do SUAP.')
     turmas = list(salvas.turmas) if salvas else []

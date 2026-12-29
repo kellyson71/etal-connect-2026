@@ -40,7 +40,7 @@ async function oqCarregar() {
   return [
     { id: null, title: 'Credenciamento', where: 'Recepção', texto: 'etal:recepcao' },
     ...D.sessions
-      .filter((x) => x.id !== 'credenciamento')
+      .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
       .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: `etal:${x.id}` })),
   ];

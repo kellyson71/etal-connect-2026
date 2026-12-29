@@ -74,6 +74,9 @@ def ler_pagina(html: str) -> list[AtividadeSuap]:
 
 def atividades() -> list[AtividadeSuap] | None:
     """A página do evento, guardada por VALIDADE segundos. None se não há endereço ou se o SUAP não respondeu."""
+    from .evento_atual import PADRAO, evento_id
+    if evento_id() != PADRAO:
+        return None
     url = config().suap_inscricoes_url.strip()
     if not url:
         return None

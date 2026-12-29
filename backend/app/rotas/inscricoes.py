@@ -21,7 +21,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db import sessao
-from ..modelos import Agenda, Atividade, Inscricao, Pessoa
+from ..formularios import prazo, travar, validar
+from ..modelos import Agenda, Atividade, Inscricao, Participacao, Pessoa
 from ..seguranca import agora, organizacao, pessoa_atual
 
 rota = APIRouter(prefix='/api', tags=['participante'])
@@ -43,6 +44,7 @@ class Dados(BaseModel):
     integrantes: list[Integrante] = Field(default_factory=list, max_length=2)
     contato: str = Field(default='', max_length=120)
     aceite: bool = False
+    respostas: dict = Field(default_factory=dict)
 
 
 def config_de(a: Atividade) -> dict:
@@ -62,10 +64,11 @@ def _comeco(a: Atividade) -> datetime:
 
 def _limpar(d: Dados, c: dict) -> dict:
     """Confere o formulário contra o que a atividade pede e devolve só esses campos, sem espaços sobrando."""
-    if not d.aceite:
+    if not d.aceite and ('campos' in c or 'regulamento' in c):
         raise HTTPException(422, 'Confirme que leu o regulamento.')
     campos = [k for k in c.get('campos') or [] if k in CAMPOS]
-    out: dict = {}
+    respostas = validar(c, d.respostas)
+    out = {'respostas': respostas} if respostas else {}
     if 'curso' in campos:
         curso = d.curso.strip()
         if not curso or (c.get('cursos') and curso not in c['cursos']):
@@ -138,13 +141,37 @@ def minhas(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
 @rota.put('/eu/inscricoes/{atividade_id}')
 def inscrever(atividade_id: str, d: Dados, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Faz ou atualiza a inscrição. Com o mesmo grupo, trocar de atividade (de turno) move a inscrição."""
+    e = travar(db)
+    if e.situacao != 'publicado':
+        raise HTTPException(409, 'Este evento não recebe inscrições.')
+    if not e.padrao and e.inscricao.get('modo', 'app') == 'app':
+        erro = prazo(e.inscricao, agora())
+        if erro:
+            raise HTTPException(409, erro)
+    i, a = reservar(db, p, atividade_id, d)
+    db.commit()
+    return {**_formato(i, a, p), 'conflitos': conflitos(db, p.id)}
+
+
+def conflitos(db, pessoa_id):
+    atividades = list(db.scalars(select(Atividade).join(Agenda).where(Agenda.pessoa_id == pessoa_id)
+                                  .order_by(Atividade.data, Atividade.inicio, Atividade.id)))
+    return [[a.id, b.id] for n, a in enumerate(atividades) for b in atividades[n+1:]
+            if a.data == b.data and a.inicio < b.fim and b.inicio < a.fim]
+
+
+def reservar(db, p, atividade_id, d, pelo_evento=False):
     a = db.get(Atividade, atividade_id)
     if not a:
         raise HTTPException(404, 'Atividade não encontrada.')
-    c = config_de(a)
+    c = (a.extra or {}).get('inscricao')
+    if not isinstance(c, dict):
+        c = {'vagas': a.vagas} if pelo_evento else config_de(a)
+    if not c.get('aberta', True) or prazo(c, agora()):
+        raise HTTPException(409, prazo(c, agora()) or 'As inscrições desta atividade estão fechadas.')
     if agora() >= _comeco(a):
         raise HTTPException(409, 'As inscrições desta atividade já fecharam.')
-    grupo = grupo_de(a)
+    grupo = c.get('grupo') or a.id
     dados = _limpar(d, c)
     outra = _equipe_com(db, grupo, p.matricula, fora=p.id)
     if outra:
@@ -155,13 +182,13 @@ def inscrever(atividade_id: str, d: Dados, p: Pessoa = Depends(pessoa_atual), db
         if m and m == p.matricula:
             raise HTTPException(422, 'Você já entra na equipe como quem inscreve; liste só as outras pessoas.')
         if m:
-            dono = db.scalar(select(Pessoa).where(Pessoa.matricula == m))
+            dono = db.scalar(select(Pessoa).join(Participacao).where(Pessoa.matricula == m))
             if dono and db.scalar(select(Inscricao).where(Inscricao.pessoa_id == dono.id, Inscricao.grupo == grupo)):
                 raise HTTPException(409, f'{x["nome"]} já tem inscrição própria nesta competição.')
             if _equipe_com(db, grupo, m, fora=p.id):
                 raise HTTPException(409, f'{x["nome"]} já está em outra equipe.')
     i = db.scalar(select(Inscricao).where(Inscricao.pessoa_id == p.id, Inscricao.grupo == grupo))
-    vagas = c.get('vagas')
+    vagas = c.get('vagas', a.vagas)
     if isinstance(vagas, int) and vagas > 0:
         restam = vagas - ocupadas(db, a.id, fora=i.id if i else None)
         if pessoas_de(dados) > restam:
@@ -176,13 +203,13 @@ def inscrever(atividade_id: str, d: Dados, p: Pessoa = Depends(pessoa_atual), db
         db.add(i)
     if not db.scalar(select(Agenda).where(Agenda.pessoa_id == p.id, Agenda.atividade_id == a.id)):
         db.add(Agenda(pessoa_id=p.id, atividade_id=a.id))
-    db.commit()
-    return _formato(i, a, p)
+    return i, a
 
 
 @rota.delete('/eu/inscricoes/{atividade_id}')
 def cancelar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Cancela a inscrição (só quem inscreveu; integrantes pedem a quem os inscreveu)."""
+    travar(db)
     a = db.get(Atividade, atividade_id)
     if not a:
         raise HTTPException(404, 'Atividade não encontrada.')
@@ -222,9 +249,9 @@ def inscricoes_csv(atividade: str = '', db: Session = Depends(sessao)):
                        d.get('modalidade', ''), d.get('equipe', ''),
                        ', '.join(f'{x["nome"]} ({x["matricula"]})' if x.get('matricula') else x['nome'] for x in d.get('integrantes') or []),
                        d.get('contato', ''), 'formulário' if d.get('origem') == 'formulario' else 'app',
-                       i.criada_em.strftime('%d/%m/%Y %H:%M')])
+                       i.criada_em.strftime('%d/%m/%Y %H:%M'), str(d.get('respostas') or '')])
     return _csv(linhas, ['atividade', 'nome', 'matricula', 'email', 'curso', 'turno', 'modalidade', 'equipe', 'integrantes', 'contato',
-                         'origem', 'inscrita_em'], f'inscricoes{"-" + atividade if atividade else ""}.csv')
+                         'origem', 'inscrita_em', 'respostas'], f'inscricoes{"-" + atividade if atividade else ""}.csv')
 
 
 @org.post('/inscricoes/{atividade_id}/importar')
@@ -244,5 +271,8 @@ async def importar_formulario(atividade_id: str, request: Request, db: Session =
         texto = corpo.decode('utf-8-sig')
     except UnicodeDecodeError:
         raise HTTPException(422, 'Envie o CSV em UTF-8, como o Google Forms baixa.')
-    pessoas, novas = await run_in_threadpool(importar.inscricoes, atividade_id, None, texto)
+    try:
+        pessoas, novas = await run_in_threadpool(importar.inscricoes, atividade_id, None, texto)
+    except ValueError as erro:
+        raise HTTPException(409, str(erro)) from None
     return {'pessoas': pessoas, 'inscricoes': novas}

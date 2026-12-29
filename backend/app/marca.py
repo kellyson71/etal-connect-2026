@@ -9,6 +9,8 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from .evento_atual import atual
+
 PADRAO = Path(__file__).with_name('marca.json')
 
 
@@ -18,7 +20,7 @@ def base() -> dict:
     return json.loads(Path(os.environ.get('ETAL_MARCA') or PADRAO).read_text(encoding='utf-8'))
 
 
-# Ajustes salvos pela organização em Configurações do evento (tabela configuracao_evento), por cima do arquivo.
+# Ajustes salvos pela organização em Configurações do evento (tabela eventos), por cima do arquivo.
 _ajustes: dict = {}
 _mesclada: dict | None = None
 
@@ -38,11 +40,35 @@ def usar_ajustes(ajustes: dict | None) -> None:
 
 
 def ajustes() -> dict:
-    return _ajustes
+    e = atual.get()
+    return e.ajustes if e else _ajustes
+
+
+def do_evento(e) -> dict:
+    """Só o evento padrão herda os textos e módulos da edição original."""
+    m = base()
+    if not e.padrao:
+        m = {'app': {'nome': e.nome, 'curto': e.sigla, 'palavra': e.sigla, 'complemento': '',
+                     'descricao': e.resumo, 'cor': '#2353aa', 'icone': ''},
+             'evento': {'edicao': e.sigla or e.nome, 'logo': '', 'sobre': e.descricao,
+                        'inscricao': e.inscricao.get('link', ''), 'areas': [], 'edicoes': []},
+             'instituicao': {'nome': e.local, 'sigla': e.sigla, 'cidade': e.cidade, 'endereco': e.local},
+             'login': m['login'], 'presenca': m.get('presenca', {}), 'grupo': {}, 'visual': {},
+             'modulos': {'mapa': False, 'campeonatos': False, 'suap': False, 'publicacoes': True, 'avaliacoes': True}}
+    m = _mesclar(m, e.ajustes)
+    periodo = e.inicio.strftime('%d/%m/%Y')
+    if e.fim != e.inicio:
+        periodo += ' a ' + e.fim.strftime('%d/%m/%Y')
+    m['evento'] = dict(m['evento'], nome=e.nome, sigla=e.sigla, ano=e.inicio.year, periodo=periodo,
+                       inicio=e.inicio.isoformat(), fim=e.fim.isoformat(), local=e.local, cidade=e.cidade,
+                       cor=m['app']['cor'], logo=m['app'].get('icone') or m['evento'].get('logo', ''))
+    return m
 
 
 def marca() -> dict:
-    """A marca em uso: o arquivo e, por cima, os ajustes do painel."""
+    e = atual.get()
+    if e:
+        return do_evento(e)
     return _mesclada if _mesclada is not None else base()
 
 

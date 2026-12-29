@@ -422,7 +422,7 @@
     const conta = (id) => todos.filter((p) => p.saved.includes(id) || p.present.includes(id)).length;
     const porTipo = {};
     D.sessions
-      .filter((x) => x.id !== 'credenciamento')
+      .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .forEach((x) => (porTipo[x.type] = porTipo[x.type] || []).push(x));
     const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel === v ? 'selected' : ''}>${esc(t)}</option>`;
     const cursos = [...new Set(todos.map((p) => p.course).filter(Boolean))].sort();
@@ -1290,7 +1290,7 @@
           <section class="card"><h2>Lançar lista em papel</h2>
             <form data-form="papel" class="cont-form">
               <label class="fld">Lista<select name="atividade"><option value="">Credenciamento (recepção)</option>${D.sessions
-                .filter((x) => x.id !== 'credenciamento')
+                .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
                 .map((x) => `<option value="${esc(x.id)}">${esc(x.short)} · ${x.day}/11 ${x.time}</option>`)
                 .join('')}</select></label>
               <label class="fld">Matrículas ou e-mails<textarea name="pessoas" rows="7" required placeholder="Um por linha, como estão na folha"></textarea><small>Quem ainda não estava credenciado é credenciado junto. A presença fica marcada como manual.</small></label>
@@ -2480,7 +2480,7 @@
       const dlg = $('#dlg');
       dlg.className = '';
       const opts = D.sessions
-        .filter((s) => s.id !== 'credenciamento')
+        .filter((s) => s.type?.toLowerCase() !== 'credenciamento')
         .map(
           (s) =>
             `<option value="${esc(s.id)}" ${s.id === state.fativ ? 'selected' : ''}>${esc(s.date || s.day)} · ${esc(s.time)} · ${esc(s.title)}</option>`,

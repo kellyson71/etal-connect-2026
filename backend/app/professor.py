@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import confianca, formatos
+from .modelos import Participacao
 from .modelos import (Agenda, Atividade, Avaliacao, Configuracao, DecisaoProfessor, InscritoSuap, ParecerProfessor, Pessoa,
                       Presenca, Publicacao, SuapEnvio, SuapSituacao, TurmasProfessor)
 from .seguranca import agora
@@ -203,7 +204,7 @@ async def atualizar_no_login(h: httpx.AsyncClient, base: str, token: str, eu: di
 def turmas_de_teste(db: Session, eu: Pessoa) -> list[dict]:
     """Só para o login de teste (ETAL_LOGIN_DEV): duas turmas com as pessoas cadastradas e um aluno que não usou o app."""
     outros = [{'matricula': p.matricula, 'nome': p.nome_completo or p.nome, 'foto': None}
-              for p in db.scalars(select(Pessoa).where(Pessoa.id != eu.id, Pessoa.matricula.is_not(None)).order_by(Pessoa.id).limit(60))]
+              for p in db.scalars(select(Pessoa).join(Participacao).where(Pessoa.id != eu.id, Pessoa.matricula.is_not(None)).order_by(Pessoa.id).limit(60))]
     fora = {'matricula': 'teste-sem-app', 'nome': 'Aluno Que Não Usou o App', 'foto': None}
     meio = (len(outros) + 1) // 2
     return [{'id': 'teste-1', 'codigo': 'TEC.0001', 'nome': 'Programação Orientada a Objetos', 'sigla': 'POO', 'curso': '405',
@@ -435,7 +436,7 @@ def painel(db: Session, turmas: list[dict], professor_id: int | None = None) -> 
         for a in t['alunos']:
             alunos_suap.setdefault(a['matricula'], a)
     matriculas = list(alunos_suap)
-    pessoas = {p.matricula: p for p in db.scalars(select(Pessoa).where(Pessoa.matricula.in_(matriculas)))} if matriculas else {}
+    pessoas = {p.matricula: p for p in db.scalars(select(Pessoa).join(Participacao).where(Pessoa.matricula.in_(matriculas)))} if matriculas else {}
     deu = ministrantes(db)
     ids = [p.id for p in pessoas.values()]
     ativs = {a.id: a for a in db.scalars(select(Atividade))}
@@ -453,7 +454,7 @@ def painel(db: Session, turmas: list[dict], professor_id: int | None = None) -> 
     quem = {d.professor_id for v in decisoes.values() for d in v} | {x.professor_id for v in pareceres.values() for x in v}
     # quem decide ou escreve parecer aparece com a foto do SUAP (a oficial); sem ela, a que escolheu no app
     professores = {x.id: (x.nome_completo or x.nome, x.foto_url or formatos.foto_de(x))
-                   for x in db.scalars(select(Pessoa).where(Pessoa.id.in_(quem)))} if quem else {}
+                   for x in db.scalars(select(Pessoa).join(Participacao).where(Pessoa.id.in_(quem)))} if quem else {}
 
     def revisoes(matricula: str, aid: str) -> list[dict]:
         ds = sorted(decisoes.get((matricula, aid), []), key=lambda d: (d.professor_id != professor_id, -d.em.timestamp()))
@@ -560,7 +561,7 @@ def painel(db: Session, turmas: list[dict], professor_id: int | None = None) -> 
 def turmas_por_curso(db: Session) -> list[dict]:
     """Para a organização: quem participou do evento (credenciou ou registrou presença), separado por curso."""
     com_presenca = select(Presenca.pessoa_id).distinct()
-    q = select(Pessoa).where((Pessoa.credenciado_em.is_not(None)) | Pessoa.id.in_(com_presenca)
+    q = select(Pessoa).join(Participacao).where((Participacao.credenciado_em.is_not(None)) | Pessoa.id.in_(com_presenca)
                              | Pessoa.matricula.in_(list(ministrantes(db))), Pessoa.matricula.is_not(None))
     grupos: dict[str, list] = defaultdict(list)
     for p in db.scalars(q):
