@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Connect: inscrição, crachá e presença para eventos acadêmicos</title>
+    <meta
+      name="description"
+      content="Crie a página, o crachá e a presença por QR do evento da sua turma, do seu projeto ou do seu departamento."
+    />
+    <meta name="theme-color" content="#ffc60a" />
+    <style>
+      .sem-js {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem;
+        font:
+          1.1rem/1.6 system-ui,
+          sans-serif;
+      }
+      .sem-js h1 {
+        font-size: 2rem;
+        line-height: 1.15;
+      }
+      .sem-js h2 {
+        margin-top: 2.2rem;
+        font-size: 1.4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="raiz"></div>
+    <noscript>
+      <main class="sem-js">
+        <h1>
+          Página de inscrição, crachá e presença por QR para o evento da sua turma, do seu projeto ou do seu
+          departamento.
+        </h1>
+        <p>
+          <a style="text-decoration: underline" href="painel.html#/novo">Criar meu evento</a> ou
+          <a style="text-decoration: underline" href="painel.html">entrar</a>.
+        </p>
+        <h2>Como funciona</h2>
+        <p>
+          O evento nasce como rascunho, com nome, data e local. No painel você monta a programação, as perguntas da
+          inscrição, as vagas e a marca. Servidor da instituição publica na hora; as outras pessoas pedem a publicação.
+        </p>
+        <p>
+          Quem se inscreve fica com um crachá no celular. Na sala, o QR muda a cada 15 segundos, e a leitura entra na
+          lista de presença. A planilha sai do painel, e a instituição emite os certificados com ela.
+        </p>
+        <h2>Endereço</h2>
+        <p>O evento abre em /e/nome-do-evento, em um subdomínio com o nome dele ou no domínio da sua instituição.</p>
+        <h2>Como as pessoas entram</h2>
+        <p>
+          Com SUAP, Google, Microsoft ou um link no e-mail. SIGAA e CAFe dependem de cada instituição liberar o acesso.
+        </p>
+        <p>
+          O primeiro evento a usar foi o ETAL, do IFRN em Pau dos Ferros.
+          <a style="text-decoration: underline" href="./e/etal/">Abrir o app do ETAL</a>.
+        </p>
+      </main>
+    </noscript>
+    <script type="module" src="/src/apresentacao/main.tsx"></script>
+  </body>
+</html>
