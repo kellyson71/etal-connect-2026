@@ -56,7 +56,7 @@ const Sessoes = ({ as, t }: { as: Atividade[]; t: string }) => <ol>{as.map((a) =
     <span className="min-w-0"><b className="block text-[17px] leading-snug font-semibold">{a.title}</b><span className="text-[15px] text-muted-foreground">{a.room || 'Sem local'}</span></span><Qr a={a} /></li>); })}</ol>;
 
 /* As três coisas que se faz de vez em quando no dia: um toque para abrir, nada ocupando a tela antes disso. */
-const ACAO = 'flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white px-4 font-semibold shadow-sm outline-ring transition-transform hover:-translate-y-0.5 focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:gap-1.5 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
+const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white px-4 font-semibold shadow-sm outline-ring transition-transform hover:-translate-y-0.5 focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:gap-1.5 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
 const Acao = ({ Ic, children, ...p }: { Ic: LucideIcon; children: ReactNode } & ComponentProps<'button'>) => <button type="button" {...p} className={ACAO}><Ic aria-hidden />{children}</button>;
 
 function Avisar({ as, avisos, novo }: { as: Atividade[]; avisos: Aviso[]; novo: () => Promise<void> }) {
