@@ -7,7 +7,9 @@ from collections import defaultdict, deque
 
 from fastapi import HTTPException, Request
 
-_hist: dict[tuple[str, str], deque] = defaultdict(deque)
+from .evento_atual import evento_id
+
+_hist: dict[tuple[int, str, str], deque] = defaultdict(deque)
 
 
 def ip_de(request: Request) -> str:
@@ -16,7 +18,7 @@ def ip_de(request: Request) -> str:
 
 def contar(nome: str, chave: str, limite: int, janela: float = 60, msg: str = 'Muitas tentativas. Espere um minuto.') -> None:
     """Conta mais uma ocorrência de (nome, chave) e recusa com 429 se passar de `limite` na `janela` (segundos)."""
-    q = _hist[(nome, chave)]
+    q = _hist[(evento_id(), nome, chave)]
     t = time.monotonic()
     while q and t - q[0] > janela:
         q.popleft()
@@ -33,7 +35,7 @@ def _limpar(q: deque, janela: float, t: float) -> None:
 def barrar_se_passou(nome: str, chave: str, limite: int, janela: float = 60, msg: str = 'Muitas tentativas. Espere um minuto.') -> None:
     """Recusa com 429 se (nome, chave) já tem `limite` ocorrências na janela, sem contar esta. As ocorrências são
     anotadas à parte com anotar() (por exemplo, só as senhas erradas)."""
-    q = _hist[(nome, chave)]
+    q = _hist[(evento_id(), nome, chave)]
     t = time.monotonic()
     _limpar(q, janela, t)
     if len(q) >= limite:
@@ -41,7 +43,7 @@ def barrar_se_passou(nome: str, chave: str, limite: int, janela: float = 60, msg
 
 
 def anotar(nome: str, chave: str) -> None:
-    _hist[(nome, chave)].append(time.monotonic())
+    _hist[(evento_id(), nome, chave)].append(time.monotonic())
 
 
 def limitar(nome: str, por_minuto: int | None = None):

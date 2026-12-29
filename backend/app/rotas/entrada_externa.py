@@ -23,7 +23,7 @@ from .. import marca
 from ..config import config
 from ..db import sessao
 from ..modelos import Pessoa
-from ..seguranca import abrir_sessao, eh_organizacao, publica
+from ..seguranca import abrir_sessao, registrar_entrada, publica
 
 rota = APIRouter(prefix='/api/auth/externo', tags=['entrada'])
 ESTADO = 'etal_externo_estado'
@@ -121,10 +121,10 @@ def pessoa_externa(nome: str, d: dict, db: Session) -> Pessoa | None:
         p = Pessoa(tipo='visitante', matricula=x['matricula'], email=email_livre, nome=x['nome'] or 'Participante',
                    instituicao=(provedor(nome) or {}).get('sigla'))
         db.add(p)
-    p.vinculo = x['vinculo'] or p.vinculo
+    if x['confirmado']:
+        p.vinculo = x['vinculo'] or p.vinculo
     p.foto_url = p.foto_url or x['foto']
-    p.papel = 'organizacao' if eh_organizacao(p.matricula, p.email, db) else 'participante'
-    db.commit()
+    registrar_entrada(db, p, x['email'] if x['confirmado'] else None)
     return p
 
 

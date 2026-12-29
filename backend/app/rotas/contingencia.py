@@ -14,10 +14,11 @@ from sqlalchemy.orm import Session
 from .. import formatos, marca
 from ..config import config
 from ..db import sessao
+from ..modelos import Participacao
 from ..modelos import Agenda, Atividade, Pessoa, Presenca
-from ..seguranca import agora, ler_cracha, organizacao
+from ..seguranca import agora, equipe_do_dia, ler_cracha, organizacao
 
-rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
+rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(equipe_do_dia)])
 
 LINHAS_EM_BRANCO = 15
 LINHAS_CREDENCIAMENTO = 60
@@ -41,11 +42,11 @@ def _folha(titulo: str, onde: str, nomes: list[tuple[str, str]], brancos: int) -
             '(Contingência → Lançar lista em papel), entregar a folha à organização para ser destruída.</small></section>')
 
 
-@rota.get('/listas-papel', response_class=HTMLResponse)
+@rota.get('/listas-papel', dependencies=[Depends(organizacao)], response_class=HTMLResponse)
 def listas_papel(dia: int | None = None, atividade: str | None = None, db: Session = Depends(sessao)):
     """Página para imprimir as listas de presença em papel: uma folha por atividade (do dia escolhido, ou uma só),
     já com quem salvou a atividade na agenda e linhas em branco; e as folhas do credenciamento."""
-    q = select(Atividade).where(Atividade.id != 'credenciamento').order_by(Atividade.data, Atividade.inicio)
+    q = select(Atividade).where(func.lower(Atividade.tipo) != 'credenciamento').order_by(Atividade.data, Atividade.inicio)
     if atividade:
         q = q.where(Atividade.id == atividade)
     ativs = [a for a in db.scalars(q) if dia is None or a.data.day == dia]
@@ -87,7 +88,7 @@ class AtividadeManual(BaseModel):
 def presenca_individual(pessoa_id: int, dados: AtividadeManual, db: Session = Depends(sessao)):
     """Credencia o participante identificado no painel e registra sua presença na atividade selecionada."""
     a = db.get(Atividade, dados.atividade)
-    p = db.get(Pessoa, pessoa_id, with_for_update=True)
+    p = db.scalar(select(Pessoa).join(Participacao).where(Pessoa.id == pessoa_id).with_for_update())
     if not a or not p:
         raise HTTPException(404, 'Participante ou atividade não encontrada.')
     nova = registrar(db, p, a, agora())
@@ -108,7 +109,7 @@ def presenca_manual(l: ListaPapel, db: Session = Depends(sessao)):
     t = agora()
     lancadas, ja_tinham, nao = [], [], []
     for x in ids:
-        p = db.scalar(select(Pessoa).where(or_(func.lower(Pessoa.matricula) == x, func.lower(Pessoa.email) == x)).with_for_update())
+        p = db.scalar(select(Pessoa).join(Participacao).where(or_(func.lower(Pessoa.matricula) == x, func.lower(Pessoa.email) == x)).with_for_update())
         if not p:
             nao.append(x)
             continue
@@ -132,7 +133,7 @@ def presenca_lida(l: LeituraCracha, db: Session = Depends(sessao)):
     a = db.get(Atividade, l.atividade) if l.atividade else None
     if l.atividade and not a:
         raise HTTPException(404, 'Atividade não encontrada.')
-    p = db.get(Pessoa, ler_cracha(l.qr), with_for_update=True)
+    p = db.scalar(select(Pessoa).join(Participacao).where(Pessoa.id == ler_cracha(l.qr)).with_for_update())
     if not p:
         raise HTTPException(404, 'Participante não encontrado.')
     nova = registrar(db, p, a, agora(), via='monitor')

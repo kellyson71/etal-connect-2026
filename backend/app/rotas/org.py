@@ -3,6 +3,7 @@ dados dos perfis, avaliações, exportações (CSV e link para planilha) e QRs p
 import csv
 import hashlib
 import hmac
+from html import escape
 import io
 from collections import Counter, defaultdict
 import re
@@ -24,10 +25,15 @@ from .. import arquivos, formatos, marca
 from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
+from ..evento_atual import PADRAO, evento_id, prefixo
+from ..modelos import Participacao
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Aviso, Configuracao, MembroEquipe, NumeroSala, Pessoa, Presenca, Publicacao
-from ..seguranca import agora, eh_organizacao, janela_qr, organizacao, publica, qr_agora, token_qr
+from ..seguranca import agora, equipe_do_dia, papel_na_equipe, janela_qr, organizacao, publica, qr_agora, token_qr
 
 rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
+
+
+dia = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(equipe_do_dia)])
 
 
 class NovoAviso(BaseModel):
@@ -145,13 +151,18 @@ def _aplicar(a: Atividade, dados: dict):
         raise HTTPException(422, 'O fim precisa ser depois do início.')
 
 
+def id_atividade(titulo: str) -> str:
+    base = _slug(titulo)
+    return base if evento_id() == PADRAO else f'{base}-{secrets.token_hex(4)}'
+
+
 def _slug(titulo: str) -> str:
     return re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFKD', titulo).encode('ascii', 'ignore').decode().lower()).strip('-')[:48] or 'atividade'
 
 
 @rota.post('/atividades', status_code=201)
 def nova_atividade(n: NovaAtividade, db: Session = Depends(sessao)):
-    base = _slug(n.titulo)
+    base = id_atividade(n.titulo)
     ident, k = base, 2
     while db.get(Atividade, ident):
         ident, k = f'{base}-{k}', k + 1
@@ -207,7 +218,7 @@ def importar_programacao(linhas: list[dict] = Body(max_length=400), previa: bool
             select(Atividade).where(func.lower(Atividade.titulo) == n.titulo.strip().lower(), Atividade.data == n.data))
         acao = 'atualiza' if a else 'nova'
         if not a:
-            base = _slug(n.id or n.titulo)
+            base = id_atividade(n.id or n.titulo)
             ident, k = base, 2
             while db.get(Atividade, ident) or ident in novos:
                 ident, k = f'{base}-{k}', k + 1
@@ -302,6 +313,7 @@ def _gravar_sala(db: Session, chave: str, numero: str | None = None, nome: str |
 
 # ---------- equipe: monitores e organização do dia, pela matrícula ----------
 class NovoMembro(BaseModel):
+    papel: Literal['organizacao', 'monitor'] = 'organizacao'
     identificador: str = Field(max_length=254, description='Matrícula do SUAP ou e-mail de quem vai ajudar.',
                                examples=['20221094040011'])
 
@@ -313,19 +325,19 @@ def _limpo(identificador: str) -> str:
 def _pessoas_por_id(db: Session, ids: set[str]) -> dict[str, Pessoa]:
     if not ids:
         return {}
-    achadas = db.scalars(select(Pessoa).where(func.lower(Pessoa.matricula).in_(ids) | func.lower(Pessoa.email).in_(ids)))
-    return {k.lower(): p for p in achadas for k in (p.matricula, p.email) if k and k.lower() in ids}
+    achadas = db.scalars(select(Pessoa).join(Participacao).where(func.lower(Pessoa.matricula).in_(ids) | func.lower(Pessoa.email).in_(ids)))
+    return {k.lower(): p for p in achadas for k in (p.matricula, p.email if p.email_confirmado else None) if k and k.lower() in ids}
 
 
 def _equipe(db: Session) -> dict:
-    fixos = config().org
+    fixos = config().org if evento_id() == PADRAO else set()
     extras = list(db.scalars(select(MembroEquipe).order_by(MembroEquipe.adicionado_em.desc())))
     no_painel = {m.identificador for m in extras}
     pessoas = _pessoas_por_id(db, fixos | no_painel)
 
     def linha(ident: str, m: MembroEquipe | None = None) -> dict:
         p = pessoas.get(ident)
-        return {'id': ident, 'fixo': ident in fixos, 'nome': p.nome if p else None,
+        return {'id': ident, 'fixo': ident in fixos, 'papel': m.papel if m else 'organizacao', 'nome': p.nome if p else None,
                 'adicionado_em': m.adicionado_em.isoformat() if m else None}
 
     return {'membros': [linha(m.identificador, m) for m in extras if m.identificador not in fixos]
@@ -345,10 +357,13 @@ def adicionar_membro(n: NovoMembro, eu: Pessoa = Depends(organizacao), db: Sessi
     ident = _limpo(n.identificador)
     if not (re.fullmatch(r'[0-9a-z.\-]{3,32}', ident) or re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', ident)):
         raise HTTPException(422, 'Digite uma matrícula ou um e-mail.')
-    if ident not in config().org and not db.get(MembroEquipe, ident):
-        db.add(MembroEquipe(identificador=ident, adicionado_por=eu.id, adicionado_em=agora()))
-    for p in _pessoas_por_id(db, {ident}).values():
-        p.papel = 'organizacao'
+    if evento_id() != PADRAO or ident not in config().org:
+        membro = db.get(MembroEquipe, ident) or MembroEquipe(identificador=ident, adicionado_por=eu.id, adicionado_em=agora())
+        membro.papel = n.papel
+        db.add(membro)
+        for p in _pessoas_por_id(db, {ident}).values():
+            if p.papel != 'dono':
+                p.papel = papel_na_equipe(db, p) or 'participante'
     db.commit()
     return _equipe(db)
 
@@ -357,7 +372,7 @@ def adicionar_membro(n: NovoMembro, eu: Pessoa = Depends(organizacao), db: Sessi
 def remover_membro(identificador: str, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
     """Tira o acesso de organização dado pelo painel. A lista fixa do servidor só muda no ETAL_ORGANIZACAO."""
     ident = _limpo(identificador)
-    if ident in config().org:
+    if evento_id() == PADRAO and ident in config().org:
         raise HTTPException(400, 'Este acesso é fixo no servidor (ETAL_ORGANIZACAO) e não sai pelo painel.')
     if ident in {(eu.matricula or '').lower(), (eu.email or '').lower()}:
         raise HTTPException(400, 'Você não pode tirar o seu próprio acesso.')
@@ -366,8 +381,8 @@ def remover_membro(identificador: str, eu: Pessoa = Depends(organizacao), db: Se
         db.delete(membro)
         db.flush()
         for p in _pessoas_por_id(db, {ident}).values():
-            if not eh_organizacao(p.matricula, p.email, db):
-                p.papel = 'participante'
+            if p.papel != 'dono':
+                p.papel = papel_na_equipe(db, p) or 'participante'
     db.commit()
     return _equipe(db)
 
@@ -383,10 +398,10 @@ def _publicar_salas(db: Session) -> dict:
 
 def _participantes(db: Session, q: str = '') -> list[dict]:
     """Pessoas com tudo o que o painel filtra: agenda, presenças, saídas, avaliações e o resumo do perfil."""
-    s = select(Pessoa).order_by(Pessoa.nome).limit(5000)
+    s = select(Pessoa).join(Participacao).order_by(Pessoa.nome).limit(5000)
     if q:
         s = s.where(Pessoa.nome.ilike(f'%{q}%') | Pessoa.matricula.ilike(f'%{q}%') | Pessoa.email.ilike(f'%{q}%'))
-    pessoas = list(db.scalars(s))
+    pessoas = list(db.execute(s.add_columns(Participacao)))
     agenda, pres, saida, notas = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
     for pid, aid in db.execute(select(Agenda.pessoa_id, Agenda.atividade_id)):
         agenda[pid].append(aid)
@@ -397,7 +412,7 @@ def _participantes(db: Session, q: str = '') -> list[dict]:
     for pid, aid in db.execute(select(Avaliacao.pessoa_id, Avaliacao.atividade_id)):
         notas[pid].append(aid)
     out = []
-    for p in pessoas:
+    for p, _ in pessoas:
         c = p.cartao or {}
         out.append({**formatos.pessoa(p), 'email': p.email, 'saved': agenda[p.id], 'present': pres[p.id], 'left': saida[p.id],
                     'rated': notas[p.id], 'profile': bool(c), 'nadic': c.get('nadic') or '', 'langs': c.get('langs') or [],
@@ -410,9 +425,9 @@ def participantes(q: str = '', db: Session = Depends(sessao)):
     return _participantes(db, q)
 
 
-@rota.post('/credenciar/{pessoa_id}')
+@dia.post('/credenciar/{pessoa_id}')
 def credenciar(pessoa_id: int, db: Session = Depends(sessao)):
-    p = db.get(Pessoa, pessoa_id)
+    p = db.scalar(select(Pessoa).join(Participacao).where(Pessoa.id == pessoa_id))
     if not p:
         raise HTTPException(404, 'Pessoa não encontrada.')
     if not p.credenciado_em:
@@ -423,17 +438,23 @@ def credenciar(pessoa_id: int, db: Session = Depends(sessao)):
 
 @rota.get('/resumo')
 def resumo(db: Session = Depends(sessao)):
-    return {'pessoas': db.scalar(select(func.count()).select_from(Pessoa)),
-            'credenciados': db.scalar(select(func.count()).select_from(Pessoa).where(Pessoa.credenciado_em.is_not(None))),
+    return {'pessoas': db.scalar(select(func.count()).select_from(Participacao)),
+            'credenciados': db.scalar(select(func.count()).select_from(Participacao).where(Participacao.credenciado_em.is_not(None))),
             'presencas': db.scalar(select(func.count()).select_from(Presenca)),
             'agenda': db.scalar(select(func.count()).select_from(Agenda))}
+
+
+def _seguro(valor):
+    if isinstance(valor, str) and valor.lstrip().startswith(('=', '+', '-', '@')):
+        return "'" + valor
+    return valor
 
 
 def _csv(linhas: list[list], cab: list[str], nome: str) -> Response:
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=';')
-    w.writerow(cab)
-    w.writerows(linhas)
+    w.writerow(map(_seguro, cab))
+    w.writerows(map(_seguro, linha) for linha in linhas)
     return Response('﻿' + buf.getvalue(), media_type='text/csv; charset=utf-8',
                     headers={'Content-Disposition': f'attachment; filename="{nome}"'})
 
@@ -449,38 +470,38 @@ def presencas_csv(db: Session = Depends(sessao)):
 
 @rota.get('/credenciados.csv')
 def credenciados_csv(db: Session = Depends(sessao)):
-    q = select(Pessoa).where(Pessoa.credenciado_em.is_not(None)).order_by(Pessoa.nome)
-    return _csv([[p.nome, p.matricula or '', p.email or '', p.tipo, p.credenciado_em.strftime('%d/%m/%Y %H:%M')] for p in db.scalars(q)],
+    q = select(Pessoa, Participacao).join(Participacao).where(Participacao.credenciado_em.is_not(None)).order_by(Pessoa.nome)
+    return _csv([[p.nome, p.matricula or '', p.email or '', p.tipo, parte.credenciado_em.strftime('%d/%m/%Y %H:%M')] for p, parte in db.execute(q)],
                 ['nome', 'matricula', 'email', 'tipo', 'credenciado_em'], 'credenciados.csv')
 
 
-@rota.get('/qrs', response_class=HTMLResponse)
+@dia.get('/qrs', response_class=HTMLResponse)
 def qrs(request: Request, db: Session = Depends(sessao)):
     """Página para imprimir: um QR do credenciamento e um por atividade com sala."""
     base = publica(request)
     if config().qr_modo == 'muda':
-        return (f'<!doctype html><meta charset="utf-8"><title>QRs do {marca.evento()}</title>'
+        return (f'<!doctype html><meta charset="utf-8"><title>QRs do {escape(marca.evento())}</title>'
                 '<style>body{font:18px system-ui;margin:0;display:grid;place-items:center;min-height:95vh;text-align:center}'
                 'a{color:#22386f}</style><main><h1>Neste evento o QR muda na tela</h1>'
                 '<p>QR impresso não registra presença. Abra a tela de QR na sala, no telão, no computador ou no celular.</p>'
-                f'<p><a href="{base}/telao.html">Abrir a tela de QR</a></p></main>')
+                f'<p><a href="{escape(base)}/telao.html">Abrir a tela de QR</a></p></main>')
     itens = [(f'Credenciamento no {marca.evento()}', 'Recepção e entrada', token_qr(None))]
     itens += [(a.titulo, f'{a.sala or ""} · {a.data.strftime("%d/%m")} · {a.inicio}–{a.fim}', token_qr(a.id))
-              for a in db.scalars(select(Atividade).where(Atividade.andar.is_not(None)).order_by(Atividade.data, Atividade.inicio))]
+              for a in db.scalars(select(Atividade).where(Atividade.andar.is_not(None), func.lower(Atividade.tipo) != 'credenciamento').order_by(Atividade.data, Atividade.inicio))]
     cards = ''.join(f'<section><div class="qr">{segno.make(f"{base}/q/{t}", error="m").svg_inline(scale=6, border=2)}</div>'
-                    f'<h2>{titulo}</h2><p>{onde}</p><small>Abra o {marca.app()} e leia este QR para registrar a presença.</small></section>'
+                    f'<h2>{escape(titulo)}</h2><p>{escape(onde)}</p><small>Abra o {escape(marca.app())} e leia este QR para registrar a presença.</small></section>'
                     for titulo, onde, t in itens)
-    return (f'<!doctype html><meta charset="utf-8"><title>QRs do {marca.evento()}</title>' '<style>body{font:16px system-ui;margin:0}'
+    return (f'<!doctype html><meta charset="utf-8"><title>QRs do {escape(marca.evento())}</title>' '<style>body{font:16px system-ui;margin:0}'
             'section{page-break-after:always;display:grid;place-items:center;align-content:center;min-height:95vh;text-align:center;gap:6px}'
             '.qr svg{width:70mm;height:70mm}h2{margin:12px 0 0;font-size:24px}p{margin:0;color:#444}small{color:#777}</style>' + cards)
 
 
-@rota.get('/qrs/lista')
+@dia.get('/qrs/lista')
 def qrs_lista(db: Session = Depends(sessao)):
     """QRs assinados para a equipe mostrar no celular quando o QR impresso rasga ou não lê."""
     itens = [{'id': None, 'title': 'Credenciamento', 'where': 'Recepção', 'day': None, 'time': None, 'token': qr_agora(None)}]
     for a in db.scalars(select(Atividade).order_by(Atividade.data, Atividade.inicio)):
-        if a.id == 'credenciamento':
+        if a.tipo.lower() == 'credenciamento':
             continue
         itens.append({'id': a.id, 'title': a.titulo, 'where': a.sala or '', 'day': a.data.day, 'time': a.inicio, 'token': qr_agora(a.id)})
     return itens
@@ -489,7 +510,7 @@ def qrs_lista(db: Session = Depends(sessao)):
 TELAO_MIN = 10  # minutos de QRs que a tela leva de uma vez: segue mostrando o QR certo se a internet cair
 
 
-@rota.get('/telao')
+@dia.get('/telao')
 def telao(request: Request, atividade: str | None = None, db: Session = Depends(sessao)):
     """QRs que mudam, para a tela da sala (telão, computador ou celular da equipe). Cada QR vale só na sua janela de
     `passo` segundos; a tela recebe os dos próximos minutos e troca sozinha, pelo relógio do servidor (`agora`)."""
@@ -502,6 +523,8 @@ def dados_telao(request: Request, atividade: str | None, db: Session) -> dict:
         a = db.get(Atividade, atividade)
         if not a:
             raise HTTPException(404, 'Atividade não encontrada.')
+    if a and a.tipo.lower() == 'credenciamento':
+        a = None
     import time as _t
     c, base = config(), publica(request)
     j0 = janela_qr(agora())
@@ -519,7 +542,7 @@ def debug_qrs(request: Request, db: Session = Depends(sessao)):
     base = publica(request)
     rows = [{'id': None, 'title': 'Credenciamento', 'url': f'{base}/q/{qr_agora(None)}'}]
     for activity in db.scalars(select(Atividade).order_by(Atividade.data, Atividade.inicio)):
-        if activity.id != 'credenciamento':
+        if activity.tipo.lower() != 'credenciamento':
             rows.append({'id': activity.id, 'title': activity.titulo, 'url': f'{base}/q/{qr_agora(activity.id)}'})
     return rows
 
@@ -547,8 +570,8 @@ def sistema(db: Session = Depends(sessao)):
         'banco': {'ms': banco_ms, 'conexoes_em_uso': pool.checkedout() if hasattr(pool, 'checkedout') else None,
                   'conexoes_max': c.banco_conexoes + c.banco_extras if not c.banco.startswith('sqlite') else None},
         'movimento': {
-            'pessoas': db.scalar(select(func.count()).select_from(Pessoa)),
-            'credenciadas': db.scalar(select(func.count()).select_from(Pessoa).where(Pessoa.credenciado_em.isnot(None))),
+            'pessoas': db.scalar(select(func.count()).select_from(Participacao)),
+            'credenciadas': db.scalar(select(func.count()).select_from(Participacao).where(Participacao.credenciado_em.isnot(None))),
             'presencas_10_min': db.scalar(select(func.count()).select_from(Presenca).where(Presenca.em >= desde)),
             'publicacoes_10_min': db.scalar(select(func.count()).select_from(Publicacao).where(Publicacao.criada_em >= desde)),
         },
@@ -563,7 +586,8 @@ def _contagem(itens) -> list[list]:
 @rota.get('/dados')
 def dados(db: Session = Depends(sessao)):
     """Números dos perfis e da participação: NADIC, linguagens, interesses, cursos, cidades e publicações."""
-    pessoas = list(db.scalars(select(Pessoa)))
+    linhas = list(db.execute(select(Pessoa, Participacao).join(Participacao)))
+    pessoas = [p for p, _ in linhas]
     cards = [p.cartao for p in pessoas if p.cartao]
     pres = Counter(db.scalars(select(Presenca.atividade_id)))
     saidas = Counter(db.scalars(select(Presenca.atividade_id).where(Presenca.saida_em.is_not(None))))
@@ -573,7 +597,7 @@ def dados(db: Session = Depends(sessao)):
         'pessoas': len(pessoas),
         'ifrn': sum(p.tipo != 'visitante' for p in pessoas),
         'visitantes': sum(p.tipo == 'visitante' for p in pessoas),
-        'credenciados': sum(p.credenciado_em is not None for p in pessoas),
+        'credenciados': sum(parte.credenciado_em is not None for _, parte in linhas),
         'perfis': len(cards),
         'perfisPublicos': sum(c.get('publish', True) is not False for c in cards),
         'nadic': _contagem(c.get('nadic') for c in cards if c.get('nadic')),
@@ -627,7 +651,7 @@ def _base_api(request: Request) -> str:
     endereço do app: no desenvolvimento, app e API ficam em portas diferentes."""
     proto = request.headers.get('x-forwarded-proto') or request.url.scheme
     host = request.headers.get('x-forwarded-host') or request.headers.get('host') or request.url.netloc
-    return f'{proto}://{host}'
+    return f'{proto}://{host}{prefixo()}'
 
 
 @rota.get('/planilha')
@@ -676,5 +700,5 @@ def planilha_csv(chave: str, atividade: str = '', situacao: str = '', db: Sessio
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(CAB_PLANILHA)
-    w.writerows(_linhas_planilha(db, atividade, situacao))
+    w.writerows(map(_seguro, linha) for linha in _linhas_planilha(db, atividade, situacao))
     return Response(buf.getvalue(), media_type='text/csv; charset=utf-8', headers={'Cache-Control': 'no-store'})

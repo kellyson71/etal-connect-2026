@@ -15,9 +15,10 @@ from ..modelos import CadastroEventoSuap
 from ..ao_vivo import canal
 from ..config import config
 from ..db import sessao
+from ..formularios import travar
 from ..limite import contar, limitar
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Pessoa, Presenca, TurmasProfessor
-from ..seguranca import agora, conferir_qr, ler_qr, pessoa_atual, token_cracha
+from ..seguranca import agora, conferir_qr, fuso, ler_qr, pessoa_atual, token_cracha
 
 rota = APIRouter(prefix='/api', tags=['participante'])
 # Minicurso e oficina têm vaga limitada e a inscrição é no SUAP: quem está inscrito vem da lista de inscritos da página
@@ -67,7 +68,7 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
             'attendanceDays': sorted(dias), 'left': saidas, 'ratings': notas, 'card': p.cartao,
             'profileInviteSeen': bool(p.convite_perfil_em or p.cartao),
             # o painel do professor também abre para a organização (todos os participantes, por curso)
-            'teacher': p.papel == 'organizacao' or db.get(TurmasProfessor, p.id) is not None,
+            'teacher': p.organiza or db.get(TurmasProfessor, p.id) is not None,
             # vai no QR do crachá quando o monitor pode registrar a presença lendo esse QR (marca.json, presenca.monitorLe)
             'qrPresenca': token_cracha(p.id) if config().monitor_le else None,
             # o evento pede a matrícula uma vez a quem entrou sem ela (login.pedirMatricula)
@@ -108,8 +109,11 @@ def convite_perfil_visto(p: Pessoa = Depends(pessoa_atual), db: Session = Depend
 @rota.post('/eu/agenda/{atividade_id}')
 def salvar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Salva uma atividade na agenda. Minicurso e oficina não: a inscrição neles é feita no SUAP."""
+    e = travar(db)
     a = db.get(Atividade, atividade_id) or _404()
-    if a.tipo in COM_INSCRICAO:
+    if not e.padrao and 'inscricao' in a.extra:
+        raise HTTPException(409, 'Faça a inscrição desta atividade pelo formulário.')
+    if e.padrao and a.tipo in COM_INSCRICAO:
         raise HTTPException(409, 'A inscrição neste minicurso é feita no SUAP.')
     if not db.scalar(select(Agenda).where(Agenda.pessoa_id == p.id, Agenda.atividade_id == a.id)):
         if a.vagas and db.scalar(select(func.count()).select_from(Agenda).where(Agenda.atividade_id == a.id)) >= a.vagas:
@@ -123,7 +127,8 @@ def salvar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = D
 def tirar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Tira da agenda. A inscrição em minicurso só sai pelo SUAP (e pela próxima lista importada)."""
     a = db.get(Atividade, atividade_id)
-    if a and a.tipo in COM_INSCRICAO:
+    from ..evento_atual import PADRAO, evento_id
+    if a and evento_id() == PADRAO and a.tipo in COM_INSCRICAO:
         raise HTTPException(409, 'Para cancelar a inscrição no minicurso, use o SUAP.')
     if a and a.id in sincronizar_inscricoes(db, p):
         raise HTTPException(409, 'Você está inscrito nesta atividade no SUAP. Para cancelar, use o SUAP.')
@@ -142,7 +147,7 @@ class Leitura(BaseModel):
 
 def _hora_local(d: datetime) -> datetime:
     """Hora do aparelho no fuso do campus, sem fuso (como as atividades são guardadas)."""
-    return d.astimezone(ZoneInfo(config().fuso)).replace(tzinfo=None, microsecond=0) if d.tzinfo else d.replace(microsecond=0)
+    return d.astimezone(ZoneInfo(fuso())).replace(tzinfo=None, microsecond=0) if d.tzinfo else d.replace(microsecond=0)
 
 
 def _404():
@@ -174,9 +179,9 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
     if lido and 'j' in dados and c.sem_internet == 'recusar':
         raise HTTPException(409, 'Sem internet a leitura não vale. Leia o QR da tela de novo com internet.')
     novo_cred = p.credenciado_em is None
-    if novo_cred and not dados['a'] and c.janela_presenca and p.papel != 'organizacao':
+    if novo_cred and not dados['a'] and c.janela_presenca and not p.organiza:
         _credenciamento_aberto(db, quando)
-    if lido and c.janela_presenca and (dados['a'] or novo_cred and p.papel != 'organizacao'):
+    if lido and c.janela_presenca and (dados['a'] or novo_cred and not p.organiza):
         meia_noite = datetime.combine(lido.date(), time.min)
         limite = meia_noite + timedelta(days=1, minutes=c.tolerancia_envio_min)
         if not meia_noite <= t < limite:
@@ -279,7 +284,7 @@ async def salvar_visual(v: Visual, p: Pessoa = Depends(pessoa_atual), db: Sessio
             dados = foto
         dados = await run_in_threadpool(_foto, _F)
         fid = _s.token_hex(16)
-        arquivos.gravar(fid, dados)
+        arquivos.gravar(fid, dados, perfil=True)
         p.foto_exibida = f'/api/publicacoes/fotos/{fid}'
     elif re.fullmatch(r'assets/[\w./-]+\.(svg|png|jpe?g|webp)', foto):
         p.foto_exibida = foto
@@ -289,7 +294,7 @@ async def salvar_visual(v: Visual, p: Pessoa = Depends(pessoa_atual), db: Sessio
         raise HTTPException(400, 'Foto em formato desconhecido.')
     if antiga and antiga != p.foto_exibida and antiga.startswith('/api/publicacoes/fotos/'):
         try:
-            arquivos.caminho(antiga.rsplit('/', 1)[1]).unlink(missing_ok=True)
+            arquivos.caminho(antiga.rsplit('/', 1)[1], perfil=True).unlink(missing_ok=True)
         except ValueError:
             pass
     db.commit()
@@ -314,7 +319,7 @@ def abrir_arquivo(arquivo_id: str, baixar: bool = False, p: Pessoa = Depends(pes
     if not arq:
         raise HTTPException(404, 'Material não encontrado.')
     presente = db.scalar(select(Presenca).where(Presenca.pessoa_id == p.id, Presenca.atividade_id == arq.atividade_id))
-    if p.papel != 'organizacao' and not presente:
+    if not p.organiza and not presente:
         raise HTTPException(403, 'O material abre depois da presença na atividade.')
     destino = arquivos.caminho(arq.id)
     if arq.dados is not None:  # material antigo, que estava no banco: passa para o disco

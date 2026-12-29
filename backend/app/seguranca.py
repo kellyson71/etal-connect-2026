@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from . import marca
 from .config import config
 from .db import sessao
-from .modelos import MembroEquipe, Pessoa
+from .evento_atual import PADRAO, atual, evento_id, no_evento, prefixo
+from .modelos import Evento, MembroEquipe, Pessoa
 
 COOKIE = 'etal_sessao'
 DURACAO = 60 * 60 * 24 * 30  # 30 dias
@@ -24,12 +25,16 @@ def _sessoes():
     return URLSafeTimedSerializer(config().segredo, salt='sessao')
 
 
+def _sal(nome):
+    return nome if evento_id() == PADRAO else f'{nome}:{evento_id()}'
+
+
 def _qrs():
-    return URLSafeSerializer(config().segredo, salt='qr')
+    return URLSafeSerializer(config().segredo, salt=_sal('qr'))
 
 
 def _crachas():
-    return URLSafeTimedSerializer(config().segredo, salt='presenca-cracha')
+    return URLSafeTimedSerializer(config().segredo, salt=_sal('presenca-cracha'))
 
 
 CRACHA_VALE = 24 * 3600  # segundos que o QR do crachá vale para o monitor ler (o app pega um novo ao abrir)
@@ -57,7 +62,10 @@ def ler_cracha(texto: str) -> int:
 
 def abrir_sessao(resp: Response, pessoa: Pessoa) -> None:
     resp.delete_cookie('etal_suap_portal', path='/api')
-    resp.set_cookie(COOKIE, _sessoes().dumps(pessoa.id), max_age=DURACAO, httponly=True,
+    identidade = pessoa.id
+    if pessoa.tipo == 'visitante':
+        identidade = {'visitante': pessoa.id, 'confirmado': pessoa.email_confirmado}
+    resp.set_cookie(COOKIE, _sessoes().dumps(identidade), max_age=DURACAO, httponly=True,
                     secure=config().cookie_seguro, samesite='lax', path='/')
 
 
@@ -65,24 +73,110 @@ def fechar_sessao(resp: Response) -> None:
     resp.delete_cookie(COOKIE, path='/')
 
 
-def pessoa_atual(request: Request, db: Session = Depends(sessao), cookie: str | None = Depends(SESSAO_COOKIE)) -> Pessoa:
-    # As chamadas internas (logout) não passam pela injeção de dependências.
-    raw = cookie if isinstance(cookie, str) else request.cookies.get(COOKIE)
+def pessoa_da_sessao(request: Request, db: Session) -> Pessoa | None:
+    raw = request.cookies.get(COOKIE)
     if not raw:
-        raise HTTPException(401, 'Entre para continuar.')
+        return None
     try:
-        pid = _sessoes().loads(raw, max_age=DURACAO)
+        identidade = _sessoes().loads(raw, max_age=DURACAO)
     except BadSignature:
-        raise HTTPException(401, 'Sessão inválida. Entre de novo.')
-    pessoa = db.get(Pessoa, pid)
-    if not pessoa:
-        raise HTTPException(401, 'Sessão inválida. Entre de novo.')
-    return pessoa
+        return None
+    if isinstance(identidade, dict):
+        p = db.get(Pessoa, identidade['visitante'])
+        # A confirmação posterior não promove sessões abertas sem prova do e-mail.
+        return p if p and p.tipo == 'visitante' and p.email_confirmado == identidade.get('confirmado', False) else None
+    p = db.get(Pessoa, identidade)
+    # O cookie antigo de visitante não distingue a entrada direta da confirmada.
+    return p if p and p.tipo != 'visitante' else None
+
+
+def _chaves(p: Pessoa) -> set[str]:
+    return {x.lower() for x in (p.matricula, p.email if p.email_confirmado else None) if x}
+
+
+def administra_plataforma(p: Pessoa) -> bool:
+    return bool(_chaves(p) & config().org)
+
+
+def papel_na_equipe(db: Session, p: Pessoa) -> str | None:
+    if evento_id() == PADRAO and administra_plataforma(p):
+        return 'organizacao'
+    papeis = set(db.scalars(select(MembroEquipe.papel).where(MembroEquipe.identificador.in_(_chaves(p)))))
+    return next((x for x in ('organizacao', 'monitor') if x in papeis), None)
+
+
+def registrar_entrada(db: Session, p: Pessoa, email: str | None = None, organizador=False):
+    """Só o endereço comprovado pelo provedor ou pelo link recebe convites."""
+    if email and p.email == email:
+        p.email_confirmado = True
+    db.flush()
+    parte = p.participacao(True)
+    if parte.papel != 'dono':
+        parte.papel = 'organizacao' if organizador else papel_na_equipe(db, p) or parte.papel or 'participante'
+    db.flush()
+    # A entrada é da plataforma. Procure somente convites das identidades comprovadas da conta.
+    chaves = _chaves(p)
+    if chaves:
+        consulta = select(MembroEquipe.evento_id).where(MembroEquipe.identificador.in_(chaves),
+                                                         MembroEquipe.evento_id != evento_id())
+        ids = db.connection().scalars(consulta).all()
+        if ids:
+            for e in db.scalars(select(Evento).where(Evento.id.in_(ids))):
+                with no_evento(e):
+                    convite = p.participacao(True)
+                    if convite.papel != 'dono':
+                        convite.papel = papel_na_equipe(db, p)
+                    db.flush()
+    db.commit()
+
+
+def entrar_no_evento(db: Session, p: Pessoa):
+    """Registra a primeira visita e aplica convites por identidade comprovada."""
+    from sqlalchemy.exc import IntegrityError
+    parte = p.participacao()
+    papel = papel_na_equipe(db, p)
+    if parte and (not papel or parte.papel in (papel, 'dono')):
+        return parte
+    if not parte:
+        parte = p.participacao(True)
+    if papel:
+        parte.papel = papel
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        parte = p.participacao()
+        if not parte:
+            raise
+    return parte
+
+
+def pessoa_atual(request: Request, db: Session = Depends(sessao), cookie: str | None = Depends(SESSAO_COOKIE)) -> Pessoa:
+    p = pessoa_da_sessao(request, db)
+    if not p:
+        raise HTTPException(401, 'Entre para continuar.')
+    if not request.url.path.startswith(('/api/eventos', '/api/plataforma', '/api/org/')):
+        entrar_no_evento(db, p)
+    elif request.url.path.startswith('/api/org/') and papel_na_equipe(db, p):
+        entrar_no_evento(db, p)
+    return p
 
 
 def organizacao(pessoa: Pessoa = Depends(pessoa_atual)) -> Pessoa:
-    if pessoa.papel != 'organizacao':
+    if not pessoa.organiza:
         raise HTTPException(403, 'Só a organização do evento.')
+    return pessoa
+
+
+def equipe_do_dia(pessoa: Pessoa = Depends(pessoa_atual)) -> Pessoa:
+    if pessoa.papel not in ('dono', 'organizacao', 'monitor'):
+        raise HTTPException(403, 'Só a equipe do evento.')
+    return pessoa
+
+
+def dono(pessoa: Pessoa = Depends(pessoa_atual)) -> Pessoa:
+    if pessoa.papel != 'dono':
+        raise HTTPException(403, 'Só o dono do evento.')
     return pessoa
 
 
@@ -90,7 +184,9 @@ def mostra_qr(pessoa: Pessoa = Depends(pessoa_atual), db: Session = Depends(sess
     """Quem abre a tela do QR da sala: a organização (monitores entram pela equipe do painel), os professores com
     diário no SUAP e, onde não há SUAP, quem entrou com e-mail de servidor (login.vinculos)."""
     from .modelos import TurmasProfessor
-    if pessoa.papel == 'organizacao' or pessoa.vinculo == 'servidor' or db.get(TurmasProfessor, pessoa.id) is not None:
+    if evento_id() != PADRAO:
+        return equipe_do_dia(pessoa)
+    if pessoa.papel in ('organizacao', 'dono', 'monitor') or pessoa.vinculo == 'servidor' or db.get(TurmasProfessor, pessoa.id) is not None:
         return pessoa
     raise HTTPException(403, 'A tela do QR da sala abre para a organização, monitores e professores.')
 
@@ -100,9 +196,9 @@ def eh_organizacao(matricula: str | None, email: str | None, db: Session | None 
     chaves = {x.lower() for x in (matricula, email) if x}
     if not chaves:
         return False
-    if chaves & config().org:
+    if evento_id() == PADRAO and chaves & config().org:
         return True
-    return db is not None and db.scalar(select(MembroEquipe.identificador).where(MembroEquipe.identificador.in_(chaves))) is not None
+    return db is not None and db.scalar(select(MembroEquipe.identificador).where(MembroEquipe.identificador.in_(chaves), MembroEquipe.papel == 'organizacao')) is not None
 
 
 def token_qr(atividade_id: str | None, janela: int | None = None) -> str:
@@ -115,7 +211,7 @@ def token_qr(atividade_id: str | None, janela: int | None = None) -> str:
 
 def janela_qr(quando: datetime) -> int:
     """Janela do QR que muda que contém `quando` (hora local do campus, sem fuso, como agora())."""
-    return int(quando.replace(tzinfo=ZoneInfo(config().fuso)).timestamp()) // config().qr_passo
+    return int(quando.replace(tzinfo=ZoneInfo(fuso())).timestamp()) // config().qr_passo
 
 
 def qr_agora(atividade_id: str | None) -> str:
@@ -159,13 +255,18 @@ def publica(request: Request | None = None) -> str:
     """Endereço público do app: ETAL_URL_PUBLICA ou, vazio, o endereço pelo qual o pedido chegou."""
     url = config().url_publica.rstrip('/')
     if url or request is None:
-        return url
+        return url + prefixo()
     h = request.headers
     host = h.get('x-forwarded-host') or h.get('host') or request.url.netloc
     proto = h.get('x-forwarded-proto') or request.url.scheme
-    return f'{proto.split(",")[0]}://{host.split(",")[0]}'
+    return f'{proto.split(",")[0]}://{host.split(",")[0]}{prefixo()}'
 
 
 def agora() -> datetime:
     """Hora local do campus, sem fuso (é como os horários das atividades são guardados)."""
-    return datetime.now(ZoneInfo(config().fuso)).replace(tzinfo=None, microsecond=0)
+    return datetime.now(ZoneInfo(fuso())).replace(tzinfo=None, microsecond=0)
+
+
+def fuso() -> str:
+    e = atual.get()
+    return e.fuso if e else config().fuso

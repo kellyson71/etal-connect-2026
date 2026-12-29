@@ -19,7 +19,7 @@ from ..db import sessao
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
 from ..suap_fila import vez_no_suap
 from ..modelos import LinkAcesso, Pessoa
-from ..seguranca import abrir_sessao, agora, eh_organizacao, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
+from ..seguranca import abrir_sessao, agora, registrar_entrada, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
 
 rota = APIRouter(prefix='/api/auth', tags=['entrada'])
 ESTADO = 'etal_oauth_estado'
@@ -32,10 +32,6 @@ def _ligado(metodo: str) -> None:
     """Barra uma forma de entrar que a instituição desligou (marca.json, login.metodos)."""
     if not marca.metodos().get(metodo):
         raise HTTPException(403, 'Esta forma de entrar está desligada neste evento.')
-
-
-def _papel(matricula, email, db) -> str:
-    return 'organizacao' if eh_organizacao(matricula, email, db) else 'participante'
 
 
 @rota.get('/suap')
@@ -80,7 +76,7 @@ def _pessoa_suap(d: dict, db: Session, outra: dict | None = None, alvo: Pessoa |
     email = (d.get('email') or d.get('email_academico') or d.get('email_preferencial') or '').lower() or None
     p = db.scalar(select(Pessoa).where(Pessoa.matricula == matricula))
     if alvo is not None:
-        if p and p.id != alvo.id:
+        if not alvo.email_confirmado or (p and p.id != alvo.id):
             raise ContaJaLigada()
         p = alvo
         p.tipo, p.matricula = 'suap', matricula
@@ -97,8 +93,9 @@ def _pessoa_suap(d: dict, db: Session, outra: dict | None = None, alvo: Pessoa |
     if foto.startswith('/'):
         foto = (outra['url'] if outra else config().suap_api_url).rstrip('/') + foto
     p.foto_url = foto or p.foto_url
-    p.papel = _papel(matricula, email, db)
-    db.commit()
+    if p.email == email:
+        p.vinculo = marca.vinculo_do_email(email) or p.vinculo
+    registrar_entrada(db, p, email)
     return p
 
 
@@ -242,17 +239,14 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
     if smtp:
         contar('visitante', email, 3, janela=600, msg='Já mandamos o link para este e-mail. Confira a caixa de entrada e o spam.')
     p = db.scalar(select(Pessoa).where(Pessoa.email == email))
-    if not smtp and p and p.tipo != 'visitante':
-        raise HTTPException(409, f'Este e-mail é de uma conta do {marca.instituicao()}. Entre pelo {marca.login()}.')
-    if not smtp and p and p.papel == 'organizacao':
-        raise HTTPException(403, 'Esta conta é da organização e não entra por aqui.')
+    if not smtp and p:
+        raise HTTPException(409, 'Este e-mail já está cadastrado. Entre por um método que confirme sua identidade.')
     if not p:
-        papel = _papel(None, email, db) if smtp else 'participante'
-        p = Pessoa(tipo='visitante', email=email, nome=v.nome.strip(), instituicao=v.instituicao, cidade=v.cidade, papel=papel)
+        p = Pessoa(tipo='visitante', email=email, nome=v.nome.strip(), instituicao=v.instituicao, cidade=v.cidade)
         db.add(p)
         db.flush()
     if not smtp:
-        db.commit()
+        registrar_entrada(db, p)
         abrir_sessao(response, p)
         return {'enviado': False, 'entrou': True}
     t, h = novo_token()
@@ -265,14 +259,14 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
 
 @rota.get('/link')
 def link(request: Request, t: str = Query('', description='Token do link enviado por e-mail. Uso único, válido por 30 minutos.'), db: Session = Depends(sessao)):
-    c = config()
     la = db.scalar(select(LinkAcesso).where(LinkAcesso.token_hash == hash_token(t))) if t else None
     if not la or la.usado_em or la.expira_em < agora():
         return RedirectResponse(f'{publica(request)}/?login=link-expirado', 302)
     la.usado_em = agora()
-    db.commit()
+    p = db.get(Pessoa, la.pessoa_id)
+    registrar_entrada(db, p, p.email)
     resp = RedirectResponse(f'{publica(request)}/?login=ok', 302)
-    abrir_sessao(resp, db.get(Pessoa, la.pessoa_id))
+    abrir_sessao(resp, p)
     return resp
 
 
@@ -308,13 +302,12 @@ def _pessoa_google(d: dict, db: Session) -> Pessoa | None:
         return None
     p = db.scalar(select(Pessoa).where(Pessoa.email == email))
     if not p:
-        p = Pessoa(tipo='visitante', email=email, nome=_nome_bonito(d.get('name') or email.split('@')[0]),
-                   papel=_papel(None, email, db))
+        p = Pessoa(tipo='visitante', email=email, nome=_nome_bonito(d.get('name') or email.split('@')[0]))
         db.add(p)
     # aluno ou servidor pelo domínio (login.vinculos); conta comum do Gmail fica como visitante
     p.vinculo = marca.vinculo_do_email(email) or p.vinculo
     p.foto_url = p.foto_url or d.get('picture') or None
-    db.commit()
+    registrar_entrada(db, p, email)
     return p
 
 
@@ -377,9 +370,8 @@ def dev(d: Dev, request: Request, response: Response, db: Session = Depends(sess
         raise HTTPException(403, 'Código de homologação errado.')
     matricula = d.matricula or f'dev-{secrets.token_hex(3)}'
     p = db.scalar(select(Pessoa).where(Pessoa.matricula == matricula)) or Pessoa(tipo='dev', matricula=matricula, nome=d.nome)
-    p.papel = 'organizacao' if d.organizacao else 'participante'
     db.add(p)
-    db.commit()
+    registrar_entrada(db, p, organizador=d.organizacao)
     if d.professor:
         professor.guardar_turmas(db, p, professor.turmas_de_teste(db, p))
     abrir_sessao(response, p)

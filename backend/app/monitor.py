@@ -16,11 +16,13 @@ import time
 from collections import Counter, deque
 from datetime import datetime
 
+from .evento_atual import evento_id
+
 log = logging.getLogger('etal')
 _JANELA = 600  # segundos guardados para os números
 _reqs: deque = deque(maxlen=400_000)  # (instante, rota, situação, ms)
 _inicio = time.time()
-_andamento = {'n': 0}
+_andamento = Counter()
 # respostas que significam "a pessoa entrou" (o retorno do OAuth2 redireciona também nos erros: conta aproximada)
 _ENTROU = {('/api/auth/suap/senha', 200), ('/api/auth/suap/retorno', 302), ('/api/auth/link', 302), ('/api/auth/dev', 200)}
 
@@ -62,7 +64,7 @@ class Monitor:
                 info['ms'] = (time.perf_counter() - t0) * 1000
             await send(msg)
 
-        _andamento['n'] += 1
+        _andamento[evento_id()] += 1
         erro = None
         try:
             await self.app(scope, receive, enviar)
@@ -70,10 +72,10 @@ class Monitor:
             erro = e
             raise
         finally:
-            _andamento['n'] -= 1
+            _andamento[evento_id()] -= 1
             ms = info['ms'] if info['ms'] is not None else (time.perf_counter() - t0) * 1000
             rota = _rota(scope)
-            _reqs.append((time.monotonic(), rota, info['status'], ms))
+            _reqs.append((time.monotonic(), rota, info['status'], ms, evento_id()))
             if rota != '/api/saude':
                 linha = json.dumps({'em': datetime.now().isoformat(timespec='seconds'), 'metodo': scope.get('method'),
                                     'rota': rota, 'status': info['status'] if not erro else 500, 'ms': round(ms, 1)},
@@ -98,7 +100,7 @@ def numeros() -> dict:
     agora = time.monotonic()
     while _reqs and agora - _reqs[0][0] > _JANELA:
         _reqs.popleft()
-    todas = list(_reqs)
+    todas = [r[:4] for r in list(_reqs) if r[4] == evento_id()]
     ultimo = [r for r in todas if agora - r[0] <= 60]
     tempos = [r[3] for r in todas if r[1] != '/api/ao-vivo']
     por_rota: dict[str, list[float]] = {}
@@ -115,7 +117,7 @@ def numeros() -> dict:
         'requisicoes': {
             'ultimo_minuto': len(ultimo),
             'por_minuto': [por_minuto.get(i, 0) for i in range(_JANELA // 60)],  # [agora, 1 min atrás, ...]
-            'em_andamento': _andamento['n'],
+            'em_andamento': _andamento[evento_id()],
             'mediana_ms': _pct(tempos, .5), 'p95_ms': _pct(tempos, .95), 'p99_ms': _pct(tempos, .99),
             'erros_5xx': sum(n for s, n in situacoes.items() if s >= 500 and s != 503),  # 503 é a fila do SUAP
             'limites_429': situacoes.get(429, 0),

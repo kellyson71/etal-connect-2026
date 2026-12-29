@@ -1,6 +1,6 @@
 """Configurações do evento (painel da organização → Configurações): nome, logo, cor, formas de entrar e módulos.
 
-Os ajustes ficam no banco (tabela configuracao_evento) e valem por cima do marca.json, na API (marca.marca()) e no app,
+Os ajustes ficam no banco (tabela eventos) e valem por cima do marca.json, na API (marca.marca()) e no app,
 que os lê em /api/marca ao abrir (prototipo/marca-ajustes.js). Só entram os campos da lista abaixo: o resto da marca
 continua vindo do arquivo."""
 import base64
@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from .. import arquivos, marca
 from ..db import sessao
-from ..modelos import ConfiguracaoEvento, Pessoa
+from ..modelos import Arquivo, Evento, Pessoa
+from ..evento_atual import atual, evento_id
 from ..seguranca import agora, organizacao
 
 publica = APIRouter(prefix='/api/marca', tags=['público'])
@@ -74,7 +75,12 @@ class Visual(_Base):
     horizonte: str | None = Field(default=None, pattern=r'^(serra|campus)$|' + IMAGEM[1:])
 
 
+class Suap(_Base):
+    evento: int | None = Field(None, gt=0, le=2_147_483_647)
+
+
 class Ajustes(_Base):
+    suap: Suap | None = None
     app: App | None = None
     login: Login | None = None
     modulos: Modulos | None = None
@@ -92,32 +98,38 @@ def _resumo(m: dict) -> dict:
     """O que a tela de configurações mostra, da marca em uso."""
     a = m['app']
     return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'icone')},
-            'login': {'metodos': marca.metodos() if m is marca.marca() else marca.PADRAO_METODOS | m['login'].get('metodos', {})},
+            'login': {'metodos': marca.PADRAO_METODOS | m['login'].get('metodos', {})},
             'modulos': {'mapa': True, 'campeonatos': True, 'publicacoes': True, 'avaliacoes': True, 'suap': True} | m.get('modulos', {}),
             'visual': {'horizonte': m.get('visual', {}).get('horizonte')}}
 
 
 def carregar(db: Session) -> None:
     """Na subida da API: passa a valer o que a organização salvou."""
-    c = db.get(ConfiguracaoEvento, 1)
+    c = db.get(Evento, evento_id())
     marca.usar_ajustes(c.ajustes if c else {})
 
 
 @publica.get('', summary='Ajustes da marca feitos no painel')
 def ajustes_publicos(db: Session = Depends(sessao)):
     """O que a organização mudou em Configurações do evento, para o app aplicar por cima da marca ao abrir."""
-    c = db.get(ConfiguracaoEvento, 1)
-    return {'ajustes': c.ajustes if c else {}, 'atualizadoEm': c.atualizado_em.isoformat() if c else None}
+    c = db.get(Evento, evento_id())
+    m = marca.do_evento(c)
+    ajustes = {**c.ajustes, 'evento': m['evento']} if c.padrao else m
+    return {'ajustes': ajustes, 'atualizadoEm': c.atualizado_em.isoformat()}
 
 
 @publica.get('/logo/{fid}', summary='Logo enviada pela organização')
-def logo(fid: str):
+def logo(fid: str, db: Session = Depends(sessao)):
     """A logo do evento enviada no painel. Aberta, porque aparece na tela de entrada."""
     try:
         cam = arquivos.caminho(fid)
     except ValueError:
         raise HTTPException(404)
-    if not cam.exists():
+    if not cam.exists() or db.get(Arquivo, fid):
+        raise HTTPException(404)
+    with cam.open('rb') as imagem:
+        png = imagem.read(8) == b'\x89PNG\r\n\x1a\n'
+    if not png:
         raise HTTPException(404)
     return FileResponse(cam, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})
 
@@ -125,8 +137,8 @@ def logo(fid: str):
 @rota.get('', summary='Configurações do evento')
 def ler(db: Session = Depends(sessao)):
     """A marca do arquivo, os ajustes salvos e o resultado, campo a campo."""
-    c = db.get(ConfiguracaoEvento, 1)
-    return {'arquivo': _resumo(marca.base()), 'ajustes': c.ajustes if c else {}, 'emUso': _resumo(marca.marca()),
+    c = db.get(Evento, evento_id())
+    return {'arquivo': _resumo(marca.base() if c.padrao else marca.do_evento(c)), 'ajustes': c.ajustes if c else {}, 'emUso': _resumo(marca.marca()),
             'atualizadoEm': c.atualizado_em.isoformat() if c else None}
 
 
@@ -135,11 +147,15 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
     """Troca os ajustes inteiros (o que não vier volta ao valor do arquivo). Vale na hora para a API e no app na
     próxima vez que ele abrir."""
     dados = _vazios_fora(a.model_dump())
-    c = db.get(ConfiguracaoEvento, 1) or ConfiguracaoEvento(id=1)
+    c = db.get(Evento, evento_id())
+    if 'suap' not in a.model_fields_set and 'suap' in c.ajustes:
+        dados['suap'] = c.ajustes['suap']
     c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id
     db.add(c)
     db.commit()
-    marca.usar_ajustes(dados)
+    atual.get().ajustes = dados
+    if c.padrao:
+        marca.usar_ajustes(dados)
     return ler(db)
 
 

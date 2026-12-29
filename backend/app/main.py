@@ -9,7 +9,9 @@ from .config import config
 from . import documentacao, marca
 from .db import migrar
 from .monitor import Monitor
-from .rotas import auth, configuracoes, contingencia, eu, homologacao, inscricoes, jogos, entrada_externa, org, org_suap, pessoas, professor, publicacoes, publico, sala, suap
+from .evento_atual import ResolverEvento
+from .rotas import (auth, configuracoes, contingencia, entrada_externa, eu, eventos, homologacao, inscricoes,
+                    jogos, org, org_suap, pagina, pessoas, professor, publicacoes, publico, sala, suap)
 from .seguranca import publica
 
 
@@ -32,9 +34,13 @@ async def ciclo(_app: FastAPI):
 
 app = FastAPI(title=marca.app(), version='0.5.0', description=documentacao.introducao(), openapi_tags=documentacao.TAGS, lifespan=ciclo, docs_url='/api/docs', openapi_url='/api/openapi.json', swagger_ui_parameters={'deepLinking':True,'displayRequestDuration':True,'defaultModelsExpandDepth':0,'filter':True,'docExpansion':'list','withCredentials':True})
 app.add_middleware(Monitor)
+app.add_middleware(ResolverEvento)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in config().origens.split(',') if o.strip()],
                    allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
-for r in (auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota, inscricoes.org, jogos.rota, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.planilha, configuracoes.rota, configuracoes.publica, professor.rota, sala.rota, contingencia.rota, homologacao.rota, suap.rota, org_suap.rota):
+for r in (eventos.rota, pagina.rota, pagina.org, auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota,
+          inscricoes.org, jogos.rota, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.dia, org.planilha,
+          configuracoes.rota, configuracoes.publica, professor.rota, sala.rota, contingencia.rota, homologacao.rota,
+          suap.rota, org_suap.rota):
     documentacao.aplicar(r)
     app.include_router(r)
 

@@ -51,7 +51,7 @@ Overlays.scan = (mode = 'ler') => {
       ${
         canDebugQr() && !monitorLe
           ? `<details class="qr-debug"><summary>Debug · QR Codes</summary><div class="qr-debug-grid"><button type="button" data-act="simulate" data-q="recepcao">Credenciamento</button><button type="button" data-act="colega-teste"><b>Colega de teste</b><small>Crachá com perfil completo</small></button>${D.sessions
-              .filter((x) => x.id !== 'credenciamento')
+              .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
               .map(
                 (x) =>
                   `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${esc(diaMes(x.day))} ${x.time} · ${esc(x.room)}</small></button>`,

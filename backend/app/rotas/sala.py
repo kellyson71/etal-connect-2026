@@ -3,7 +3,7 @@
 A organização também tem as mesmas telas em /api/org; aqui elas abrem para o professor, que não tem o painel da
 organização. Os QRs são os mesmos: o que muda a cada `passo` segundos (marca.json, presenca)."""
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import sessao
@@ -18,7 +18,7 @@ rota = APIRouter(prefix='/api/sala', tags=['sala'], dependencies=[Depends(mostra
 def atividades(db: Session = Depends(sessao)):
     """Credenciamento e atividades do evento, para escolher a sala na tela do QR. Não traz os QRs."""
     itens = [{'id': None, 'title': 'Credenciamento', 'where': 'Recepção', 'day': None, 'time': None}]
-    for a in db.scalars(select(Atividade).where(Atividade.id != 'credenciamento').order_by(Atividade.data, Atividade.inicio)):
+    for a in db.scalars(select(Atividade).where(func.lower(Atividade.tipo) != 'credenciamento').order_by(Atividade.data, Atividade.inicio)):
         itens.append({'id': a.id, 'title': a.titulo, 'where': a.sala or '', 'day': a.data.day, 'time': a.inicio})
     return itens
 
