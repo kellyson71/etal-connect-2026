@@ -41,7 +41,7 @@ const A = {
 const NOMES = 'Ana Beatriz Fontes,Caio Medeiros,Dávila Souza,Emanuel Rocha,Francisca Lima,Gabriel Pinheiro,Heloísa Dantas,Ícaro Bezerra,Joana Queiroz,Kauã Oliveira,Larissa Paiva,Mateus Aquino,Nívea Carvalho,Otávio Leite,Paula Regina Alves,Rian Nogueira,Sabrina Torres,Tiago Morais,Vitória Freitas,Wesley Andrade'.split(',');
 const gente = (n) =>
   Array.from({ length: n }, (_, i) => {
-    const nome = i < 20 ? NOMES[i] : `${NOMES[i % 20].split(' ')[0]} ${NOMES[(i * 7 + 3) % 20].split(' ').at(-1)}`;
+    const nome = i < 20 ? NOMES[i] : `${NOMES[i % 20].split(' ')[0]} ${NOMES[(i * 7 + 3 * Math.floor(i / 20)) % 20].split(' ').at(-1)}`;
     return {
       pessoa: { id: i + 1, nome, email: `${slugDe(nome).replace(/-/g, '.')}@exemplo.edu.br`, matricula: i % 4 ? `2024109404${String(i).padStart(4, '0')}` : null, curso: ['Química', 'Informática', 'Alimentos', null][i % 4], instituicao: i % 4 ? 'IFRN' : 'EE José Fernandes' },
       situacao: i > 128 ? 'espera' : 'confirmada', inscritoEm: `${somaDias(H, -(i % 14))}T${String(8 + (i % 12)).padStart(2, '0')}:20:00`, credenciadoEm: null,
@@ -114,7 +114,7 @@ function rotaEvento(slug, c, m, b, q) {
     return p;
   }
   if (c.startsWith('/org/credenciar/')) {
-    P[slug].find((x) => x.pessoa.id === +id).credenciadoEm = new Date().toISOString();
+    P[slug].find((x) => x.pessoa.id === +id).credenciadoEm = m === 'DELETE' ? null : new Date().toISOString();
     return {};
   }
   if (c === '/avisos') return AV[slug];

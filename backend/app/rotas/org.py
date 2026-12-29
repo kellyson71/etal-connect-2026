@@ -456,6 +456,18 @@ def credenciar(pessoa_id: int, db: Session = Depends(sessao)):
     return formatos.pessoa(p)
 
 
+@dia.delete('/credenciar/{pessoa_id}')
+def desfazer_credenciamento(pessoa_id: int, db: Session = Depends(sessao)):
+    """Desfaz a chegada marcada na pessoa errada."""
+    p = db.scalar(select(Pessoa).join(Participacao).where(Pessoa.id == pessoa_id))
+    if not p:
+        raise HTTPException(404, 'Pessoa não encontrada.')
+    if p.credenciado_em:
+        p.credenciado_em = None
+        db.commit()
+    return formatos.pessoa(p)
+
+
 @rota.get('/resumo')
 def resumo(db: Session = Depends(sessao)):
     return {'pessoas': db.scalar(select(func.count()).select_from(Participacao)),

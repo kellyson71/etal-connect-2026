@@ -1,8 +1,9 @@
 /* Dia do evento: o que se usa em pé, com pressa. Receber gente, mostrar o QR, avisar, e papel se a internet cair. */
-import { Check, ClipboardCheck, Megaphone, Printer, QrCode, Search, Send, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
+import { Check, ClipboardCheck, Megaphone, Printer, QrCode, Send, type LucideIcon } from 'lucide-react';
+import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Command, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -11,37 +12,48 @@ import { programacao, EXEMPLO, ferramenta, mensagem, useDados, type Atividade, t
 import { conta, diaDe, hoje, mesCurto, quando, semana } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
-import { Abrindo, Anel, Confirmar, Escolha, Falhou, entrada } from './pecas';
-import { Iniciais } from './Pessoas';
+import { Abrindo, Busca, Confirmar, Escolha, Falhou, entrada } from './pecas';
 
 type Aviso = { id: number; title: string; text: string; at: string };
 
+/* Digitou, tocou no nome, chegou. Setas e Enter também servem (cmdk). */
 function Receber() {
   const { ev, evento, recarregar } = useEvento();
   const [q, setQ] = useState('');
   const [r, setR] = useState<Inscrito[] | null>(null);
   const [erro, setErro] = useState('');
   const [n, setN] = useState(0);
-  const campo = useRef<HTMLInputElement>(null);
+  const { credenciados: c, inscritos } = evento.numeros;
+  const total = Math.max(c, inscritos);
   useEffect(() => {
     if (q.trim().length < 2) { setR(null); return; }
     let vale = true;
     const t = setTimeout(async () => { try { const x = await ev.get<{ itens: Inscrito[] }>(`/org/inscritos?todos=1&q=${encodeURIComponent(q.trim())}`); if (vale) { setR(x.itens); setErro(''); } } catch (y) { if (vale) setErro(mensagem(y)); } }, 200);
     return () => { vale = false; clearTimeout(t); };
   }, [q, n, ev]);
-  const chegou = async (p: Inscrito) => { try { await ev.post(`/org/credenciar/${p.pessoa.id}`); toast.success(`${p.pessoa.nome} chegou`); setN((x) => x + 1); campo.current?.select(); campo.current?.focus(); recarregar(); } catch (y) { toast.error(mensagem(y)); } };
+  const mudou = () => { setN((x) => x + 1); recarregar(); };
+  const desfazer = async (p: Inscrito) => { try { await ev.del(`/org/credenciar/${p.pessoa.id}`); toast(`Chegada de ${p.pessoa.nome} desfeita`); mudou(); } catch (y) { toast.error(mensagem(y)); } };
+  const chegou = async (p: Inscrito) => {
+    if (p.credenciadoEm) return;
+    try { await ev.post(`/org/credenciar/${p.pessoa.id}`); toast.success(`${p.pessoa.nome} chegou`, { action: { label: 'Desfazer', onClick: () => desfazer(p) } }); mudou(); } catch (y) { toast.error(mensagem(y)); }
+  };
   return (
-    <section>
-      <div className="foco flex items-center gap-8 p-5 sm:p-8 lg:p-10">
-        <label className="relative block min-w-0 flex-1"><Search aria-hidden className="absolute top-1/2 left-5 size-7 -translate-y-1/2 text-[#4a5468]" /><Input ref={campo} type="search" autoComplete="off" value={q} onChange={(x) => setQ(x.target.value)} placeholder="Quem chegou?" aria-label="Buscar quem está chegando" className="h-18 rounded-full border-0 bg-white pl-15 text-2xl text-[#141b2b] shadow-[0_18px_36px_-20px_#000] placeholder:text-[#4a5468] md:text-2xl" /></label>
-        <Anel valor={evento.numeros.credenciados} de={evento.numeros.inscritos} className="size-28 text-xl max-sm:hidden" />
+    <Command shouldFilter={false} loop label="Receber pessoas" className="placa h-auto rounded-3xl">
+      <div className="relative">
+        <Busca valor={q} mudar={setQ} rotulo="Buscar quem está chegando" dica="Quem chegou?">{!q && total > 0 && <span className="shrink-0 text-[15px] text-muted-foreground tabular-nums"><b className="font-semibold text-foreground">{c}</b> de {total}</span>}</Busca>
+        {(c > 0 || r) && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-secondary"><span className="block h-full bg-(--ev-forte) transition-[width] duration-500" style={{ width: `${(c / Math.max(1, total)) * 100}%` }} /></span>}
       </div>
-      {erro && <p role="alert" className="mt-3 font-medium text-destructive">{erro}</p>}
-      <ul aria-live="polite" className={cn('mt-3', r && 'placa px-5 py-1')}>{r?.slice(0, 8).map((p) => (
-        <li key={p.pessoa.id} className="flex min-h-19 animate-in items-center gap-4 border-b py-2.5 duration-200 fade-in slide-in-from-top-2 last:border-0"><Iniciais nome={p.pessoa.nome} /><span className="mr-auto min-w-0"><b className="block truncate text-lg font-semibold">{p.pessoa.nome}</b><span className="block truncate text-[15px] text-muted-foreground">{[p.pessoa.matricula || p.pessoa.email, p.situacao === 'espera' ? 'na lista de espera' : p.situacao === 'cancelada' ? 'inscrição cancelada' : ''].filter(Boolean).join(', ')}</span></span>
-          {p.credenciadoEm ? <span className="flex items-center gap-1.5 font-semibold text-[#17653f]"><Check className="size-5" />{quando(p.credenciadoEm).slice(-5)}</span> : <Button className="h-12 rounded-full px-6 text-base" onClick={() => chegou(p)}>Chegou</Button>}</li>))}
-        {r && !r.length && <li className="py-6">Ninguém com “{q.trim()}”. Quem entrar no app aparece aqui na hora.</li>}</ul>
-    </section>
+      {erro && <p role="alert" className="px-5 py-4 font-medium text-destructive">{erro}</p>}
+      {r && <CommandList className="max-h-none p-2">
+        {r.slice(0, 7).map((p) => (
+          <CommandItem key={p.pessoa.id} value={String(p.pessoa.id)} onSelect={() => chegou(p)} className="group min-h-15 cursor-pointer gap-4 rounded-2xl px-3.5 text-base data-[selected=true]:bg-[#f1f3f7]">
+            <span className="min-w-0 flex-1"><b className="block truncate text-[17px] font-semibold">{p.pessoa.nome}</b><span className="block truncate text-[15px] text-muted-foreground">{[p.pessoa.matricula || p.pessoa.email, p.situacao === 'espera' ? 'na lista de espera' : p.situacao === 'cancelada' ? 'inscrição cancelada' : ''].filter(Boolean).join(', ')}</span></span>
+            {p.credenciadoEm ? <span className="flex items-center gap-2 font-medium text-[#17653f] tabular-nums">{quando(p.credenciadoEm).slice(-5)}<span className="grid size-8 place-items-center rounded-full bg-[#17653f]"><Check className="size-4.5 text-white" /></span></span>
+              : <span className="flex items-center gap-2.5 font-medium"><span className="opacity-0 group-data-[selected=true]:opacity-100 max-sm:hidden">Chegou</span><span className="grid size-8 place-items-center rounded-full border-2 border-input group-data-[selected=true]:border-(--ev-forte) group-data-[selected=true]:bg-(--ev-forte)"><Check className="size-4.5 text-transparent group-data-[selected=true]:text-white" /></span></span>}
+          </CommandItem>))}
+        {!r.length && <p className="px-3.5 py-5 text-muted-foreground">Ninguém com “{q.trim()}”.</p>}
+      </CommandList>}
+    </Command>
   );
 }
 
@@ -56,7 +68,7 @@ const Sessoes = ({ as, t }: { as: Atividade[]; t: string }) => <ol>{as.map((a) =
     <span className="min-w-0"><b className="block text-[17px] leading-snug font-semibold">{a.title}</b><span className="text-[15px] text-muted-foreground">{a.room || 'Sem local'}</span></span><Qr a={a} /></li>); })}</ol>;
 
 /* As três coisas que se faz de vez em quando no dia: um toque para abrir, nada ocupando a tela antes disso. */
-const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white px-4 font-semibold shadow-sm outline-ring transition-transform hover:-translate-y-0.5 focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:gap-1.5 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
+const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white/60 px-4 font-medium outline-ring transition-colors hover:bg-white focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:gap-1.5 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
 const Acao = ({ Ic, children, ...p }: { Ic: LucideIcon; children: ReactNode } & ComponentProps<'button'>) => <button type="button" {...p} className={ACAO}><Ic aria-hidden />{children}</button>;
 
 function Avisar({ as, avisos, novo }: { as: Atividade[]; avisos: Aviso[]; novo: () => Promise<void> }) {

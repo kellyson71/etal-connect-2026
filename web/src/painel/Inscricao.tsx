@@ -8,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { EXEMPLO, mensagem, programacao, useDados, type Atividade, type FormInscricao, type Pergunta } from '@/lib/api';
 import { conta, diaDe, mesCurto, periodo } from '@/lib/datas';
+import { cn } from '@/lib/utils';
 import { useEvento, useSujo } from './App';
 import { Abrindo, BotaoCopiar, Campo, Chave, Falhou, entrada } from './pecas';
 import { Perguntas, conferirPerguntas } from './Perguntas';
@@ -60,7 +61,7 @@ function Editor({ i, as }: { i: FormInscricao; as: Atividade[] }) {
           <Perguntas titulo="Perguntas" fixas={['Nome', 'E-mail', 'Matrícula', 'Curso']} lista={f.perguntas} mudar={(perguntas) => p({ perguntas })} />
           <Campo rotulo="Mensagem depois de se inscrever"><Textarea rows={2} maxLength={600} value={f.mensagem} placeholder="Ex.: traga jaleco para as oficinas de laboratório" onChange={(x) => p({ mensagem: x.target.value })} className="bg-white text-base md:text-base" /></Campo>
         </>}
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex items-center gap-4 rounded-b-[22px] border-t bg-white px-5 py-4 max-lg:bottom-20 sm:-mx-7 sm:-mb-7 sm:px-7"><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
+        <div className={cn('sticky bottom-0 -mx-5 -mb-5 flex items-center gap-4 rounded-b-[22px] border-t bg-white px-5 py-4 max-lg:bottom-20 sm:-mx-7 sm:-mb-7 sm:px-7', !sujo && !erro && 'hidden')}><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
       </form>
       <aside className="grid justify-items-center gap-4 xl:sticky xl:top-4">
         <Previa f={f} as={as} />

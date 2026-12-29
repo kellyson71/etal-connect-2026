@@ -24,7 +24,7 @@ function Salvar({ sujo, salvar, children }: { sujo: boolean; salvar: () => Promi
   useSujo(sujo);
   return (
     <form noValidate className="grid gap-5" onSubmit={async (x: FormEvent) => { x.preventDefault(); setErro(''); setIndo(true); try { await salvar(); toast.success('Salvo'); } catch (y) { setErro(mensagem(y)); } finally { setIndo(false); } }}>
-      {children}<div className="mt-1 flex items-center gap-4 border-t pt-5"><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
+      {children}<div className={cn('mt-1 flex items-center gap-4 border-t pt-5', !sujo && !erro && 'hidden')}><Button disabled={!sujo || indo} className="h-12 rounded-full px-8 text-base">Salvar</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
     </form>
   );
 }

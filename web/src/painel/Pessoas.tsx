@@ -1,19 +1,19 @@
 /* Pessoas: uma lista só, de inscritos a credenciados. A ficha abre ao lado. */
-import { Check, Download, Search } from 'lucide-react';
+import { Check, Download, ListFilter, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { programacao, mensagem, useDados, type Atividade, type FormInscricao, type Inscrito } from '@/lib/api';
 import { conta, quando } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
-import { Abrindo, Confirmar, Escolha, Falhou } from './pecas';
+import { Abrindo, Busca, Confirmar, Escolha, Falhou } from './pecas';
 
 const SIT: Record<string, string> = { confirmada: 'Confirmada', espera: 'Na espera', cancelada: 'Cancelada' };
 const FILTROS: [string, string][] = [['', 'Todas'], ['espera', 'Na espera'], ['credenciada', 'Já chegaram'], ['cancelada', 'Canceladas']];
@@ -42,29 +42,34 @@ export function Pessoas() {
   const troca = (d: Partial<typeof f>) => { setF((x) => ({ ...x, ...d })); setPaginas(1); };
   return (
     <>
-      <div className="flex items-center gap-2">
-        <label className="relative min-w-0 flex-1"><Search aria-hidden className="absolute top-1/2 left-5 size-6 -translate-y-1/2 text-muted-foreground" /><Input type="search" value={busca} onChange={(x) => setBusca(x.target.value)} placeholder={filtrando ? 'Buscar' : `Buscar em ${conta(total, 'pessoa', 'pessoas')}`} aria-label="Buscar pessoa" className="h-15 rounded-full border-0 bg-white pl-14 text-lg shadow-sm md:text-lg" /></label>
-        <Tooltip><TooltipTrigger asChild><Button asChild variant="ghost" size="icon" className="size-15 rounded-full bg-white shadow-sm"><a href={ev.url('/org/inscritos.csv')} aria-label="Baixar planilha"><Download className="size-5" /></a></Button></TooltipTrigger><TooltipContent>Baixar planilha</TooltipContent></Tooltip>
-      </div>
-      <div className="my-4 flex items-center gap-2 max-md:flex-wrap">
-        <ToggleGroup type="single" value={f.situacao || 'todas'} onValueChange={(v) => v && troca({ situacao: v === 'todas' ? '' : v })} aria-label="Situação" spacing={1} className="max-w-full overflow-x-auto [scrollbar-width:none]">
-          {FILTROS.map(([k, t]) => <ToggleGroupItem key={k} value={k || 'todas'} className="h-10 shrink-0 rounded-full px-4 text-[15px] data-[state=on]:bg-foreground data-[state=on]:text-background">{k === 'espera' && i.aprovacao ? 'Para aprovar' : t}</ToggleGroupItem>)}
-        </ToggleGroup>
-        <Escolha className="ml-auto max-w-64 rounded-full border-0 shadow-sm max-md:ml-0" rotulo="Atividade" valor={f.atividade} mudar={(atividade) => troca({ atividade })} opcoes={[['', 'Todas as atividades'], ...as.map((a) => [a.id, a.title] as [string, string])]} />
-      </div>
-      <div className="placa overflow-hidden px-2 pb-2 sm:px-4">
+      <div className="placa overflow-hidden rounded-3xl">
+        <Busca valor={busca} mudar={setBusca} rotulo="Buscar pessoa" dica={f.situacao || f.atividade ? 'Buscar' : `Buscar em ${conta(total, 'pessoa', 'pessoas')}`}>
+          <Popover>
+            <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label="Filtrar" className={cn('size-10 rounded-full', (f.situacao || f.atividade) && 'bg-foreground text-background hover:bg-foreground hover:text-background')}><ListFilter className="size-5" /></Button></PopoverTrigger>
+            <PopoverContent align="end" className="w-72 p-2">
+              <RadioGroup value={f.situacao || 'todas'} onValueChange={(v) => troca({ situacao: v === 'todas' ? '' : v })} aria-label="Situação" className="gap-0">
+                {FILTROS.map(([k, t]) => <label key={k} className="flex h-11 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-secondary"><RadioGroupItem value={k || 'todas'} />{k === 'espera' && i.aprovacao ? 'Para aprovar' : t}</label>)}
+              </RadioGroup>
+              <div className="mt-2 border-t pt-2"><Escolha rotulo="Atividade" valor={f.atividade} mudar={(atividade) => troca({ atividade })} opcoes={[['', 'Todas as atividades'], ...as.map((a) => [a.id, a.title] as [string, string])]} /></div>
+            </PopoverContent>
+          </Popover>
+          <Tooltip><TooltipTrigger asChild><Button asChild variant="ghost" size="icon" className="-ml-2 size-10 rounded-full"><a href={ev.url('/org/inscritos.csv')} aria-label="Baixar planilha"><Download className="size-5" /></a></Button></TooltipTrigger><TooltipContent>Baixar planilha</TooltipContent></Tooltip>
+        </Busca>
+        {(f.situacao || f.atividade) && <p className="flex flex-wrap gap-2 px-5 pb-4">{[f.situacao && [f.situacao === 'espera' && i.aprovacao ? 'Para aprovar' : FILTROS.find(([k]) => k === f.situacao)?.[1], { situacao: '' }], f.atividade && [as.find((a) => a.id === f.atividade)?.title, { atividade: '' }]].filter(Boolean).map((x) => { const [t, d] = x as [string, Partial<typeof f>]; return <button key={t} type="button" onClick={() => troca(d)} aria-label={`Tirar filtro ${t}`} className="flex h-9 max-w-full items-center gap-2 rounded-full bg-secondary px-3.5 text-[15px] font-medium outline-ring focus-visible:outline-3"><span className="truncate">{t}</span><X className="size-4 shrink-0" /></button>; })}</p>}
+        <div className="border-t px-2 pb-2 sm:px-3">
         {!itens.length ? <p className="p-10 text-center text-muted-foreground">{filtrando ? 'Ninguém com esses filtros.' : e.fase === 'rascunho' ? 'As pessoas aparecem aqui quando o evento for publicado.' : 'Ninguém se inscreveu ainda. Divulgue o link do evento.'}</p> : (
           <Table className="text-[15px]">
             <TableHeader className="sr-only"><TableRow><TableHead>Pessoa</TableHead><TableHead>Curso ou instituição</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
             <TableBody>{itens.map((p) => (
               <TableRow key={p.pessoa.id} onClick={() => setAberta(p)} className="cursor-pointer">
-                <TableCell className="max-w-72 max-sm:max-w-[48vw]"><button className="flex min-h-13 w-full items-center gap-3.5 rounded-lg text-left outline-ring focus-visible:outline-3"><Iniciais nome={p.pessoa.nome} /><span className="min-w-0"><b className="block truncate text-base font-semibold">{p.pessoa.nome}</b><span className="block truncate text-sm text-muted-foreground">{p.pessoa.matricula || p.pessoa.email}</span></span></button></TableCell>
+                <TableCell className="max-w-72 max-sm:max-w-[48vw]"><button className="flex min-h-13 w-full items-center gap-3.5 rounded-lg text-left outline-ring focus-visible:outline-3"><span className="min-w-0"><b className="block truncate text-base font-semibold">{p.pessoa.nome}</b><span className="block truncate text-sm text-muted-foreground">{p.pessoa.matricula || p.pessoa.email}</span></span></button></TableCell>
                 <TableCell className="text-muted-foreground max-lg:hidden">{p.pessoa.curso || p.pessoa.instituicao}</TableCell>
                 <TableCell className="text-right">{p.credenciadoEm ? <span className="inline-flex items-center gap-1.5 font-medium text-[#17653f] tabular-nums"><Check className="size-4.5" />{quando(p.credenciadoEm)}</span>
                   : i.aprovacao && p.situacao === 'espera' ? <Button className="rounded-full" onClick={(x) => { x.stopPropagation(); aprovar(p); }}>Aprovar</Button> : p.situacao !== 'confirmada' && <Situacao s={p.situacao} aprovar={i.aprovacao} />}</TableCell>
               </TableRow>))}</TableBody>
           </Table>)}
         {itens.length < total && <p className="p-4 text-center"><Button variant="outline" onClick={() => setPaginas(paginas + 1)}>Mostrar mais</Button></p>}
+        </div>
       </div>
       {aberta && <Pessoa p={aberta} i={i} as={as} fechar={() => setAberta(null)} mudou={() => { lista.recarregar(); doEvento(); }} />}
     </>

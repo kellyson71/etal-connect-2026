@@ -1,6 +1,6 @@
 /* Peças do painel: rótulos, seletores, confirmação e estados de espera, todas em cima do shadcn/ui. */
-import { CalendarDays, Check, Copy, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { CalendarDays, Check, Copy, Search, X, type LucideIcon } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ptBR } from 'react-day-picker/locale';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -24,6 +24,20 @@ export function Campo({ rotulo, nota, erro, children, className }: { rotulo: str
       {children}
       {(erro || nota) && <span className={cn('mt-1.5 block text-sm', erro ? 'font-medium text-destructive' : 'text-muted-foreground')}>{erro || nota}</span>}
     </label>
+  );
+}
+
+/** Campo de busca sem moldura própria: mora dentro da superfície que mostra os resultados. */
+export function Busca({ valor, mudar, rotulo, dica, foco, children }: { valor: string; mudar: (v: string) => void; rotulo: string; dica: string; foco?: boolean; children?: ReactNode }) {
+  const campo = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex h-16 items-center gap-3 px-5">
+      <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <input ref={campo} type="search" autoFocus={foco} autoComplete="off" spellCheck={false} value={valor} onChange={(x) => mudar(x.target.value)} placeholder={dica} aria-label={rotulo}
+        className="h-full min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
+      {valor && <button type="button" aria-label="Limpar busca" onClick={() => { mudar(''); campo.current?.focus(); }} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:bg-secondary focus-visible:outline-3"><X className="size-4.5" /></button>}
+      {children}
+    </div>
   );
 }
 

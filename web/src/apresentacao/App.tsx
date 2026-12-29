@@ -1,375 +1,80 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { motion, useMotionValueEvent, useScroll, useTransform } from 'motion/react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { cn } from 'cn';
-import { tonsDe } from './cor';
-import { CrachaParado, Pendurado, useArtes, useTresD } from './Cracha';
-import { DOMINIO, enderecoDe, EXEMPLO, limpo, PLATAFORMA, TINTAS, type Evento } from './dados';
-import { FONTE } from './composicao';
-import { Letreiro } from './Letreiro';
-import { Contas, Enderecos, Etal, Fim, Organizacao, TelasDoApp } from './Secoes';
-import { Telao } from './Telao';
+import BlurText from '@/components/bits/BlurText';
+import { cn } from '@/lib/utils';
+import { Cena } from './Cena';
+import { DOMINIO, imagem, PLATAFORMA } from './dados';
 
-const H2 = 'titulo text-[clamp(36px,4.9vw,76px)]';
-
-function useJanela() {
-  const [j, setJ] = useState({ w: window.innerWidth, h: window.innerHeight });
-  useEffect(() => {
-    const ver = () => setJ({ w: window.innerWidth, h: window.innerHeight });
-    window.addEventListener('resize', ver);
-    return () => window.removeEventListener('resize', ver);
-  }, []);
-  return j;
-}
+const PASSOS: [string, string][] = [
+  ['Mande um link.', 'A inscrição abre no navegador, sem instalar nada.'],
+  ['O crachá vai no celular.', 'E abre mesmo se a internet cair.'],
+  ['Leu o QR, está presente.', 'O código da sala muda a cada 15 segundos.'],
+];
+const TITULO = 'font-titulo font-semibold tracking-[-0.04em] text-balance';
+const GRANDE = `${TITULO} text-[clamp(2.7rem,6.6vw,6.6rem)] leading-[0.96]`;
+const MEDIO = `${TITULO} text-[clamp(2.1rem,4.4vw,4.2rem)] leading-[1.02]`;
+const Criar = ({ className }: { className?: string }) => <Button asChild className={cn('h-14 rounded-full bg-white px-8 text-lg font-semibold text-[#141b2b] hover:bg-white/85', className)}><a href="painel.html#/novo">Criar meu evento</a></Button>;
+const Aparece = ({ children, className }: { children: ReactNode; className?: string }) => <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-12%' }} transition={{ type: 'spring', duration: 0.9, bounce: 0.15 }} className={className}>{children}</motion.div>;
 
 export function App() {
-  const [digitado, setDigitado] = useState('');
-  const [cor, setCor] = useState<string>(TINTAS[0][1]);
-  const [pessoa, setPessoa] = useState('');
-  const [impresso, setImpresso] = useState(false);
-  const [hora, setHora] = useState<string | null>(null);
-  const [fontes, setFontes] = useState(false);
-  const [saiuDoCartaz, setSaiu] = useState(false);
-  const [rolou, setRolou] = useState(false);
-  const campo = useRef<HTMLInputElement>(null);
-  const cartaz = useRef<HTMLElement>(null);
-  const inscricao = useRef<HTMLElement>(null);
-
-  const escolhido = limpo(digitado);
-  const nome = escolhido || EXEMPLO;
-  const slug = enderecoDe(nome);
-  const tons = useMemo(() => tonsDe(cor), [cor]);
-  const ev: Evento = { nome, slug, pessoa: impresso ? limpo(pessoa) || 'Seu nome' : null, hora };
-  const criar = `painel.html#/novo${escolhido ? `?nome=${encodeURIComponent(escolhido)}` : ''}`;
-  const artes = useArtes(ev, tons, fontes);
-  const tresD = useTresD();
-
-  /* Tamanho do crachá: por altura no computador, sem passar de 29% da largura. */
-  const { w, h } = useJanela();
-  const largo = w >= 1024;
-  const tamanho = largo ? Math.min(0.6, (0.29 * w) / 0.711 / h) : 0.74;
-  const larguraCracha = tamanho * h * 0.711;
-
-  useEffect(() => {
-    Promise.all([
-      document.fonts.load(`860 100px ${FONTE}`, 'Aã'),
-      document.fonts.load('450 40px "Onest Variable"', 'Aã'),
-    ])
-      .catch(() => null)
-      .then(() => setFontes(true));
-    document.title = document.title.replace('Connect', PLATAFORMA);
-    const olhos = [
-      new IntersectionObserver(([e]) => setSaiu(!e.isIntersecting), { rootMargin: '-90px 0px 0px' }),
-      new IntersectionObserver(([e]) => e.isIntersecting && setImpresso(true), { rootMargin: '-45% 0px -45%' }),
-    ];
-    olhos[0].observe(cartaz.current!);
-    olhos[1].observe(inscricao.current!);
-    const rolar = () => setRolou(window.scrollY > 24);
-    rolar();
-    window.addEventListener('scroll', rolar, { passive: true });
-    return () => {
-      olhos.forEach((o) => o.disconnect());
-      window.removeEventListener('scroll', rolar);
-    };
-  }, []);
-  useLayoutEffect(() => {
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = tons.tinta;
-    document.body.style.background = tons.papel;
-  }, [tons]);
-
-  function ler() {
-    setImpresso(true);
-    setHora(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-  }
-  function trocarNome() {
-    campo.current!.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
-  }
-
-  const variaveis = {
-    '--ev': tons.tinta,
-    '--ev-tinta': tons.sobre,
-    '--ev-texto': tons.texto,
-    '--ev-claro': tons.noEscuro,
-    '--papel': tons.papel,
-    '--coluna': largo ? `${Math.round(w * 0.83 - larguraCracha / 2 - 44)}px` : '100%',
-  } as CSSProperties;
-  const botaoCriar = 'bg-(--ev-tinta) text-(--ev) hover:bg-(--ev-tinta) hover:opacity-90';
+  const palco = useRef<HTMLDivElement>(null);
+  const resto = useRef<HTMLDivElement>(null);
+  const [passo, setPasso] = useState(0);
+  const { scrollYProgress: dia } = useScroll({ target: palco, offset: ['start start', 'end end'] });
+  const { scrollYProgress: noite } = useScroll({ target: resto, offset: ['start end', 'end end'] });
+  const hora = useTransform(() => 6 + dia.get() * 10.5 + noite.get() * 5.5);
+  const subida = useTransform(() => `${Math.max(0, 1 - dia.get() / 0.2) * 34 + noite.get() * 190}svh`);
+  useMotionValueEvent(dia, 'change', (v) => setPasso(Math.min(3, Math.floor(v * 3.999))));
+  const [saiu, setSaiu] = useState(false);
+  useMotionValueEvent(noite, 'change', (v) => setSaiu(v > 0.05));
 
   return (
-    <div className="pagina" style={variaveis}>
-      <a
-        href="#conteudo"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-white focus:px-4 focus:py-2"
-      >
-        Pular para o conteúdo
-      </a>
-      <header
-        className={cn(
-          'fixed inset-x-0 top-0 z-40 px-(--margem) transition-colors duration-300',
-          rolou ? 'vidro text-[#14130f]' : 'text-(--ev-tinta)',
-        )}
-      >
-        <div className="flex h-[68px] items-center gap-6">
-          <a href="#conteudo" className="py-2 font-cartaz text-2xl font-extrabold [font-stretch:128%]">
-            {PLATAFORMA}
-          </a>
-          <a
-            href="painel.html"
-            className={cn(
-              'ml-auto py-3 font-medium underline-offset-4 hover:underline',
-              saiuDoCartaz && 'max-sm:hidden',
-            )}
-          >
-            Entrar
-          </a>
-          {saiuDoCartaz && (
-            <Button
-              asChild
-              className="h-11 rounded-xl bg-[#14130f] px-5 text-base font-semibold text-white hover:bg-black max-sm:ml-auto"
-            >
-              <a href={criar}>Criar meu evento</a>
-            </Button>
-          )}
-        </div>
+    <div className="text-white">
+      <Cena hora={hora} subida={subida} passo={passo} />
+      <header className="inset-x-0 max-lg:absolute lg:fixed top-0 z-30 flex h-20 items-center justify-between px-(--margem)">
+        <a href="#conteudo" className="font-titulo text-xl font-bold">{PLATAFORMA}</a>
+        <a href="painel.html" className="vidro-noite flex h-11 items-center rounded-full px-5 font-semibold">Entrar</a>
       </header>
 
-      <main id="conteudo">
-        {/* Um crachá só acompanha do cartaz até a lista. Ele balança por cima do fundo e por trás do texto. */}
-        <div className="relative">
-          {largo && (
-            <div className="pointer-events-none absolute inset-0 z-10">
-              <div className="sticky top-0 h-svh overflow-hidden">
-                <div className="pointer-events-auto relative h-full" style={{ width: `${(0.83 / 0.73) * 100}%` }}>
-                  <Pendurado
-                    ev={ev}
-                    artes={artes}
-                    tons={tons}
-                    tamanho={tamanho}
-                    tresD={tresD}
-                    ancora="right"
-                    reserva={
-                      <div className="absolute top-0" style={{ left: '73%', transform: 'translateX(-50%)' }}>
-                        <CrachaParado ev={ev} artes={artes} largura={larguraCracha} fita={h * 0.17} />
-                      </div>
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          <section ref={cartaz} aria-labelledby="titulo" className="relative text-(--ev-tinta)">
-            <div className="absolute inset-0 bg-(--ev)" />
-            <div className="pointer-events-none relative z-20 flex flex-col px-(--margem) pt-[84px] pb-8 lg:min-h-svh lg:w-(--coluna) lg:pr-0 [&_a]:pointer-events-auto [&_form]:pointer-events-auto">
-              <h1
-                id="titulo"
-                className="max-w-[31em] font-sans text-[clamp(20px,1.6vw,25px)] leading-[1.3] font-medium text-pretty"
-              >
-                Página de inscrição, crachá e presença por QR para o evento da sua turma, do seu projeto ou do seu
-                departamento.
-              </h1>
-              <Letreiro
-                nome={nome}
-                fontes={fontes}
-                onClick={() => campo.current?.focus()}
-                className="pointer-events-auto my-5 h-[62vw] max-h-[360px] cursor-text lg:h-auto lg:max-h-none lg:min-h-[180px] lg:flex-1 lg:basis-0"
-              />
-              <form
-                className="vidro grid grid-cols-[minmax(0,1fr)] gap-x-5 gap-y-4 rounded-3xl p-5 text-[#14130f] md:grid-cols-[minmax(0,1fr)_auto]"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  document.getElementById('criar')!.focus();
-                }}
-              >
-                <div>
-                  <label htmlFor="nome" className="font-semibold">
-                    Escreva o nome do seu evento
-                  </label>
-                  <Input
-                    ref={campo}
-                    id="nome"
-                    value={digitado}
-                    onChange={(e) => setDigitado(e.target.value)}
-                    maxLength={140}
-                    autoComplete="off"
-                    spellCheck={false}
-                    enterKeyHint="done"
-                    placeholder={EXEMPLO}
-                    aria-describedby="onde"
-                    className="mt-1.5 h-14 rounded-xl border-black/50 bg-white px-4 text-xl placeholder:text-[#66645c] md:text-[22px]"
-                  />
-                </div>
-                <Button
-                  asChild
-                  className={cn(
-                    'h-14 self-end rounded-xl px-7 text-lg font-semibold max-md:order-last',
-                    'bg-[#14130f] text-white hover:bg-black',
-                  )}
-                >
-                  <a id="criar" href={criar}>
-                    Criar meu evento
-                  </a>
-                </Button>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3 md:col-span-2">
-                  <Tintas cor={cor} mudar={setCor} />
-                  <p id="onde" className="min-w-0 flex-1 basis-56 text-[16px] leading-snug [overflow-wrap:anywhere]">
-                    Vai abrir em <b className="font-semibold">{`${DOMINIO}/e/${slug}`}</b>
-                  </p>
-                </div>
-              </form>
-            </div>
-          </section>
-
-          {!largo && (
-            <div className="relative h-[470px]">
-              <Pendurado
-                ev={ev}
-                artes={artes}
-                tons={tons}
-                tamanho={tamanho}
-                tresD={tresD}
-                ancora="center"
-                reserva={<CrachaParado ev={ev} artes={artes} largura={236} fita={86} />}
-              />
-            </div>
-          )}
-
-          <div className="pointer-events-none relative z-20 px-(--margem) lg:w-(--coluna) lg:pr-0 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_p]:max-w-[35em]">
-            <section className="flex flex-col justify-center gap-5 pt-4 pb-16 lg:min-h-[58vh] lg:py-16">
-              <h2 className={H2}>Comece com nome, data e&nbsp;local.</h2>
-              <p>
-                Ele nasce como rascunho: só a sua equipe vê até você publicar.
-              </p>
-              
+      <main id="conteudo" className="relative z-10">
+        <div ref={palco} className="h-[460svh]">
+          <div className={cn('sticky top-0 h-svh transition-opacity duration-300', saiu && 'opacity-0')}>
+            <section className={cn('passo', passo === 0 && 'atual')}>
+              <div role="heading" aria-level={1}><BlurText text="Seu evento, do convite à presença." animateBy="words" direction="bottom" delay={70} className={GRANDE} /></div>
+              <Criar className="mt-8" />
             </section>
-
-            <section ref={inscricao} className="flex flex-col justify-center gap-5 py-8 lg:min-h-[78vh] lg:py-16">
-              <h2 className={H2}>A inscrição imprime o&nbsp;crachá.</h2>
-              <p>
-                Suas perguntas, suas vagas, sua lista de espera. Teste com o seu nome:
-              </p>
-              <div className="max-w-[480px]">
-                <label htmlFor="pessoa" className="font-semibold">
-                  Como você se chama?
-                </label>
-                <Input
-                  id="pessoa"
-                  value={pessoa}
-                  onChange={(e) => {
-                    setPessoa(e.target.value);
-                    setImpresso(true);
-                  }}
-                  maxLength={80}
-                  autoComplete="off"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                  placeholder="Seu nome"
-                  className="mt-2 h-14 rounded-xl border-black/50 bg-white px-4 text-xl placeholder:text-[#66645c] md:text-[22px]"
-                />
-                
-              </div>
-              {!largo && <CrachaParado ev={{ ...ev, hora: null }} artes={artes} largura={236} className="mt-2" />}
-            </section>
-
-            <section className="flex flex-col justify-center gap-5 py-14 lg:min-h-[90vh] lg:py-16">
-              <h2 className={H2}>Na sala, o QR muda a cada 15&nbsp;segundos.</h2>
-              <p>
-                A foto mandada no grupo da turma chega vencida.
-              </p>
-              <Telao nome={nome} hora={hora} ler={ler} />
-              
-              {!largo && hora && <CrachaParado ev={ev} artes={artes} largura={236} className="mt-2" />}
-            </section>
-
-            <section className="flex flex-col justify-center gap-6 pt-8 pb-24 lg:min-h-[90vh] lg:pt-16 lg:pb-32">
-              <h2 className={H2}>A leitura vira lista de&nbsp;presença.</h2>
-              <Lista nome={nome} pessoa={limpo(pessoa) || 'Seu nome'} hora={hora} />
-              <p>
-                Baixe a planilha no fim do dia e mande para quem emite os certificados.
-              </p>
-            </section>
+            {PASSOS.map(([t, d], i) => (
+              <section key={t} className={cn('passo', passo === i + 1 && 'atual')}><h2 className={GRANDE}>{t}</h2><p className="mt-5 text-[clamp(1.15rem,1.6vw,1.5rem)] font-medium">{d}</p></section>
+            ))}
           </div>
         </div>
 
-        <TelasDoApp />
-        <Organizacao />
-        <Enderecos slug={slug} />
-        <Contas />
-        <Etal />
-        <Fim nome={nome} fontes={fontes} criar={criar} trocarNome={trocarNome} botao={botaoCriar} />
+        <div ref={resto}>
+          <section className="px-(--margem) pt-[16svh] pb-[18svh]">
+            <Aparece><h2 className={cn(MEDIO, 'mx-auto max-w-[15ch] text-center')}>Você acompanha tudo daqui.</h2></Aparece>
+            <Aparece className="vidro-noite mx-auto mt-12 max-w-6xl rounded-[2rem] p-2.5 sm:p-3.5"><div className="overflow-hidden rounded-[1.4rem]"><img src={imagem('painel.webp')} width={2160} height={1350} loading="lazy" alt="Painel de um evento de exemplo, com inscritos, curva de inscrições e vagas por atividade" className="w-full max-w-none max-sm:w-[190%]" /></div></Aparece>
+          </section>
+
+          <section className="mx-auto grid max-w-6xl gap-5 px-(--margem) pb-[16svh] lg:grid-cols-[1.35fr_1fr] xl:px-0">
+            <Aparece className="vidro-noite rounded-[2rem] p-7 sm:p-10">
+              <h2 className={`${TITULO} text-3xl sm:text-4xl`}>Cada evento com o seu endereço.</h2>
+              <ul className="mt-9 grid gap-3 text-[clamp(1rem,1.7vw,1.35rem)]">
+                {[['', 'biologia', `.${DOMINIO}`], [`${DOMINIO}/e/`, 'biologia', ''], ['', 'biologia', '.suafaculdade.edu.br']].map(([a, b, c]) => <li key={a + c} className="truncate rounded-full bg-white/10 px-5 py-3 text-white/75">{a}<b className="font-semibold text-white">{b}</b>{c}</li>)}
+              </ul>
+            </Aparece>
+            <Aparece className="vidro-noite rounded-[2rem] p-7 sm:p-10">
+              <h2 className={`${TITULO} text-3xl sm:text-4xl`}>Com a conta que a pessoa já tem.</h2>
+              <ul className="mt-9 flex flex-wrap gap-2.5 text-lg font-semibold">{['SUAP', 'Google', 'Microsoft', 'E-mail'].map((x) => <li key={x} className="rounded-full bg-white px-5 py-2.5 text-[#141b2b]">{x}</li>)}</ul>
+            </Aparece>
+          </section>
+
+          <section className="flex min-h-svh flex-col items-center px-(--margem) pt-[20svh] pb-6 text-center">
+            <Aparece><h2 className={cn(GRANDE, 'max-w-[11ch]')}>Amanhã pode ser o seu.</h2><Criar className="mt-9" /><p className="mt-6 text-lg">Servidor publica na hora. Estudante pede e a instituição libera.</p></Aparece>
+            <footer className="mt-auto flex w-full flex-wrap items-center justify-between gap-x-8 gap-y-1 pt-24 text-[15px]"><span>Nasceu no NADIC, IFRN Campus Pau dos Ferros</span><a href="./e/etal/" className="py-2 font-semibold underline-offset-4 hover:underline">Ver o primeiro evento, o ETAL</a></footer>
+          </section>
+        </div>
       </main>
     </div>
-  );
-}
-
-function Tintas({ cor, mudar }: { cor: string; mudar: (c: string) => void }) {
-  const propria = !TINTAS.some(([, c]) => c === cor);
-  return (
-    <fieldset className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5">
-      <legend className="sr-only">Cor do evento</legend>
-      {TINTAS.map(([rotulo, c]) => (
-        <label
-          key={c}
-          title={rotulo}
-          className="relative size-8 cursor-pointer sm:size-10 rounded-full border-2 border-white shadow-[0_0_0_1px_rgb(0_0_0/.18)] has-checked:shadow-[0_0_0_3px_#14130f] has-focus-visible:outline-3 has-focus-visible:outline-offset-4"
-          style={{ background: c }}
-        >
-          <input
-            type="radio"
-            name="tinta"
-            aria-label={rotulo}
-            checked={cor === c}
-            onChange={() => mudar(c)}
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
-          />
-        </label>
-      ))}
-      <label
-        className="relative flex h-8 cursor-pointer items-center rounded-full bg-white px-3 sm:ml-1 sm:h-10 sm:px-4 text-[15px] font-medium shadow-[0_0_0_1px_rgb(0_0_0/.18)] has-focus-visible:outline-3 has-focus-visible:outline-offset-4 data-[usada=true]:shadow-[0_0_0_3px_#14130f]"
-        data-usada={propria}
-      >
-        Outra
-        <input
-          type="color"
-          aria-label="Escolher outra cor"
-          value={cor}
-          onChange={(e) => mudar(e.target.value)}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
-        />
-      </label>
-    </fieldset>
-  );
-}
-
-function Lista({ nome, pessoa, hora }: { nome: string; pessoa: string; hora: string | null }) {
-  return (
-    <table className="w-full max-w-[700px] table-fixed border-collapse overflow-hidden rounded-2xl bg-white text-left">
-      <caption className="titulo rounded-t-2xl bg-(--ev) px-5 py-4 text-left text-2xl [overflow-wrap:anywhere] text-(--ev-tinta)">
-        {nome}
-      </caption>
-      <thead>
-        <tr className="border-b text-[0.88em]">
-          <th scope="col" className="px-5 py-2 font-semibold">
-            Participante
-          </th>
-          <th scope="col" className="w-[8.500em] px-5 py-2 font-semibold">
-            Entrada
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr className="border-b text-[1.1em] font-semibold">
-          <td className="px-5 py-3 [overflow-wrap:anywhere]">{pessoa}</td>
-          <td className="px-5 py-3 whitespace-nowrap">{hora ?? 'sem leitura'}</td>
-        </tr>
-        {[0, 1, 2].map((i) => (
-          <tr key={i} aria-hidden="true" className="h-12 border-b last:border-0">
-            <td />
-            <td />
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

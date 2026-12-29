@@ -235,9 +235,12 @@ def test_limites_da_equipe_e_dominio(app_cliente, monkeypatch):
     pid = item['pessoa']['id']
     assert m.patch(ORG + f'/inscritos/{pid}', json={'situacao': 'cancelada'}).status_code == 403
     assert _resposta(m.post(ORG + f'/credenciar/{pid}', json={}))['credentialedAt']
+    assert not _resposta(m.delete(ORG + f'/credenciar/{pid}'))['credentialedAt']
+    assert _resposta(m.post(ORG + f'/credenciar/{pid}', json={}))['credentialedAt']
     membros = _resposta(org.delete(equipe + '/monitor'))['membros']
     assert all(x['id'] != 'monitor' for x in membros)
     assert m.post(ORG + f'/credenciar/{pid}', json={}).status_code == 403
+    assert m.delete(ORG + f'/credenciar/{pid}').status_code == 403
 
 
 def test_prazos_da_atividade_e_reabertura(app_cliente, monkeypatch):

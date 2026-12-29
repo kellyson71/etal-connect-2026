@@ -131,6 +131,6 @@ function Andamento() {
   return <>
     {e.fase === 'antes' ? <Antes e={e} i={i} r={r} /> : <Presenca e={e} />}
     {sem > 0 && e.fase !== 'depois' && <a href={`#/${e.slug}/programacao`} className="mt-4 flex items-center gap-3 rounded-2xl bg-[#fdeccd] px-5 py-3.5 font-medium text-[#5a3100] outline-ring focus-visible:outline-3"><MapPinOff className="size-5 shrink-0" />{conta(sem, 'atividade', 'atividades')} sem local<ArrowRight className="ml-auto size-5" /></a>}
-    <Vagas as={as} slug={e.slug} />
+    {e.fase !== 'depois' && <Vagas as={as} slug={e.slug} />}
   </>;
 }

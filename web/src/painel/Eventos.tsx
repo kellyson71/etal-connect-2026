@@ -1,8 +1,8 @@
 /* Meus eventos (o próximo em destaque, o resto em linhas) e a criação, uma pergunta por vez, com o crachá mudando ao lado. */
-import { Check, CopyPlus, Link2, MapPin, MoreHorizontal, Plus, Shuffle, Video } from 'lucide-react';
+import { Check, CopyPlus, Link2, MapPin, MoreHorizontal, Plus, Shuffle, Users, Video } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import CountUp from '@/components/bits/CountUp';
+import { Capa } from '@/components/Paisagem';
 import Stepper, { Step } from '@/components/bits/Stepper';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -26,30 +26,28 @@ function Mais({ e, duplicar, className }: { e: Evento; duplicar: () => void; cla
   );
 }
 
-/* O próximo evento é o que importa ao abrir o painel: ganha a tela. */
-function Proximo({ e, duplicar }: { e: Evento; duplicar: () => void }) {
+/* Cada evento é uma capa com a paisagem na cor dele; o vidro embaixo diz o que é e quando. */
+function Cartao({ e, duplicar }: { e: Evento; duplicar: () => void }) {
   const n = dias(hoje(), e.inicio);
-  const [numero, rotulo] = e.fase === 'aovivo' ? [e.numeros.credenciados, e.numeros.credenciados === 1 ? 'chegou' : 'chegaram'] : e.fase === 'rascunho' ? [null, ''] : [e.numeros.inscritos, e.numeros.inscritos === 1 ? 'inscrito' : 'inscritos'];
+  const gente = e.fase === 'aovivo' ? e.numeros.credenciados : e.numeros.inscritos;
   return (
-    <article style={corVars(e.cor)} className="foco group flex min-h-80 flex-col justify-between gap-10 p-7 transition-transform duration-300 hover:-translate-y-1 sm:p-10">
-      <p className="vidro-cor w-fit rounded-full px-4 py-1.5 font-semibold">{e.fase === 'antes' && n > 1 ? `Em ${n} dias` : faseTexto(e)}</p>
-      <div className="flex items-end justify-between gap-x-10 gap-y-6 max-sm:flex-col max-sm:items-start">
-        <div className="min-w-0"><h2 className="max-w-[18ch] text-[clamp(2rem,5vw,3.6rem)] leading-[1.02] tracking-[-0.03em] [overflow-wrap:anywhere]"><a href={ir(e)} className="outline-none after:absolute after:inset-0 after:rounded-[28px] focus-visible:after:outline-4 focus-visible:after:-outline-offset-6 focus-visible:after:outline-current">{e.nome}</a></h2>
-          <p className="mt-3 text-lg opacity-90">{periodo(e.inicio, e.fim, false)}{e.local && `, ${e.local}`}</p></div>
-        {numero !== null && <p className="shrink-0 sm:text-right"><CountUp to={numero} duration={1} separator="." className="font-titulo text-7xl leading-none font-semibold tracking-[-0.05em] tabular-nums" /><span className="mt-1 block text-lg font-medium">{rotulo}</span></p>}
+    <li style={corVars(e.cor)} className="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-[28px] shadow-[0_24px_44px_-28px_#141b2b99] transition duration-300 focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-ring hover:-translate-y-1 max-sm:aspect-[1/1]">
+      <Capa slug={e.slug} className="absolute inset-0 -z-10 transition-transform duration-700 ease-out group-hover:scale-105" />
+      <span className="absolute top-4 left-4 rounded-full bg-black/35 px-3.5 py-1.5 text-[15px] font-semibold text-white backdrop-blur-md">{e.fase === 'aovivo' && <i className="mr-2 inline-block size-2 rounded-full bg-[#6ff0a4]" />}{e.fase === 'antes' && n > 1 ? `Em ${n} dias` : faseTexto(e)}</span>
+      <div className="m-2.5 rounded-[20px] bg-white/72 px-4 py-3.5 shadow-[inset_0_1px_0_#fff] backdrop-blur-xl backdrop-saturate-150">
+        <h3 className="line-clamp-3 text-xl leading-[1.15] tracking-tight [overflow-wrap:anywhere]"><a href={ir(e)} className="outline-none after:absolute after:inset-0">{e.nome}</a></h3>
+        <p className="mt-1.5 flex items-center justify-between gap-3 text-[15px] text-[#333d50]"><span className="truncate">{periodo(e.inicio, e.fim)}</span>{gente > 0 && <span className="flex items-center gap-1.5 font-semibold tabular-nums" aria-label={conta(gente, 'pessoa', 'pessoas')}><Users aria-hidden className="size-4" />{gente}</span>}</p>
       </div>
-      <Mais e={e} duplicar={duplicar} className="top-6 right-6 text-inherit hover:bg-white/20 hover:text-inherit" />
-    </article>
+      <Mais e={e} duplicar={duplicar} className="top-3 right-3 z-10 bg-black/35 text-white backdrop-blur-md hover:bg-black/50 hover:text-white" />
+    </li>
   );
 }
 
-function Linha({ e, duplicar }: { e: Evento; duplicar: () => void }) {
-  const passou = e.fase === 'depois';
+function Passado({ e, duplicar }: { e: Evento; duplicar: () => void }) {
   return (
-    <li style={corVars(e.cor)} className="group relative flex min-h-22 items-center gap-5 rounded-2xl pr-14 pl-3 transition-colors hover:bg-white">
-      <span aria-hidden className={cn('grid size-16 shrink-0 content-center rounded-2xl text-center font-titulo leading-none', passou ? 'bg-secondary text-muted-foreground' : 'bg-ev text-ev-tinta')}><b className="text-2xl font-semibold tracking-tight">{diaDe(e.inicio)}</b><span className="mt-0.5 text-sm">{mesCurto(e.inicio)}</span></span>
-      <h3 className={cn('min-w-0 flex-1 text-lg leading-tight [overflow-wrap:anywhere]', passou ? 'font-medium text-muted-foreground' : 'sm:text-xl')}><a href={ir(e)} className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:outline-3 focus-visible:after:outline-ring">{e.nome}</a></h3>
-      <span className={cn('shrink-0 text-[15px] max-sm:hidden', e.fase === 'rascunho' ? 'rounded-full bg-[#fdeccd] px-3 py-1 font-medium text-[#6f3c00]' : 'text-muted-foreground')}>{passou ? conta(e.numeros.credenciados, 'pessoa veio', 'pessoas vieram') : faseTexto(e)}</span>
+    <li style={corVars(e.cor)} className="group relative flex items-center gap-4 rounded-2xl p-2 pr-14 transition-colors focus-within:outline-3 focus-within:outline-ring hover:bg-white">
+      <span className="relative size-16 shrink-0 overflow-hidden rounded-xl"><Capa slug={e.slug} className="absolute inset-0" /></span>
+      <span className="min-w-0"><h3 className="truncate text-lg"><a href={ir(e)} className="outline-none after:absolute after:inset-0">{e.nome}</a></h3><span className="text-[15px] text-muted-foreground">{periodo(e.inicio, e.fim)}{e.numeros.credenciados > 0 && `, ${conta(e.numeros.credenciados, 'pessoa', 'pessoas')}`}</span></span>
       <Mais e={e} duplicar={duplicar} className="top-1/2 right-2 -translate-y-1/2" />
     </li>
   );
@@ -88,15 +86,15 @@ export function MeusEventos({ p }: { p: Plataforma }) {
   const peso = { aovivo: 0, antes: 1, rascunho: 1, depois: 2 };
   const ativos = dados.filter((e) => e.fase !== 'depois').sort((a, b) => peso[a.fase] - peso[b.fase] || a.inicio.localeCompare(b.inicio));
   const passados = dados.filter((e) => e.fase === 'depois').sort((a, b) => b.inicio.localeCompare(a.inicio));
-  const criar = p.podeCriar && <Button asChild size="lg" className="h-12 rounded-full px-6 text-base"><a href="#/novo"><Plus />Criar evento</a></Button>;
-  if (!dados.length) return <main className="grid min-h-[70vh] place-content-center justify-items-center text-center"><div style={corVars('#22386f')} className="mb-8 w-52 -rotate-6"><Cracha nome="Seu evento" linha="Em breve" /></div><h1 className="max-w-[14ch] text-[clamp(2.2rem,6vw,4rem)] leading-[1.02] tracking-[-0.03em]">Qual vai ser o primeiro?</h1><div className="mt-7">{criar}</div></main>;
-  const [prox, ...outros] = ativos;
+  if (!dados.length) return <main className="grid min-h-[70vh] place-content-center justify-items-center text-center"><div style={corVars('#22386f')} className="mb-8 w-52 -rotate-6"><Cracha nome="Seu evento" linha="Em breve" /></div><h1 className="max-w-[14ch] text-[clamp(2.2rem,6vw,4rem)] leading-[1.02] tracking-[-0.03em]">Qual vai ser o primeiro?</h1>{p.podeCriar && <Button asChild size="lg" className="mt-7 h-12 rounded-full px-6 text-base"><a href="#/novo"><Plus />Criar evento</a></Button>}</main>;
   return (
-    <main className="mx-auto max-w-5xl pt-4 pb-20">
-      <div className="mb-5 flex items-center justify-between gap-4"><h1 className="text-2xl tracking-tight">Meus eventos</h1>{criar}</div>
-      {prox && <Proximo e={prox} duplicar={() => setCopia(prox)} />}
-      {outros.length > 0 && <ul className="mt-5 grid gap-1">{outros.map((e) => <Linha key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul>}
-      {passados.length > 0 && <><h2 className="mt-10 mb-2 px-3 font-sans text-base font-semibold text-muted-foreground">Já aconteceram</h2><ul className="grid gap-1">{passados.map((e) => <Linha key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul></>}
+    <main className="mx-auto max-w-6xl pt-6 pb-20 sm:pt-10">
+      <h1 className="mb-6 text-4xl tracking-[-0.03em]">Meus eventos</h1>
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {ativos.map((e) => <Cartao key={e.slug} e={e} duplicar={() => setCopia(e)} />)}
+        {p.podeCriar && <li className="flex"><a href="#/novo" className="group flex min-h-24 flex-1 flex-col items-center justify-center gap-4 rounded-[28px] bg-white/55 text-lg font-semibold shadow-[inset_0_0_0_1px_#fff] outline-ring transition-colors hover:bg-white focus-visible:outline-3 max-sm:flex-row"><span className="grid size-14 place-items-center rounded-full bg-foreground text-background transition-transform duration-300 group-hover:rotate-90 max-sm:size-11"><Plus className="size-6" /></span>Criar evento</a></li>}
+      </ul>
+      {passados.length > 0 && <><h2 className="mt-12 mb-4 text-xl tracking-tight">Já aconteceram</h2><ul className="-mx-2 grid gap-1 lg:grid-cols-2">{passados.map((e) => <Passado key={e.slug} e={e} duplicar={() => setCopia(e)} />)}</ul></>}
       {copia && <Duplicar e={copia} fechar={() => setCopia(null)} />}
     </main>
   );
