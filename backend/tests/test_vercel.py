@@ -24,3 +24,15 @@ def test_entrada_da_vercel_sobe(app_cliente):
     m = importlib.util.module_from_spec(s)
     s.loader.exec_module(m)
     assert m.app.title == 'ETAL Connect'
+
+
+def test_raiz_da_vercel_separa_plataforma_e_evento(monkeypatch):
+    s = importlib.util.spec_from_file_location('raiz_vercel', RAIZ / 'api' / 'raiz.py')
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    for nome in ('PLATAFORMA', 'ETAL_URL_PUBLICA', 'ETAL_DOMINIO_BASE'):
+        monkeypatch.delenv(nome, raising=False)
+    assert m.da_plataforma('qualquer.org')
+    monkeypatch.setenv('ETAL_URL_PUBLICA', 'https://eventos.org')
+    assert m.da_plataforma('eventos.org') and m.da_plataforma('previa.vercel.app')
+    assert not m.da_plataforma('semana.escola.edu.br')

@@ -38,8 +38,8 @@ def local(monkeypatch, tmp_path):
     return servidor, pedir
 
 
-def test_arquivos_do_evento_e_da_plataforma(local):
-    _, pedir = local
+def test_arquivos_do_evento_e_da_plataforma(local, monkeypatch):
+    servidor, pedir = local
     assert pedir('/').corpo == b'apresentacao'
     assert pedir('/', origem='127.0.0.1').corpo == b'index'
     assert pedir('/e/feira/').corpo == b'index'
@@ -48,6 +48,8 @@ def test_arquivos_do_evento_e_da_plataforma(local):
     r = pedir('/e/feira?x=2')
     assert r.codigo == 308 and ('Location', '/e/feira/?x=2') in r.cab
     assert b'api: "/e/feira"' in pedir('/e/feira/config.js').corpo
+    monkeypatch.setattr(servidor, 'PLATAFORMA', '')
+    assert pedir('/', origem='127.0.0.1').corpo == b'apresentacao'
     assert pedir('/e/feira/../server.py').codigo == 404
     assert pedir('/e/feira/api/eu', origem='estranho.org').codigo == 403
 

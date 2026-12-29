@@ -878,7 +878,7 @@
       return telaAviso(
         'Painel do professor',
         `O painel precisa do servidor do ${APP}.`,
-        '<a class="pf-btn" href="./">Voltar ao app</a>',
+        '<a class="pf-btn" href="./?origem=painel">Voltar ao app</a>',
       );
     try {
       dados = await API.get('/api/professor/painel');

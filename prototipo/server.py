@@ -194,11 +194,12 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         rel = caminho[len(prefixo):].lstrip('/') or 'index.html'
-        if caminho == '/' and PLATAFORMA and host.split(':')[0] == PLATAFORMA:
+        # Com PLATAFORMA, os outros hosts locais imitam o domínio próprio de um evento.
+        if caminho == '/' and PLATAFORMA in ('', host.split(':')[0]):
             rel = 'apresentacao.html'
         if rel in ('homologacao', 'professor', 'painel', 'inscricao', 'apresentacao'):
             rel += '.html'
-        if rel in PAGINAS_WEB or rel.startswith('web/'):
+        if rel in PAGINAS_WEB or rel.startswith(('web/', 'apresentacao/')):
             arquivo = DIST / rel
             if ('..' not in arquivo.parts and arquivo.suffix in TYPES
                     and arquivo.resolve().is_relative_to(DIST) and arquivo.is_file()):

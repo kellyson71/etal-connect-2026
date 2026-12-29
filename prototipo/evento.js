@@ -5,7 +5,9 @@ globalThis.ETAL_EVENTO = (() => {
   const caminho = location.pathname.slice(prefixo.length);
   const demo = /^\/demo(-admin)?(\/|$)/.test(caminho);
   const namespace = prefixo ? prefixo + ':' : '';
-  const chave = (k) => namespace + (demo ? 'etal-demo:' : '') + k;
+  /* O ETAL morava na raiz: em /e/etal/ ele continua lendo o crachá e as presenças guardados lá. */
+  const guardado = prefixo === '/e/etal' ? '' : namespace;
+  const chave = (k) => guardado + (demo ? 'etal-demo:' : '') + k;
   const armazenamento = (tipo) => ({
     getItem: (k) => globalThis[tipo].getItem(chave(k)),
     setItem: (k, v) => globalThis[tipo].setItem(chave(k), v),

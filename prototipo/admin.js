@@ -848,7 +848,7 @@
     dlg.className = 'sheet';
     dlg.innerHTML = `<nav class="mais-lista">${SECTIONS.filter(([id]) => !PRINCIPAIS.includes(id))
       .map(([id, t, i]) => `<a href="#${id}" data-act="close">${ic(i)}${t}</a>`)
-      .join('')}<a href="./" target="_blank" rel="noopener">${ic('open')}Abrir o app</a></nav>`;
+      .join('')}<a href="./?origem=painel" target="_blank" rel="noopener">${ic('open')}Abrir o app</a></nav>`;
     dlg.showModal();
     dlg.addEventListener(
       'click',
@@ -2955,7 +2955,7 @@
     if (!me.person.org) {
       $('#nav').innerHTML = '';
       $('#title').textContent = 'Painel da organização';
-      view.innerHTML = `<section class="card"><h2>Só para a organização do ${EVT}</h2><p class="sub">Você entrou como ${esc(me.person.name)}, que não está na lista da organização. Se deveria estar, peça para incluírem a sua matrícula ou o seu e-mail e entre de novo.</p><a class="btn primary" href="./">Voltar ao ETAL</a></section>`;
+      view.innerHTML = `<section class="card"><h2>Só para a organização do ${EVT}</h2><p class="sub">Você entrou como ${esc(me.person.name)}, que não está na lista da organização. Se deveria estar, peça para incluírem a sua matrícula ou o seu e-mail e entre de novo.</p><a class="btn primary" href="./?origem=painel">Voltar ao ETAL</a></section>`;
       return;
     }
     const sync = async () => {

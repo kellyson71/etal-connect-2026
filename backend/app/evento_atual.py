@@ -21,15 +21,19 @@ def prefixo() -> str:
     if _caminho.get() == '':
         return ''
     evento = atual.get()
-    return f'/e/{evento.slug}' if evento and not evento.padrao else ''
+    return f'/e/{evento.slug}' if evento else ''
 
 
 @contextmanager
-def no_evento(evento):
+def no_evento(evento, caminho=None):
+    """caminho: prefixo de onde a pessoa veio, quando o pedido chega por outro endereço (retorno do login)."""
     token = atual.set(evento)
+    veio = _caminho.set(caminho) if caminho is not None else None
     try:
         yield evento
     finally:
+        if veio:
+            _caminho.reset(veio)
         atual.reset(token)
 
 

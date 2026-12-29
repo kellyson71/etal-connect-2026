@@ -68,7 +68,8 @@ Imagens: `ghcr.io/kellyson71/etal-connect-2026-web` e `ghcr.io/kellyson71/etal-c
 
 1. Aponte os registros A e, se houver IPv6, AAAA de `DOMINIO` para o servidor. O Compose usa
    `https://DOMINIO` como `ETAL_URL_PUBLICA`. Cadastre os retornos OAuth só nesse endereço.
-   Para abrir a apresentação em `/`, preencha `PLATAFORMA` com o mesmo host. Sem DNS novo, use `/e/<slug>/`.
+   A raiz desse endereço abre a apresentação da plataforma, e cada evento fica em `/e/<slug>/` (o ETAL, em `/e/etal/`).
+   Links, QRs e apps instalados que apontavam para a raiz são levados ao ETAL.
 2. Para subdomínios, defina `ETAL_DOMINIO_BASE` e aponte `*.<base>` para o servidor.
    Para domínios próprios, use o destino padrão ou defina `ETAL_DOMINIO_ALVO` com outro host do mesmo servidor.
 3. No painel, informe o domínio. No Registro.br, Cloudflare ou Hostinger, copie o CNAME e o TXT indicados.

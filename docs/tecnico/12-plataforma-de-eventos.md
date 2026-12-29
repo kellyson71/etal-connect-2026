@@ -12,7 +12,8 @@ e a página de apresentação.
      tira o prefixo de `/e/<slug>/api/...` e de `/e/<slug>/q/...`;
    - domínio próprio conferido: `semana.ifrn.edu.br`;
    - subdomínio: `<slug>.<ETAL_DOMINIO_BASE>`.
-   Sem nenhuma delas, vale o evento padrão (o ETAL que já existe): links, QRs e apps instalados continuam valendo.
+   Sem nenhuma delas, a raiz é a plataforma: mostra a apresentação. Na API, vale o evento padrão (o ETAL que já existe).
+   A raiz leva a `/e/etal/` os links antigos, os QRs impressos e os apps instalados (`?qr=`, `?abrir=`, `?origem=app`...).
    Um slug desconhecido responde 404; nunca cai no evento padrão.
 3. **Nada vaza entre eventos.** Toda tabela do evento tem `evento_id`; a sessão do banco filtra e preenche sozinha.
 4. **Cada ajuste mora num lugar só.** Nome, datas e local são do evento; a marca deriva deles.

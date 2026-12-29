@@ -5,7 +5,7 @@
   "buildCommand": "sh scripts/app/vercel-build.sh",
   "outputDirectory": "publico",
   "functions": {
-    "api/raiz.py": { "includeFiles": "prototipo/{index,apresentacao}.html" },
+    "api/raiz.py": { "includeFiles": "prototipo/index.html" },
     "api/index.py": { "includeFiles": "backend/{alembic.ini,app/**,seed/**,migracoes/**}", "maxDuration": 30 }
   },
   "redirects": [
@@ -22,6 +22,7 @@
     { "source": "/e/:slug/painel", "destination": "/painel.html" },
     { "source": "/e/:slug/professor", "destination": "/professor.html" },
     { "source": "/e/:slug/:arquivo*", "destination": "/:arquivo*" },
+    { "source": "/apresentacao", "destination": "/apresentacao.html" },
     { "source": "/painel", "destination": "/painel.html" },
     { "source": "/inscricao", "destination": "/inscricao.html" },
     { "source": "/professor", "destination": "/professor.html" },

@@ -3,12 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <script>
+      /* O ETAL morava na raiz: QR impresso, link antigo e app instalado seguem para ele. Entrada que falhou volta ao painel. */
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var tem = function (k) {
+          return q.has(k);
+        };
+        if (['qr', 'abrir', 'inscrever', 'voltar', 'perfil', 'origem', 'tela', 'mapa'].some(tem) || q.get('login') === 'ok')
+          location.replace('/e/etal/' + location.search + location.hash);
+        else if (tem('login')) location.replace('/painel.html' + location.search);
+      })();
+    </script>
     <title>Connect: inscrição, crachá e presença para eventos acadêmicos</title>
     <meta
       name="description"
       content="Crie a página, o crachá e a presença por QR do evento da sua turma, do seu projeto ou do seu departamento."
     />
-    <meta name="theme-color" content="#27407f" />
+    <meta name="theme-color" content="#0b6b4c" />
     <style>
       .sem-js {
         max-width: 42rem;

@@ -166,8 +166,6 @@ def formato(db, e, p, publico=False):
         url = caminho
         if e.dominio and e.dominio_situacao == 'conferido':
             url = f'https://{e.dominio}/'
-        elif e.padrao:
-            url = config().url_publica.rstrip('/') + '/'
         elif config().dominio_base and e.situacao == 'publicado':
             url = f'https://{e.slug}.{config().dominio_base}/'
         numeros = db.execute(select(func.count().filter(Participacao.situacao == 'confirmada'),

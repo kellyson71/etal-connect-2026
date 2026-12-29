@@ -132,7 +132,8 @@ def _volta(pedida: str) -> str:
 def no_evento_do_pedido(db, dados):
     """O provedor volta sempre ao endereço principal. A entrada vale no evento em que a pessoa começou."""
     evento = db.scalar(select(Evento).where(Evento.slug == dados['evento'])) if dados.get('evento') else None
-    return no_evento(evento) if evento else nullcontext()
+    veio = re.match(r'/e/[a-z0-9-]+(?=/)', dados.get('volta', ''))
+    return no_evento(evento, veio.group() if veio else '') if evento else nullcontext()
 
 
 def iniciar(request: Request, db: Session, buscar, nome: str, url: str, parametros: dict, volta='', ligar=False):

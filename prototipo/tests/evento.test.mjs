@@ -70,11 +70,13 @@ test('migração preserva o crachá e a sessão da raiz sem importá-los para ou
   const raiz = evento('/');
   const a = evento('/e/feira/');
   const b = evento('/e/curso/');
+  const etal = evento('/e/etal/');
   for (const [tipo, k, antes] of [
     ['localStorage', 'etal-cartao:1', '{"nome":"Ana"}'],
     ['sessionStorage', 'etal-perfil', '{"id":1}'],
   ]) {
     assert.equal(raiz[tipo].getItem(k), antes);
+    assert.equal(etal[tipo].getItem(k), antes);
     assert.equal(a[tipo].getItem(k), null);
     a[tipo].setItem(k, 'feira');
     assert.equal(b[tipo].getItem(k), null);
