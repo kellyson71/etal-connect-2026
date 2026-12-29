@@ -13,6 +13,8 @@ class Config(BaseSettings):
     segredo: str = 'troque-este-segredo'
     # Vazio: usa o endereço pelo qual o pedido chegou (mesma origem, como na Vercel e atrás do Caddy).
     url_publica: str = ''
+    dominio_base: str = ''
+    dominio_alvo: str = ''
     origens: str = 'http://127.0.0.1:8770,http://localhost:8770'
     cookie_seguro: bool = False
     demo: bool = False

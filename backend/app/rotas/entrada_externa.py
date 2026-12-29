@@ -9,24 +9,22 @@ Todas seguem o mesmo fluxo: /api/auth/externo/<nome> manda para a página de log
 troca o código pelo perfil. Quem entra assim fica como visitante (tipo), com o vínculo (aluno ou servidor) vindo do
 domínio do e-mail (login.vinculos) ou da federação, e a matrícula, quando há, com a sigla na frente (UFRN-2023…).
 Cada uma só aparece no app quando está ligada na marca e tem as credenciais no servidor (ETAL_<NOME>_CLIENT_ID)."""
-import secrets
-from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import marca
+from .. import marca, passe
+from ._ligacao import Buscar, eventos
 from ..config import config
 from ..db import sessao
 from ..modelos import Pessoa
-from ..seguranca import abrir_sessao, eh_organizacao, publica
+from ..seguranca import eh_organizacao
 
 rota = APIRouter(prefix='/api/auth/externo', tags=['entrada'])
-ESTADO = 'etal_externo_estado'
 
 # Endereços padrão de cada provedor. login.provedores.<nome> na marca troca qualquer um deles.
 PADROES = {
@@ -67,28 +65,23 @@ def disponivel(nome: str) -> bool:
                 and (nome != 'sigaa' or config().sigaa_api_key))
 
 
-def _volta(request: Request, motivo: str) -> RedirectResponse:
-    return RedirectResponse(f'{publica(request)}/?login={motivo}', 302)
+def _volta(motivo: str) -> RedirectResponse:
+    return RedirectResponse(f'/?login={motivo}', 302)
 
 
 @rota.get('/{nome}', summary='Entrar com Microsoft, SIGAA ou CAFe')
-def inicio(nome: str, request: Request):
+def inicio(nome: str, request: Request, db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
     """Abre a página de login do provedor. Sem o provedor ligado ou configurado, volta ao app com
     ?login=<nome>-indisponivel."""
     if not disponivel(nome):
-        return _volta(request, f'{nome}-indisponivel' if nome in PADROES else 'erro')
-    p, c = provedor(nome), config()
-    estado = secrets.token_urlsafe(24)
-    q = {'response_type': 'code', 'client_id': p['client_id'], 'state': estado,
-         'redirect_uri': f'{publica(request)}/api/auth/externo/{nome}/retorno'}
+        return _volta(f'{nome}-indisponivel' if nome in PADROES else 'erro')
+    p = provedor(nome)
+    q = {'client_id': p['client_id']}
     if p.get('escopo'):
         q['scope'] = p['escopo']
     if nome == 'microsoft':
         q['prompt'] = 'select_account'
-    resp = RedirectResponse(f"{p['autorizar']}?{urlencode(q)}", 302)
-    resp.set_cookie(ESTADO, f'{nome}:{estado}', max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax',
-                    path='/api/auth/externo')
-    return resp
+    return passe.iniciar(request, db, buscar, nome, p['autorizar'], q)
 
 
 def dados_do_perfil(nome: str, d: dict) -> dict:
@@ -129,17 +122,29 @@ def pessoa_externa(nome: str, d: dict, db: Session) -> Pessoa | None:
 
 
 @rota.get('/{nome}/retorno', summary='Volta do provedor de entrada')
-async def retorno(nome: str, request: Request, code: str = Query('', description='Código do provedor. Não preencher manualmente.'),
-                  state: str = Query('', description='Estado do início do fluxo.'), db: Session = Depends(sessao)):
+async def retorno(nome: str, request: Request, code: str = '', state: str = '', db: Session = Depends(sessao),
+                  buscar: Buscar = Depends(eventos)):
     """Troca o código pelo perfil, confere o estado e abre a sessão."""
-    if not code or not state or request.cookies.get(ESTADO) != f'{nome}:{state}' or not disponivel(nome):
-        return _volta(request, 'erro')
+    if nome not in PADROES:
+        return _volta('erro')
+    dados = passe.retorno(request, db, buscar, nome, code, state)
+    if isinstance(dados, RedirectResponse):
+        return dados
+    return await concluir(request, db, dados)
+
+
+async def concluir(request, db, dados):
+    nome = dados['nome']
+    if not disponivel(nome):
+        return _volta('erro')
     p, c = provedor(nome), config()
+    corpo = {'grant_type': 'authorization_code', 'code': dados['codigo'], 'redirect_uri': dados['uri'],
+             'client_id': p['client_id'], 'client_secret': p['client_secret']}
+    if nome == 'microsoft':
+        corpo['code_verifier'] = dados['verificador']
     try:
         async with httpx.AsyncClient(timeout=15) as h:
-            tok = await h.post(p['token'], data={'grant_type': 'authorization_code', 'code': code,
-                                                 'redirect_uri': f'{publica(request)}/api/auth/externo/{nome}/retorno',
-                                                 'client_id': p['client_id'], 'client_secret': p['client_secret']})
+            tok = await h.post(p['token'], data=corpo)
             tok.raise_for_status()
             cab = {'Authorization': f'Bearer {tok.json()["access_token"]}'}
             if nome == 'sigaa':
@@ -149,11 +154,8 @@ async def retorno(nome: str, request: Request, code: str = Query('', description
             d = eu.json()
     except (httpx.HTTPError, KeyError, ValueError) as erro:
         print(f'login {nome} falhou: {erro!r}', flush=True)
-        return _volta(request, f'{nome}-indisponivel')
+        return _volta(f'{nome}-indisponivel')
     pessoa = await run_in_threadpool(pessoa_externa, nome, d, db)
     if not pessoa:
-        return _volta(request, f'{nome}-recusado')
-    resp = RedirectResponse(f'{publica(request)}/?login=ok', 302)
-    resp.delete_cookie(ESTADO, path='/api/auth/externo')
-    abrir_sessao(resp, pessoa)
-    return resp
+        return _volta(f'{nome}-recusado')
+    return passe.concluir(dados, pessoa)

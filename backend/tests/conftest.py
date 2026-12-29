@@ -7,7 +7,7 @@ import pytest
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE))
 os.environ.update({'ETAL_BANCO': 'sqlite:///./teste.db', 'ETAL_LOGIN_DEV': '1', 'ETAL_JANELA_PRESENCA': '0', 'ETAL_QR_MODO': 'os_dois',
-                   'ETAL_SEGREDO': 'segredo-de-teste', 'ETAL_SUAP_INSCRICOES_URL': '', 'ETAL_URL_PUBLICA': 'http://teste',
+                   'ETAL_SEGREDO': 'segredo-de-teste', 'ETAL_SUAP_INSCRICOES_URL': '', 'ETAL_URL_PUBLICA': 'http://testserver',
                    'ETAL_ARQUIVOS': str(Path(__file__).resolve().parents[1] / '.arquivos-teste')})
 
 
@@ -27,6 +27,10 @@ def app_cliente():
     with engine.begin() as con:
         con.execute(text('DROP TABLE IF EXISTS alembic_version'))
     migrar()
+    # A revisão de passes aguarda a de eventos. Os testes de login já usam a tabela nova.
+    if (BASE / 'migracoes/pendentes/0021_passes.py').is_file():
+        from app.modelos_passe import Passe
+        Base.metadata.create_all(engine, tables=[Passe.__table__])
     importar.programacao(str(BASE / 'seed/programacao.json'))
     _hist.clear()
     with TestClient(app) as c:

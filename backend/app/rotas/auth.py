@@ -3,7 +3,6 @@ import secrets
 import smtplib
 from datetime import timedelta
 from email.message import EmailMessage
-from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Query
@@ -13,7 +12,8 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import marca, professor, suap_portal
+from .. import marca, passe, professor, suap_portal
+from ._ligacao import Buscar, eventos
 from ..config import config
 from ..db import sessao
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
@@ -22,10 +22,6 @@ from ..modelos import LinkAcesso, Pessoa
 from ..seguranca import abrir_sessao, agora, eh_organizacao, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
 
 rota = APIRouter(prefix='/api/auth', tags=['entrada'])
-ESTADO = 'etal_oauth_estado'
-VOLTA = 'etal_oauth_volta'  # para onde voltar depois do SUAP: o app ou o painel do professor
-VOLTAS = {'professor': '/professor.html'}
-LIGAR = 'etal_oauth_ligar'  # quem entrou por Google, e-mail ou outra forma está ligando a conta do SUAP
 
 
 def _ligado(metodo: str) -> None:
@@ -40,20 +36,13 @@ def _papel(matricula, email, db) -> str:
 
 @rota.get('/suap')
 def suap_inicio(request: Request, volta: str = Query('', description='Opcional: "professor" volta ao painel do professor.'),
-                ligar: bool = Query(False, description='Liga a conta do SUAP à conta de quem já entrou (Google, e-mail ou outra).')):
+                ligar: bool = Query(False, description='Liga a conta do SUAP à conta de quem já entrou (Google, e-mail ou outra).'),
+                db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
     c = config()
     if not c.suap_client_id or not marca.metodos()['instituicao']:
-        return RedirectResponse(f'{publica(request)}/?login=suap-indisponivel', 302)
-    estado = secrets.token_urlsafe(24)
-    q = urlencode({'response_type': 'code', 'client_id': c.suap_client_id, 'scope': c.suap_escopo,
-                   'redirect_uri': f'{publica(request)}/api/auth/suap/retorno', 'state': estado})
-    resp = RedirectResponse(f'{c.suap_authorize_url}?{q}', 302)
-    resp.set_cookie(ESTADO, estado, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
-    if volta in VOLTAS:
-        resp.set_cookie(VOLTA, volta, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
-    if ligar:
-        resp.set_cookie(LIGAR, '1', max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
-    return resp
+        return RedirectResponse('/?login=suap-indisponivel', 302)
+    return passe.iniciar(request, db, buscar, 'suap', c.suap_authorize_url,
+                         {'client_id': c.suap_client_id, 'scope': c.suap_escopo}, volta, ligar)
 
 
 _MINUSCULAS = {'de', 'da', 'do', 'das', 'dos', 'e'}
@@ -103,15 +92,33 @@ def _pessoa_suap(d: dict, db: Session, outra: dict | None = None, alvo: Pessoa |
 
 
 @rota.get('/suap/retorno')
-async def suap_retorno(request: Request, code: str = Query('', description='Código fornecido pelo SUAP após autorizar. Não preencher manualmente.'), state: str = Query('', description='Estado fornecido pelo SUAP; precisa coincidir com o cookie temporário do início do fluxo.'), db: Session = Depends(sessao)):
+async def suap_retorno(request: Request, code: str = '', state: str = '', db: Session = Depends(sessao),
+                       buscar: Buscar = Depends(eventos)):
+    """Confere a autorização antes de entrar ou ligar a conta do SUAP."""
+    dados = passe.retorno(request, db, buscar, 'suap', code, state)
+    if isinstance(dados, RedirectResponse):
+        return dados
+    return await concluir_suap(request, db, dados)
+
+
+async def concluir_suap(request, db, dados):
     c = config()
-    if not code or not state or state != request.cookies.get(ESTADO):
-        return RedirectResponse(f'{publica(request)}/?login=erro', 302)
+    if not marca.metodos()['instituicao']:
+        return RedirectResponse('/?login=erro', 302)
+    alvo = None
+    if dados['ligar']:
+        try:
+            alvo = pessoa_atual(request, db, None)
+        except HTTPException:
+            return RedirectResponse('/?login=erro', 302)
+        if alvo.id != dados['pessoa']:
+            return RedirectResponse('/?login=erro', 302)
+    # A suapy fixa os caminhos e devolve só o perfil. O painel do professor também precisa do token.
     try:
         async with vez_no_suap(), httpx.AsyncClient(timeout=15) as h:
-            tok = await h.post(c.suap_token_url, data={'grant_type': 'authorization_code', 'code': code,
-                                                 'redirect_uri': f'{publica(request)}/api/auth/suap/retorno',
-                                                 'client_id': c.suap_client_id, 'client_secret': c.suap_client_secret})
+            corpo = {'grant_type': 'authorization_code', 'code': dados['codigo'], 'redirect_uri': dados['uri'],
+                     'code_verifier': dados['verificador'], 'client_id': c.suap_client_id, 'client_secret': c.suap_client_secret}
+            tok = await h.post(c.suap_token_url, data=corpo)
             tok.raise_for_status()
             token = tok.json()["access_token"]
             cab = {'Authorization': f'Bearer {token}'}
@@ -121,31 +128,19 @@ async def suap_retorno(request: Request, code: str = Query('', description='Cód
             eu.raise_for_status()
             d = eu.json()
     except HTTPException:  # fila do SUAP cheia
-        return RedirectResponse(f'{publica(request)}/?login=suap-ocupado', 302)
+        return RedirectResponse('/?login=suap-ocupado', 302)
     except (httpx.HTTPError, KeyError, ValueError) as erro:
         print(f'login SUAP falhou: {erro!r}', flush=True)  # aparece nos logs da hospedagem
-        return RedirectResponse(f'{publica(request)}/?login=suap-indisponivel', 302)
-    alvo = None
-    if request.cookies.get(LIGAR):
-        try:
-            alvo = pessoa_atual(request, db, None)
-        except HTTPException:
-            return RedirectResponse(f'{publica(request)}/?login=erro', 302)
+        return RedirectResponse('/?login=suap-indisponivel', 302)
     try:
         p = await run_in_threadpool(_pessoa_suap, d, db, None, alvo)
     except ContaJaLigada:
-        return RedirectResponse(f'{publica(request)}/?login=suap-ja-ligado', 302)
+        return RedirectResponse('/?login=suap-ja-ligado', 302)
     if not p:
-        return RedirectResponse(f'{publica(request)}/?login=erro', 302)
+        return RedirectResponse('/?login=erro', 302)
     async with httpx.AsyncClient(timeout=15) as h:
         await professor.atualizar_no_login(h, c.suap_api_url, token, d, p.id, sem_tipo_tenta=True)
-    destino = VOLTAS.get(request.cookies.get(VOLTA, ''), '/')
-    resp = RedirectResponse(f'{publica(request)}{destino}?login=ok', 302)
-    resp.delete_cookie(ESTADO, path='/api/auth')
-    resp.delete_cookie(VOLTA, path='/api/auth')
-    resp.delete_cookie(LIGAR, path='/api/auth')
-    abrir_sessao(resp, p)
-    return resp
+    return passe.concluir(dados, p)
 
 
 class LoginSuap(BaseModel):
@@ -282,20 +277,16 @@ GOOGLE_EU = 'https://openidconnect.googleapis.com/v1/userinfo'
 
 
 @rota.get('/google')
-def google_inicio(request: Request):
+def google_inicio(request: Request, db: Session = Depends(sessao), buscar: Buscar = Depends(eventos)):
     """Entrada com a conta Google (marca.json, login.metodos.google). Só aceita e-mail confirmado pelo Google."""
     c = config()
     if not c.google_client_id or not marca.metodos()['google']:
-        return RedirectResponse(f'{publica(request)}/?login=google-indisponivel', 302)
-    estado = secrets.token_urlsafe(24)
-    q = {'response_type': 'code', 'client_id': c.google_client_id, 'scope': 'openid email profile', 'state': estado,
-         'redirect_uri': f'{publica(request)}/api/auth/google/retorno', 'prompt': 'select_account'}
+        return RedirectResponse('/?login=google-indisponivel', 302)
+    q = {'client_id': c.google_client_id, 'scope': 'openid email profile', 'prompt': 'select_account'}
     dominios = marca.marca()['login'].get('google', {}).get('dominios') or []
     if len(dominios) == 1:
         q['hd'] = dominios[0]  # só sugere a conta do domínio; quem decide é o retorno
-    resp = RedirectResponse(f'{GOOGLE_AUTORIZAR}?{urlencode(q)}', 302)
-    resp.set_cookie(ESTADO, estado, max_age=600, httponly=True, secure=c.cookie_seguro, samesite='lax', path='/api/auth')
-    return resp
+    return passe.iniciar(request, db, buscar, 'google', GOOGLE_AUTORIZAR, q)
 
 
 def _pessoa_google(d: dict, db: Session) -> Pessoa | None:
@@ -319,31 +310,35 @@ def _pessoa_google(d: dict, db: Session) -> Pessoa | None:
 
 
 @rota.get('/google/retorno')
-async def google_retorno(request: Request, code: str = Query('', description='Código do Google. Não preencher manualmente.'),
-                         state: str = Query('', description='Estado do início do fluxo.'), db: Session = Depends(sessao)):
-    """Volta do Google: troca o código pelo perfil, confere o e-mail confirmado e o domínio, e abre a sessão."""
+async def google_retorno(request: Request, code: str = '', state: str = '', db: Session = Depends(sessao),
+                         buscar: Buscar = Depends(eventos)):
+    """Volta do Google com o código para conferir o e-mail e abrir a sessão."""
+    dados = passe.retorno(request, db, buscar, 'google', code, state)
+    if isinstance(dados, RedirectResponse):
+        return dados
+    return await concluir_google(request, db, dados)
+
+
+async def concluir_google(request, db, dados):
     c = config()
-    if not code or not state or state != request.cookies.get(ESTADO) or not marca.metodos()['google']:
-        return RedirectResponse(f'{publica(request)}/?login=erro', 302)
+    if not marca.metodos()['google']:
+        return RedirectResponse('/?login=erro', 302)
     try:
         async with httpx.AsyncClient(timeout=15) as h:
-            tok = await h.post(GOOGLE_TOKEN, data={'grant_type': 'authorization_code', 'code': code,
-                                                   'redirect_uri': f'{publica(request)}/api/auth/google/retorno',
-                                                   'client_id': c.google_client_id, 'client_secret': c.google_client_secret})
+            corpo = {'grant_type': 'authorization_code', 'code': dados['codigo'], 'redirect_uri': dados['uri'],
+                     'code_verifier': dados['verificador'], 'client_id': c.google_client_id, 'client_secret': c.google_client_secret}
+            tok = await h.post(GOOGLE_TOKEN, data=corpo)
             tok.raise_for_status()
             eu = await h.get(GOOGLE_EU, headers={'Authorization': f'Bearer {tok.json()["access_token"]}'})
             eu.raise_for_status()
             d = eu.json()
     except (httpx.HTTPError, KeyError, ValueError) as erro:
         print(f'login Google falhou: {erro!r}', flush=True)
-        return RedirectResponse(f'{publica(request)}/?login=google-indisponivel', 302)
+        return RedirectResponse('/?login=google-indisponivel', 302)
     p = await run_in_threadpool(_pessoa_google, d, db)
     if not p:
-        return RedirectResponse(f'{publica(request)}/?login=google-recusado', 302)
-    resp = RedirectResponse(f'{publica(request)}/?login=ok', 302)
-    resp.delete_cookie(ESTADO, path='/api/auth')
-    abrir_sessao(resp, p)
-    return resp
+        return RedirectResponse('/?login=google-recusado', 302)
+    return passe.concluir(dados, p)
 
 
 @rota.get('/metodos')

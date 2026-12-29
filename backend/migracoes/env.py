@@ -1,10 +1,16 @@
 """Ambiente das migrações: usa o banco de ETAL_BANCO e os modelos de app/modelos.py."""
+from pathlib import Path
+
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app import modelos  # noqa: F401  (registra as tabelas no Base)
 from app.config import config as etal
 from app.db import Base
+
+# A tabela entra na comparação do Alembic junto com a revisão, depois da junção com a 0020.
+if (Path(__file__).parent / 'versoes' / '0021_passes.py').is_file():
+    from app import modelos_passe  # noqa: F401
 
 cfg = context.config
 url = cfg.get_main_option('sqlalchemy.url') or etal().banco
