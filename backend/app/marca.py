@@ -66,7 +66,8 @@ def do_evento(e) -> dict:
                      'descricao': e.resumo, 'cor': '#2353aa', 'icone': '', 'simbolo': ''},
              'evento': {'edicao': e.sigla or e.nome, 'logo': '', 'sobre': e.descricao,
                         'inscricao': e.inscricao.get('link', ''), 'areas': [], 'edicoes': []},
-             'instituicao': {'nome': e.local, 'sigla': e.sigla, 'cidade': e.cidade, 'endereco': e.local},
+             'instituicao': {'nome': e.local, 'sigla': e.sigla, 'cidade': e.cidade, 'endereco': e.local,
+                             'curto': e.cidade or e.local, 'site': ''},
              'login': m['login'], 'presenca': m.get('presenca', {}), 'grupo': {}, 'visual': {'horizonte': 'serra'}, 'perfil': PERFIL,
              'modulos': {'mapa': False, 'campeonatos': False, 'suap': False, 'publicacoes': True, 'avaliacoes': True}}
     m = _mesclar(m, e.ajustes)

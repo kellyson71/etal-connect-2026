@@ -17,7 +17,7 @@ import { CrachaParado, CrachaPendurado, useArteDaPessoa, useLargo, type Rosto } 
 
 type Respostas = Record<string, unknown>;
 type Dados = {
-  evento: Omit<Evento, 'papel'> & { papel: Evento['papel'] | 'participante' | null }; atividades: Atividade[]; inscricao: FormInscricao & { semLogin?: boolean; comConta?: boolean; ocupadas: number; situacao: 'antes' | 'aberta' | 'fechada' | 'esgotada' | 'espera' | 'externa' | 'livre' };
+  evento: Omit<Evento, 'papel'> & { papel: Evento['papel'] | 'participante' | null }; atividades: Atividade[]; inscricao: FormInscricao & { semLogin?: boolean; comConta?: boolean; ocupadas: number; situacao: 'antes' | 'aberta' | 'fechada' | 'esgotada' | 'espera' | 'externa' | 'livre' | 'encerrado' };
   meusDados?: DadosDaPessoa | null;
   minhaInscricao: { situacao: 'confirmada' | 'espera' | 'cancelada'; atividades: string[] } | null;
 };
@@ -68,6 +68,7 @@ export function Pagina() {
       <main className="relative z-10 mx-auto -mt-12 max-w-6xl px-5 pb-20 sm:-mt-16 sm:px-8 lg:min-h-[480px] lg:pr-[440px]">
         {codigo ? <NovaSenha ev={ev} codigo={codigo} pronto={trocou} />
           : inscrita ? <Pronta d={d} arte={largo ? null : arte} acabou={acabou} mudou={recarregar} />
+          : i.situacao === 'encerrado' ? <Recado t="Este evento já aconteceu"><Button asChild variant="outline" className="h-11 bg-white"><a href="./">Ver a programação</a></Button></Recado>
           : i.situacao === 'externa' ? <Recado t="A inscrição é feita em outro site"><Button asChild size="lg" className="h-12 rounded-xl bg-ev px-7 text-base text-ev-tinta hover:bg-ev/90"><a href={i.link}>Ir para a inscrição</a></Button></Recado>
           : i.situacao === 'livre' ? <Recado t="Entrada livre, é só chegar"><Button asChild size="lg" className="h-12 rounded-xl bg-ev px-7 text-base text-ev-tinta hover:bg-ev/90"><a href="./">Fazer meu crachá</a></Button></Recado>
           : i.situacao === 'antes' ? <Recado t={`A inscrição abre em ${quando(i.abre).replace(', ', ', às ')}`} />
@@ -128,6 +129,7 @@ function Formulario({ d, eu, arte, escrever, reler, pronto }: { d: Dados; eu: Ro
   const confirmar = (x: FormEvent) => { x.preventDefault(); void enviar(); };
   const dias = [...new Set(as.map((a) => a.date))];
   const espera = i.situacao === 'espera';
+  const soConfirmar = !identifica && !pedidos.length && !i.perguntas.length && !as.length;
   return (
     <div className="grid gap-5">
         {espera && <p className="rounded-2xl bg-[#fdeccd] px-5 py-4 text-[#5a3100]">Vagas esgotadas. Entre na lista de espera.</p>}
@@ -144,7 +146,8 @@ function Formulario({ d, eu, arte, escrever, reler, pronto }: { d: Dados; eu: Ro
         {as.length > 0 && <section className="placa p-5 sm:p-8"><div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2 className="text-2xl sm:text-[1.75rem]">O que você quer fazer?</h2>{escolhidas.length > 0 && <span className="font-semibold text-(--ev-forte)">{conta(escolhidas.length, 'escolhida', 'escolhidas')}</span>}</div>
           {dias.map((dia) => <div key={dia} className="mt-6"><h3 className="mb-3 font-sans text-base font-semibold text-muted-foreground first-letter:uppercase">{dataLonga(dia)}</h3><div className="grid gap-2.5">{as.filter((a) => a.date === dia).map((a) => <Opcao key={a.id} a={a} escolhida={r.atividades.includes(a.id)} choca={escolhidas.find((b) => bate(a, b) && grupo(a) !== grupo(b))} troca={() => troca(a)}>
             {(a.inscricao!.perguntas || []).map((p) => <Resposta key={p.id} p={p} id={`${a.id}-${p.id}`} ruim={ruim === `${a.id}-${p.id}`} valor={r.porAtividade[a.id]?.[p.id]} mudar={(v) => setR((x) => ({ ...x, porAtividade: { ...x.porAtividade, [a.id]: { ...x.porAtividade[a.id], [p.id]: v } } }))} />)}</Opcao>)}</div></div>)}</section>}
-        <div className="mt-2">
+        <div className={soConfirmar ? 'placa p-5 sm:p-8' : 'mt-2'}>
+          {soConfirmar && <h2 className="mb-6 text-2xl sm:text-[1.75rem]">Falta só confirmar</h2>}
           {arte && <div className="mb-8"><CrachaParado arte={arte} /></div>}
           <p role="alert" className="mb-3 font-medium text-destructive empty:hidden">{erro}</p>
           <Button size="lg" disabled={indo} className="h-16 w-full rounded-full bg-ev text-xl font-semibold text-ev-tinta shadow-lg hover:bg-ev/90">{indo ? 'Confirmando…' : espera ? 'Entrar na lista de espera' : semLogin ? 'Criar conta e me inscrever' : 'Confirmar inscrição'}{!indo && <ChevronRight className="size-5" />}</Button>

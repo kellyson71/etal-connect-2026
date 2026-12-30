@@ -98,6 +98,8 @@ def pagina(request: Request, db: Session = Depends(sessao)):
     situacao = c['modo']
     if e.situacao != 'publicado':
         situacao = 'fechada'
+    elif hora.date() > e.fim:
+        situacao = 'encerrado'
     elif marca.inscreve_aqui(e):
         if prazo(c, hora):
             situacao = 'antes' if c['abre'] and hora < datetime.fromisoformat(c['abre']) else 'fechada'
