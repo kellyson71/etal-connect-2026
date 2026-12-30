@@ -741,7 +741,7 @@ async function apiStart() {
       // As inscrições podem começar antes de a programação sair.
       if (!prog.sessions.length) {
         pagina = await API.get('/api/pagina');
-        if (pagina?.inscricao?.modo !== 'app') throw new Error('Programação indisponível');
+        if (pagina?.inscricao?.modo !== 'app' && !PREVIA) throw new Error('Programação indisponível');
       }
       if (!demo) prefs.set(chave, JSON.stringify(prog));
     } catch (e) {
@@ -799,6 +799,7 @@ async function apiStart() {
   } catch (_) {
     toast('Sem conexão com o servidor: mostrando a programação salva.');
   }
+  if (PREVIA) return previaAbrir(pagina);
   if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
   let me = null;
   try {

@@ -19,6 +19,7 @@ import { PAINEL, irPara } from '@/lib/rota';
 import { cn } from '@/lib/utils';
 import { useCorDaPagina } from './App';
 import { CORES, Cores, DominioProprio, EscolherLogo, dominioValido } from './Identidade';
+import { NomeDoEndereco, useLivre } from './NomeDoEndereco';
 import { Local, type Onde } from './Local';
 import { ABERTO, CelularDeQuemEntra, QuemEntra, type Entra } from './QuemEntra';
 
@@ -43,28 +44,13 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
   const [mexeu, setMexeu] = useState(false);
   const [proprio, setProprio] = useState(false);
   const [dominio, setDominio] = useState('');
-  const [livre, setLivre] = useState<{ ok: boolean; motivo: string; sugestao: string } | null>(null);
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const campoNome = useRef<HTMLInputElement>(null);
   const parado = useReducedMotion();
-  const base = p.dominioBase || location.host;
   useEffect(() => { document.title = 'Novo evento'; }, []);
   useEffect(() => { const t = setTimeout(() => setSemente(nome.trim()), 700); return () => clearTimeout(t); }, [nome]);
-  const pedido = mexeu ? slug : nome;
-  useEffect(() => {
-    if (pedido.trim().length < 3) { setLivre(null); return; }
-    let vale = true;
-    const t = setTimeout(async () => {
-      try {
-        const r = await api.get<{ slug: string; livre: boolean; motivo: string; sugestao: string }>(`/eventos/endereco?slug=${encodeURIComponent(pedido)}`);
-        if (!vale) return;
-        if (!mexeu) setSlug(r.livre ? r.slug : r.sugestao);
-        setLivre({ ok: r.livre || !mexeu, motivo: r.motivo, sugestao: r.sugestao });
-      } catch { /* a criação confere de novo */ }
-    }, 300);
-    return () => { vale = false; clearTimeout(t); };
-  }, [pedido, mexeu]);
+  const livre = useLivre(mexeu ? slug : nome, (r) => { if (!mexeu) setSlug(r.livre ? r.slug : r.sugestao); return !mexeu; });
   const curto = nome.trim().length < 3;
   const irAo = (n: number) => { setErro(''); setPasso(n); };
   const criar = async () => {
@@ -116,9 +102,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
       <Cores cor={cor} mudar={setCor} />
       <div><ToggleGroup type="single" value={proprio ? 's' : 'n'} onValueChange={(v) => v && setProprio(v === 's')} aria-label="Endereço na internet" spacing={2} className="mb-3 grid w-full grid-cols-2">{[['n', 'Endereço grátis'], ['s', 'Domínio próprio']].map(([k, t]) => <ToggleGroupItem key={k} value={k} className={cn(caixa, 'h-13 text-base data-[state=on]:bg-ev data-[state=on]:text-ev-tinta')}>{t}</ToggleGroupItem>)}</ToggleGroup>
         {proprio ? <DominioProprio valor={dominio} mudar={setDominio} sugestao={`${(slug || 'seu-evento').replace(/-/g, '').slice(0, 24)}.com.br`} />
-          : <><label className={cn(caixa, 'flex h-15 items-center pl-5 text-lg focus-within:outline-3 focus-within:outline-ring')}><span className="shrink-0 text-muted-foreground max-sm:max-w-[45%] max-sm:truncate">{base}/e/</span>
-            <input aria-label="Endereço na internet" value={slug} onChange={(x) => { setMexeu(true); setSlug(x.target.value.toLowerCase()); }} maxLength={40} autoCapitalize="none" spellCheck={false} placeholder="seu-evento" className="h-full min-w-0 flex-1 bg-transparent font-semibold outline-none" />{livre?.ok && <Check className="mr-5 size-5 shrink-0 text-[#17653f]" aria-label="Livre" />}</label>
-            {livre && !livre.ok && <p className="mt-2 flex flex-wrap items-center gap-3 font-medium text-destructive">{livre.motivo}<Button type="button" variant="outline" size="sm" className="text-foreground" onClick={() => setSlug(livre.sugestao)}>Usar {livre.sugestao}</Button></p>}</>}</div>
+          : <NomeDoEndereco valor={slug} mudar={(v) => { setMexeu(true); setSlug(v); }} base={p.dominioBase} livre={livre} className={caixa} />}</div>
     </div>,
   ];
   const ultimo = passo === PASSOS.length - 1, noCelular = passo === 2;
@@ -138,7 +122,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
             {!ultimo && !curto && <Button type="button" variant="ghost" disabled={indo} onClick={criar} className="h-14 rounded-full px-5 text-base hover:bg-white/70">Criar já</Button>}
           </div>
         </form>
-        <aside aria-label={noCelular ? 'Como fica o formulário' : 'Como fica o crachá'} className="relative overflow-hidden max-lg:hidden lg:-mt-22 lg:h-dvh"><motion.div className="absolute inset-0" initial={false} animate={{ y: noCelular ? '-112%' : 0, rotate: noCelular ? -7 : 0 }} transition={mola}><CrachaVivo arte={{ cor, evento: nome.trim() || 'Seu evento', semente: semente || 'Seu evento', data: periodo(data.inicio, data.fim, false), pessoa: '', retrato: null, marca: logo, campos: [['Onde', modalidade === 'online' ? 'On-line' : onde.local.trim() || 'A definir']], qr: `https://${proprio && dominioValido(dominio) ? dominio : `${base}/e/${slug}`}` }} size={0.62} strapLength={0.42} breeze={0} damping={0.7} className="absolute! inset-0" /></motion.div>
+        <aside aria-label={noCelular ? 'Como fica o formulário' : 'Como fica o crachá'} className="relative overflow-hidden max-lg:hidden lg:-mt-22 lg:h-dvh"><motion.div className="absolute inset-0" initial={false} animate={{ y: noCelular ? '-112%' : 0, rotate: noCelular ? -7 : 0 }} transition={mola}><CrachaVivo arte={{ cor, evento: nome.trim() || 'Seu evento', semente: semente || 'Seu evento', data: periodo(data.inicio, data.fim, false), pessoa: '', retrato: null, marca: logo, campos: [['Onde', modalidade === 'online' ? 'On-line' : onde.local.trim() || 'A definir']], qr: `https://${proprio && dominioValido(dominio) ? dominio : (p.dominioBase ? `${slug}.${p.dominioBase}` : `${location.host}/e/${slug}`)}` }} size={0.62} strapLength={0.42} breeze={0} damping={0.7} className="absolute! inset-0" /></motion.div>
           <AnimatePresence initial={false}>{noCelular && <motion.div key="celular" className="absolute inset-x-0 top-24 bottom-6 grid place-items-center" initial={{ y: '112%', rotate: 9 }} animate={{ y: 0, rotate: 0 }} exit={{ y: '112%', rotate: 7 }} transition={mola}><div style={{ width: 'min(68%, calc((100dvh - 8rem) * 436 / 904))' }}><CelularDeQuemEntra valor={entra} e={doApp} /></div></motion.div>}</AnimatePresence></aside>
       </main>
     </Casca></div>

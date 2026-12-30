@@ -128,5 +128,5 @@ export const ferramenta = (e: Evento, secao: string) => `${EXEMPLO ? '' : e.urlC
 /** A inscrição acontece aqui, na agenda do app ou por formulário. */
 export const inscreveAqui = (modo: FormInscricao['modo']) => modo === 'agenda' || modo === 'app';
 
-/** Atividades que costumam ter vaga limitada: no modo "Direto no app", já nascem pedindo inscrição. */
-export const temVagaLimitada = (tipo: string) => ['Minicurso', 'Oficina', 'Campeonato', 'Competição'].includes(tipo);
+/** Quase toda atividade pede inscrição. Nestas, todo mundo entra. */
+export const costumaPedirInscricao = (tipo: string) => !['Intervalo', 'Abertura', 'Encerramento'].includes(tipo);

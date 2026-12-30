@@ -1,5 +1,5 @@
 /* Login do evento: quais contas valem e as credenciais da instituição, quando ela tem as próprias. */
-import { ClipboardList, KeyRound, MoreHorizontal, PencilLine, PlugZap, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { Check, ClipboardList, KeyRound, MoreHorizontal, PencilLine, PlugZap, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,14 @@ import { cn } from '@/lib/utils';
 import { useEvento } from './App';
 import { Salvar, Titulo, type Config } from './Ajustes';
 import { Instituicoes, LogoInstituicao } from './Instituicoes';
-import { Abrindo, BotaoCopiar, Campo, Falhou, entrada } from './pecas';
+import { AppVivo } from './AppVivo';
+import { Cadastro, PADRAO } from './Cadastro';
+import { conferirPerguntas } from './Perguntas';
+import { Celular, TelaInscricao } from './Telas';
+import { Abrindo, BotaoCopiar, Campo, Falhou, Lados, entrada } from './pecas';
+import { CAMPOS } from '@/lib/formulario';
+import { periodo } from '@/lib/datas';
+import { urlDaLogo } from '@/lib/marca';
 
 type Integracao = { id: string; nome: string; situacao: string; detalhe: string; quemResolve: string };
 type Provedor = 'suap' | 'sigaa' | 'cafe' | 'google' | 'microsoft';
@@ -54,6 +61,9 @@ export function Entrada() {
   const [inst, setInst] = useState<string | null>(null);
   const [trocar, setTrocar] = useState(false);
   const [chave, setChave] = useState<Integracao | null>(null);
+  const [cad, setCad] = useState<Partial<FormInscricao>>({});
+  const [abrir, setAbrir] = useState(false);
+  const [tela, setTela] = useState('entrar');
   const [teste, setTeste] = useState<Record<string, { ok: boolean; detalhe: string } | 'indo'>>({});
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!dados) return <Abrindo />;
@@ -68,16 +78,26 @@ export function Entrada() {
   const usarMinha = async (x: Integracao) => { try { await ev.post(`/org/credenciais/${x.id}/da-conta`); await recarregar(); toast.success(`${x.nome} ligado com a sua chave`); } catch (y) { toast.error(mensagem(y)); } };
   const temLogin = usa.some((x) => liga(metodo(x.id)) && (x.situacao === 'pronta' || x.situacao === 'desligada'));
   const nome = (x: Integracao) => x.nome.replace(/ \((entrada|SMTP)\)$/, '');
+  const f = { ...dados.f, ...cad };
+  /* Direto no app, o cadastro mora aqui. Por formulário, ele é a própria inscrição e fica naquela tela. */
+  const aqui = dados.f.modo === 'agenda';
+  const comForm = noApp && (liga('formulario') || !temLogin);
+  const campos = CAMPOS.filter(([k]) => (f.campos || PADRAO)[k]);
+  const temCad = JSON.stringify(f) !== JSON.stringify(dados.f);
+  const vale = (k: string) => usa.some((x) => metodo(x.id) === k && liga(k) && (x.situacao === 'pronta' || x.situacao === 'desligada'));
+  const cadastrando = comForm && tela === 'cadastro';
   const cred = chave && dados.c.find((x) => x.provedor === chave.id);
-  return <>
+  return <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_323px]"><div className="min-w-0">
     <Titulo t="Como as pessoas entram" />
-    <Salvar sujo={(inst !== null && inst !== salva) || Object.entries(mud).some(([k, v]) => v !== on[k])} salvar={async () => { const aj = dados.g.ajustes; await ev.put('/org/configuracoes', { ...aj, login: { ...aj.login, ...(inst ? { instituicao: inst } : {}), metodos: { ...aj.login?.metodos, ...mud } } }); await recarregar(); setMud({}); setInst(null); }}>
+    <Salvar sujo={(inst !== null && inst !== salva) || Object.entries(mud).some(([k, v]) => v !== on[k]) || temCad} salvar={async () => { if (temCad) await ev.put('/org/inscricao', { ...f, perguntas: conferirPerguntas(f.perguntas) }); const aj = dados.g.ajustes; await ev.put('/org/configuracoes', { ...aj, login: { ...aj.login, ...(inst ? { instituicao: inst } : {}), metodos: { ...aj.login?.metodos, ...mud } } }); await recarregar(); setMud({}); setInst(null); setCad({}); }}>
       <ul className="grid gap-2.5">
-        <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-3 transition-colors max-sm:gap-x-2', noApp && (liga('formulario') || !temLogin) ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
+        <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-3 transition-colors max-sm:gap-x-2', comForm ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
           <span className="grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#d5dae3]"><ClipboardList aria-hidden className="size-6" /></span>
-          <span className="min-w-20 flex-1 leading-tight"><b className="block font-semibold">Formulário</b><span className="text-[15px] text-muted-foreground">{noApp ? 'Para quem é de fora, sem conta' : dados.f.modo === 'externa' ? 'A inscrição está em outro site' : 'A entrada está livre'}</span></span>
-          {noApp && <Switch checked={liga('formulario') || !temLogin} disabled={!temLogin} onCheckedChange={(v) => setMud({ ...mud, formulario: v })} aria-label="Formulário" className="mx-2 scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b] max-sm:mx-1.5" />}
-          <Button asChild variant="ghost" size="icon" className="size-11 rounded-full hover:bg-white/70"><a href={`${PAINEL}/${e.slug}/inscricao`} aria-label="Editar o formulário" title="Editar o formulário"><PencilLine /></a></Button></li>
+          <span className="min-w-20 flex-1 leading-tight"><b className="block font-semibold">Cadastro</b><span className="line-clamp-2 text-[15px] text-muted-foreground">{comForm ? ['Nome', ...campos.map(([, t]) => t), ...f.perguntas.map((p) => p.rotulo)].filter(Boolean).join(', ') : noApp ? 'Para quem é de fora, sem conta' : dados.f.modo === 'externa' ? 'A inscrição está em outro site' : 'A entrada está livre'}</span></span>
+          {noApp && <Switch checked={liga('formulario') || !temLogin} disabled={!temLogin} onCheckedChange={(v) => setMud({ ...mud, formulario: v })} aria-label="Cadastro" className="mx-2 scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b] max-sm:mx-1.5" />}
+          {aqui ? comForm && <Button type="button" variant={abrir ? 'default' : 'outline'} aria-expanded={abrir} className={cn('h-10 rounded-full', !abrir && 'bg-white')} onClick={() => { setAbrir(!abrir); setTela(abrir ? 'entrar' : 'cadastro'); }}>{abrir ? <Check /> : <PencilLine />}{abrir ? 'Pronto' : 'Personalizar'}</Button>
+            : <Button asChild variant="ghost" size="icon" className="size-11 rounded-full hover:bg-white/70"><a href={`${PAINEL}/${e.slug}/inscricao`} aria-label="Abrir a inscrição" title="Abrir a inscrição"><PencilLine /></a></Button>}
+          {aqui && comForm && abrir && <div className="mt-1 grid w-full grid-cols-[minmax(0,1fr)] gap-6 rounded-xl bg-white p-4 sm:p-5"><Cadastro f={f} mudar={(d) => setCad((x) => ({ ...x, ...d }))} /></div>}</li>
         {usa.map((x) => {
         const k = metodo(x.id), t = teste[x.id], pronta = x.situacao === 'pronta' || x.situacao === 'desligada', c = dados.c.find((y) => y.provedor === x.id);
         return <li key={x.id} className={cn('rounded-2xl p-3 transition-colors', liga(k) && pronta ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
@@ -92,10 +112,15 @@ export function Entrada() {
               </DropdownMenuContent></DropdownMenu>}</div>
           <p role="status" className={cn('px-1 pt-2 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t === 'indo' ? 'Testando…' : t ? t.detalhe : ''}</p>
           {x.id === 'suap' && pronta && liga(k) && atual && <div className="mt-2 flex items-center gap-3 rounded-xl bg-white p-2 pl-4"><LogoInstituicao i={{ sigla: atual }} className="h-8 max-w-14" /><b className="flex-1 font-semibold">{atual}</b><Button type="button" variant="ghost" className="h-10 rounded-full" onClick={() => setTrocar(true)}>Trocar</Button></div>}</li>; })}</ul>
-    </Salvar>
+    </Salvar></div>
+    <aside className="grid justify-items-center gap-4 xl:sticky xl:top-4">
+      {comForm && <Lados rotulo="Tela do app" valor={cadastrando ? 'cadastro' : 'entrar'} mudar={setTela} opcoes={[['entrar', 'Entrada'], ['cadastro', 'Cadastro']]} />}
+      <div className={cadastrando ? 'hidden' : undefined}><AppVivo escala={0.74} aoTocar={setTela} mensagem={{ tela: 'entrar', metodos: { formulario: comForm, suap: atual, ...Object.fromEntries(['instituicao', 'email', 'google', 'microsoft', 'sigaa', 'cafe'].map((k) => [k, vale(k)])) } }} /></div>
+      {cadastrando && <Celular chaves={[...campos.map(([k]) => k), ...f.perguntas.map((p) => p.id)]} className="w-[323px]"><TelaInscricao e={{ nome: e.nome, cor: e.cor, logo: urlDaLogo(e.logo, e.slug), quando: periodo(e.inicio, e.fim, false), local: e.local }} campos={campos.map(([k]) => k)} perguntas={f.perguntas} /></Celular>}
+    </aside>
     <Dialog open={trocar} onOpenChange={setTrocar}><DialogContent className="rounded-[2rem] sm:max-w-xl"><DialogHeader><DialogTitle className="text-2xl">De qual instituto?</DialogTitle><DialogDescription className="text-base">Cada um tem o próprio SUAP.</DialogDescription></DialogHeader>
       <Instituicoes lista={dados.t.instituicoes.filter((i) => i.sistema === 'suap')} valor={atual} mudar={(s) => { if (s) setInst(s); setTrocar(false); }} className="h-[min(26rem,60dvh)] shadow-[inset_0_0_0_1px_#d5dae3]" /></DialogContent></Dialog>
     <Dialog open={!!cred} onOpenChange={(v) => !v && setChave(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] sm:max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-3 text-2xl">{chave && <Logo id={chave.id} />}Credenciais</DialogTitle><DialogDescription className="sr-only">Dados que a instituição ou o provedor entrega para liberar o login</DialogDescription></DialogHeader>
       {cred && <Credenciais key={cred.provedor} c={cred} nome={nome(chave!)} ev={ev} raiz="/org/credenciais" doPerfil={dados.m.some((x) => x.provedor === cred.provedor && x.configurada)} fechar={() => setChave(null)} mudou={recarregar} />}</DialogContent></Dialog>
-  </>;
+  </div>;
 }

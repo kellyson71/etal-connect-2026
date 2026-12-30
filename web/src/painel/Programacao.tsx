@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ferramenta, programacao, useDados, type Atividade, type FormInscricao } from '@/lib/api';
+import { ferramenta, programacao, useDados, type Atividade, type FormInscricao, inscreveAqui } from '@/lib/api';
 import { conta, diaDe, hoje, listaDias, semana } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { sairPara } from '@/lib/rota';
@@ -65,9 +65,9 @@ export function Programacao() {
     requestAnimationFrame(() => botao.current?.focus({ preventScroll: true }));
   };
   return (
-    <div className={cn('grid min-w-0 items-start gap-5', aberta && 'min-[1100px]:grid-cols-[minmax(0,1fr)_min(48%,34rem)]')}>
+    <div className={cn('relative grid min-w-0 items-start gap-5', aberta && 'min-[1100px]:grid-cols-[minmax(0,1fr)_min(48%,34rem)]')}>
       <div className={cn('min-w-0', aberta && 'max-[1100px]:hidden')}>
-        <div className={cn('flex flex-wrap items-center gap-3', (!aberta || ds.length > 2) && 'mb-5')}>
+        <div className="flex flex-wrap items-center gap-x-3">
           {ds.length > 1 && (
             <ToggleGroup
               type="single"
@@ -76,7 +76,7 @@ export function Programacao() {
               aria-label="Dia"
               spacing={1}
               className={cn(
-                'max-w-full overflow-x-auto [scrollbar-width:none]',
+                'mb-5 max-w-full overflow-x-auto [scrollbar-width:none]',
                 aberta ? ds.length <= 2 && 'hidden' : [ds.length <= 5 && 'min-[1100px]:hidden', ds.length <= 3 && 'sm:hidden'],
               )}
             >
@@ -92,8 +92,9 @@ export function Programacao() {
               ))}
             </ToggleGroup>
           )}
+          {/* No computador, os botões ficam na linha da barra de navegação, logo acima. */}
           {!aberta && (
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex gap-2 max-lg:mb-5 lg:absolute lg:-top-20.5 lg:right-0">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button asChild variant="ghost" size="icon" className="size-12 rounded-full bg-white shadow-sm">
@@ -104,9 +105,9 @@ export function Programacao() {
                 </TooltipTrigger>
                 <TooltipContent>Importar planilha</TooltipContent>
               </Tooltip>
-              <Button id="nova-atividade" ref={botao} className="h-12 rounded-full px-6 text-base" onClick={() => setNova((n) => n + 1)}>
+              <Button id="nova-atividade" ref={botao} className="h-12 rounded-full px-6 text-base lg:max-[1120px]:w-12 lg:max-[1120px]:px-0" onClick={() => setNova((n) => n + 1)}>
                 <Plus />
-                Nova atividade
+                <span className="lg:max-[1120px]:sr-only">Nova atividade</span>
               </Button>
             </div>
           )}
@@ -122,7 +123,7 @@ export function Programacao() {
           </p>
         ))}
         <Grade
-          pedeInscricao={inscricao?.modo === 'agenda'}
+          pedeInscricao={!!inscricao && inscreveAqui(inscricao.modo)}
           previa={previa}
           selecionada={previa?.id}
           as={dados}
@@ -156,7 +157,7 @@ export function Programacao() {
           rascunho={'id' in aberta ? undefined : aberta}
           ds={ds}
           todas={dados}
-          pedeInscricao={inscricao?.modo === 'agenda'}
+          pedeInscricao={!!inscricao && inscreveAqui(inscricao.modo)}
           fechar={fechar}
           salvo={async (d) => {
             if (d) setDia(d);

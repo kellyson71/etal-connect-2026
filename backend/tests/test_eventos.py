@@ -352,3 +352,24 @@ def test_apagar_atividade_so_sem_presenca(app_cliente):
             db.add(Presenca(pessoa_id=p['id'], atividade_id=b, em=datetime(2035, 5, 14, 9)))
             db.commit()
     assert c.delete(f'{base}/org/atividades/{b}').status_code == 409
+
+
+def test_trocar_o_nome_do_endereco(app_cliente, monkeypatch):
+    c = app_cliente
+    assert c.post('/api/auth/dev', json={'nome': 'Dona do Endereço', 'matricula': 'dona-endereco'}).status_code == 200
+    for s in ('troca-um', 'troca-dois'):
+        assert c.post('/api/eventos', json=dict(nome='Feira ' + s, slug=s, inicio=INICIO, fim='2035-05-15')).status_code == 201
+    assert c.patch('/api/eventos/troca-um', json={'slug': 'troca-dois'}).status_code == 409
+    for ruim in ('novo', 'ab', 'com espaço', '../x'):
+        assert c.patch('/api/eventos/troca-um', json={'slug': ruim}).status_code == 422
+    r = c.patch('/api/eventos/troca-um', json={'slug': 'troca-tres'})
+    assert r.status_code == 200 and r.json()['slug'] == 'troca-tres'
+    assert c.get('/api/eventos/troca-um').status_code == 404
+    assert c.get('/api/eventos/troca-tres').json()['nome'] == 'Feira troca-um'
+    monkeypatch.setattr(config(), 'dominio_base', 'localhost')
+    monkeypatch.setattr(config(), 'url_publica', 'http://127.0.0.1:8790')
+    assert c.get('/api/plataforma').json()['dominioBase'] == 'localhost:8790'
+    c.post('/api/eventos/troca-tres/publicar')
+    e = c.get('/api/eventos/troca-tres').json()
+    if e['situacao'] == 'publicado':
+        assert e['url'] == 'http://troca-tres.localhost:8790/'

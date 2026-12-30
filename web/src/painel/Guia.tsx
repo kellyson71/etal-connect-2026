@@ -66,15 +66,15 @@ function Editar({ id, pronto }: { id: 'data' | 'local' | 'transmissao' | 'convit
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const sujo = JSON.stringify(f) !== JSON.stringify(ini);
-  useSujo(sujo && !indo);
   const p = (d: Partial<typeof f>) => setF((x) => ({ ...x, ...d }));
   const vazio = id === 'local' ? !f.local.trim() : id === 'transmissao' ? !f.linkOnline.trim() : id === 'convite' ? !f.resumo.trim() : f.nome.trim().length < 3;
-  const salvar = async (x: FormEvent) => {
-    x.preventDefault(); if (vazio || indo) return;
+  const salvar = async () => {
+    if (vazio || indo) return false;
     setIndo(true); setErro('');
     const corpo = id === 'data' ? { nome: f.nome.trim(), inicio: f.inicio, fim: f.fim } : id === 'local' ? { local: f.local.trim(), cidade: f.cidade, lugar: f.lugar } : id === 'transmissao' ? { linkOnline: f.linkOnline.trim() } : { resumo: f.resumo.trim() };
-    try { if (sujo) { await api.patch(`/eventos/${e.slug}`, corpo); await recarregar(); } pronto(); } catch (y) { setErro(mensagem(y)); setIndo(false); }
+    try { if (sujo) { await api.patch(`/eventos/${e.slug}`, corpo); await recarregar(); } pronto(); return true; } catch (y) { setErro(mensagem(y)); setIndo(false); return false; }
   };
+  useSujo(sujo && !indo, vazio ? undefined : salvar);
   const campo: Record<typeof id, ReactNode> = {
     data: <div className="grid gap-3"><Input aria-label="Nome do evento" value={f.nome} maxLength={120} onChange={(x) => p({ nome: x.target.value })} className="h-16 rounded-2xl px-5 font-titulo text-xl font-semibold md:text-xl" /><Periodo inicio={f.inicio} fim={f.fim} mudar={(inicio, fim) => p({ inicio, fim })} className="h-16 rounded-2xl px-5 text-lg" /></div>,
     local: <Local valor={f} mudar={p} className="min-h-80 flex-1" />,
@@ -82,7 +82,7 @@ function Editar({ id, pronto }: { id: 'data' | 'local' | 'transmissao' | 'convit
     convite: <div><Textarea autoFocus aria-label="Convite em uma frase" rows={3} maxLength={180} placeholder="Três dias de oficinas e experimentos abertos" value={f.resumo} onChange={(x) => p({ resumo: x.target.value })} className="rounded-2xl p-5 font-titulo text-xl md:text-2xl" /><span aria-hidden className="mt-1.5 block text-right text-muted-foreground tabular-nums">{f.resumo.length}/180</span></div>,
   };
   return (
-    <form onSubmit={salvar} noValidate className="flex flex-1 flex-col gap-5">{campo[id]}
+    <form onSubmit={(x: FormEvent) => { x.preventDefault(); void salvar(); }} noValidate className="flex flex-1 flex-col gap-5">{campo[id]}
       <div className="mt-auto flex items-center gap-4"><Button disabled={vazio || indo} className="h-14 rounded-full px-8 text-lg font-semibold">{indo ? 'Salvando…' : 'Pronto'}{!indo && <Check className="size-5" />}</Button><p role="alert" className="font-medium text-destructive">{erro}</p></div>
     </form>
   );

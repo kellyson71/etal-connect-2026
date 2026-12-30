@@ -36,6 +36,8 @@ API = os.environ.get('ETAL_API', '').strip().rstrip('/')
 PLATAFORMA = os.getenv('PLATAFORMA', '').strip().lower()
 if PLATAFORMA:
     HOSTS.add(f'{PLATAFORMA}:{PORT}')
+# <evento>.localhost abre o evento na raiz, como o endereço grátis no ar (com ETAL_DOMINIO_BASE=localhost na API).
+SUBDOMINIO = re.compile(rf'^[a-z0-9-]{{3,40}}\.localhost:{PORT}$')
 EVENTO = re.compile(r'^/e/[a-z0-9-]{3,40}(?=/|$)')
 ROTA_API = re.compile(r'^(/e/[a-z0-9-]{3,40})?/(api|q)/')
 SALTO = {'connection', 'transfer-encoding', 'keep-alive', 'upgrade', 'proxy-authenticate', 'proxy-authorization',
@@ -133,11 +135,15 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, code, data):
         self._send(code, json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
 
+    @staticmethod
+    def _conhecido(host):
+        return host in HOSTS or bool(API and SUBDOMINIO.match(host))
+
     def _host_ok(self):
         # Bloqueia DNS rebinding e chamadas de outros sites ao servidor local.
         origin = self.headers.get('Origin')
         host = self.headers.get('Host', '')
-        return host in HOSTS and (origin is None or origin == f'{ESQUEMA}://{host}')
+        return self._conhecido(host) and (origin is None or origin == f'{ESQUEMA}://{host}')
 
     def _encaminhar(self):
         """Mantém o prefixo, os cookies e o fluxo de avisos ao vivo."""
@@ -181,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         host = self.headers.get('Host', '').lower()
-        if host not in HOSTS:
+        if not self._conhecido(host):
             return self._json(403, {'erro': 'Host não permitido.'})
         if API and ROTA_API.match(self.path):
             return self._encaminhar()
@@ -195,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         rel = caminho[len(prefixo):].lstrip('/') or 'index.html'
         # Com PLATAFORMA, os outros hosts locais imitam o domínio próprio de um evento.
-        if caminho == '/' and PLATAFORMA in ('', host.split(':')[0]):
+        if caminho == '/' and not SUBDOMINIO.match(host) and PLATAFORMA in ('', host.split(':')[0]):
             rel = 'apresentacao.html'
         if re.fullmatch(r'painel(/[a-z0-9-]+){1,2}/?', rel):  # cada tela do painel tem endereço próprio
             rel = 'painel'

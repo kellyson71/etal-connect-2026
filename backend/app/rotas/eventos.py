@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import arquivos, credenciais, formatos, marca
+from .. import arquivos, credenciais, dominios, formatos, marca
 from ..config import config
 from ..db import sessao
 from ..formularios import Campos, travar
@@ -58,6 +58,10 @@ class Novo(Edicao):
     slug: str | None = Field(None, max_length=40)
     inicio: date
     fim: date
+
+
+class Mudanca(Edicao):
+    slug: str | None = Field(None, max_length=40, description='O nome no endereço. Só quem criou o evento muda.')
 
 
 class Copia(Campos):
@@ -114,7 +118,7 @@ def _pode_publicar(p):
 def plataforma(request: Request, db: Session = Depends(sessao)):
     """Informa a identidade e as permissões da conta na plataforma."""
     p = pessoa_da_sessao(request, db)
-    return {'nome': marca.base()['app']['nome'], 'dominioBase': config().dominio_base,
+    return {'nome': marca.base()['app']['nome'], 'dominioBase': dominios.base_visivel(),
             'podeCriar': pode_criar(p), 'podePublicar': _pode_publicar(p),
             'administra': bool(p and administra_plataforma(p)),
             'pessoa': resumo(p) if p else None}
@@ -189,7 +193,7 @@ def formato(db, e, p, publico=False):
         if e.dominio and e.dominio_situacao == 'conferido':
             url = f'https://{e.dominio}/'
         elif config().dominio_base and e.situacao == 'publicado':
-            url = f'https://{e.slug}.{config().dominio_base}/'
+            url = dominios.endereco_gratis(e.slug)
         numeros = db.execute(select(func.count().filter(Participacao.situacao == 'confirmada'),
                                     func.count(Participacao.credenciado_em))).one()
         return dict(slug=e.slug, nome=e.nome, sigla=e.sigla, resumo=e.resumo, descricao=e.descricao,
@@ -212,16 +216,20 @@ def meus(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     return [formato(db, e, p) for e in db.scalars(select(Evento).where(Evento.id.in_(ids)).order_by(Evento.inicio.desc()))]
 
 
+def _conferir_slug(slug):
+    if not re.fullmatch(SLUG, slug):
+        raise HTTPException(422, 'Use de 3 a 40 letras minúsculas, números ou hífens no endereço.')
+    if slug in RESERVADOS:
+        raise HTTPException(422, 'Este endereço é reservado. Escolha outro.')
+
+
 def _criar(db, p, dados):
     if not pode_criar(p):
         raise HTTPException(403, 'Confirme sua identidade antes de criar um evento.')
     slug = dados.pop('slug', None)
     if slug is None:
         slug = _sugestao(db, dados['nome'])
-    if not re.fullmatch(SLUG, slug):
-        raise HTTPException(422, 'Use de 3 a 40 letras minúsculas, números ou hífens no endereço.')
-    if slug in RESERVADOS:
-        raise HTTPException(422, 'Este endereço é reservado. Escolha outro.')
+    _conferir_slug(slug)
     e = Evento(slug=slug, criado_por=p.id, fuso=config().fuso, sigla=_curto(dados['nome']), inscricao={'modo': 'agenda'})
     _editar(e, dados)
     db.add(e)
@@ -265,10 +273,25 @@ def ler(slug: str, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sess
 
 
 @rota.patch('/eventos/{slug}')
-def editar(slug: str, n: Edicao, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
+def editar(slug: str, n: Mudanca, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Altera os dados e a identidade visual do evento."""
     e = _gerenciar(db, slug, p)
-    _editar(e, n.model_dump(exclude_unset=True))
+    dados = n.model_dump(exclude_unset=True)
+    novo = dados.pop('slug', None)
+    if novo and novo != e.slug:
+        with no_evento(e):
+            if p.papel != 'dono':
+                raise HTTPException(403, 'Só quem criou o evento muda o endereço.')
+        if e.padrao:
+            raise HTTPException(422, 'O endereço deste evento é o da plataforma.')
+        _conferir_slug(novo)
+        e.slug = novo
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, 'Este endereço já está em uso. Escolha outro.')
+    _editar(e, dados)
     if e.situacao == 'publicado' and _faltas(e):
         raise HTTPException(422, _faltas(e)[0]['texto'])
     db.commit()

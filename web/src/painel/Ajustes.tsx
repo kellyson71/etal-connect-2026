@@ -35,9 +35,10 @@ export const Titulo = ({ t }: { t: string }) => <h2 className="sr-only">{t}</h2>
 export function Salvar({ sujo, salvar, children }: { sujo: boolean; salvar: () => Promise<unknown>; children: ReactNode }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
-  useSujo(sujo);
+  const enviar = async () => { setErro(''); setIndo(true); try { await salvar(); return true; } catch (y) { setErro(mensagem(y)); return false; } finally { setIndo(false); } };
+  useSujo(sujo, enviar);
   return (
-    <form noValidate className="grid gap-5" onSubmit={async (x: FormEvent) => { x.preventDefault(); setErro(''); setIndo(true); try { await salvar(); } catch (y) { setErro(mensagem(y)); } finally { setIndo(false); } }}>
+    <form noValidate className="grid gap-5" onSubmit={(x: FormEvent) => { x.preventDefault(); void enviar(); }}>
       {children}<BarraSalvar sujo={sujo} indo={indo} erro={erro} />
     </form>
   );
@@ -198,7 +199,7 @@ export function Ajustes() {
   return (
     <>
       <div className="-mx-4 mb-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"><PillNav items={PARTES.map(([k, t, Ic]) => ({ label: t, href: `${base}?ir=${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${base}?ir=${parte}`} theme="light" size="md" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor="#141b2b" highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" intro={false} ariaLabel="Partes dos ajustes" /></div>
-      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', parte === 'aparencia' && 'mx-auto max-w-5xl', !['evento', 'recursos', 'perfil', 'aparencia'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
+      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', parte === 'aparencia' && 'mx-auto max-w-5xl', parte === 'entrada' && 'mx-auto max-w-6xl', !['evento', 'recursos', 'perfil', 'aparencia', 'entrada'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
     </>
   );
 }

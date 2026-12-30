@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, FileDown, ImageUp, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useFrentes, type Arte } from '@/components/CrachaVivo';
 import type { Modelo } from '@/lib/arteCracha';
 import { mensagem } from '@/lib/api';
@@ -40,14 +41,18 @@ export function ArteDoCracha({ arte, modelo, minha, escolher, enviada, enviando 
   const pdf = (todos: boolean) => fazer((sinal) => exportar(ev, evento, arte, todos, setEtapa, sinal), true);
   const cartao = 'group grid gap-2 rounded-2xl p-1.5 text-center text-[15px] font-semibold outline-ring transition-colors hover:bg-secondary/60 focus-visible:outline-3 aria-checked:bg-[color-mix(in_srgb,var(--ev)_12%,white)]';
   const folha = 'aspect-[1024/1440] w-full rounded-xl shadow-[0_10px_22px_-14px_#0f1c4099,0_0_0_1px_#0f1c4014] transition-transform duration-300 group-aria-checked:shadow-[0_0_0_3px_var(--ev)] motion-safe:group-hover:-translate-y-0.5';
-  const usado = modelo === 'proprio' ? 4 : MODELOS.findIndex(([m]) => m === modelo);
   return <section>
-    <h3 id="modelos" className="mb-3 text-[15px] font-semibold">Crachá</h3>
     <fieldset disabled={!!etapa} className="min-w-0">
-      <div className="flex items-center gap-4 rounded-3xl p-3 shadow-[inset_0_0_0_1px_#e3e7ee]">
-        {frentes[usado] ? <img src={frentes[usado]} alt="" className="w-16 rounded-lg shadow-[0_8px_18px_-12px_#0f1c4099,0_0_0_1px_#0f1c4014]" /> : <span className="aspect-[1024/1440] w-16 rounded-lg bg-secondary" />}
-        <b className="min-w-0 flex-1 text-lg font-semibold">{modelo === 'proprio' ? 'O seu' : MODELOS[usado][1]}</b>
-        <Button type="button" variant="secondary" aria-expanded={aberto} aria-controls="outros-modelos" className="h-12 rounded-full px-5 text-base font-semibold" onClick={() => setAberto(!aberto)}>{aberto ? 'Fechar' : <span>Outros<span className="max-sm:sr-only"> modelos</span></span>}<ChevronDown className={aberto ? 'rotate-180 transition-transform' : 'transition-transform'} /></Button>
+      <div className="flex min-h-11 flex-wrap items-center gap-1">
+        <h3 id="modelos" className="text-[15px] font-semibold">Crachá</h3>
+        <Button type="button" variant="ghost" size="sm" aria-expanded={aberto} aria-controls="outros-modelos" className="rounded-full text-[15px] font-normal text-muted-foreground" onClick={() => setAberto(!aberto)}>{aberto ? 'Fechar' : 'Trocar modelo'}<ChevronDown className={aberto ? 'rotate-180 transition-transform' : 'transition-transform'} /></Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button type="button" variant="outline" className="ml-auto h-11 rounded-full bg-white px-5 text-base"><FileDown />Exportar crachá</Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+            <DropdownMenuItem className="min-h-11 rounded-xl text-base" onSelect={() => pdf(true)}>Inscritos confirmados</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11 rounded-xl text-base" onSelect={() => pdf(false)}>Em branco</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div id="outros-modelos" hidden={!aberto} className="mt-3">
       <div role="radiogroup" aria-labelledby="modelos" className="grid grid-cols-5 gap-1.5 max-sm:grid-cols-3">
@@ -61,11 +66,6 @@ export function ArteDoCracha({ arte, modelo, minha, escolher, enviada, enviando 
         {([['png', 'Recorte em PNG'], ['pdf', 'Em PDF']] as const).map(([tipo, t]) => <Button type="button" key={tipo} variant="outline" className="h-11 rounded-full bg-white" onClick={() => fazer(() => baixarModelo(tipo))}><Scissors />{t}</Button>)}
         {minha && <Button type="button" variant="outline" className="h-11 rounded-full bg-white" onClick={() => arquivo.current?.click()}><ImageUp />Trocar a arte</Button>}
       </div>}
-      <h3 className="mt-6 mb-2 text-[15px] font-semibold">PDF para a gráfica</h3>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="h-11 rounded-full bg-white" onClick={() => pdf(false)}><FileDown />Em branco</Button>
-        <Button type="button" variant="outline" className="h-11 rounded-full bg-white" onClick={() => pdf(true)}><FileDown />Inscritos confirmados</Button>
-      </div>
     </fieldset>
     <div className="flex items-center justify-between"><span role="status" className="mt-2 font-medium">{etapa}</span>{gerando && <Button type="button" variant="ghost" onClick={() => controle.current?.abort()}>Cancelar</Button>}</div>
     <p role="alert" className="text-destructive empty:hidden">{erro}</p>

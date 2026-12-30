@@ -9,11 +9,13 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { GuiaDns } from './GuiaDns';
 import { Button } from '@/components/ui/button';
 import { corDeTela } from '@/lib/cor';
-import { EXEMPLO, enderecoCurto, mensagem, useDados } from '@/lib/api';
+import { guarda, irPara, PAINEL } from '@/lib/rota';
+import { api, EXEMPLO, enderecoCurto, mensagem, useDados } from '@/lib/api';
 import { Marca, urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
-import { useEvento } from './App';
+import { useEvento, useSujo } from './App';
 import { DominioProprio, dominioValido } from './Identidade';
+import { NomeDoEndereco, useLivre } from './NomeDoEndereco';
 import { Abrindo, BotaoCopiar, Confirmar, Falhou } from './pecas';
 
 type Registro = { tipo: string; nome: string; nomeRelativo?: string; esperado: string | string[]; encontrado: string[] | null; situacao: string };
@@ -99,6 +101,37 @@ function Registros({ rs }: { rs: Registro[] }) {
     </li>); })}</ul>;
 }
 
+/* Endereço grátis: quem criou o evento escolhe o nome. */
+function Gratis({ fixo }: { fixo: string }) {
+  const { evento: e, base } = useEvento();
+  const [nome, setNome] = useState(e.slug);
+  const [indo, setIndo] = useState(false);
+  const [avisar, setAvisar] = useState(false);
+  const [falha, setFalha] = useState('');
+  const mudou = nome !== e.slug;
+  const livre = useLivre(mudou ? nome : '');
+  const pode = e.papel === 'dono' && !e.padrao && !EXEMPLO;
+  const salvar = async () => {
+    setIndo(true); setFalha('');
+    try {
+      const n = await api.patch<{ slug: string }>(`/eventos/${e.slug}`, { slug: nome });
+      guarda.sujo = false;
+      toast.success('Endereço trocado');
+      irPara(`${PAINEL}/${n.slug}/ajustes?ir=endereco`);
+      return true;
+    } catch (x) { setFalha(mensagem(x)); return false; } finally { setIndo(false); }
+  };
+  useSujo(mudou && !indo);
+  if (e.padrao) return <div className="flex items-center gap-2 rounded-2xl bg-secondary/70 p-2 pl-4"><b className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{enderecoCurto(fixo)}</b><BotaoCopiar texto={fixo} className="bg-white">Copiar</BotaoCopiar></div>;
+  return <form onSubmit={(x) => { x.preventDefault(); if (!mudou || !livre?.ok || indo) return; if (e.situacao === 'rascunho') void salvar(); else setAvisar(true); }}>
+    <NomeDoEndereco valor={nome} mudar={setNome} base={base} livre={livre} desligado={!pode || indo} className="bg-secondary/70">
+      {mudou ? <Button disabled={!livre?.ok || indo} className="h-11 rounded-full px-5 text-base">{indo ? 'Trocando…' : 'Trocar'}</Button> : <BotaoCopiar texto={fixo} className="bg-white">Copiar</BotaoCopiar>}
+    </NomeDoEndereco>
+    <p role="alert" className="mt-3 font-medium text-destructive empty:hidden">{falha}</p>
+    <Confirmar aberto={avisar} fechar={() => setAvisar(false)} titulo="Trocar o endereço?" acao="Trocar" fazer={async () => { await salvar(); }}>Links e QRs já divulgados com <b>{e.slug}</b> deixam de abrir.</Confirmar>
+  </form>;
+}
+
 export function Endereco() {
   const { evento: e, ev, recarregar } = useEvento();
   const { dados: d, erro, recarregar: ler, setDados } = useDados(() => ev.get<Resposta>('/org/dominio'), [ev]);
@@ -140,6 +173,8 @@ export function Endereco() {
   if (erro) return <Falhou erro={erro} denovo={ler} />;
   if (!d) return <Abrindo />;
   const fixo = EXEMPLO ? `https://connect.exemplo.br${e.urlCaminho}` : new URL(e.urlCaminho, location.origin).href;
+  // Com domínio próprio conferido, `url` é ele; sem isso, já é o endereço grátis.
+  const gratis = d.dominio ? fixo : new URL(e.url, location.origin).href;
   const rs = d.registros || [], qual = site || d.provedor || '', S = SITES[qual];
   const guardar = async (dominio: string) => {
     setIndo(true); setFalha(''); geracao.current++;
@@ -176,7 +211,7 @@ export function Endereco() {
         <ToggleGroupItem key={k} value={k} disabled={!dono && !!d.dominio && k === 'gratis'} className="h-13 rounded-2xl! bg-secondary/70 px-1 text-sm data-[state=on]:bg-ev data-[state=on]:text-ev-tinta sm:text-base">{t}</ToggleGroupItem>)}
     </ToggleGroup>
     {!proprio ? <>
-      <div className="flex items-center gap-2 rounded-2xl bg-secondary/70 p-2 pl-4"><b className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{enderecoCurto(fixo)}</b><BotaoCopiar texto={fixo} className="bg-white">Copiar</BotaoCopiar></div>
+      <Gratis fixo={gratis} />
       {desfazer !== null && <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">Endereço grátis ativado
         <Button disabled={indo} variant="outline" className="rounded-full" onClick={() => desfazer ? guardar(desfazer) : escolher('proprio')}><Undo2 />Desfazer</Button></div>}
     </> : !d.dominio ? (!dono ? <p>Só quem criou o evento pode ligar um domínio próprio.</p> : <form className="rounded-3xl bg-secondary/60 p-4 sm:p-5" onSubmit={(x) => { x.preventDefault(); guardar(novo); }}>

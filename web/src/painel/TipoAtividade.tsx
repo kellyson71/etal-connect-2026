@@ -13,7 +13,7 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Atividade } from '@/lib/api';
@@ -49,6 +49,8 @@ function Sinal({ tipo }: { tipo: string }) {
 export function TipoAtividade({ valor, mudar, todas }: { valor: string; mudar: (v: string) => void; todas: Atividade[] }) {
   const [aberto, abrir] = useState(false);
   const [busca, buscar] = useState('');
+  const [criando, setCriando] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
   const nomes = new Set(['outro']);
   const filtrar = (t: string) => {
     const k = chave(t);
@@ -59,6 +61,8 @@ export function TipoAtividade({ valor, mudar, todas }: { valor: string; mudar: (
   const usadas = todas.map((a) => a.type).filter(filtrar);
   const sugestoes = [...tipos.keys()].filter(filtrar);
   const novo = busca.trim();
+  const existe = nomes.has(chave(novo));
+  const podeCriar = novo.length >= 2 && !existe;
   const escolher = (t: string) => {
     mudar(t);
     abrir(false);
@@ -80,6 +84,7 @@ export function TipoAtividade({ valor, mudar, todas }: { valor: string; mudar: (
       open={aberto}
       onOpenChange={(v) => {
         buscar('');
+        setCriando(false);
         abrir(v);
       }}
     >
@@ -91,6 +96,7 @@ export function TipoAtividade({ valor, mudar, todas }: { valor: string; mudar: (
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               buscar('');
+              setCriando(false);
               abrir(true);
             }
           }}
@@ -110,24 +116,43 @@ export function TipoAtividade({ valor, mudar, todas }: { valor: string; mudar: (
         className="w-[max(17rem,var(--radix-popover-trigger-width))] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl p-1 shadow-xl"
       >
         <Command shouldFilter={false} label="Tipo de atividade" className="**:data-[slot=command-input-wrapper]:h-11">
-          <CommandInput placeholder="Buscar ou criar tipo" maxLength={40} value={busca} onValueChange={buscar} className="text-base" />
+          <CommandInput
+            ref={campo}
+            placeholder={criando ? 'Nome do novo tipo' : 'Buscar tipo'}
+            maxLength={40}
+            value={busca}
+            onValueChange={buscar}
+            onKeyDown={(e) => {
+              // Enter escolhe o tipo encontrado; só cria quando a pessoa pediu ou quando nada combina.
+              if (e.key !== 'Enter' || (!criando && (usadas.length || sugestoes.length))) return;
+              if (podeCriar) {
+                e.preventDefault();
+                escolher(novo);
+              }
+            }}
+            className="text-base"
+          />
+          {!(novo && existe) && (
+            <button
+              type="button"
+              disabled={criando && !podeCriar}
+              onClick={() => {
+                if (podeCriar) return escolher(novo);
+                setCriando(true);
+                campo.current?.focus();
+              }}
+              className="foco m-1 mt-2 flex min-h-12 items-center gap-2.5 rounded-xl bg-ev px-3 text-left font-semibold text-ev-tinta outline-ring transition-opacity hover:bg-ev/90 focus-visible:outline-3 disabled:opacity-45"
+            >
+              <Plus aria-hidden className="size-5 shrink-0" />
+              <span className="min-w-0 flex-1 wrap-anywhere">{podeCriar ? `Criar “${novo}”` : 'Criar tipo'}</span>
+            </button>
+          )}
           <CommandList className="max-h-[min(19rem,42dvh)]">
-            {grupo('Neste evento', usadas)}
-            {grupo('Sugestões', sugestoes)}
-            {novo.length >= 2 && !nomes.has(chave(novo)) && (
-              <CommandItem
-                value={novo}
-                onSelect={() => escolher(novo)}
-                className="min-h-12 cursor-pointer rounded-xl text-base font-semibold"
-              >
-                <Sinal tipo={novo} />
-                <span className="min-w-0 flex-1 wrap-anywhere">Criar “{novo}”</span>
-                <Plus />
-              </CommandItem>
-            )}
-            {!usadas.length && !sugestoes.length && (novo.length < 2 || chave(novo) === 'outro') && (
+            {(!criando || novo) && grupo('Neste evento', usadas)}
+            {(!criando || novo) && grupo('Sugestões', sugestoes)}
+            {chave(novo) === 'outro' && (
               <p role="status" className="p-3 text-sm text-muted-foreground">
-                Digite o nome do tipo.
+                Escreva um nome mais específico.
               </p>
             )}
           </CommandList>

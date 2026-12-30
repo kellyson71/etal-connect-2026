@@ -60,6 +60,21 @@ def alvo() -> str:
     return _configurado(config().dominio_alvo) if config().dominio_alvo else plataforma()
 
 
+def base_local() -> bool:
+    """No computador de quem desenvolve, ETAL_DOMINIO_BASE=localhost abre os eventos em <nome>.localhost:<porta>."""
+    return config().dominio_base.strip('.').lower() == 'localhost'
+
+
+def base_visivel() -> str:
+    """O que vem depois do nome do evento no endereço grátis."""
+    porta = urlsplit(config().url_publica).port if base_local() else None
+    return config().dominio_base.strip('.') + (f':{porta}' if porta else '')
+
+
+def endereco_gratis(slug: str) -> str:
+    return f"{'http' if base_local() else 'https'}://{slug}.{base_visivel()}/"
+
+
 def normalizar(valor: str) -> str:
     nome = nome_dns(valor)
     if len(nome) > 245:

@@ -79,7 +79,7 @@ export function Perguntas({ titulo, lista, mudar, doPerfil, prontas }: { titulo:
   const nova = (q = novaPergunta()) => { mudar([...lista, q]); if (!q.rotulo) setAberta(q.id); };
   const sugestoes = prontas ? prontas.filter((q) => !lista.some((p) => p.id === q.id)).map((q) => novaPergunta(q.rotulo, q.tipo, q.opcoes, q.ajuda, q.id)) : PRONTAS.filter(([t]) => !lista.some((p) => p.rotulo === t)).map(([t, k, o]) => novaPergunta(t, k, o));
   return (
-    <section><div className="mb-3 flex flex-wrap items-center justify-between gap-1"><h3 className="text-lg">{titulo}</h3>
+    <section><div className="mb-3 flex flex-wrap items-center justify-between gap-1 empty:hidden">{titulo && <h3 className="text-lg">{titulo}</h3>}
       {!!lista.length && !doPerfil && <VerFormulario titulo={titulo} lista={lista} />}</div>
       <ol className="grid grid-cols-[minmax(0,1fr)] gap-2.5"><AnimatePresence initial={false}>{lista.map((p, i) => { const on = aberta === p.id; const Ic = p.tipo === 'contato' ? Contact : TIPOS.find(([k]) => k === p.tipo)?.[2] || TextCursorInput; return (
         <motion.li key={p.id} layout={!parado} initial={parado ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }} className={cn('overflow-hidden rounded-2xl bg-secondary/60', on && 'bg-white shadow-[0_0_0_2px_var(--ev)]')}>

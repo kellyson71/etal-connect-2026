@@ -12,10 +12,10 @@ if (location.hash.startsWith('#/') || location.pathname.endsWith('.html')) {
 }
 
 /* Tela com mudança não salva avisa aqui; sair dela pergunta antes. */
-export const guarda = { sujo: false };
+export const guarda: { sujo: boolean; /** Salva a tela; responde se deu certo. */ salvar: (() => Promise<boolean>) | null } = { sujo: false, salvar: null };
 let perguntar: ((seguir: () => void) => void) | null = null;
 export const aoSairSujo = (f: typeof perguntar) => { perguntar = f; };
-/** Segue na hora, ou depois que a pessoa aceitar perder o que não salvou. */
+/** Segue na hora, ou depois que a pessoa salvar ou aceitar perder o que mudou. */
 export function sairPara(seguir: () => void) {
   if (guarda.sujo && perguntar) perguntar(() => { guarda.sujo = false; seguir(); }); else seguir();
 }

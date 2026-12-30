@@ -343,7 +343,7 @@ const buzz = (p) => {
 const SAVE_KEY = 'etal-perfil';
 const API = window.ETAL_API; // null: só dados de exemplo
 /* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
-const assetUrl = (p) => window.ASSET_DATA?.[p] || (API ? API.url(p) : p);
+const assetUrl = (p) => window.ASSET_DATA?.[p] || (API && !p.startsWith('blob:') ? API.url(p) : p);
 const linkAtividade = (id) => new URL(`?abrir=${encodeURIComponent(id)}`, location.href).href;
 /* /demo (ou ?demo=1): ferramentas de teste, como os botões que simulam a leitura dos QRs. */
 const DEMO = /^\/(demo|homologacao)(\/|$)/.test(EVENTO.caminho) || new URLSearchParams(location.search).has('demo');

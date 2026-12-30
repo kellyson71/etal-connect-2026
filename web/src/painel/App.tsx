@@ -1,4 +1,5 @@
 /* Casca do painel: a barra de cima, as áreas do evento e a troca de telas. */
+import { motion } from 'motion/react';
 import { PAINEL, aoSairSujo, guarda, useRota } from '@/lib/rota';
 import { CalendarRange, Check, ChevronDown, ChevronLeft, ExternalLink, LayoutDashboard, LogOut, MoreHorizontal, UserRound, PencilLine, Plus, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -39,12 +40,19 @@ const AREAS = [
   ['ajustes', 'Ajustes', Settings2, Ajustes],
 ] as const;
 
-type Contexto = { eu: Plataforma['pessoa'];  evento: Evento; podePublicar: boolean; ev: Api; q: URLSearchParams; recarregar: () => Promise<void>; mudarEstado: (a: Acao) => void };
+type Contexto = { eu: Plataforma['pessoa'];  evento: Evento; podePublicar: boolean; /** Domínio dos endereços grátis. */ base: string | null; ev: Api; q: URLSearchParams; recarregar: () => Promise<void>; mudarEstado: (a: Acao) => void };
 const Ctx = createContext<Contexto | null>(null);
 export const useEvento = () => useContext(Ctx)!;
 
-export function useSujo(sujo: boolean) {
-  useEffect(() => { guarda.sujo = sujo; return () => { guarda.sujo = false; }; }, [sujo]);
+/** Com `salvar`, o aviso de saída também oferece "Salvar e sair". */
+export function useSujo(sujo: boolean, salvar?: () => Promise<boolean>) {
+  const ultimo = useRef(salvar);
+  useEffect(() => { ultimo.current = salvar; });
+  const pode = !!salvar;
+  useEffect(() => {
+    guarda.sujo = sujo; guarda.salvar = pode ? () => ultimo.current!() : null;
+    return () => { guarda.sujo = false; guarda.salvar = null; };
+  }, [sujo, pode]);
 }
 
 /* Na raiz, para valer também em janelas e folhas, que abrem fora da árvore da tela. */
@@ -103,7 +111,7 @@ function Trocar({ e }: { e: Evento }) {
   const { dados } = useDados(async () => (aberto ? (await api.get<Evento[]>('/eventos')).filter((x) => x.fase !== 'depois' || x.slug === e.slug).sort((a, b) => Number(b.fase === 'aovivo') - Number(a.fase === 'aovivo') || a.inicio.localeCompare(b.inicio)) : null), [aberto]);
   return (
     <DropdownMenu open={aberto} onOpenChange={setAberto}>
-      <DropdownMenuTrigger className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-1.5 font-titulo text-lg font-semibold tracking-tight outline-ring hover:bg-white/60 focus-visible:outline-3"><span className="truncate">{e.nome}</span><ChevronDown aria-label="Trocar de evento" className="size-4.5 shrink-0 text-muted-foreground" /></DropdownMenuTrigger>
+      <DropdownMenuTrigger className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-1.5 font-titulo text-lg font-semibold tracking-tight outline-ring hover:bg-white/60 focus-visible:outline-3"><Marca nome={e.nome} cor={e.cor} logo={urlDaLogo(e.logo, e.slug)} className="mr-1 size-9" /><span className="truncate">{e.nome}</span><ChevronDown aria-label="Trocar de evento" className="size-4.5 shrink-0 text-muted-foreground" /></DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-[70dvh] w-80 rounded-3xl p-2">{!dados ? <p className="abrindo px-3 py-2 text-muted-foreground">Abrindo…</p> : dados.map((x) => (
         <DropdownMenuItem key={x.slug} asChild className="gap-3 rounded-2xl p-2"><a href={`${PAINEL}/${x.slug}/${x.fase === 'aovivo' ? 'dia' : 'resumo'}`} aria-current={x.slug === e.slug || undefined}><Marca nome={x.nome} cor={x.cor} logo={urlDaLogo(x.logo, x.slug)} className="size-11" /><span className="min-w-0 flex-1"><b className="block truncate text-base font-semibold">{x.nome}</b><span className="block text-sm text-muted-foreground">{faseTexto(x)}</span></span>{x.slug === e.slug && <Check aria-hidden className="size-5" />}</a></DropdownMenuItem>))}</DropdownMenuContent>
     </DropdownMenu>
@@ -149,7 +157,7 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
   const areas = e.papel === 'monitor' ? AREAS.filter(([k]) => k === 'dia') : AREAS;
   const [titulo, texto, botao] = (pergunta && PERGUNTA[pergunta]) || ['', '', ''];
   return (
-    <Ctx value={{ eu: p.pessoa, evento: e, podePublicar: p.podePublicar, ev, q, recarregar, mudarEstado: mudar }}>
+    <Ctx value={{ eu: p.pessoa, evento: e, podePublicar: p.podePublicar, base: p.dominioBase, ev, q, recarregar, mudarEstado: mudar }}>
       <Casca p={p} voltar topo={<DoEvento e={e} mudar={mudar} />}>
         <div className="mx-auto mt-5 max-w-[1320px]">
           {areas.length > 1 && <div className="mb-8 max-lg:hidden"><PillNav items={areas.map(([k, t, Ic]) => ({ label: t, href: `${PAINEL}/${slug}/${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${PAINEL}/${slug}/${real[0]}`} theme="light" size="lg" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor={corDeTela(e.cor)} highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" ariaLabel="Áreas do evento" /></div>}
@@ -161,7 +169,7 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
               </a>
             ))}
           </nav>
-          <main id="conteudo" className="min-w-0 pb-28 lg:pb-16">
+          <main id="conteudo" className={cn('min-w-0 pb-28', real[0] === 'programacao' ? 'lg:pb-5' : 'lg:pb-16')}>
             <h1 className="sr-only">{real[1]}</h1>
             <Suspense fallback={<Abrindo />}><Tela key={real[0]} /></Suspense>
           </main>
@@ -186,13 +194,31 @@ function Casca({ p, voltar, sobre, titulo, semFoto, topo, children }: PropsCasca
 /* O aviso de sair sem salvar, no lugar do alerta do navegador. */
 function AvisoDeSaida() {
   const [seguir, setSeguir] = useState<(() => void) | null>(null);
+  const [indo, setIndo] = useState(false);
   useEffect(() => { aoSairSujo((f) => setSeguir(() => f)); return () => aoSairSujo(null); }, []);
-  const ultima = seguir;
+  const salvar = async () => {
+    setIndo(true);
+    const ok = await guarda.salvar!();
+    setIndo(false); setSeguir(null);
+    // Se não salvou, a pessoa continua na tela, que mostra o que falta.
+    if (ok) seguir?.();
+  };
   return (
-    <AlertDialog open={!!seguir} onOpenChange={(v) => !v && setSeguir(null)}>
-      <AlertDialogContent className="rounded-3xl sm:max-w-sm">
-        <AlertDialogHeader className="items-center text-center sm:text-center"><span aria-hidden className="mb-2 grid size-16 place-items-center rounded-full bg-[#fdeccd] text-[#8a4b00]"><PencilLine className="size-7" /></span><AlertDialogTitle className="text-2xl">Sair sem salvar?</AlertDialogTitle><AlertDialogDescription className="text-base">O que você mudou aqui vai se perder.</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter className="mt-2 grid grid-cols-2 gap-2"><Button variant="ghost" className="h-12 rounded-full text-base text-destructive hover:text-destructive" onClick={() => { setSeguir(null); ultima?.(); }}>Sair</Button><AlertDialogCancel className="mt-0 h-12 rounded-full border-0 bg-foreground text-base text-background hover:bg-foreground/90 hover:text-background">Continuar aqui</AlertDialogCancel></AlertDialogFooter>
+    <AlertDialog open={!!seguir} onOpenChange={(v) => !v && !indo && setSeguir(null)}>
+      <AlertDialogContent className="gap-0 overflow-hidden rounded-[2rem] border-0 p-0 sm:max-w-[25rem]">
+        {/* A folha que ainda não foi guardada. */}
+        <div aria-hidden className="flex h-36 items-end justify-center overflow-hidden bg-[color-mix(in_srgb,var(--ev,#2b4f9e)_16%,white)]">
+          <motion.div initial={{ y: 70, rotate: 0 }} animate={{ y: 14, rotate: -4 }} transition={{ type: 'spring', stiffness: 210, damping: 19, delay: 0.06 }} className="relative grid h-28 w-44 content-start gap-2.5 rounded-t-2xl bg-white p-4 shadow-[0_18px_40px_-18px_#0f1c4080]">
+            <span className="h-3 w-24 rounded-full bg-ev" /><span className="h-2 w-full rounded-full bg-secondary" /><span className="h-2 w-3/4 rounded-full bg-secondary" />
+            <span className="absolute -top-4 -right-4 grid size-11 rotate-4 place-items-center rounded-full bg-ev text-ev-tinta shadow-lg"><PencilLine className="size-5" /></span>
+          </motion.div>
+        </div>
+        <AlertDialogHeader className="block px-6 pt-6 text-center sm:text-center"><AlertDialogTitle className="text-2xl">{guarda.salvar ? 'Salvar antes de sair?' : 'Sair sem salvar?'}</AlertDialogTitle><AlertDialogDescription className="sr-only">O que você mudou nesta tela ainda não foi salvo.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter className="grid gap-2 p-6 pt-5 sm:grid">
+          {guarda.salvar && <Button autoFocus disabled={indo} className="h-13 rounded-full bg-ev text-base font-semibold text-ev-tinta hover:bg-ev/90" onClick={salvar}>{indo ? 'Salvando…' : 'Salvar e sair'}</Button>}
+          <AlertDialogCancel disabled={indo} className="mt-0 h-13 rounded-full border-0 bg-secondary text-base font-semibold">Continuar editando</AlertDialogCancel>
+          <Button variant="ghost" disabled={indo} className="h-11 rounded-full text-[15px] text-destructive hover:text-destructive" onClick={() => { setSeguir(null); seguir?.(); }}>Sair sem salvar</Button>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );

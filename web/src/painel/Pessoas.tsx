@@ -1,11 +1,10 @@
 /* Pessoas: uma lista só, de inscritos a credenciados. A ficha abre ao lado. */
-import { Check, Download, ListFilter, X } from 'lucide-react';
+import { Check, ChevronDown, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -13,14 +12,24 @@ import { programacao, mensagem, useDados, type Atividade, type FormInscricao, ty
 import { conta, quando } from '@/lib/datas';
 import { telefoneLegivel } from '@/lib/campos';
 import { CAMPOS } from '@/lib/formulario';
+import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
-import { Abrindo, Busca, Confirmar, Escolha, Falhou } from './pecas';
+import { Abrindo, Busca, Confirmar, Falhou } from './pecas';
 
 const SIT: Record<string, string> = { confirmada: 'Confirmada', espera: 'Na espera', cancelada: 'Cancelada' };
 const FILTROS: [string, string][] = [['', 'Todas'], ['espera', 'Na espera'], ['credenciada', 'Já chegaram'], ['cancelada', 'Canceladas']];
 export const Situacao = ({ s, aprovar }: { s: string | null; aprovar?: boolean }) => <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap', s === 'confirmada' ? 'bg-[#e2f1e8] text-[#17653f]' : s === 'espera' ? 'bg-[#fdeccd] text-[#6f3c00]' : 'bg-secondary text-muted-foreground')}>{aprovar && s === 'espera' ? 'Para aprovar' : (s && SIT[s]) || 'Só entrou no app'}</span>;
-export const Iniciais = ({ nome }: { nome: string }) => <Avatar className="size-10"><AvatarFallback className="bg-[color-mix(in_srgb,var(--ev)_13%,white)] text-[15px] font-semibold">{nome.split(' ').filter(Boolean).map((x) => x[0]).filter((_, i, a) => !i || i === a.length - 1).join('')}</AvatarFallback></Avatar>;
+function Retrato({ p, className }: { p: Inscrito; className?: string }) {
+  const { evento: e } = useEvento();
+  const partes = p.pessoa.nome.split(' ').filter(Boolean);
+  return <Avatar className={cn('size-11 shrink-0 text-[15px]', className)}>{p.foto && <AvatarImage src={urlDaLogo(p.foto, e.slug)} alt="" className="object-cover" />}<AvatarFallback className="bg-[color-mix(in_srgb,var(--ev)_13%,white)] text-[length:inherit] font-semibold text-foreground">{[partes[0], partes.length > 1 && partes.at(-1)].map((x) => (x ? x[0] : '')).join('').toUpperCase()}</AvatarFallback></Avatar>;
+}
+/* Filtro em texto: só ganha peso quando está valendo. */
+function Filtro({ rotulo, valor, mudar, opcoes }: { rotulo: string; valor: string; mudar: (v: string) => void; opcoes: [string, string][] }) {
+  return <DropdownMenu><DropdownMenuTrigger aria-label={`Filtrar por ${rotulo.toLowerCase()}`} className={cn('flex h-9 min-w-0 items-center gap-1 rounded-full px-3 outline-ring hover:bg-secondary focus-visible:outline-3 aria-expanded:bg-secondary', valor && 'font-semibold text-foreground')}><span className="max-w-48 truncate max-sm:max-w-24">{valor ? opcoes.find(([k]) => k === valor)?.[1] : rotulo}</span><ChevronDown aria-hidden className="size-4 shrink-0" /></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="max-h-80 w-64 rounded-2xl p-1.5"><DropdownMenuRadioGroup value={valor} onValueChange={mudar}>{opcoes.map(([k, t]) => <DropdownMenuRadioItem key={k} value={k} className="min-h-10 rounded-xl text-base">{t}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>;
+}
 
 export function Pessoas() {
   const { evento: e, ev, q, recarregar: doEvento } = useEvento();
@@ -45,26 +54,19 @@ export function Pessoas() {
   return (
     <>
       <div className="placa overflow-hidden rounded-3xl">
-        <Busca valor={busca} mudar={setBusca} rotulo="Buscar pessoa" dica={f.situacao || f.atividade ? 'Buscar' : `Buscar em ${conta(total, 'pessoa', 'pessoas')}`}>
-          <Popover>
-            <PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label="Filtrar" className={cn('size-10 rounded-full', (f.situacao || f.atividade) && 'bg-foreground text-background hover:bg-foreground hover:text-background')}><ListFilter className="size-5" /></Button></PopoverTrigger>
-            <PopoverContent align="end" className="w-72 p-2">
-              <RadioGroup value={f.situacao || 'todas'} onValueChange={(v) => troca({ situacao: v === 'todas' ? '' : v })} aria-label="Situação" className="gap-0">
-                {FILTROS.map(([k, t]) => <label key={k} className="flex h-11 cursor-pointer items-center gap-3 rounded-lg px-3 hover:bg-secondary"><RadioGroupItem value={k || 'todas'} />{k === 'espera' && i.aprovacao ? 'Para aprovar' : t}</label>)}
-              </RadioGroup>
-              <div className="mt-2 border-t pt-2"><Escolha rotulo="Atividade" valor={f.atividade} mudar={(atividade) => troca({ atividade })} opcoes={[['', 'Todas as atividades'], ...as.map((a) => [a.id, a.title] as [string, string])]} /></div>
-            </PopoverContent>
-          </Popover>
+        <Busca valor={busca} mudar={setBusca} rotulo="Buscar pessoa" dica="Buscar pessoa">
           <Tooltip><TooltipTrigger asChild><Button asChild variant="ghost" size="icon" className="-ml-2 size-10 rounded-full"><a href={ev.url('/org/inscritos.csv')} aria-label="Baixar planilha"><Download className="size-5" /></a></Button></TooltipTrigger><TooltipContent>Baixar planilha</TooltipContent></Tooltip>
         </Busca>
-        {(f.situacao || f.atividade) && <p className="flex flex-wrap gap-2 px-5 pb-4">{[f.situacao && [f.situacao === 'espera' && i.aprovacao ? 'Para aprovar' : FILTROS.find(([k]) => k === f.situacao)?.[1], { situacao: '' }], f.atividade && [as.find((a) => a.id === f.atividade)?.title, { atividade: '' }]].filter(Boolean).map((x) => { const [t, d] = x as [string, Partial<typeof f>]; return <button key={t} type="button" onClick={() => troca(d)} aria-label={`Tirar filtro ${t}`} className="flex h-9 max-w-full items-center gap-2 rounded-full bg-secondary px-3.5 text-[15px] font-medium outline-ring focus-visible:outline-3"><span className="truncate">{t}</span><X className="size-4 shrink-0" /></button>; })}</p>}
+        <div className="flex items-center gap-1 px-5 pb-2 text-[15px] text-muted-foreground"><span className="mr-auto tabular-nums">{conta(total, 'pessoa', 'pessoas')}</span>
+          <Filtro rotulo="Situação" valor={f.situacao} mudar={(situacao) => troca({ situacao })} opcoes={FILTROS.map(([k, t]) => [k, k === 'espera' && i.aprovacao ? 'Para aprovar' : t])} />
+          {as.length > 0 && <Filtro rotulo="Atividade" valor={f.atividade} mudar={(atividade) => troca({ atividade })} opcoes={[['', 'Todas'], ...as.map((a): [string, string] => [a.id, a.title])]} />}</div>
         <div className="border-t px-2 pb-2 sm:px-3">
         {!itens.length ? <p className="p-10 text-center text-muted-foreground">{filtrando ? 'Ninguém com esses filtros.' : e.fase === 'rascunho' ? 'As pessoas aparecem aqui quando o evento for publicado.' : 'Ninguém se inscreveu ainda. Divulgue o link do evento.'}</p> : (
           <Table className="text-[15px]">
             <TableHeader className="sr-only"><TableRow><TableHead>Pessoa</TableHead><TableHead>Curso ou instituição</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
             <TableBody>{itens.map((p) => (
               <TableRow key={p.pessoa.id} onClick={() => setAberta(p)} className="cursor-pointer">
-                <TableCell className="max-w-72 max-sm:max-w-[48vw]"><button className="flex min-h-13 w-full items-center gap-3.5 rounded-lg text-left outline-ring focus-visible:outline-3"><span className="min-w-0"><b className="block truncate text-base font-semibold">{p.pessoa.nome}</b><span className="block truncate text-sm text-muted-foreground">{p.pessoa.matricula || p.pessoa.email}</span></span></button></TableCell>
+                <TableCell className="max-w-72 max-sm:max-w-[48vw]"><button className="flex min-h-13 w-full items-center gap-3.5 rounded-lg text-left outline-ring focus-visible:outline-3"><Retrato p={p} /><span className="min-w-0"><b className="block truncate text-base font-semibold">{p.pessoa.nome}</b><span className="block truncate text-sm text-muted-foreground">{p.pessoa.matricula || p.pessoa.email}</span></span></button></TableCell>
                 <TableCell className="text-muted-foreground max-lg:hidden">{p.pessoa.curso || p.pessoa.instituicao}</TableCell>
                 <TableCell className="text-right">{p.credenciadoEm ? <span className="inline-flex items-center gap-1.5 font-medium text-[#17653f] tabular-nums"><Check className="size-4.5" />{quando(p.credenciadoEm)}</span>
                   : i.aprovacao && p.situacao === 'espera' ? <Button className="rounded-full" onClick={(x) => { x.stopPropagation(); aprovar(p); }}>Aprovar</Button> : p.situacao !== 'confirmada' && <Situacao s={p.situacao} aprovar={i.aprovacao} />}</TableCell>
@@ -93,7 +95,7 @@ function Pessoa({ p, i, as, fechar, mudou }: { p: Inscrito; i: FormInscricao; as
   return (
     <Sheet open onOpenChange={(v) => !v && fechar()}>
       <SheetContent className="w-full gap-6 overflow-y-auto p-6 sm:max-w-md">
-        <SheetHeader className="flex-row items-center gap-4 p-0 pr-8"><Iniciais nome={x.nome} /><div><SheetTitle className="text-xl leading-tight">{x.nome}</SheetTitle><SheetDescription asChild><div className="mt-1.5"><Situacao s={p.situacao} aprovar={i.aprovacao} /></div></SheetDescription></div></SheetHeader>
+        <SheetHeader className="flex-row items-center gap-4 p-0 pr-8"><Retrato p={p} className="size-18 text-2xl" /><div><SheetTitle className="text-xl leading-tight">{x.nome}</SheetTitle><SheetDescription asChild><div className="mt-1.5"><Situacao s={p.situacao} aprovar={i.aprovacao} /></div></SheetDescription></div></SheetHeader>
         <div className="flex flex-wrap gap-2">
           {!p.credenciadoEm && p.situacao !== 'cancelada' && <Button disabled={indo} onClick={() => fazer(() => ev.post(`/org/credenciar/${x.id}`), 'Chegada registrada')}>Registrar chegada</Button>}
           {['espera', 'cancelada'].includes(p.situacao || '') && <Button variant="outline" disabled={indo} onClick={() => fazer(() => situar('confirmada'), 'Inscrição confirmada')}>Confirmar inscrição</Button>}

@@ -1,4 +1,5 @@
 /* Peças do painel: rótulos, seletores, confirmação e estados de espera, todas em cima do shadcn/ui. */
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { CalendarDays, Check, Clock, Copy, Infinity as SemLimite, LoaderCircle, Minus, Plus, Search, X, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -140,7 +141,7 @@ export function Dia({ valor, mudar, rotulo, hora, className }: { valor: string; 
 }
 
 /** Vagas: sem limite por padrão; ligando, dá para ajustar no toque ou digitar. */
-export function Vagas({ valor, mudar, rotulo = 'Vagas no evento', max = 1000000 }: { valor: number | null; mudar: (v: number | null) => void; rotulo?: string; max?: number }) {
+export function Vagas({ valor, mudar, rotulo = 'Vagas no evento', max = 1000000, comUnidade }: { comUnidade?: boolean; valor: number | null; mudar: (v: number | null) => void; rotulo?: string; max?: number }) {
   const [digitando, setDigitando] = useState(false);
   const visor = useRef<HTMLButtonElement>(null);
   const editar = () => { if (valor === null) mudar(Math.min(max, 100)); setDigitando(true); };
@@ -148,12 +149,12 @@ export function Vagas({ valor, mudar, rotulo = 'Vagas no evento', max = 1000000 
   const bt = 'grid size-9 shrink-0 place-items-center rounded-full bg-secondary outline-ring transition-transform active:scale-90 focus-visible:outline-3 disabled:opacity-40';
   return (
     <div role="group" aria-label={rotulo} className="flex h-11 items-center gap-1 rounded-lg border border-input bg-white px-1">
-      {valor === null ? <button type="button" ref={visor} onClick={editar} className="flex h-full flex-1 items-center gap-2.5 rounded-lg px-2 text-left outline-ring focus-visible:outline-3"><SemLimite aria-hidden className="size-5 text-muted-foreground" />Sem limite</button> : <>
+      {valor === null ? <button type="button" ref={visor} onClick={editar} className="flex h-full flex-1 items-center gap-2.5 rounded-lg px-2 text-left outline-ring focus-visible:outline-3"><SemLimite aria-hidden className="size-5 text-muted-foreground" />{comUnidade ? 'Vagas sem limite' : 'Sem limite'}</button> : <>
         <button type="button" aria-label="Menos vagas" className={bt} disabled={valor <= 1} onClick={() => mudar(Math.max(1, valor - passo))}><Minus className="size-4" /></button>
         {digitando ?
           <input autoFocus onFocus={(e) => e.currentTarget.select()} onBlur={() => { if (!valor) mudar(null); setDigitando(false); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); requestAnimationFrame(() => visor.current?.focus()); } }} aria-label="Quantidade de vagas" inputMode="numeric" value={valor || ''} onChange={(x) => mudar(Math.min(max, Number(x.target.value.replace(/\D/g, '')) || 0))} className="h-9 w-0 min-w-0 flex-1 rounded-lg bg-transparent text-center font-titulo text-lg font-semibold tabular-nums outline-2 outline-ring" />
           : <button type="button" ref={visor} onClick={editar} aria-label={`Editar quantidade de vagas, ${valor}`} className="grid h-9 min-w-0 flex-1 place-items-center rounded-lg font-titulo font-semibold outline-ring hover:bg-secondary focus-visible:outline-3">
-            <span aria-live="polite" aria-atomic="true"><Counter value={valor} locale="pt-BR" format={{ useGrouping: false }} fontSize={valor >= 10000 ? 15 : 18} intro={false} duration={0.32} /></span>
+            <span aria-live="polite" aria-atomic="true"><Counter value={valor} locale="pt-BR" format={{ useGrouping: false }} fontSize={valor >= 10000 ? 15 : 18} intro={false} duration={0.32} />{comUnidade && <span className="ml-1.5 font-sans text-[15px] font-normal text-muted-foreground">{valor === 1 ? 'vaga' : 'vagas'}</span>}</span>
           </button>}
         <button type="button" aria-label="Mais vagas" disabled={valor >= max} className={bt} onClick={() => mudar(Math.min(max, valor + passo))}><Plus className="size-4" /></button>
         <button type="button" aria-label="Sem limite" title="Sem limite" className={cn(bt, 'bg-transparent text-muted-foreground')} onClick={() => mudar(null)}><SemLimite className="size-5" /></button></>}
@@ -239,4 +240,11 @@ export function faseTexto(e: Evento) {
   if (e.fase === 'depois') return 'Encerrado';
   const n = dias(h, e.inicio);
   return n === 1 ? 'Começa amanhã' : `Faltam ${n} dias`;
+}
+
+/** Troca entre duas ou três telas de uma prévia. */
+export function Lados({ rotulo, valor, mudar, opcoes }: { rotulo: string; valor: string; mudar: (v: string) => void; opcoes: [string, string][] }) {
+  return <ToggleGroup type="single" value={valor} onValueChange={(v) => v && mudar(v)} aria-label={rotulo} spacing={1} className="rounded-full bg-secondary p-1">
+    {opcoes.map(([v, t]) => <ToggleGroupItem key={v} value={v} className="h-10 rounded-full px-5 text-base font-medium data-[state=on]:bg-foreground data-[state=on]:text-background">{t}</ToggleGroupItem>)}
+  </ToggleGroup>;
 }
