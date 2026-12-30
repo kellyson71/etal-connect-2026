@@ -1,15 +1,15 @@
 /* Dia do evento: o que se usa em pé, com pressa. Receber gente, mostrar o QR, avisar, e papel se a internet cair. */
-import { Check, ClipboardCheck, Megaphone, Printer, QrCode, Send, type LucideIcon } from 'lucide-react';
+import { Check, Megaphone, Printer, QrCode, Send, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Command, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ListasPapel } from './ListasPapel';
 import { Textarea } from '@/components/ui/textarea';
-import { programacao, EXEMPLO, ferramenta, mensagem, useDados, type Atividade, type Evento, type Inscrito } from '@/lib/api';
-import { conta, diaDe, hoje, mesCurto, quando, semana } from '@/lib/datas';
+import { programacao, EXEMPLO, mensagem, useDados, type Atividade, type Evento, type Inscrito } from '@/lib/api';
+import { conta, diaDe, hoje, mesCurto, quando } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
 import { Abrindo, Busca, Confirmar, Escolha, Falhou, entrada } from './pecas';
@@ -68,7 +68,7 @@ const Sessoes = ({ as, t }: { as: Atividade[]; t: string }) => <ol>{as.map((a) =
     <span className="min-w-0"><b className="block text-[17px] leading-snug font-semibold">{a.title}</b><span className="text-[15px] text-muted-foreground">{a.room || 'Sem local'}</span></span><Qr a={a} /></li>); })}</ol>;
 
 /* As três coisas que se faz de vez em quando no dia: um toque para abrir, nada ocupando a tela antes disso. */
-const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white/60 px-4 font-medium outline-ring transition-colors hover:bg-white focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:gap-1.5 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
+const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white/60 px-4 font-medium outline-ring transition-colors hover:bg-white focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-1 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
 const Acao = ({ Ic, children, ...p }: { Ic: LucideIcon; children: ReactNode } & ComponentProps<'button'>) => <button type="button" {...p} className={ACAO}><Ic aria-hidden />{children}</button>;
 
 function Avisar({ as, avisos, novo }: { as: Atividade[]; avisos: Aviso[]; novo: () => Promise<void> }) {
@@ -112,8 +112,7 @@ export function Dia() {
       <div className="flex gap-3">
         <a target="_blank" rel="noopener" href={telao(e)} className={ACAO}><QrCode aria-hidden />QR de chegada</a>
         {e.papel !== 'monitor' && <><Avisar as={as} avisos={avisos} novo={recarregar} />
-          <Popover><PopoverTrigger asChild><Acao Ic={Printer}>Listas em papel</Acao></PopoverTrigger>
-            <PopoverContent align="end" className="grid w-64 gap-1 p-2">{[...new Set(as.map((a) => a.date))].map((d) => <Button key={d} asChild variant="ghost" className="h-11 justify-start"><a target="_blank" rel="noopener" href={ev.url(`/org/listas-papel?dia=${diaDe(d)}`)}><Printer />Imprimir {semana(d)} {diaDe(d)}</a></Button>)}<Button asChild variant="ghost" className="h-11 justify-start border-t"><a target="_blank" rel="noopener" href={ferramenta(e, 'contingencia')}><ClipboardCheck />Lançar lista preenchida</a></Button></PopoverContent></Popover></>}
+          <ListasPapel as={as}><Acao Ic={Printer}>Listas em papel</Acao></ListasPapel></>}
       </div>
       {agora.length + depois.length > 0 && <section aria-label="Agora e a seguir" className="mt-2"><Sessoes as={[...agora, ...depois]} t={t} /></section>}
     </div>
