@@ -188,8 +188,9 @@ def _registro(tipo, nome, relativo, esperado, encontrado, certo, consultado):
 
 def _por_ip(nome, relativo, destino, consultar_dns):
     """Na raiz do domínio quase nenhum provedor aceita CNAME: lá se usa o IP da plataforma. Não aceite IPs a mais."""
+    fixos = [ip.strip() for ip in config().dominio_ips.split(',') if ip.strip()]
     try:
-        certos = consultar(destino, 'A')
+        certos = fixos or consultar(destino, 'A')
     except (dns.exception.DNSException, OSError):
         if consultar_dns:
             raise
@@ -203,7 +204,8 @@ def _por_ip(nome, relativo, destino, consultar_dns):
         return [_registro('CNAME', nome, relativo, destino, ips + ipv6, False, True)]
     if not certos and not ips:
         return None
-    itens = [_registro('A', nome, relativo, certos, ips, bool(ips) and set(ips) == set(certos), consultar_dns)]
+    certo = bool(ips) and (set(ips) <= set(fixos) if fixos else set(ips) == set(certos))
+    itens = [_registro('A', nome, relativo, fixos[:1] or certos, ips, certo, consultar_dns)]
     if ipv6:
         certos6 = consultar(destino, 'AAAA')
         itens.append(_registro('AAAA', nome, relativo, certos6, ipv6, set(ipv6) == set(certos6), True))
@@ -231,6 +233,11 @@ def registros(evento: Evento, consultar_dns=False) -> list[dict]:
         for item in itens:
             item.update(situacao='ok', detalhe='O endereço foi confirmado na última conferência.')
     return itens
+
+
+def pedidos_da_hospedagem(pedidos: list[dict]) -> list[dict]:
+    """TXT que a hospedagem pede quando o domínio já esteve em outra conta."""
+    return [_registro('TXT', p['domain'], _relativo(p['domain']), p['value'], [], False, True) for p in pedidos]
 
 
 def resumo(evento: Evento, itens=None) -> dict:

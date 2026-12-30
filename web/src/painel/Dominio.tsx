@@ -97,7 +97,7 @@ function Registros({ rs }: { rs: Registro[] }) {
     <li key={r.tipo + r.curto + r.valor} data-registro={r.tipo} className={cn('registros rounded-2xl border bg-white p-2 transition-colors', ok && 'border-[#17653f]/50 bg-[#f3faf6]', outro && 'border-[#d98200]/60')}>
       <div className="flex flex-wrap items-center gap-2 px-2 pt-1 pb-2.5"><b className="rounded-lg bg-[#141b2b] px-2.5 py-1 font-mono text-sm font-semibold text-white">{r.tipo}</b><span className="min-w-0 text-[15px] leading-tight">{r.tipo === 'TXT' ? 'Prova que é seu' : 'Leva ao evento'}</span>
         <span className={cn('ml-auto flex shrink-0 items-center gap-1.5 text-[15px] font-semibold', ok ? 'text-[#17653f]' : outro ? 'text-[#8a4b00]' : 'text-muted-foreground')}>{ok ? <Check aria-hidden className="size-4.5" /> : outro ? <TriangleAlert aria-hidden className="size-4.5" /> : null}{ok ? 'Encontrado' : outro ? 'Diferente' : 'Falta'}</span></div>
-      {!ok && <div className="grid gap-2 sm:grid-cols-[minmax(0,0.42fr)_minmax(0,1fr)]!"><Copiavel rotulo="Nome" valor={r.curto} />{r.valor ? <Copiavel rotulo="Valor" valor={r.valor} /> : <p className="flex min-h-14 items-center rounded-xl bg-[#fdeccd] px-3.5 text-[15px] text-[#5a3100]">Aparece aqui quando a plataforma estiver no ar</p>}</div>}
+      {!ok && <div className="grid gap-2 sm:grid-cols-[minmax(0,0.42fr)_minmax(0,1fr)]!"><Copiavel rotulo="Nome" valor={r.curto} />{r.valor ? <Copiavel rotulo="Valor" valor={r.valor} /> : <p className="flex min-h-14 items-center rounded-xl bg-[#fdeccd] px-3.5 text-[15px] text-[#5a3100]">Falta configurar o endereço da plataforma no servidor</p>}</div>}
       {outro && !!r.encontrado?.length && <p className="px-2 pt-2.5 pb-1 text-[15px] text-[#6f3c00]">Hoje está em <b className="font-mono font-medium [overflow-wrap:anywhere]">{r.encontrado.join(', ')}</b>. {r.tipo === 'TXT' ? 'Crie mais um com o valor acima.' : 'Apague esse registro e crie o de cima.'}</p>}
     </li>); })}</ul>;
 }
@@ -185,7 +185,8 @@ export function Endereco() {
     setIndo(true);
     try { await api.patch(`/eventos/${e.slug}`, { link }); await recarregar(); } catch (x) { setFalha(mensagem(x)); } finally { setIndo(false); }
   };
-  const rs = d.registros || [], qual = provedor || d.provedor || '', S = SITES[qual];
+  const rs = d.registros || [], dnsCerto = rs.length > 0 && rs.every((r) => r.situacao === 'ok');
+  const qual = provedor || d.provedor || '', S = SITES[qual];
   const guardar = async (dominio: string) => {
     setIndo(true); setFalha(''); geracao.current++;
     try {
@@ -218,7 +219,7 @@ export function Endereco() {
     ['caminho', 'Link do site', e.padrao ? enderecoCurto(fixo) : <>site.com/<b className="font-semibold">evento</b></>],
     ['proprio', 'Domínio próprio', <b className="font-semibold">evento.com.br</b>],
   ];
-  const recado = [`Olá! Para o site do evento ${e.nome} abrir em ${d.dominio}, preciso destes registros no DNS:`, '', ...linhas(rs).filter((r) => r.valor).map((r) => `Tipo: ${r.tipo}\nNome: ${r.curto}  (completo: ${r.tipo === 'TXT' ? `_evento.${d.dominio}` : d.dominio})\nValor: ${r.valor}\nTTL: 3600\n`), 'Se já existir um registro A, AAAA ou CNAME com o mesmo nome, ele precisa sair. O certificado HTTPS é emitido sozinho depois.'].join('\n');
+  const recado = [`Olá! Para o site do evento ${e.nome} abrir em ${d.dominio}, preciso destes registros no DNS:`, '', ...linhas(rs).filter((r) => r.valor).map((r) => `Tipo: ${r.tipo}\nNome: ${r.curto}  (completo: ${r.nome})\nValor: ${r.valor}\nTTL: 3600\n`), 'Se já existir um registro A, AAAA ou CNAME com o mesmo nome, ele precisa sair. O certificado HTTPS é emitido sozinho depois.'].join('\n');
   return <>
     <h2 className="sr-only">Endereço na internet</h2>
     <ToggleGroup type="single" value={proprio ? 'proprio' : noSite ? 'caminho' : 'subdominio'} onValueChange={escolher} disabled={indo || !dono}
@@ -240,12 +241,12 @@ export function Endereco() {
             <div role="group" aria-label="Onde o domínio está" className="mb-4 flex flex-wrap gap-2">{Object.entries(SITES).map(([k, x]) => <button key={k} type="button" aria-pressed={qual === k} onClick={() => setProvedor(k)} className="flex h-11 items-center gap-2 rounded-full bg-secondary/70 px-4.5 font-medium outline-ring transition-colors hover:bg-secondary focus-visible:outline-3 aria-pressed:bg-[#141b2b] aria-pressed:text-white">{x.nome}{d.provedor === k && k !== 'outro' && <Check aria-label="É aqui que o domínio está" className="size-4" />}</button>)}</div>
             {S && <GuiaDns key={qual} provedor={qual} site={S} dominio={d.dominio} registros={linhas(rs)} />}
           </Passo>
-          <Passo n={2} titulo={linhas(rs).length === 1 ? 'Crie este registro' : `Crie estes ${linhas(rs).length} registros`} feito={rs.length > 0 && rs.every((r) => r.situacao === 'ok')} acao={d.destino !== null && <BotaoCopiar texto={recado} variant="outline" className="h-10 rounded-full bg-white px-4">Copiar para a TI</BotaoCopiar>}>
+          <Passo n={2} titulo={linhas(rs).length === 1 ? 'Crie este registro' : `Crie estes ${linhas(rs).length} registros`} feito={dnsCerto} acao={d.destino !== null && <BotaoCopiar texto={recado} variant="outline" className="h-10 rounded-full bg-white px-4">Copiar para a TI</BotaoCopiar>}>
             <Registros rs={rs} />
             <p className="mt-3 text-[15px] text-muted-foreground">Se pedir TTL, use 3600 ou deixe no automático. Não mexa nos registros de e-mail (MX).</p>
           </Passo>
           <Passo n={3} titulo="Espere conectar" fim>
-            <p className="text-[17px]">{vigiar ? 'Conferimos a cada 30 segundos.' : d.destino === null ? 'O destino ainda não foi configurado.' : 'O DNS pode levar algumas horas.'}</p>
+            <p className="text-[17px]">{dnsCerto && d.erro ? d.erro : vigiar ? 'Conferimos a cada 30 segundos.' : d.destino === null ? 'O destino ainda não foi configurado.' : 'O DNS pode levar algumas horas.'}</p>
             {dono && <Button data-conferir disabled={indo} className="mt-4 h-12 rounded-full px-6 text-base" onClick={() => conferir()}>{indo ? 'Conferindo…' : 'Conferir agora'}</Button>}
           </Passo></ol>}
       </>}

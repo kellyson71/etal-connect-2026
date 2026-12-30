@@ -343,14 +343,25 @@ def hash_token(t: str) -> str:
 
 
 def publica(request: Request | None = None) -> str:
-    """Endereço público do app: ETAL_URL_PUBLICA ou, vazio, o endereço pelo qual o pedido chegou."""
+    """Endereço público do app: ETAL_URL_PUBLICA ou, vazio, o endereço pelo qual o pedido chegou. Quem chega pelo
+    endereço do próprio evento recebe links com ele: na plataforma, a raiz não é a do evento."""
     url = config().url_publica.rstrip('/')
-    if url or request is None:
+    if request is None:
         return url + prefixo()
     h = request.headers
-    host = h.get('x-forwarded-host') or h.get('host') or request.url.netloc
-    proto = h.get('x-forwarded-proto') or request.url.scheme
-    return f'{proto.split(",")[0]}://{host.split(",")[0]}{prefixo()}'
+    host = (h.get('x-forwarded-host') or h.get('host') or request.url.netloc).split(',')[0].strip()
+    proto = (h.get('x-forwarded-proto') or request.url.scheme).split(',')[0]
+    if url and not _do_evento(host):
+        return url + prefixo()
+    return f'{proto}://{host}{prefixo()}'
+
+
+def _do_evento(host: str) -> bool:
+    e, nome = atual.get(), host.lower().split(':')[0].rstrip('.')
+    if not e or not nome:
+        return False
+    base = config().dominio_base.lower().strip('.')
+    return bool(e.dominio_situacao == 'conferido' and nome == e.dominio or base and nome == f'{e.slug}.{base}')
 
 
 def agora() -> datetime:

@@ -16,6 +16,13 @@ class Config(BaseSettings):
     url_publica: str = ''
     dominio_base: str = ''
     dominio_alvo: str = ''
+    # IPs aceitos na raiz de um domínio próprio, separados por vírgula; o primeiro é o que o painel ensina. Vazio usa os
+    # IPs do destino. Serve a hospedagens que respondem um IP diferente em cada região.
+    dominio_ips: str = ''
+    # Só na Vercel: o projeto em que cada domínio próprio precisa ser cadastrado (app/hospedagem.py).
+    vercel_projeto: str = ''
+    vercel_equipe: str = ''
+    vercel_token: str = Field('', repr=False)
     origens: str = 'http://127.0.0.1:8770,http://localhost:8770'
     cookie_seguro: bool = False
     demo: bool = False
