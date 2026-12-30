@@ -11,7 +11,8 @@ export type Evento = {
   url: string; urlCaminho: string; dominio: string | null; publicacaoPedidaEm: string | null;
   faltas: { campo: string; texto: string }[]; numeros: { inscritos: number; credenciados: number; atividades: number };
 };
-export type Pergunta = { id: string; rotulo: string; ajuda: string; tipo: string; obrigatoria: boolean; opcoes: string[] };
+export type Etiqueta = { opcao: string; texto: string; cor: string; logo?: string };
+export type Pergunta = { etiquetas?: Etiqueta[]; id: string; rotulo: string; ajuda: string; tipo: string; obrigatoria: boolean; opcoes: string[] };
 export type Atividade = {
   id: string; title: string; short: string; type: string; date: string; time: string; end: string; room: string | null; speaker: string | null;
   seats?: number | null; taken: number; description: string | null;

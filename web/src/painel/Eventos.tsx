@@ -47,12 +47,16 @@ function Mais({ e, duplicar, className }: { e: Evento; duplicar: () => void; cla
 /* O próximo evento ocupa a largura toda, por trás da barra: quanto falta, o que é e o crachá dele. */
 function Capa({ e, largo, duplicar, juntos, escolher }: { e: Evento; largo: boolean; duplicar: () => void; juntos: Evento[]; escolher: (slug: string) => void }) {
   const { dados } = useDados(async () => (e.papel === 'monitor' ? [] : doEvento(e.slug).get<PorDia[]>('/org/inscritos/por-dia')), [e.slug, e.papel]);
+  const { dados: capa } = useDados(async () => {
+    const { ajustes } = await doEvento(e.slug).get<{ ajustes: { cracha?: { arte?: string } } }>('/marca');
+    return { slug: e.slug, fundo: urlDaLogo(ajustes.cracha?.arte, e.slug) };
+  }, [e.slug]);
   const n = dias(hoje(), e.inicio);
   const vivo = e.fase === 'aovivo';
   return (
     <section style={corVars(e.cor)} className="relative isolate -mx-4 -mt-22 overflow-hidden rounded-b-[36px] bg-ev px-4 pt-22 text-ev-tinta sm:-mx-6 sm:rounded-b-[48px] sm:px-6">
       <FundoVivo cor={e.cor} />
-      <CrachaVivo arte={arteDe(e)} anchor={largo ? 'right' : 'center'} size={largo ? 0.68 : 0.82} strapLength={largo ? 0.42 : 0.3} strapWidth={0.8} breeze={0} damping={0.7} className={largo ? 'absolute! inset-0' : 'relative! -mx-4 -mt-22 h-[430px]! w-auto!'} />
+      <CrachaVivo arte={{ ...arteDe(e), fundo: capa?.slug === e.slug ? capa.fundo : undefined }} anchor={largo ? 'right' : 'center'} size={largo ? 0.68 : 0.82} strapLength={largo ? 0.42 : 0.3} strapWidth={0.8} breeze={0} damping={0.7} className={largo ? 'absolute! inset-0' : 'relative! -mx-4 -mt-22 h-[430px]! w-auto!'} />
       <div className="pointer-events-none relative mx-auto flex max-w-[1320px] flex-col gap-8 pt-6 pb-10 sm:pb-14 lg:min-h-[600px] lg:flex-row lg:items-center lg:gap-10 lg:pt-10 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
         {juntos.length > 1 && <Juntos eventos={juntos} atual={e.slug} escolher={escolher} />}
         <div className={cn('grid min-w-0 gap-9', juntos.length > 1 ? 'lg:w-[38%]' : 'lg:w-[56%]')}>

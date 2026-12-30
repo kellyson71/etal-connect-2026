@@ -1,4 +1,5 @@
 /* O crachá de verdade, pendurado no cordão (Lanyard, do React Bits). A arte é desenhada aqui, com os dados do evento. */
+import { L, A, foto as posicao, codigo, nome, reservas, identificar, tela as novaTela } from '@/lib/arteCracha';
 import QRCode from 'qrcode';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import seda from '@/assets/seda.webp';
@@ -8,8 +9,8 @@ import { desenharSimbolo, temFundo } from '@/lib/marca';
 import { desenharRetrato } from '@/lib/retrato';
 
 const Lanyard = lazy(() => import('@/components/bits/Lanyard'));
-export type Arte = { cor: string; evento: string; data: string; pessoa: string; retrato: number | null; campos?: readonly (readonly [string, string])[]; marca?: string; semente?: string; qr?: string; /** Linha pequena acima do nome do evento. */ acima?: string; papel?: string; fita?: string; vazio?: string; /** Endereço da foto da pessoa; sem ela, entra o retrato desenhado. */ foto?: string; /** Logo no lugar do nome do evento, no topo. */ logo?: string; /** Degradê do topo, quando a marca tem um. */ cores?: readonly [string, string]; /** A face mostra só o QR, grande. */ soQr?: boolean };
-const L = 1024, A = 1440;
+export type Arte = { fundo?: string; cor: string; evento: string; data: string; pessoa: string; retrato: number | null; campos?: readonly (readonly [string, string])[]; marca?: string; semente?: string; qr?: string; /** Linha pequena acima do nome do evento. */ acima?: string; papel?: string; fita?: string; vazio?: string; /** Endereço da foto da pessoa; sem ela, entra o retrato desenhado. */ foto?: string; /** Logo no lugar do nome do evento, no topo. */ logo?: string; /** Degradê do topo, quando a marca tem um. */ cores?: readonly [string, string]; /** A face mostra só o QR, grande. */ soQr?: boolean };
+
 const TITULO = '"Geologica Variable"', TEXTO = '"Onest Variable"';
 
 function linhas(ctx: CanvasRenderingContext2D, texto: string, largura: number) {
@@ -44,7 +45,7 @@ export const baixar = (src?: string) => new Promise<void>((ok) => {
   i.onerror = () => { logos.set(src, null); ok(); };
   i.src = src;
 });
-const novaTela = () => { const t = document.createElement('canvas'); t.width = L; t.height = A; return t; };
+
 const mistura = (cor: string, com: number, q: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(corValida(cor).slice(i, i + 2), 16) * (1 - q) + com * q).toString(16).padStart(2, '0')).join('')}`;
 /* O fundo da marca: a cor em degradê, um brilho no canto e o cetim (Silk, do React Bits, em um quadro parado). */
 function pintarMarca(ctx: CanvasRenderingContext2D, cor: string, alto: number, cores?: readonly [string, string]) {
@@ -63,9 +64,33 @@ function pintarMarca(ctx: CanvasRenderingContext2D, cor: string, alto: number, c
 /* O crachá da entrada do app: marca no topo, a foto na emenda, o nome, a faixa do QR e o rodapé.
    `marca` presente (mesmo vazia) faz o crachá do evento, com a logo no lugar da foto. Sem pessoa, fica em branco. */
 const TOPO = 590;
-function desenharFrente(tela: HTMLCanvasElement, { cor, evento, data, pessoa, retrato, campos = [], marca, semente, qr: destino, acima, papel, vazio, foto, logo: topo, cores }: Arte) {
+function desenharFrente(tela: HTMLCanvasElement, { cor, evento, data, pessoa, retrato, campos = [], marca, semente, qr: destino, acima, papel, vazio, foto, logo: topo, cores, fundo }: Arte, imprimir = false) {
   const ctx = tela.getContext('2d')!, t = tinta(cores ? cores[0] : cor), doEvento = marca !== undefined, branco = !doEvento && !pessoa;
   ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L, A);
+  const imagem = fundo && logos.get(fundo);
+  if (imagem) {
+    ctx.drawImage(imagem, 0, 0, L, A);
+    reservas(ctx);
+    if (!imprimir) {
+      const { x, y, raio } = posicao;
+      const rosto = logos.get(foto || marca || '');
+      const r = raio - 13;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+      if (rosto) {
+        const k = (marca ? Math.min : Math.max)(2*r/rosto.width, 2*r/rosto.height);
+        ctx.drawImage(rosto, x-rosto.width*k/2, y-rosto.height*k/2, rosto.width*k, rosto.height*k);
+      } else desenharRetrato(ctx, retrato, x-r, y-r, r*2);
+      ctx.restore();
+      ctx.translate(nome.x, nome.y);
+      identificar(ctx, pessoa || evento, doEvento ? data : campos[0]?.[1] || '');
+      ctx.translate(-nome.x, -nome.y);
+      ctx.fillStyle = '#141b2b';
+      if (destino) qr(ctx, destino, codigo.x+52, codigo.y+52, codigo.lado-104);
+    }
+    ctx.restore();
+    return;
+  }
   pintarMarca(ctx, cor, TOPO, cores);
   ctx.textAlign = 'center'; ctx.fillStyle = t;
   const alto = acima || (doEvento ? '' : data);
@@ -80,6 +105,15 @@ function desenharFrente(tela: HTMLCanvasElement, { cor, evento, data, pessoa, re
   ctx.letterSpacing = '0px';
   const R = 182, cx = L / 2, cy = TOPO;
   ctx.save(); ctx.shadowColor = 'rgba(15,28,64,.32)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 20; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); ctx.restore();
+  if (imprimir) {
+    ctx.fillStyle = mistura(cor, 255, 0.86);
+    ctx.fillRect(0, 1350, L, 90);
+    ctx.fillStyle = cor;
+    ctx.font = `700 36px ${TITULO}`;
+    ctx.fillText('PARTICIPANTE', cx, 1408);
+    ctx.restore();
+    return;
+  }
   const r = R - 17;
   if (branco) {
     ctx.fillStyle = '#f1f4f9'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
@@ -123,6 +157,14 @@ function desenharVerso(tela: HTMLCanvasElement, { cor, evento, qr: destino, logo
 }
 let temFontes = false;
 const fontes = () => Promise.all([document.fonts.load(`700 90px ${TITULO}`), document.fonts.load(`500 40px ${TEXTO}`), document.fonts.load(`600 40px ${TEXTO}`)]).catch(() => null).then(() => { temFontes = true; });
+export async function fundoParaGrafica(arte: Arte) {
+  await Promise.all([fontes(), baixar(seda), baixar(arte.logo), baixar(arte.fundo)]);
+  if (arte.fundo && !logos.get(arte.fundo)) throw new Error('Não foi possível abrir a arte do crachá.');
+  const frente = novaTela();
+  desenharFrente(frente, { ...arte, cor: corDeTela(arte.cor) }, true);
+  return frente;
+}
+
 /** A frente do crachá como imagem parada, para listas e paredes. Vazio até as fontes chegarem. */
 export function useFrentes(artes: readonly Arte[], largura: number) {
   const [r, setR] = useState<string[]>([]);
@@ -130,7 +172,7 @@ export function useFrentes(artes: readonly Arte[], largura: number) {
   useEffect(() => {
     let vale = true;
     const as = (JSON.parse(chave) as Arte[]).map((a) => ({ ...a, cor: corDeTela(a.cor) }));
-    Promise.all([fontes(), baixar(seda), ...as.flatMap((a) => [baixar(a.marca), baixar(a.foto), baixar(a.logo)])]).then(() => {
+    Promise.all([fontes(), baixar(seda), ...as.flatMap((a) => [baixar(a.marca), baixar(a.foto), baixar(a.logo), baixar(a.fundo)])]).then(() => {
       if (!vale) return;
       const grande = novaTela(), menor = document.createElement('canvas');
       menor.width = largura; menor.height = (largura * A) / L;
@@ -154,7 +196,7 @@ export function CrachaVivo({ arte: crua, virar = 0, lados, className, ...p }: { 
   const face = useRef(false), usou = useRef(false);
   const [virado, setVirado] = useState(false);
   const chave = JSON.stringify(arte), girou = useRef(virar);
-  const chaveVerso = `${arte.cor}|${arte.evento}|${arte.qr}`;
+  const chaveVerso = `${arte.cor}|${arte.evento}|${arte.qr}|${arte.logo}`;
   useLayoutEffect(() => {
     const a = JSON.parse(chave) as Arte;
     let vale = true;
@@ -169,7 +211,7 @@ export function CrachaVivo({ arte: crua, virar = 0, lados, className, ...p }: { 
     girou.current = virar;
     if (deLado) { const t = setTimeout(pintar, 170); return () => { vale = false; clearTimeout(t); }; }
     const tem = (u?: string) => !u || logos.has(u);
-    if (temFontes && tem(seda) && tem(a.marca) && tem(a.foto) && tem(a.logo)) pintar(); else Promise.all([fontes(), baixar(seda), baixar(a.marca), baixar(a.foto), baixar(a.logo)]).then(pintar);
+    if (temFontes && tem(seda) && tem(a.marca) && tem(a.foto) && tem(a.logo) && tem(a.fundo)) pintar(); else Promise.all([fontes(), baixar(seda), baixar(a.marca), baixar(a.foto), baixar(a.logo), baixar(a.fundo)]).then(pintar);
     return () => { vale = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave, telas]);

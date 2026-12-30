@@ -13,10 +13,20 @@ from .formularios import Campos, Pergunta, validar
 
 PROPRIAS = {'areas': 'varias', 'langs': 'varias', 'open': 'varias', 'nadic': 'escolha', 'contato': 'contato', 'bio': 'texto'}
 
+IMAGEM_ENVIADA = r'^/api/marca/logo/[0-9a-f]{32}$'
+
+
+class Etiqueta(Campos):
+    opcao: str = Field(min_length=1, max_length=40)
+    texto: str = Field(min_length=1, max_length=24)
+    cor: str = Field(pattern=r'^#[0-9a-fA-F]{6}$')
+    logo: str | None = Field(None, pattern=IMAGEM_ENVIADA)
+
 
 class PerguntaPerfil(Pergunta):
     tipo: Literal['texto', 'longo', 'escolha', 'varias', 'sim_nao', 'numero', 'telefone', 'contato']
     opcoes: list[str] = Field(default_factory=list, max_length=40)
+    etiquetas: list[Etiqueta] = Field(default_factory=list, max_length=40)
 
     @model_validator(mode='after')
     def do_perfil(self):
@@ -24,6 +34,9 @@ class PerguntaPerfil(Pergunta):
             raise ValueError('Esta pergunta não muda de tipo.')
         if any(len(x) > 40 for x in self.opcoes):
             raise ValueError('Cada opção tem até 40 letras.')
+        usadas = {e.opcao for e in self.etiquetas}
+        if len(usadas) != len(self.etiquetas) or not usadas.issubset(self.opcoes):
+            raise ValueError('Escolha uma opção diferente da pergunta para cada etiqueta.')
         return self
 
 

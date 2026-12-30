@@ -1,6 +1,6 @@
 /* Ajustes: cada coisa num lugar só. Uma parte por vez, com o próprio botão de salvar. */
 import { PAINEL, irPara } from '@/lib/rota';
-import { Blocks, CalendarDays, CloudUpload, Eye, Globe, IdCard, Images, KeyRound, Map as MapIcon, Palette, Star, Trash2, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
+import { Blocks, CalendarDays, Eye, Globe, IdCard, KeyRound, Palette, Trash2, UsersRound, type LucideIcon } from 'lucide-react';
 import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
@@ -11,19 +11,21 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { EXEMPLO, api, ferramenta, mensagem, useDados, corVars, type Pergunta } from '@/lib/api';
 import { periodo } from '@/lib/datas';
-import { Cracha } from '@/lib/cracha';
+import { CrachaVivo, type Arte } from '@/components/CrachaVivo';
+import { PESSOAS } from '@/apresentacao/dados';
+import { ArteDoCracha } from './ArteDoCracha';
 import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
 import { useEvento, useSujo } from './App';
 import { Endereco } from './Dominio';
 import { Entrada } from './Entrada';
 import { Perfil } from './Perfil';
-import { Celular, Previa } from './Previas';
+import { Previa } from './Previas';
 import { Local } from './Local';
 import { Cores, EscolherLogo } from './Identidade';
 import { Abrindo, BarraSalvar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
 
-type Ajuste = { app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
+type Ajuste = { cracha?: { arte?: string } | null; app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
 export type PerfilDoApp = { pedir: boolean; titulo: string; texto: string; perguntas: Pergunta[] };
 export type Config = { ajustes: Ajuste; arquivo: { perfil: PerfilDoApp }; emUso: { login?: { metodos?: Record<string, boolean> }; modulos?: Record<string, boolean>; perfil: PerfilDoApp } };
 
@@ -71,29 +73,52 @@ function Aparencia() {
   const { dados: g, erro, recarregar: ler } = useConfig();
   const [cor, setCor] = useState(e.cor);
   const [logo, setLogo] = useState<string | null>(null);
+  const [arte, setArte] = useState<string | null>(null);
+  const [enviandoArte, setEnviandoArte] = useState(false);
+  const [enviandoLogo, setEnviandoLogo] = useState(false);
   const [falha, setFalha] = useState('');
   if (erro) return <Falhou erro={erro} denovo={ler} />;
   if (!g) return <Abrindo />;
   const atual = logo ?? ((g.ajustes.app?.icone as string) || e.logo);
-  const escolher = async (dados: string) => { setFalha(''); try { setLogo(EXEMPLO ? dados : (await ev.post<{ url: string }>('/org/configuracoes/logo', { dados })).url); } catch (x) { setFalha(mensagem(x)); } };
+  const escolher = async (dados: string) => {
+    setFalha(''); setEnviandoLogo(true);
+    try { setLogo((await ev.post<{ url: string }>('/org/configuracoes/logo', { dados })).url); }
+    catch (x) { setFalha(mensagem(x)); }
+    finally { setEnviandoLogo(false); }
+  };
+  const salva = g.ajustes.cracha?.arte || '';
+  const fundo = arte ?? salva;
+  const frente: Arte = {
+    evento: e.sigla, cor, data: periodo(e.inicio, e.fim, false), logo: urlDaLogo(atual, e.slug),
+    pessoa: PESSOAS[0].nome, foto: PESSOAS[0].foto, retrato: null, campos: [['Curso', 'Informática']],
+    qr: e.url, fundo: urlDaLogo(fundo, e.slug),
+  };
   return <>
     <Titulo t="Aparência" />
-    <div style={corVars(cor)} className="grid gap-8 md:grid-cols-[minmax(0,1fr)_250px]">
-      <Salvar sujo={cor !== e.cor || logo !== null} salvar={async () => { await ev.put('/org/configuracoes', { ...g.ajustes, app: { ...g.ajustes.app, cor, ...(logo ? { icone: logo } : {}) } }); if (EXEMPLO) await api.patch(`/eventos/${e.slug}`, { cor }); await recarregar(); await ler(); setLogo(null); }}>
+    <div style={corVars(cor)} className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_42%]!">
+      <Salvar sujo={cor !== e.cor || logo !== null || fundo !== salva} salvar={async () => {
+        if (enviandoLogo || enviandoArte) throw new Error('Aguarde o envio da imagem.');
+        await ev.put('/org/configuracoes', { ...g.ajustes, cracha: fundo ? { arte: fundo } : null, app: { ...g.ajustes.app, cor, ...(logo ? { icone: logo } : {}) } });
+        if (EXEMPLO) await api.patch(`/eventos/${e.slug}`, { cor });
+        await recarregar(); await ler(); setLogo(null); setArte(null);
+      }}>
         <div><span className="mb-2.5 block text-[15px] font-semibold">Cor do evento</span><Cores cor={cor} mudar={setCor} /></div>
-        <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><EscolherLogo nome={e.nome} cor={cor} logo={urlDaLogo(atual, e.slug)} escolher={escolher} /><p role="alert" className="mt-1 font-medium text-destructive empty:hidden">{falha}</p></div>
+        <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><fieldset disabled={enviandoLogo} className="min-w-0 [&_.rounded-3xl]:max-sm:flex-wrap"><EscolherLogo nome={e.nome} cor={cor} logo={frente.logo || ''} escolher={escolher} /></fieldset><p role="alert" className="mt-1 font-medium text-destructive empty:hidden">{falha}</p></div>
+        <ArteDoCracha arte={frente} mudar={setArte} enviando={setEnviandoArte} />
       </Salvar>
-      <Cracha nome={e.sigla} linha={periodo(e.inicio, e.fim)} />
+      <div role="img" aria-label={`Crachá de ${frente.pessoa}, ${e.sigla}, ${fundo ? 'com arte própria' : 'modelo padrão'}`} className="relative h-[390px] overflow-hidden rounded-[2rem] bg-[color-mix(in_srgb,var(--ev)_14%,white)] max-md:row-start-1 md:sticky md:top-24 md:h-[min(640px,74dvh)]">
+        <CrachaVivo arte={frente} size={0.73} strapLength={0.24} breeze={0} damping={0.7} className="absolute! inset-0" />
+      </div>
     </div>
   </>;
 }
 
 const RECURSOS = [
-  ['publicacoes', 'Mural', Images, 'comunidade', 'Moderar'],
-  ['avaliacoes', 'Avaliações', Star, 'avaliacoes', 'Ver notas'],
-  ['campeonatos', 'Campeonatos', Trophy, 'campeonatos', 'Montar'],
-  ['mapa', 'Mapa do lugar', MapIcon, 'planta', 'Abrir'],
-  ['suap', 'Presenças no SUAP', CloudUpload, 'suap', 'Configurar'],
+  ['publicacoes', 'Mural', 'comunidade', 'Moderar'],
+  ['avaliacoes', 'Avaliações', 'avaliacoes', 'Ver notas'],
+  ['campeonatos', 'Campeonatos', 'campeonatos', 'Montar'],
+  ['mapa', 'Mapa do lugar', 'planta', 'Abrir'],
+  ['suap', 'Presenças no SUAP', 'suap', 'Configurar'],
 ] as const;
 function Recursos() {
   const { evento: e, ev } = useEvento();
@@ -103,18 +128,29 @@ function Recursos() {
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!g) return <Abrindo />;
   const on = g.emUso.modulos || {};
+  const recursos = RECURSOS.filter(([k]) => k !== 'suap' || g.emUso.login?.metodos?.instituicao);
   return <>
     <Titulo t="Recursos do app" />
     <Salvar sujo={Object.entries(mud).some(([k, v]) => v !== !!on[k])} salvar={async () => { await ev.put('/org/configuracoes', { ...g.ajustes, modulos: { ...g.ajustes.modulos, ...mud } }); await recarregar(); setMud({}); }}>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{RECURSOS.map((r) => { const [k, t, Ic, sec, bt] = r; const ligado = mud[k] ?? !!on[k]; return (
-        <li key={k} className="overflow-hidden rounded-3xl bg-secondary/60">
-          <button type="button" aria-label={`Ver como fica: ${t}`} onClick={() => setVer(r)} className="group relative block h-44 w-full overflow-hidden bg-[color-mix(in_srgb,var(--ev)_13%,white)] outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3">
-            <span className={cn('absolute top-6 left-1/2 w-60 -translate-x-1/2 transition duration-300 group-hover:-translate-y-2', !ligado && 'opacity-55 grayscale')}><Previa de={k} /></span>
-            <span className="vidro absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-semibold"><Eye aria-hidden className="size-4" />Ver</span></button>
-          <div className="px-4"><Chave titulo={t} Ic={Ic} ligado={ligado} mudar={(v) => setMud({ ...mud, [k]: v })} extra={on[k] ? <Button asChild variant="outline" size="sm" className="bg-white"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button> : undefined} /></div></li>); })}</ul>
+      <ul className={cn('grid gap-4 sm:grid-cols-2!', recursos.length === 5 && 'xl:grid-cols-3!')}>
+        {recursos.map((r,i) => {
+          const [k, t, sec, bt] = r;
+          const ligado = mud[k] ?? !!on[k];
+          const destaque = recursos.length === 5 && i === 0;
+          return <li key={k} className={cn('flex min-w-0 flex-col overflow-hidden rounded-3xl bg-secondary/60', destaque && 'xl:row-span-2')}>
+            <button type="button" aria-label={`Ver como fica, ${t}`} onClick={() => setVer(r)} className="group relative block min-h-72 w-full flex-1 overflow-hidden bg-[color-mix(in_srgb,var(--ev)_13%,white)] outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3">
+              <div className={cn('absolute top-5 left-1/2 w-[84%] max-w-78 -translate-x-1/2 motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-2', destaque && 'xl:top-8 xl:w-[92%] xl:max-w-92', !ligado && 'opacity-85')}><Previa de={k} /></div>
+              <span className="vidro absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-semibold"><Eye aria-hidden className="size-4" />Ver</span>
+            </button>
+            <div className="px-4 [overflow-wrap:anywhere]">
+              <Chave titulo={t} ligado={ligado} mudar={(v) => setMud({ ...mud, [k]: v })} extra={on[k] ? <Button asChild variant="outline" size="sm" className="rounded-full bg-white"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button> : undefined} />
+            </div>
+          </li>;
+        })}
+      </ul>
     </Salvar>
     <Dialog open={!!ver} onOpenChange={(v) => !v && setVer(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] bg-[color-mix(in_srgb,var(--ev)_13%,white)] sm:max-w-md"><DialogHeader><DialogTitle className="text-2xl">{ver?.[1]}</DialogTitle><DialogDescription className="sr-only">Como aparece no celular de quem participa</DialogDescription></DialogHeader>
-      {ver && <Celular>{<Previa de={ver[0]} grande />}</Celular>}</DialogContent></Dialog>
+      {ver && <div className="mx-auto w-full max-w-[min(350px,38dvh)]"><Previa de={ver[0]} grande /></div>}</DialogContent></Dialog>
   </>;
 }
 
@@ -150,7 +186,7 @@ export function Ajustes() {
   return (
     <>
       <div className="-mx-4 mb-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"><PillNav items={PARTES.map(([k, t, Ic]) => ({ label: t, href: `${base}?ir=${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${base}?ir=${parte}`} theme="light" size="md" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor="#141b2b" highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" intro={false} ariaLabel="Partes dos ajustes" /></div>
-      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', !['evento', 'recursos', 'perfil'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
+      <motion.section key={parte} initial={parado ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} className={cn('placa p-5 sm:p-8', parte === 'aparencia' && 'mx-auto max-w-5xl', !['evento', 'recursos', 'perfil', 'aparencia'].includes(parte) && 'mx-auto max-w-4xl')}><Tela /></motion.section>
     </>
   );
 }
