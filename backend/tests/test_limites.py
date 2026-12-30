@@ -3,6 +3,7 @@ import asyncio
 
 import httpx
 import pytest
+from fastapi import HTTPException
 
 
 class _Resp:
@@ -112,3 +113,21 @@ def test_esperar_na_fila_nao_gasta_tentativa(app_cliente, monkeypatch):
     falso.mat = '20221111'
     monkeypatch.setattr(httpx, 'AsyncClient', falso)
     assert app_cliente.post('/api/auth/suap/senha', json={'matricula': '20221111', 'senha': 'certa'}).status_code == 200
+
+
+def test_tentativas_de_entrada_somam_entre_eventos():
+    """Trocar de evento não devolve as tentativas de senha nem de link."""
+    from app.evento_atual import no_evento
+    from app.limite import contar
+    from app.modelos import Evento
+
+    a, b = Evento(id=901, slug='evento-a'), Evento(id=902, slug='evento-b')
+    with no_evento(a):
+        for _ in range(3):
+            contar('visitante', 'alguem@exemplo.org', 3)
+        contar('curtir', '1', 1)
+    with no_evento(b):
+        contar('curtir', '1', 1)
+        with pytest.raises(HTTPException) as erro:
+            contar('visitante', 'alguem@exemplo.org', 3)
+    assert erro.value.status_code == 429

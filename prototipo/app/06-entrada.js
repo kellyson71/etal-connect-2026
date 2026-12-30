@@ -28,30 +28,107 @@ function suapFields() {
         <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
         <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
       </div>`;
+  /* A matrícula e a senha só aparecem quando a página do SUAP (OAuth) não está cadastrada ou não respondeu. */
+  const reserva =
+    API && suapReserva
+      ? `<p class="lg-nota">A página do ${LOGIN.nome} não respondeu. Entre com a matrícula e a senha.</p>`
+      : '';
+  /* Outras instituições com SUAP (login.outras): a pessoa escolhe de onde é antes da matrícula. */
+  const outras = LOGIN.outras || [];
+  const onde = outras.length
+    ? `<label class="field" for="linst"><span>Instituição</span><select id="linst">${[{ sigla: INST.sigla, nome: INST.nome }, ...outras].map((o) => `<option value="${esc(o.sigla)}">${esc(o.nome || o.sigla)}</option>`).join('')}</select></label>`
+    : '';
   return `<form class="login-form" data-form="login" novalidate>
-        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do SUAP" required></label>
-        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do SUAP" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
+        ${reserva}${onde}<label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do ${LOGIN.nome}" required></label>
+        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do ${LOGIN.nome}" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
-        <button class="btn primary big" type="submit"><span>Entrar com o SUAP</span><i class="spin"></i></button>
-        ${API ? `<button class="btn ghost" type="button" data-act="suapoauth">Entrar pela página do SUAP</button>` : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        <button class="btn primary big" type="submit"><span>Entrar com o ${LOGIN.nome}</span><i class="spin"></i></button>
+${API ? '' : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        ${voltarBtn()}
+      </form>`;
+}
+/* Uma forma de entrar aparece se está ligada na marca e, com servidor, se o servidor diz que está pronta. Sem servidor
+   (protótipo), aparece para mostrar como fica, e o toque só avisa que é exemplo. */
+const pronto = (m) => !!METODOS[m] && (!API || !METODOS_SERVIDOR || !!METODOS_SERVIDOR[m]);
+const NOME_EXTERNO = { microsoft: 'Microsoft', sigaa: 'SIGAA', cafe: 'CAFe' };
+const nomeExterno = (m) => METODOS_SERVIDOR?.nomes?.[m] || LOGIN.provedores?.[m]?.nome || NOME_EXTERNO[m];
+const LOGO_CONTA = {
+  google:
+    '<svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>',
+  microsoft:
+    '<svg viewBox="0 0 18 18" width="19" height="19" aria-hidden="true"><path fill="#F25022" d="M1 1h7.5v7.5H1z"/><path fill="#7FBA00" d="M9.5 1H17v7.5H9.5z"/><path fill="#00A4EF" d="M1 9.5h7.5V17H1z"/><path fill="#FFB900" d="M9.5 9.5H17V17H9.5z"/></svg>',
+};
+/* As outras formas de entrar, em grade, embaixo do botão da instituição. O e-mail abre os campos na própria tela. */
+function outrasContas() {
+  const externas = ['google', 'microsoft', 'sigaa', 'cafe'].filter(pronto).map((m) => {
+    const nome = m === 'google' ? 'Google' : esc(nomeExterno(m));
+    const act = m === 'google' ? 'data-act="googleoauth"' : `data-act="externo" data-v="${m}"`;
+    return `<button class="lg-conta" type="button" ${act} aria-label="Entrar com ${nome}">${LOGO_CONTA[m] || ic('id')}<span>${nome}</span></button>`;
+  });
+  if (METODOS.email || comFormulario())
+    externas.push(
+      `<button class="lg-conta" type="button" data-act="lgmode" data-v="guest">${ic('mail')}<span>E-mail</span></button>`,
+    );
+  return externas;
+}
+/* A primeira tela: a conta da instituição em destaque e o resto embaixo. */
+function lgOpcoes() {
+  const contas = outrasContas();
+  const suap = METODOS.instituicao
+    ? `<button class="btn primary big lg-suap" type="button" data-act="suapoauth">${/suap/i.test(LOGIN.nome) ? '<img src="assets/suap-logo.svg" alt="">' : ''}<span>Entrar com ${esc(LOGIN.nome)}</span></button>`
+    : '';
+  return `<div class="login-form">
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        ${suap}${suap && contas.length ? '<p class="lx-or">ou</p>' : ''}
+        ${contas.length ? `<div class="lg-contas">${contas.join('')}</div>` : ''}
+        ${comFormulario() ? '<div class="lg-pe"><a href="./inscricao?como=formulario">Criar conta</a></div>' : ''}
+      </div>`;
+}
+/* Só o e-mail ligado: não há o que escolher, os campos já aparecem. */
+const soEmail = () => !METODOS.instituicao && outrasContas().length < 2 && (METODOS.email || comFormulario());
+const voltarBtn = () =>
+  window.ETAL_DEMO || soEmail()
+    ? ''
+    : `<div class="lg-pe"><button type="button" data-act="lgmode">${ic('back')}Outras formas de entrar</button></div>`;
+const lgCampos = (mode) =>
+  mode === 'guest' || soEmail() ? guestFields() : mode === 'suap' || window.ETAL_DEMO ? suapFields() : lgOpcoes();
+/* Quem é de fora cria a conta no cadastro do evento, com e-mail e senha, e depois entra por aqui. */
+const comFormulario = () => !!METODOS_SERVIDOR?.formulario;
+const comSenha = () => !!API && !!METODOS_SERVIDOR && (comFormulario() || METODOS.email);
+const olhoDaSenha = () =>
+  `<button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button>`;
+function senhaForm() {
+  const esqueci = S.lgSenha === 'esqueci';
+  const criar = comFormulario()
+    ? '<a href="./inscricao?como=formulario">Criar conta</a>'
+    : '<button type="button" data-act="lgsenha" data-v="criar">Criar conta</button>';
+  return `<form class="login-form" data-form="senha" novalidate>
+        <label class="field" for="semail"><span>E-mail</span><input id="semail" type="email" inputmode="email" autocomplete="username" required></label>
+        ${esqueci ? '' : `<label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" required>${olhoDaSenha()}</div></label>`}
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        <button class="btn primary big" type="submit"><span>${esqueci ? 'Receber o link' : 'Entrar'}</span><i class="spin"></i></button>
+        <div class="lg-pe">${esqueci ? '<button type="button" data-act="lgsenha">Voltar</button>' : `${criar}<button type="button" data-act="lgsenha" data-v="esqueci">Esqueci a senha</button>`}</div>
       </form>`;
 }
 function guestFields() {
+  if (comSenha() && S.lgSenha !== 'criar') return senhaForm() + voltarBtn();
   const saved = guestSaved();
   return `${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
       <form class="login-form guest-form" data-form="guest" novalidate>
         <label class="field" for="gname"><span>Nome completo</span><input id="gname" autocomplete="name" placeholder="Como vai aparecer no crachá" required></label>
         <label class="field" for="gmail"><span>E-mail</span><input id="gmail" type="email" inputmode="email" autocomplete="email" placeholder="Para receber o certificado" required></label>
+        ${comSenha() ? `<label class="field" for="pwd"><span>Crie uma senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais" required>${olhoDaSenha()}</div></label>` : ''}
         <fieldset class="g-kind"><legend>Você é</legend>${GUEST_KINDS.map(([v, t], i) => `<label><input type="radio" name="gkind" value="${v}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}</fieldset>
         <div class="g-two">
           <label class="field" for="ginst"><span>Instituição</span><input id="ginst" autocomplete="organization" placeholder="Opcional"></label>
           <label class="field" for="gcity"><span>Cidade</span><input id="gcity" list="gcities" autocomplete="address-level2" placeholder="Sua cidade" required></label>
         </div>
-        <datalist id="gcities">${['Pau dos Ferros', 'Mossoró', 'São Miguel', 'Alexandria', 'Encanto', 'Rafael Fernandes', 'Portalegre', 'Marcelino Vieira', 'Cajazeiras', 'Natal'].map((c) => `<option value="${c}">`).join('')}</datalist>
-        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ETAL use estes dados só para o credenciamento e os certificados.</span></label>
+        <datalist id="gcities">${(INST.cidades || []).map((c) => `<option value="${c}">`).join('')}</datalist>
+        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ${EVT} use estes dados só para o credenciamento e os certificados.</span></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Criar conta</span><i class="spin"></i></button>
-      </form>`;
+        ${comSenha() ? '<div class="lg-pe"><button type="button" data-act="lgsenha">Já tenho conta</button></div>' : ''}
+      </form>${voltarBtn()}`;
 }
 /* Frente do crachá. Sem perfil, é o cartão em branco que vai se preenchendo enquanto a pessoa digita. */
 const bxClip =
@@ -61,16 +138,16 @@ function badgeFace(p) {
   const av = blank
     ? `<span class="bx-av ph">${ic('user')}</span>`
     : p.photo
-      ? `<span class="bx-av"><img src="${p.photo}" alt=""></span>`
+      ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
       : `<span class="bx-av ini">${esc(p.initials)}</span>`;
   const role = blank ? ['ph', 'Credencial'] : p.source === 'visitante' ? ['guest', 'Visitante'] : ['', 'Participante'];
   return `<i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
+      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
       <span class="bx-photo">${av}${blank ? '' : `<button class="badge-photo-edit" data-act="profile-edit" aria-label="Editar nome e foto do crachá">${ic('pencil')}</button>`}</span>
       <div class="bx-body">
         ${
           blank
-            ? `<b class="bx-name ph" data-live="name">Seu nome</b><span class="bx-sub" data-live="sub">${S.lgMode === 'guest' ? 'Visitante' : 'Matrícula do SUAP'}</span>`
+            ? `<b class="bx-name ph" data-live="name">Seu nome</b><span class="bx-sub" data-live="sub">${S.lgMode === 'suap' ? 'Matrícula do SUAP' : 'Participante'}</span>`
             : `<b class="bx-name">${esc(p.name)}</b>${officialName(p) !== p.name ? `<small class="bx-real">${ic('lock')}${esc(officialName(p))}</small>` : ''}<span class="bx-sub">${esc(p.course || '')}</span><small class="bx-sub2">${esc([p.year, p.campus].filter(Boolean).join(' · '))}</small>`
         }
         <div class="bx-row">${
@@ -82,15 +159,16 @@ function badgeFace(p) {
       <div class="bx-role ${role[0]}"><b>${role[1]}</b><span>${periodoEvento()}</span></div>
       <i class="bx-sheen"></i>`;
 }
-const yardText = 'ETAL · CONNECT · '.repeat(16);
+const yardText = `${M.app.palavra} · ${M.app.complemento} · `.toUpperCase().repeat(16);
 
 Screens.login = () => {
-  const guest = S.lgMode === 'guest';
+  if (suapReserva && !S.lgMode && METODOS.instituicao) S.lgMode = 'suap';
+  const guest = S.lgMode === 'guest' || soEmail();
   return {
     chrome: false,
     mount: (el) => mountBadgeLogin(el),
     html: `<div class="login lx lx-cracha${guest ? ' guest-mode' : ''}">
-        <header class="lx-brand dark">${mark('mark xs')}<b>etal</b><span>connect</span></header>
+        <header class="lx-brand dark">${mark('mark xs')}${wordmark()}</header>
         <div class="lx-hang" id="lxhang">
           <svg class="lx-yard" aria-hidden="true">${['lyA', 'lyB'].map((id) => `<g class="ly"><path class="ly-e"/><path class="ly-m" id="${id}"/><text dy="2.600"><textPath href="#${id}">${yardText}</textPath></text></g>`).join('')}</svg>
           <div class="lx-card" aria-hidden="true"><div class="bx">${bxClip}<div class="bx-flip"><div class="bx-face blank">${badgeFace(null)}</div><div class="bx-face filled"></div></div></div></div>
@@ -98,16 +176,12 @@ Screens.login = () => {
         <p class="lx-pull" aria-hidden="true"><span class="lx-arrow">${ic('chev')}</span><span class="t1">Puxe o crachá para baixo</span><span class="t2">Solte para abrir</span></p>
         <div class="lx-bottom">
           <div class="lx-start">
-            <div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
-              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">Sou do IFRN</button>
-              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">Vim de fora</button>
-            </div>
-            <div class="lx-form">${guest ? guestFields() : suapFields()}</div>
+            <div class="lx-form">${lgCampos(S.lgMode)}</div>
           </div>
           <div class="lx-done" role="status">
             <h2 class="lx-q" data-live="hello">Tudo certo!</h2>
             <button class="btn ghost badge-edit" data-act="profile-edit" type="button">${ic('pencil')}Editar nome e foto</button>
-            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ETAL</button>
+            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ${EVT}</button>
             <button class="btn ghost" data-act="lgredo" type="button">Não sou eu</button>
           </div>
         </div>
@@ -287,7 +361,7 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      if (!abrirQrDeEntrada() && !abrirPerfilPendente()) {
+      if (!abrirLinkPendente()) {
         qrPendente();
         cardIntro(660);
       }
@@ -422,6 +496,8 @@ function lgFilled(prof) {
     lgPhys.kick(0, 0, 1.3, 1400);
   }
   setTimeout(() => $('[data-act="lgenter"]', lg)?.focus({ preventScroll: true }), 700);
+  /* Quem chegou pelo QR da porta já é credenciado: mostra o crachá e entra sem pedir outro toque. */
+  if (API && localStorage.getItem('etal-qr')) setTimeout(lgOpenApp, 1100);
 }
 /* A tela de entrada desce e o app aparece por trás. */
 function lgOpenApp() {
@@ -464,7 +540,7 @@ function badge() {
       <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá. Toque duas vezes para abrir Meu QR">
         <div class="flip-in">
           <div class="face front">
-            <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
+            <div class="b-top"><span class="b-mark">${mark('mark xs')}${esc(M.app.palavra)}</span>${pinsSvg}</div>
             <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
             <span class="flip-tip">${ic('qr')}Dois toques: Meu QR</span>
           </div>
@@ -477,7 +553,7 @@ function badge() {
       ${
         ok
           ? `<button class="b-strip ok" data-go="credential">${ic('check', 'i dot')}<span><b>Credenciamento confirmado</b><small>Entrada às ${S.credAt} na recepção</small></span>${ic('chev')}</button>`
-          : `<button class="b-strip pend" data-act="scan">${ic('qr', 'i dot')}<span><b>Credenciamento pendente</b><small>Leia o QR da recepção, no térreo</small></span>${ic('chev')}</button>`
+          : `<button class="b-strip pend" data-act="scan">${ic('qr', 'i dot')}<span><b>Credenciamento pendente</b><small>Leia o QR da recepção</small></span>${ic('chev')}</button>`
       }
     </section>`;
 }

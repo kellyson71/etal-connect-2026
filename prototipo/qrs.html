@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- marca:titulo-qrs -->
 <title>QR Codes de teste · ETAL Connect</title>
+<!-- /marca:titulo-qrs -->
 <meta name="robots" content="noindex">
+<!-- marca:icone -->
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<!-- /marca:icone -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600&display=swap">
@@ -46,11 +50,14 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
   .qr a{color:#333}
 }
 </style>
+<!-- marca:cor -->
+<style>:root{--marca:#22386f;--marca-clara:#2c4785;--marca-escura:#1b2d5c;--marca-noite:#3f64b5;--marca-tinta-noite:#c3d6ff;--marca-grafico-1:#3b63b8;--marca-grafico-1-noite:#8fb0ee;--marca-grafico-2:#4f9a22}</style>
+<!-- /marca:cor -->
 </head>
 <body>
 <main>
   <h1>QR Codes de teste</h1>
-  <p class="sub">Todos os QRs do protótipo num lugar só. Aponte a câmera do celular para um deles: o link abre o ETAL Connect e, depois da entrada, faz a leitura como se fosse na sala. No app, o leitor (Presença → Ler QR) também reconhece estes códigos quando a câmera abre (HTTPS ou 127.0.0.1).</p>
+  <p class="sub">Todos os QRs do protótipo num lugar só. Aponte a câmera do celular para um deles: o link abre o app e, depois da entrada, faz a leitura como se fosse na sala. No app, o leitor (Presença → Ler QR) também reconhece estes códigos quando a câmera abre (HTTPS ou 127.0.0.1).</p>
 
   <section class="card aviso" id="com-api" hidden>
     Este app está ligado à API. Lá a presença usa QRs assinados pelo servidor, que ficam na <a href="homologacao.html">página de homologação</a>. Os códigos abaixo só valem no protótipo com dados de exemplo.
@@ -71,6 +78,9 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
   <div id="lista"></div>
 </main>
 <script src="config.js"></script>
+<script src="evento.js"></script>
+<script src="marca.js"></script>
+<script src="marca-ajustes.js"></script>
 <script src="plan-data.js"></script>
 <script src="data.js"></script>
 <script src="vendor/qrcode.js"></script>
@@ -82,6 +92,7 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
   if (window.ETAL_CONFIG && window.ETAL_CONFIG.api !== null) $('#com-api').hidden = false;
 
   /* endereço do app: a pasta desta página; dá para trocar (IP do computador na rede) e fica guardado */
+  const { localStorage } = window.ETAL_EVENTO;
   const aqui = location.origin + location.pathname.replace(/[^/]*$/, '');
   const ler = () => { try { return localStorage.getItem('etal-qrs-base'); } catch (_) { return null; } };
   const salvar = (v) => { try { localStorage.setItem('etal-qrs-base', v); } catch (_) { /* opcional */ } };
@@ -97,7 +108,12 @@ input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--
     lista.push({ grupo: 'Contato', id: 'colega', titulo: 'Crachá de um colega', onde: 'Troca de contato', quando: 'Leia pelo leitor do app', tag: '' });
     return lista;
   };
-  const link = (id) => { let b = $('#base').value.trim() || aqui; if (!b.endsWith('/')) b += '/'; return `${b}?qr=etal:${id}`; };
+  const link = (id) => {
+    let b = ($('#base').value.trim() || aqui).replace(/\/$/, '');
+    const { prefixo } = window.ETAL_EVENTO;
+    if (!b.endsWith(prefixo)) b += prefixo;
+    return `${b}/?qr=etal:${id}`;
+  };
 
   function pintar() {
     $('#dica-local').hidden = !local();

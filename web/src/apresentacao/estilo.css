@@ -1,0 +1,10 @@
+/* Página de apresentação: um palco só, conduzido pela rolagem. */
+:root { --margem: clamp(20px, 5vw, 84px); }
+html { background: #e3ebf8; }
+.ceu { background: radial-gradient(70% 60% at 68% 34%, #ffffff 0%, transparent 70%), linear-gradient(180deg, #d9e4f7 0%, #eef3fb 60%, #e3ebf8 100%); }
+.noite { background: radial-gradient(60% 60% at 30% 42%, #26417f 0%, transparent 72%), #0c1226; }
+@media (prefers-reduced-motion: no-preference) {
+  .laser { animation: laser 1.9s ease-in-out infinite alternate; }
+  @keyframes laser { from { top: 25%; } to { top: 53%; } }
+}
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }

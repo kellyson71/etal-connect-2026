@@ -152,7 +152,7 @@
   background: #fff;
 }
 .device.ov-navy .statusbar {
-  background: #14234f;
+  background: var(--marca-fundo);
   color: #fff;
 }
 .device.ov-navy .home-ind {
@@ -173,7 +173,7 @@
   opacity: 0;
 }
 .device.navy-status .statusbar {
-  background: #1b2d5c;
+  background: var(--marca-escura, #1b2d5c);
   color: #fff;
 }
 .device.navy-status .home-ind {

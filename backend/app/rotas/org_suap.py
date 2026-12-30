@@ -17,7 +17,13 @@ from ..limite import contar
 from ..modelos import Configuracao, Pessoa, SuapEnvio, SuapSituacao
 from ..seguranca import organizacao
 
-rota = APIRouter(prefix='/api/org/suap', tags=['organização'], dependencies=[Depends(organizacao)])
+
+def _habilitado():
+    if not ss.codigo_evento():
+        raise HTTPException(409, 'O evento não tem código do SUAP configurado.')
+
+
+rota = APIRouter(prefix='/api/org/suap', tags=['organização'], dependencies=[Depends(organizacao), Depends(_habilitado)])
 
 
 def _guardar(db: Session, chave: str, valor: str | None):
@@ -39,14 +45,15 @@ def situacao(db: Session = Depends(sessao)):
     # contado aqui: o GROUP BY por substr com parâmetros funciona no SQLite e o Postgres recusa
     enviados = Counter(alvo[:1] for alvo in db.scalars(select(SuapEnvio.alvo)))
     tem = bool(ss.sessao_salva(db))
-    login = bool(ss.config().suap_org_usuario and ss.config().suap_org_senha)
-    sessao_ = ('ok' if ss.estado['sessao'] == 'ok' else ss.estado['sessao'] or 'salva') if tem else ('login' if login else 'ausente')
-    return {'sessao': sessao_, 'loginAuto': login, 'loginEm': ss.estado['login_em'], 'loginErro': ss.estado['login_erro'],
-            'loginFalhas': ss.estado['login_falhas'], 'esperaAtual': ss.proxima_espera(),
-            'falhasSeguidas': ss.estado['falhas_seguidas'],
-            'verificadaEm': ss.estado['verificada_em'], 'auto': ss.auto_ligado(db), 'intervalo': ss.config().suap_intervalo,
-            'rodando': ss.estado['rodando'], 'ultima': ss.estado['ultima'], 'resumo': ss.estado['resumo'],
-            'erro': ss.estado['erro'], 'problemas': ss.estado['problemas'],
+    login = ss.login_automatico()
+    estado = ss.estado_atual()
+    sessao_ = ('ok' if estado['sessao'] == 'ok' else estado['sessao'] or 'salva') if tem else ('login' if login else 'ausente')
+    return {'sessao': sessao_, 'loginAuto': login, 'loginEm': estado['login_em'], 'loginErro': estado['login_erro'],
+            'loginFalhas': estado['login_falhas'], 'esperaAtual': ss.proxima_espera(),
+            'falhasSeguidas': estado['falhas_seguidas'],
+            'verificadaEm': estado['verificada_em'], 'auto': ss.auto_ligado(db), 'intervalo': ss.config().suap_intervalo,
+            'rodando': estado['rodando'], 'ultima': estado['ultima'], 'resumo': estado['resumo'],
+            'erro': estado['erro'], 'problemas': estado['problemas'],
             'pendentes': {'evento': len(pend['evento']), 'minicursos': sum(len(v) for v in pend['minicursos'].values())},
             'enviados': {'evento': enviados.get('e', 0), 'minicursos': enviados.get('m', 0)},
             'foraDoEvento': len(_fora_do_evento(db))}
@@ -115,7 +122,7 @@ def apagar_sessao(db: Session = Depends(sessao)):
     """Esquece a sessão do SUAP guardada e desliga o envio automático."""
     _guardar(db, ss.CHAVE_SESSAO, None)
     _guardar(db, ss.CHAVE_AUTO, '0')
-    ss.estado.update(sessao=None)
+    ss.estado_atual().update(sessao=None)
     return situacao(db)
 
 
@@ -126,7 +133,7 @@ class Auto(BaseModel):
 @rota.put('/auto')
 def ligar_auto(a: Auto, db: Session = Depends(sessao)):
     """Liga ou desliga as rodadas automáticas (a cada ETAL_SUAP_INTERVALO segundos)."""
-    if a.ligado and not ss.sessao_salva(db) and not (ss.config().suap_org_usuario and ss.config().suap_org_senha):
+    if a.ligado and not ss.sessao_salva(db) and not (ss.login_automatico()):
         raise HTTPException(409, 'Salve uma sessão do SUAP antes de ligar.')
     _guardar(db, ss.CHAVE_AUTO, '1' if a.ligado else '0')
     return situacao(db)

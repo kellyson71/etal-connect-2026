@@ -152,9 +152,9 @@
 
 /* ---------- fundos do crachá ---------- */
 .bxt-etal {
-  --cr1: #22397a;
-  --cr2: #14234f;
-  --cr3: #30519c;
+  --cr1: var(--marca-meio);
+  --cr2: var(--marca-fundo);
+  --cr3: var(--marca-brilho);
 }
 .bxt-noite {
   --cr1: #1b1745;
@@ -896,4 +896,124 @@
 .re-insc .i {
   width: 13px;
   height: 13px;
+}
+
+.ct-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+  max-width: 100%;
+}
+.ct-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  font: 700 11.5px/1.3 var(--ui);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.ct-etiqueta img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  background: white;
+  border-radius: 50%;
+}
+.cracha .ct-etiquetas {
+  justify-content: center;
+}
+/* O lugar de cada coisa vem do painel, em porcentagem da arte. */
+.cr-arte {
+  position: relative;
+  aspect-ratio: 1024 / 1440;
+  width: 100%;
+  container-type: inline-size;
+}
+.cr-fundo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cr-furo {
+  position: absolute;
+  left: 39.16%;
+  top: 4.24%;
+  width: 21.68%;
+  height: 3.33%;
+  border-radius: 9cqw;
+  background: #dfe5f0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.cr-foto {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+}
+.cr-foto .bx-av {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: var(--navy);
+  font-size: 12cqw;
+}
+.cr-foto .bx-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cr-texto {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  line-height: 1.06;
+  font-weight: 700;
+}
+.cr-arte .cr-qr {
+  position: absolute;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 3cqw;
+  background: #fff;
+  overflow: hidden;
+}
+.cr-dados {
+  display: grid;
+  justify-items: center;
+  padding: 8px;
+  background: var(--card);
+  text-align: center;
+}
+.ct-chip span,
+.ct-tt,
+.cr-nome,
+.ct-tags span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.myqr-cracha:has(.cr-proprio) [data-then='cartao'] {
+  display: none;
+}
+.ct-top > div:has(.ct-etiquetas) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+}
+.ct-top > div:has(.ct-etiquetas) small {
+  flex-basis: 100%;
+}
+.myqr-cracha:has(.cr-proprio) {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.myqr-cracha .cr-proprio {
+  flex-shrink: 0;
 }

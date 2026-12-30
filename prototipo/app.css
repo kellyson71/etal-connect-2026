@@ -18,18 +18,22 @@
   --ink-2: #3d4b6b;
   --muted: #6a7896;
   --line: #e3e8f1;
-  --navy: #22386f;
-  --navy-2: #2c4785;
+  --navy: var(--marca, #22386f);
+  --navy-2: var(--marca-clara, #2c4785);
+  /* tons de fundo das telas escuras (boas-vindas, crachá), tirados da cor da marca */
+  --marca-fundo: color-mix(in srgb, var(--marca-escura, #1b2d5c) 78%, #000);
+  --marca-meio: color-mix(in srgb, var(--marca, #22386f) 85%, var(--marca-clara, #2c4785));
+  --marca-brilho: color-mix(in srgb, var(--marca-clara, #2c4785) 70%, var(--marca-noite, #3f64b5));
   --blue: #3a5a9b;
   --blue-50: #e8eef9;
   --green: #4f9e22;
   --green-50: #e6f3dc;
   --green-ink: #2f6f12;
-  --accent-ink: #22386f;
+  --accent-ink: var(--navy);
   --tab: rgba(255, 255, 255, 0.96);
   --seg: rgba(230, 235, 243, 0.92);
   --line-2: #c8d2e4;
-  --brand: #22386f;
+  --brand: var(--navy);
   --amber-50: #fff1d6;
   --amber-ink: #8a5200;
   --red: #e0312b;
@@ -225,7 +229,7 @@ input {
   background: #fff;
 }
 .device.ov-navy .statusbar {
-  background: #14234f;
+  background: var(--marca-fundo);
   color: #fff;
 }
 .device.ov-navy .home-ind {
@@ -246,7 +250,7 @@ input {
   opacity: 0;
 }
 .device.navy-status .statusbar {
-  background: #1b2d5c;
+  background: var(--marca-escura, #1b2d5c);
   color: #fff;
 }
 .device.navy-status .home-ind {
@@ -1013,7 +1017,7 @@ svg.swap {
 .days {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--n, 3), 1fr);
   gap: 8px;
 }
 .days button {
@@ -1049,7 +1053,7 @@ svg.swap {
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc((100% - 16px) / 3);
+  width: calc((100% - (var(--n, 3) - 1) * 8px) / var(--n, 3));
   border-radius: calc(16px * var(--rk, 1));
   background: var(--navy);
   transform: translateX(calc(var(--k) * (100% + 8px)));
@@ -2132,6 +2136,7 @@ svg.swap {
   background: var(--bg);
 }
 .shortlink b {
+  overflow-wrap: anywhere;
   font:
     600 18px ui-monospace,
     SFMono-Regular,
@@ -2542,15 +2547,15 @@ svg.swap {
   --muted: #94a4c6;
   --line: #27365e;
   --line-2: #3a4c7c;
-  --navy: #2d4b8e;
+  --navy: color-mix(in srgb, var(--marca-clara, #2c4785) 85%, var(--marca-noite, #3f64b5));
   --blue: #8fb0ee;
   --blue-50: #24365f;
   --green-50: #21401a;
   --green-ink: #a5e07f;
-  --accent-ink: #c3d6ff;
+  --accent-ink: var(--marca-tinta-noite, #c3d6ff);
   --tab: rgba(19, 31, 60, 0.97);
   --seg: rgba(24, 38, 72, 0.92);
-  --brand: #3f64b5;
+  --brand: var(--marca-noite, #3f64b5);
   --amber-50: #46361a;
   --amber-ink: #ffd27a;
   color-scheme: dark;
@@ -2629,8 +2634,8 @@ svg.swap {
   --muted: #6a7896;
   --line: #e3e8f1;
   --blue: #3a5a9b;
-  --navy: #22386f;
-  --accent-ink: #22386f;
+  --navy: var(--marca, #22386f);
+  --accent-ink: var(--navy);
   position: relative;
   flex: 1;
   min-height: 100%;
@@ -2679,11 +2684,11 @@ svg.swap {
   display: none;
 }
 .login .btn.primary {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
 }
 .login .btn.ghost {
-  color: #22386f;
+  color: var(--navy);
   padding: 6px;
 }
 .btn[hidden] {
@@ -3219,6 +3224,77 @@ svg.swap {
   border-radius: 0.35em;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(20, 36, 83, 0.12);
+}
+/* Instituição (login.outras) e entrada com o Google (login.metodos.google) */
+.field select {
+  font: inherit;
+  width: 100%;
+  border: 1px solid var(--line, #e2e7f0);
+  background: #f5f7fb;
+  border-radius: calc(15px * var(--rk, 1));
+  padding: 12px 13px;
+  color: #1f2f57;
+}
+/* A conta da instituição em destaque; as outras em grade, embaixo */
+.login .lg-suap {
+  gap: 12px;
+  padding-block: 11px;
+  font-size: 17px;
+}
+.lg-suap img {
+  height: 38px;
+  padding: 5px 9px;
+  border-radius: calc(10px * var(--rk, 1));
+  background: #fff;
+}
+.lg-contas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.lg-conta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #e2e7f0);
+  border-radius: calc(15px * var(--rk, 1));
+  background: #fff;
+  color: #1f2f57;
+  font: 600 15.5px var(--ui);
+}
+.lg-conta:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.lg-conta .i {
+  width: 20px;
+  height: 20px;
+}
+
+.lg-pe {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lg-pe > :only-child {
+  margin: 0 auto;
+}
+.lg-pe a,
+.lg-pe button {
+  min-height: 44px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  color: #1f2f57;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 /* ===== estilos/09-agenda-atividade-e-telas.css ===== */
@@ -3845,7 +3921,7 @@ svg.swap {
 }
 .torch [data-act='torch'] {
   background: #fff;
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .scan-top {
   position: absolute;
@@ -3889,7 +3965,7 @@ svg.swap {
 }
 .scanner[data-mode='ler'] .scan-seg button:first-of-type,
 .scanner[data-mode='meu'] .scan-seg button:last-of-type {
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .scan-hint {
   position: absolute;
@@ -3991,7 +4067,7 @@ svg.swap {
   display: grid;
   place-items: center;
   padding: 60px 26px 26px;
-  background: linear-gradient(180deg, #1b2d5c, #2c4785);
+  background: linear-gradient(180deg, var(--marca-escura, #1b2d5c), var(--marca-clara, #2c4785));
   opacity: 0;
   pointer-events: none;
   transform: translateY(16px);
@@ -5083,6 +5159,10 @@ html[data-motion='reduzidas'] *::after {
 html[data-badge='degrade'] .badge,
 html[data-badge='degrade'] .passcard {
   background: linear-gradient(135deg, var(--navy), color-mix(in srgb, var(--navy) 68%, #ffffff));
+}
+html[data-simbolo='logo']:not([data-badge='colmeia']) .badge::before,
+html[data-simbolo='logo']:not([data-badge='colmeia']) .passcard::before {
+  display: none;
 }
 html[data-badge='colmeia'] .badge::before,
 html[data-badge='colmeia'] .passcard::before {
@@ -6429,8 +6509,8 @@ button.teacher {
   transition: all 0.2s;
 }
 .g-kind input:checked + span {
-  background: #22386f;
-  border-color: #22386f;
+  background: var(--navy);
+  border-color: var(--navy);
   color: #fff;
 }
 .g-kind input:focus-visible + span {
@@ -6455,7 +6535,7 @@ button.teacher {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: #22386f;
+  accent-color: var(--navy);
 }
 .g-note {
   display: flex;
@@ -6914,7 +6994,7 @@ button.teacher {
   initial-value: 0.7;
 }
 .lx {
-  --n: #1b2d5c;
+  --n: var(--marca-escura, #1b2d5c);
   --g: #65b32e;
   --L: 46;
   --cs: 0.66;
@@ -7087,8 +7167,8 @@ button.teacher {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48'%3E%3Cpath d='M14 0L28 8V24L14 32L0 24V8ZM14 32V48' fill='none' stroke='%23fff' stroke-opacity='.08'/%3E%3C/svg%3E")
       0 0/22px auto,
-    radial-gradient(90% 80% at 88% 0%, #30519c 0%, rgba(48, 81, 156, 0) 70%),
-    linear-gradient(165deg, #22397a, #14234f);
+    radial-gradient(90% 80% at 88% 0%, var(--marca-brilho) 0%, transparent 70%),
+    linear-gradient(165deg, var(--marca-meio), var(--marca-fundo));
 }
 .bx-ed {
   font: 700 8.5px var(--ui);
@@ -7360,25 +7440,6 @@ button.teacher {
 .lx-cracha.guest-mode .lx-bottom {
   padding-top: 8px;
 }
-.lx-seg {
-  display: flex;
-  padding: 4px;
-  margin-bottom: 14px;
-  border-radius: 14px;
-  background: #e3e9f3;
-}
-.lx-seg button {
-  flex: 1;
-  padding: 10px;
-  border-radius: 11px;
-  font: 600 14.5px var(--display);
-  color: var(--ink-2);
-}
-.lx-seg button[aria-selected='true'] {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 1px 4px rgba(20, 32, 70, 0.12);
-}
 .lx-form.swap > * {
   animation: rise 0.4s var(--ease) both;
 }
@@ -7598,7 +7659,7 @@ button.teacher {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48'%3E%3Cpath d='M14 0L28 8V24L14 32L0 24V8ZM14 32V48' fill='none' stroke='%23fff' stroke-opacity='.06'/%3E%3C/svg%3E")
       0 0/30px auto,
     radial-gradient(80% 45% at 50% 18%, rgba(101, 179, 46, 0.32), rgba(101, 179, 46, 0) 70%),
-    linear-gradient(180deg, #14234f 0%, #1d3370 60%, #22397a 100%);
+    linear-gradient(180deg, var(--marca-fundo) 0%, var(--navy) 60%, var(--marca-meio) 100%);
 }
 .w-top {
   display: flex;
@@ -7659,7 +7720,7 @@ button.teacher {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   font: 700 16px var(--display);
 }
@@ -7762,7 +7823,7 @@ button.teacher {
 }
 .w-main {
   background: #fff;
-  color: #14234f;
+  color: var(--marca-fundo);
   box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
 }
 .wl .btn.ghost {
@@ -7885,7 +7946,7 @@ button.teacher {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: linear-gradient(150deg, #3a5a9b, #22386f);
+  background: linear-gradient(150deg, var(--marca-clara, #2c4785), var(--navy));
   color: #fff;
   font: 700 24px var(--display);
   animation: hxPop 0.55s var(--spring) 0.1s both;
@@ -8000,7 +8061,7 @@ button.teacher {
   overflow: hidden;
   text-align: left;
   border-radius: calc(24px * var(--rk, 1));
-  background: linear-gradient(110deg, #1a2a5a, #22386f);
+  background: linear-gradient(110deg, var(--marca-escura, #1b2d5c), var(--navy));
   color: #fff;
   box-shadow:
     0 18px 40px -12px rgba(5, 10, 30, 0.6),
@@ -10224,6 +10285,11 @@ html[data-perf='simples'] .hm-cloud {
   stroke: currentColor;
   stroke-width: 2.1;
 }
+/* horizonte da instituição em imagem (marca visual.horizonte com endereço) */
+.hm-skyline-img {
+  object-fit: cover;
+  object-position: center bottom;
+}
 
 /* ===== estilos/20-computador.css ===== */
 /* estilos/20-computador.css · computador sem moldura e passeio.
@@ -11282,6 +11348,20 @@ html.passeio-cheio .statusbar {
   color: var(--bg, #fff);
 }
 
+.detalhe-v2 .foto-atividade {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 22px;
+}
+.detalhe-v2 :is(.roda, .passos-aula, .levar, .title-lg, .desc, .teacher) {
+  overflow-wrap: anywhere;
+}
+.detalhe-v2 .levar li {
+  border-radius: 14px;
+}
+
 /* ===== estilos/22-qr-por-tipo-e-campeonato.css ===== */
 /* estilos/22-qr-por-tipo-e-campeonato.css · leitura por tipo, convite para instalar e campeonato (terceira versão).
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque
@@ -12242,6 +12322,33 @@ a.org-cta {
   color: var(--muted);
 }
 
+.qr-invalido {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.qr-invalido h2 {
+  margin: 0;
+  text-wrap: balance;
+}
+.qr-invalido .btn {
+  width: 100%;
+}
+.qi-ic {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--red, #b42318) 12%, transparent);
+  color: var(--red, #b42318);
+}
+.qi-ic .i {
+  width: 34px;
+  height: 34px;
+}
+
 /* ===== estilos/24-comunidade.css ===== */
 /* estilos/24-comunidade.css · publicações, fotos e perfil.
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque
@@ -12251,6 +12358,9 @@ a.org-cta {
   display: grid;
   grid-template-columns: 1fr 1fr 64px 1fr 1fr;
   justify-items: center;
+}
+.tabbar.t3 {
+  grid-template-columns: 1fr 64px 1fr;
 }
 .tabbar > button {
   min-width: 0;
@@ -13097,7 +13207,7 @@ a.org-cta {
   height: 27px;
   border-radius: 50%;
   border: 2px solid white;
-  background: #22386f;
+  background: var(--navy);
   color: white;
   cursor: pointer;
 }
@@ -13287,7 +13397,12 @@ a.org-cta {
   border-radius: 22px;
   padding: 18px 18px 16px;
   color: #fff;
-  background: linear-gradient(140deg, #22386f 0%, #2c4785 55%, #3a5a9b 100%);
+  background: linear-gradient(
+    140deg,
+    var(--navy) 0%,
+    var(--marca-clara, #2c4785) 55%,
+    color-mix(in srgb, var(--marca-clara, #2c4785) 75%, white) 100%
+  );
   box-shadow: 0 22px 40px -26px rgba(20, 41, 90, 0.9);
   transition:
     filter 0.3s,
@@ -13763,11 +13878,11 @@ a.org-cta {
 
 .tp-out {
   --tp: #5d86dc;
-  --tp-ink: #22386f;
+  --tp-ink: var(--navy);
 }
 .ct-nadic {
   background: #fff;
-  color: #22386f;
+  color: var(--navy);
   padding: 4px 10px 4px 6px;
   gap: 5px;
 }
@@ -14170,6 +14285,24 @@ a.org-cta {
 .scanner.cam-live .placard-wrap {
   visibility: hidden;
 }
+/* Respostas às perguntas que o evento criou para o perfil. */
+.ct-extras {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.ct-extras div {
+  min-width: 0;
+}
+.ct-extras dt {
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+.ct-extras dd {
+  margin: 1px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 
 /* ===== estilos/26-qr-da-equipe-e-materiais.css ===== */
 /* estilos/26-qr-da-equipe-e-materiais.css · QR Codes da equipe e materiais.
@@ -14364,7 +14497,7 @@ a.org-cta {
   background: #e8eef9;
   display: grid;
   place-items: center;
-  color: #22386f;
+  color: var(--navy);
 }
 .oq-x .i {
   width: 20px;
@@ -14386,13 +14519,38 @@ a.org-cta {
   padding: 11px 18px;
   border-radius: 99px;
   background: #e8eef9;
-  color: #22386f;
+  color: var(--navy);
   font-weight: 600;
   font-size: 14px;
 }
 .oq-nav .i {
   width: 16px;
   height: 16px;
+}
+.oq-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.oq-acoes .i {
+  width: 18px;
+  height: 18px;
+}
+/* Leitor no modo do monitor: o nome da atividade no lugar de "Ler QR / Meu QR" */
+.scan-sala {
+  max-width: 190px;
+  padding: 9px 14px;
+  border-radius: calc(14px * var(--rk, 1));
+  background: #141a2c;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Materiais: ícone por tipo e visualizador dentro do app (matAbrir) */
 .mat {
@@ -14693,7 +14851,7 @@ a.org-cta {
 }
 
 .oq-nav .oq-baixar {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   padding: 11px 20px;
 }
@@ -14725,7 +14883,7 @@ a.org-cta {
   height: 28px;
   border-radius: 50%;
   border: 3px solid rgba(34, 56, 111, 0.18);
-  border-top-color: #22386f;
+  border-top-color: var(--navy);
   animation: spin 0.8s linear infinite;
 }
 .atualizando b {
@@ -15162,9 +15320,9 @@ a.org-cta {
 
 /* ---------- fundos do crachá ---------- */
 .bxt-etal {
-  --cr1: #22397a;
-  --cr2: #14234f;
-  --cr3: #30519c;
+  --cr1: var(--marca-meio);
+  --cr2: var(--marca-fundo);
+  --cr3: var(--marca-brilho);
 }
 .bxt-noite {
   --cr1: #1b1745;
@@ -15908,6 +16066,126 @@ a.org-cta {
   height: 13px;
 }
 
+.ct-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+  max-width: 100%;
+}
+.ct-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  font: 700 11.5px/1.3 var(--ui);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.ct-etiqueta img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  background: white;
+  border-radius: 50%;
+}
+.cracha .ct-etiquetas {
+  justify-content: center;
+}
+/* O lugar de cada coisa vem do painel, em porcentagem da arte. */
+.cr-arte {
+  position: relative;
+  aspect-ratio: 1024 / 1440;
+  width: 100%;
+  container-type: inline-size;
+}
+.cr-fundo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cr-furo {
+  position: absolute;
+  left: 39.16%;
+  top: 4.24%;
+  width: 21.68%;
+  height: 3.33%;
+  border-radius: 9cqw;
+  background: #dfe5f0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.cr-foto {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+}
+.cr-foto .bx-av {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: var(--navy);
+  font-size: 12cqw;
+}
+.cr-foto .bx-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cr-texto {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  line-height: 1.06;
+  font-weight: 700;
+}
+.cr-arte .cr-qr {
+  position: absolute;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 3cqw;
+  background: #fff;
+  overflow: hidden;
+}
+.cr-dados {
+  display: grid;
+  justify-items: center;
+  padding: 8px;
+  background: var(--card);
+  text-align: center;
+}
+.ct-chip span,
+.ct-tt,
+.cr-nome,
+.ct-tags span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.myqr-cracha:has(.cr-proprio) [data-then='cartao'] {
+  display: none;
+}
+.ct-top > div:has(.ct-etiquetas) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+}
+.ct-top > div:has(.ct-etiquetas) small {
+  flex-basis: 100%;
+}
+.myqr-cracha:has(.cr-proprio) {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.myqr-cracha .cr-proprio {
+  flex-shrink: 0;
+}
+
 /* ===== estilos/29-jogos-do-ano.css ===== */
 /* estilos/29-jogos-do-ano.css · competição de jogos antes das chaves: inscrição, prioridade, jogos e regras.
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque
@@ -15928,7 +16206,7 @@ a.org-cta {
   border-radius: calc(22px * var(--rk, 1));
   background:
     radial-gradient(120% 90% at 100% 0%, rgba(101, 179, 46, 0.35), transparent 55%),
-    linear-gradient(160deg, #2a4584, #1b2d5c);
+    linear-gradient(160deg, var(--marca-clara, #2c4785), var(--marca-escura, #1b2d5c));
   color: #fff;
   overflow: hidden;
 }
@@ -15983,7 +16261,7 @@ a.org-cta {
 }
 .jg-topo .btn.primary {
   background: #fff;
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .jg-topo .btn.soft {
   background: rgba(255, 255, 255, 0.14);
@@ -16537,7 +16815,7 @@ a.org-cta {
 .capa-desafio {
   --ct-a: #ffc857;
   --ct-b: #1b2350;
-  --ct-c: #2c4785;
+  --ct-c: var(--marca-clara, #2c4785);
 }
 .ct-hex {
   flex: none;
@@ -16970,6 +17248,54 @@ a.org-cta {
 }
 :root[data-theme='dark'] .cp-ctf .cp-hex {
   background: #1d4a52;
+}
+
+/* "Inscrever" no cartão da agenda (inscrição direto no app) */
+.insc-ja {
+  flex: none;
+  align-self: center;
+  min-height: 40px;
+  margin-right: 6px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.insc-ja[aria-busy] {
+  opacity: 0.55;
+}
+.insc-ja.cheio {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  background: none;
+  color: var(--muted);
+}
+.insc-form .field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.ag-prazo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--blue-50);
+  color: var(--accent-ink);
+  font-size: 14px;
+}
+.ag-prazo .i {
+  width: 18px;
+  height: 18px;
 }
 
 /* ===== estilos/99-cadastro-suap.css ===== */

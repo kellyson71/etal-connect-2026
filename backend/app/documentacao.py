@@ -1,6 +1,7 @@
 """Textos e exemplos do Swagger. Não altera as regras de autenticação ou de negócio."""
 from fastapi.routing import APIRoute
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
+from . import marca
 
 TAGS = [
     {'name': 'entrada', 'description': 'Autenticação e controle de sessão.'},
@@ -9,6 +10,7 @@ TAGS = [
     {'name': 'público', 'description': 'Programação e avisos do evento.'},
     {'name': 'publicações', 'description': 'Feed, comentários, chat geral, denúncias e moderação.'},
     {'name': 'organização', 'description': 'Gestão do evento, salas, participantes e relatórios.'},
+    {'name': 'sala', 'description': 'Tela do QR da sala para organização, monitores e professores.'},
     {'name': 'homologação', 'description': 'Rotas auxiliares de desenvolvimento e homologação.'},
 ]
 
@@ -28,7 +30,7 @@ OPERACOES = {
 Abra o link diretamente no navegador: [/api/auth/suap](/api/auth/suap). (O botão "Execute" do Swagger faz requisição AJAX e não segue redirecionamento externo).
 
 Para testar login com matrícula e senha diretamente no Swagger, use **POST /api/auth/suap/senha**.'''),
-'/api/auth/suap/retorno': ('get', 'Receber o retorno automático do OAuth2', '''Callback chamado automaticamente pelo SUAP após autorização. Valida o código recebido e grava o cookie de sessão `etal_sessao`.'''),
+'/api/auth/suap/retorno': ('get', 'Receber o retorno automático do OAuth2', '''O SUAP volta ao endereço principal após a autorização. A API confere a tentativa e, se necessário, envia um passe de uso único ao domínio do evento para concluir a entrada.'''),
 '/api/auth/suap/senha': ('post', 'Entrar com matrícula e senha do SUAP', '''Autentica com matrícula e senha do SUAP e grava o cookie HttpOnly `etal_sessao`.
 
 As rotas protegidas (como `/api/eu`) usam o cookie automaticamente sem necessidade de copiar token. Limite: 8 tentativas/min por IP.'''),
@@ -121,7 +123,7 @@ def aplicar(app):
             responses[404] = erro('Login de teste desabilitado neste servidor.', 'Not Found')
             responses[403] = erro('Código de homologação errado.')
         if route.path == '/api/auth/visitante':
-            responses[409] = erro('Este e-mail é de uma conta do IFRN. Entre pelo SUAP.')
+            responses[409] = erro(f'Este e-mail é de uma conta do {marca.instituicao()}. Entre pelo {marca.login()}.')
             responses[403] = erro('Esta conta é da organização e não entra por aqui.')
             responses[429] = erro('Limite de solicitações atingido.')
         if route.path in ['/api/cenario-demo', '/api/org/debug/qrs', '/api/homologacao/qrs']:

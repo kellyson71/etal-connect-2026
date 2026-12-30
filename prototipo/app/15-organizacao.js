@@ -28,7 +28,7 @@ const orgDe = () =>
       /* no /demo todo mundo vê as telas da organização, para testar */
       (window.ETAL_DEMO ? { matricula: String(D.person.id || ''), papel: 'Organização (demonstração)' } : null);
 const semAcesso = () => ({
-  html: `${header('Painel da organização')}<div class="pad stack"><div class="empty st" ${st(0)}>${illo('mark')}<h3>Só para a organização</h3><p>O painel abre para as matrículas cadastradas como organizadoras do ETAL.</p></div></div>`,
+  html: `${header('Painel da organização')}<div class="pad stack"><div class="empty st" ${st(0)}>${illo('mark')}<h3>Só para a organização</h3><p>O painel abre para as matrículas cadastradas como organizadoras do ${EVT}.</p></div></div>`,
 });
 /* Painel no celular: números do momento e atalhos para o que a equipe faz durante o evento. */
 /* Galeria de QR Codes para a equipe: com servidor, os QRs assinados (/api/org/qrs/lista); sem servidor, os de teste
@@ -36,13 +36,18 @@ const semAcesso = () => ({
 let oqItens = [];
 let oqI = 0;
 async function oqCarregar() {
-  if (API) return (await API.get('/api/org/qrs/lista')).map((q) => ({ ...q, texto: q.token }));
+  if (API)
+    return (await API.get('/api/org/qrs/lista')).map((q) => ({
+      ...q,
+      texto: EVENTO.qr(q.url || `/q/${q.token}`),
+    }));
+  const exemplo = (id) => (EVENTO.prefixo ? new URL(`?qr=etal:${id}`, location.href).href : `etal:${id}`);
   return [
-    { id: null, title: 'Credenciamento', where: 'Recepção', texto: 'etal:recepcao' },
+    { id: null, title: 'Credenciamento', where: 'Recepção', texto: exemplo('recepcao') },
     ...D.sessions
-      .filter((x) => x.id !== 'credenciamento')
+      .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
-      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: `etal:${x.id}` })),
+      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: exemplo(x.id) })),
   ];
 }
 const oqOnde = (q) => [q.where, q.day ? `${dayOf(q.day).week} ${q.day}` : '', q.time].filter(Boolean).join(' · ');
@@ -55,6 +60,37 @@ function oqTela(i) {
   $('.oq-t', el).textContent = q.title;
   $('.oq-w', el).textContent = oqOnde(q);
   $('.oq-n', el).textContent = `${oqI + 1} / ${oqItens.length}`;
+  oqMudar(q);
+}
+/* QR que muda (marca.json, presenca.qr = "muda"): em tela cheia, o QR troca sozinho pela janela do relógio do servidor,
+   com os QRs dos próximos minutos que a API entrega de uma vez (/api/org/telao). */
+const QR_MUDA = (M.presenca || {}).qr === 'muda';
+/* Neste modo ninguém escaneia a tela: a equipe lê o crachá de cada pessoa (telao.html abre a câmera). */
+const leCracha = () => (M.presenca || {}).qr === 'cracha';
+let oqTimer = 0;
+async function oqMudar(q) {
+  clearInterval(oqTimer);
+  if (!API || !QR_MUDA) return;
+  let t;
+  try {
+    t = await API.get(`/api/org/telao${q.id ? `?atividade=${encodeURIComponent(q.id)}` : ''}`);
+  } catch (_) {
+    return;
+  }
+  const desvio = t.agora - Date.now();
+  let mostrada = null;
+  const quadro = () => {
+    const el = $('.oq-full', ov);
+    if (!el || oqItens[oqI] !== q) return clearInterval(oqTimer);
+    const j = Math.floor((Date.now() + desvio) / 1000 / t.passo);
+    if (j === mostrada) return;
+    const x = t.qrs.find((k) => k.janela === j);
+    if (!x) return clearInterval(oqTimer);
+    $('.oq-qr', el).innerHTML = window.QRCode.svg(EVENTO.qr(x.url), { margin: 2 });
+    mostrada = j;
+  };
+  quadro();
+  oqTimer = setInterval(quadro, 500);
 }
 /* Baixar o QR como imagem (PNG), com o nome da atividade e o local embaixo, pronto para mandar ou imprimir. */
 const oqArquivo = (q) =>
@@ -115,7 +151,7 @@ Screens.orgQrs = () => {
   if (!orgDe() && !D.person.org) return semAcesso();
   return {
     html: `${header('QR Codes das salas')}<div class="pad stack oq">
-        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.</span></p>
+        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${leCracha() ? 'A equipe lê o crachá de cada pessoa.' : 'Toque num QR para mostrar em tela cheia.'} <a href="telao.html" target="_blank" rel="noopener">${leCracha() ? 'Abrir a câmera' : 'Abrir no telão'}</a></span></p>
         <label class="oq-busca st" ${st(1)}>${ic('search')}<input type="search" placeholder="Buscar atividade ou sala" aria-label="Buscar QR"></label>
         <div class="oq-lista st" ${st(2)}><p class="oq-vazio">Carregando os QR Codes…</p></div>
         <button class="btn soft st" ${st(3)} data-act="oq-baixar-todos">${ic('download')}Baixar todas as imagens</button>
@@ -173,7 +209,7 @@ Screens.org = () => {
   const todas = [
     ['bell', 'Enviar aviso', 'Para todo mundo, na hora', 'orgAviso'],
     ['route', 'Trocar sala', 'E avisar os inscritos', 'orgSala'],
-    ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
     ['id', 'Credenciar', 'Cadastro manual de quem não consegue', 'orgCred'],
     [
       'users',
@@ -183,9 +219,9 @@ Screens.org = () => {
         : `${organizadores().length} matrículas na organização`,
       'orgEquipe',
     ],
-    ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
+    MOD.publicacoes && ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
-  ];
+  ].filter(Boolean);
   const ferramentas = orgComServidor()
     ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe', 'orgJogos'].includes(go))
     : todas;
@@ -344,3 +380,20 @@ Screens.orgEquipe = () =>
       </form></div>`,
         }
       : semAcesso();
+/* Leitura pelo monitor (marca.json, presenca.monitorLe): a atividade em que cada crachá lido registra a presença.
+   null = leitor comum. */
+let monitorLe = null;
+async function monitorRegistrar(texto, id) {
+  if (!API) {
+    const p = pessoasLocais().find((x) => String(x.id) === String(id));
+    toast(`Exemplo sem servidor: presença de ${p ? p.name : 'participante'} em ${monitorLe.title}`);
+    return;
+  }
+  try {
+    const r = await API.post('/api/org/presenca-lida', { qr: texto, atividade: monitorLe.id });
+    buzz(r.nova ? [20, 30, 20] : 10);
+    toast(r.nova ? `Presença de ${r.nome} registrada` : `${r.nome} já estava com presença`);
+  } catch (x) {
+    toast(x.message || 'Não deu para registrar. Tente de novo.');
+  }
+}

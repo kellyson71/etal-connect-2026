@@ -7,7 +7,36 @@
 /* app/00-base.js · dados, utilitários e ícones.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+const EVENTO = window.ETAL_EVENTO;
+const { localStorage, sessionStorage } = EVENTO;
 const D = window.DATA;
+/* Marca do app: nomes do evento, da instituição, do login e do grupo (backend/app/marca.json, gerada em marca.js). */
+const M = window.MARCA;
+const EVT = M.evento.sigla;
+const INST = M.instituicao;
+const LOGIN = M.login;
+/* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+/* Módulos que o evento usa. Desligado some da navegação (app e painel). */
+const MOD = { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(M.modulos || {}) };
+const METODOS = {
+  instituicao: true,
+  email: true,
+  google: false,
+  microsoft: false,
+  sigaa: false,
+  cafe: false,
+  ...(LOGIN.metodos || {}),
+};
+/* Com servidor, o que está mesmo pronto para usar (ligado na marca e com as credenciais): /api/auth/metodos. */
+let METODOS_SERVIDOR = null;
+/* A página do SUAP não abriu (ou não está cadastrada): mostra a matrícula e a senha como reserva. */
+let suapReserva = false;
+/* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
+const GRUPO = M.grupo || null;
+/* Nome do app em duas partes, como no cabeçalho: "etal" em negrito e "connect" ao lado. */
+/* Marca sem os hexágonos do ETAL: o crachá perde o desenho de favos do canto (a pessoa ainda pode escolher a colmeia). */
+document.documentElement.dataset.simbolo = M.app.simbolo === 'hexagonos' ? 'hexagonos' : 'logo';
+const wordmark = () => `<b>${M.app.palavra}</b><span>${M.app.complemento}</span>`;
 const P = window.PLAN;
 const $ = (s, el = document) => el.querySelector(s);
 const osReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,13 +152,19 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* Marca: três hexágonos do ETAL. O "E" em pixels fica no vermelho. */
 const hexPath = 'M0-15 13-7.500V7.500L0 15-13 7.500V-7.500Z';
-const mark = (cls = 'mark') => `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
+/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos; sem logo, só o nome. */
+const mark = (cls = 'mark') =>
+  M.app.simbolo !== 'hexagonos'
+    ? M.evento.logo
+      ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+      : ''
+    : `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
     <g class="hx hx1" transform="translate(16 36)"><path d="${hexPath}" fill="#d6332c"/><path d="M-5-7h10v2.800h-6.800v2.800h5.400v2.800h-5.400v2.800h6.800V7H-5Z" fill="#fff"/></g>
     <g class="hx hx2" transform="translate(30 13)"><path d="${hexPath}" fill="#65b32e"/><path d="M0-7a4.600 4.600 0 0 1 2.700 8.300V3h-5.400V1.300A4.600 4.600 0 0 1 0-7ZM-2 5.200h4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g>
     <g class="hx hx3" transform="translate(30 59)"><path d="${hexPath}" fill="#65b32e"/><rect x="-6.500" y="-5" width="13" height="9" rx="1.500" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M-1.600-2.800V1.800L2.400-.500Z" fill="#fff"/><path d="M-3 6.500h6" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g></svg>`;
 const meAv = (cls = 'av') =>
   D.person.photo
-    ? `<span class="${cls} has-photo"><img src="${esc(D.person.photo)}" alt=""></span>`
+    ? `<span class="${cls} has-photo"><img src="${esc(assetUrl(D.person.photo))}" alt=""></span>`
     : `<span class="${cls}">${esc(D.person.initials)}</span>`;
 const TINTS = [
   '#dfe8fa,#22386f',
@@ -200,7 +235,7 @@ const temaDe = (x) => TEMAS[x.icon] || null;
 /* Minicurso e oficina têm vaga limitada e a inscrição é feita no SUAP: no app não se salvam. No SUAP a inscrição é por
    atividade (minicurso, palestra, mesa...), feita antes do evento; o servidor acha a pessoa nas listas de inscritos e
    manda essas atividades em S.inscricoes. Sem servidor, os minicursos da agenda de exemplo contam como inscritos. */
-const comInscricao = (x) => tipoDe(x).g === 'mini';
+const comInscricao = (x) => tipoDe(x).g === 'mini' && !inscDireta();
 /* competições com inscrição no próprio app (app/17-inscricao-competicoes.js) também contam */
 const inscrito = (x) =>
   !!x &&
@@ -234,7 +269,7 @@ const pessoasDe = (x) =>
     { name: x.speakerShort, initials: x.initials, role: x.speakerBio || x.role, speakerPhoto: x.speakerPhoto },
     ...(x.guests || []),
   ].filter((p) => p.name);
-const whereOf = (x) => (x.floor === undefined ? x.room : `${x.room} · ${floorOf(x.floor).label}`);
+const whereOf = (x) => (x.floor === undefined ? x.room || 'Local a definir' : `${x.room} · ${floorOf(x.floor).label}`);
 const isNow = (x) => x.day === D.now.day && x.time <= D.now.time && D.now.time < x.end;
 /* Mapa novo: a rota sai da sala da atividade em que a pessoa está inscrita acontecendo agora; sem ela, da portaria. */
 const origemAgora = () => {
@@ -313,8 +348,11 @@ const buzz = (p) => {
 };
 const SAVE_KEY = 'etal-perfil';
 const API = window.ETAL_API; // null: só dados de exemplo
+/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
+const assetUrl = (p) => window.ASSET_DATA?.[p] || (API && !p.startsWith('blob:') ? API.url(p) : p);
+const linkAtividade = (id) => new URL(`?abrir=${encodeURIComponent(id)}`, location.href).href;
 /* /demo (ou ?demo=1): ferramentas de teste, como os botões que simulam a leitura dos QRs. */
-const DEMO = /^\/(demo|homologacao)(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('demo');
+const DEMO = /^\/(demo|homologacao)(\/|$)/.test(EVENTO.caminho) || new URLSearchParams(location.search).has('demo');
 const DEMO_PERSON = { ...D.person };
 const store = {
   get(k) {
@@ -368,19 +406,48 @@ const remSaved = () => {
 /* Ações dos elementos com data-act: cada assunto registra as suas aqui (arquivos 25-acoes-*.js). */
 const ACOES = Object.create(null);
 
+/* Copia o texto e diz se deu certo. Fora do HTTPS o navegador não libera a área de transferência: copia pela seleção. */
+async function copiarTexto(texto) {
+  if (window.isSecureContext && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch (_) {
+      /* sem permissão: tenta pela seleção */
+    }
+  }
+  const campo = document.createElement('textarea');
+  campo.value = texto;
+  campo.readOnly = true;
+  campo.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.append(campo);
+  campo.focus({ preventScroll: true });
+  campo.select();
+  let foi = false;
+  try {
+    foi = document.execCommand('copy');
+  } catch (_) {
+    /* o navegador recusou */
+  }
+  campo.remove();
+  return foi;
+}
+
 /* ===== app/01-personalizacao.js ===== */
 /* app/01-personalizacao.js · temas, cores e preferências da interface (etal-ui).
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---------------- personalização ---------------- */
 const THEMES = {
-  etal: { name: 'ETAL', desc: 'Azul do NADIC', accent: '#22386f', hue: null },
+  etal: { name: EVT, desc: M.app.corNome || 'Cor do evento', accent: M.app.cor, hue: null },
   mel: { name: 'Mel', desc: 'Da apicultura', accent: '#8a5300', hue: 38 },
   mandacaru: { name: 'Mandacaru', desc: 'Verde da caatinga', accent: '#22633a', hue: 140 },
   sertao: { name: 'Sertão', desc: 'Terra e telha', accent: '#9c3f1f', hue: 18 },
   entardecer: { name: 'Entardecer', desc: 'Céu do fim de tarde', accent: '#55368f', hue: 265 },
 };
-const ACCENTS = ['#22386f', '#1f6fb2', '#0f766e', '#2f7d32', '#8a5300', '#b4372f', '#b0307a', '#55368f'];
+const ACCENTS = [
+  ...new Set([M.app.cor, '#22386f', '#1f6fb2', '#0f766e', '#2f7d32', '#8a5300', '#b4372f', '#b0307a', '#55368f']),
+].slice(0, 8);
 const UI_DEFAULT = {
   mapa: 'novo',
   theme: 'etal',
@@ -592,7 +659,7 @@ function applyUI(opts = {}) {
   const C = window.Campus3D;
   if (C) {
     C.setReduced?.(reduce);
-    C.setAccent?.(tk['--navy'] || '#22386f');
+    C.setAccent?.(tk['--navy'] || M.app.cor);
     C.redraw?.();
   }
 }
@@ -780,46 +847,58 @@ const linkLine = (p = D.person) =>
   `${ic('lock')}<span><b>${esc(officialName(p))}</b><small>${isGuest(p) ? 'Cadastro de visitante' : 'Nome no SUAP'} · ${isGuest(p) ? esc(p.email || p.id) : `Matrícula ${esc(p.id)}`}</small></span>`;
 
 /* Cartão de contato: opcional, fica neste aparelho e só aparece para quem trocar contato pelo QR do crachá. */
-const CARD_LANGS = [
-  'Python',
-  'JavaScript',
-  'TypeScript',
-  'Java',
-  'C',
-  'C++',
-  'C#',
-  'PHP',
-  'Kotlin',
-  'Dart',
-  'Go',
-  'Rust',
-  'SQL',
-  'GDScript',
-];
-const CARD_AREAS = [
-  'Web',
-  'Mobile',
-  'Jogos',
-  'IA',
-  'Dados',
-  'Redes',
-  'Segurança',
-  'Design e UX',
-  'Robótica',
-  'Hardware',
-];
+/* O que o perfil pergunta vem do evento (painel, Ajustes, Perfil). `areas`, `langs`, `open`, `nadic`, `contato` e `bio`
+   têm lugar próprio no cartão; as perguntas que o evento cria ficam em `respostas`. */
+const PERFIL = M.perfil || { pedir: true, titulo: 'Monte seu perfil', texto: '', perguntas: [] };
+const CARD_PROPRIAS = ['areas', 'langs', 'open', 'nadic', 'contato', 'bio'];
+const CARD_PERGUNTAS = PERFIL.perguntas.filter((q) => q.id !== 'nadic' || GRUPO || q.etiquetas?.length);
+const CARD_NOVAS = CARD_PERGUNTAS.filter((q) => !CARD_PROPRIAS.includes(q.id));
+const cardTem = (id) => CARD_PERGUNTAS.some((q) => q.id === id);
 /* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
 const nadicSelo = (bolsista) =>
-  bolsista
-    ? '<img class="nadic-selo" src="assets/nadic-logo.svg" alt="Bolsista do NADIC" title="Bolsista do NADIC">'
+  bolsista && GRUPO
+    ? `<img class="nadic-selo" src="${esc(GRUPO.logo)}" alt="Bolsista do ${esc(GRUPO.sigla)}" title="Bolsista do ${esc(GRUPO.sigla)}">`
     : '';
-const souBolsista = () => cardGet()?.nadic === 'bolsista';
-const CARD_OPEN = ['Estágio', 'Projetos de pesquisa', 'Grupo de estudo', 'Hackathons', 'Monitoria'];
-const CARD_NADIC = [
-  ['bolsista', 'Sou bolsista'],
-  ['ex', 'Já fui'],
-  ['nao', 'Não sou'],
-];
+const souBolsista = () => !!GRUPO && cardGet()?.nadic === 'bolsista';
+const CARD_NADIC = ['bolsista', 'ex', 'nao'];
+const nadicOriginal = !!GRUPO && !CARD_PERGUNTAS.find((q) => q.id === 'nadic')?.etiquetas?.length;
+const imagemDoEvento = (src) => (/^\/api\/marca\/logo\/[a-f0-9]{32}$/.test(src) ? esc(assetUrl(src)) : '');
+const arteDoCracha = imagemDoEvento(M.cracha?.arte);
+/* Onde fica cada coisa na arte, na folha de 1024 por 1440: as mesmas posições do painel e do PDF da gráfica. */
+const LUGARES_CRACHA = M.cracha?.posicoes || {
+  foto: { x: 512, y: 500, l: 340, forma: 'redonda' },
+  nome: { x: 512, y: 790, l: 860, a: 130, cor: '#141b2b', lado: 'centro' },
+  linha: { x: 512, y: 898, l: 860, a: 54, cor: '#4a5468', lado: 'centro' },
+  qr: { x: 512, y: 1140, l: 280 },
+};
+function etiquetaDoCartao(e) {
+  const cor = /^#[a-f0-9]{6}$/i.test(e.cor) ? e.cor : '#22386f';
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(cor.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const tinta = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
+  const logo = imagemDoEvento(e.logo);
+  return `<span class="ct-etiqueta" style="background:${cor};color:${tinta}">${logo ? `<img src="${logo}" alt="">` : ''}${esc(e.texto)}</span>`;
+}
+/* A resposta continua no formulário e no progresso. Só sai da lista de detalhes. */
+function detalhesDoCartao(c) {
+  const selos = [];
+  const restantes = new Map();
+  for (const q of CARD_PERGUNTAS) {
+    let v = CARD_PROPRIAS.includes(q.id) ? c[q.id] : c.respostas?.[q.id];
+    if (q.id === 'nadic') v = q.opcoes[CARD_NADIC.indexOf(v)];
+    const separar = (valor) => {
+      const e = q.etiquetas?.find((x) => x.opcao === valor);
+      if (e) selos.push(etiquetaDoCartao(e));
+      return !e;
+    };
+    restantes.set(q.id, Array.isArray(v) ? v.filter(separar) : separar(v) ? v : undefined);
+  }
+  const lista = (id) => restantes.get(id) ?? c[id] ?? [];
+  const etiquetas = selos.length ? `<span class="ct-etiquetas">${selos.join('')}</span>` : '';
+  return { etiquetas, restantes, tags: [...lista('langs'), ...lista('areas')], aberto: lista('open') };
+}
 const cardKey = (id) => `etal-cartao:${id}`;
 const cardGet = (id = D.person.id) => {
   try {
@@ -835,7 +914,8 @@ const cardSkip = (id = D.person.id) => {
   prefs.set(`etal-cartao-pulado:${id}`, '1');
   if (API) API.post('/api/eu/convite-perfil').catch(() => {}); // vale também em outro aparelho
 };
-const cardAsk = () => S.auth && D.person.id && !cardGet() && !cardSkipped();
+const cardAsk = () =>
+  PERFIL.pedir !== false && CARD_PERGUNTAS.length > 0 && S.auth && D.person.id && !cardGet() && !cardSkipped();
 const cardIntro = (ms) =>
   setTimeout(() => {
     if (cardAsk() && !ov.classList.contains('open') && S.tab === 'home' && top().s !== 'cartao') {
@@ -865,18 +945,18 @@ async function cardSave(v) {
   return '';
 }
 /* Quanto do perfil está preenchido: o convite mostra o progresso para dar vontade de completar. */
-const CARD_PARTES = [
-  ['nadic', (c) => !!c.nadic],
-  ['areas', (c) => !!c.areas?.length],
-  ['langs', (c) => !!c.langs?.length],
-  ['open', (c) => !!c.open?.length],
-  ['contato', (c) => !!(c.phone || c.email || c.link)],
-  ['bio', (c) => !!c.bio],
-];
-const cardProgresso = (c) => Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100);
+const cardTemResposta = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
+const CARD_PARTES = CARD_PERGUNTAS.map((q) => [
+  q.id,
+  q.id === 'contato'
+    ? (c) => !!(c.phone || c.email || c.link)
+    : (c) => cardTemResposta(CARD_PROPRIAS.includes(q.id) ? c[q.id] : c.respostas?.[q.id]),
+]);
+const cardProgresso = (c) =>
+  CARD_PARTES.length ? Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100) : 100;
 /* Fundos do crachá: o participante escolhe um e ele aparece quando mostra o crachá a alguém. */
 const CRACHA_TEMAS = [
-  ['', 'ETAL'],
+  ['', EVT],
   ['noite', 'Noite'],
   ['favo', 'Favo'],
   ['codigo', 'Código'],
@@ -885,7 +965,7 @@ const CRACHA_TEMAS = [
 ];
 const personAv = (p) =>
   p.photo
-    ? `<span class="av has-photo"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="av has-photo"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="av">${esc(p.initials || '?')}</span>`;
 function taughtActivity(person) {
   return D.sessions.find((a) =>
@@ -897,24 +977,28 @@ function taughtActivity(person) {
 function taughtActivityCard(person) {
   const activity = taughtActivity(person);
   if (!activity) return '';
-  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ETAL</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
+  return `<button class="speaker-offer" ${goOf(activity)}>${spAv(activity, true)}<span><small>${ic(iconeDe(activity))}${esc(activity.type)} no ${EVT}</small><b>${esc(activity.title)}</b><em>${diaMes(activity.day)} · ${activity.time}–${activity.end} · ${esc(activity.room)}</em></span>${ic('chev')}</button>`;
 }
 function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true } = {}) {
   const priv = !own && c.publish === false;
   if (priv) c = {};
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
-  const tags = [...(c.langs || []), ...(c.areas || [])];
+  const nadic = !nadicOriginal ? '' : c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
+  const { etiquetas, restantes, tags, aberto } = detalhesDoCartao(c);
   const rows = [
     ['phone', c.phone],
     ['mail', c.email],
     ['link', c.link],
   ].filter(([, v]) => v);
-  const nada = !c.bio && !tags.length && !c.open?.length && !rows.length && !nadic;
+  const extras = CARD_NOVAS.filter((q) => cardTemResposta(restantes.get(q.id))).map((q) => {
+    const v = restantes.get(q.id);
+    return [q.rotulo, v === true ? 'Sim' : v === false ? 'Não' : Array.isArray(v) ? v.join(', ') : v];
+  });
+  const nada = !extras.length && !c.bio && !tags.length && !aberto.length && !rows.length && !nadic && !etiquetas;
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
-      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="assets/nadic-logo.svg" alt="NADIC">${nadic}</span>` : ''}</div>
-      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? 'Ministrante do ETAL' : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
+      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>${etiquetas}<small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${esc(GRUPO.logo)}" alt="${esc(GRUPO.sigla)}">${nadic}</span>` : ''}</div>
+      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${esc(EVT)}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
         priv
           ? vazio('eye', 'Perfil privado', 'Esta pessoa preferiu não mostrar os detalhes')
@@ -936,34 +1020,62 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
             ? '<div class="ct-tags empty"><span>Seus interesses aparecem aqui</span></div>'
             : ''
       }
-      ${c.open?.length ? `<p class="ct-open">${ic('flag')}Aberto a ${esc(c.open.join(', ').replace(/, ([^,]*)$/, ' e $1'))}</p>` : ''}
+      ${aberto.length ? `<p class="ct-open">${ic('flag')}Aberto a ${esc(aberto.join(', ').replace(/, ([^,]*)$/, ' e $1'))}</p>` : ''}
+      ${extras.length ? `<dl class="ct-extras">${extras.map(([t, v]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${rows.length ? `<ul class="ct-rows">${rows.map(([i, v]) => `<li>${ic(i)}<span>${esc(v)}</span></li>`).join('')}</ul>` : `<p class="ct-none">${ic('contact')}${own ? 'Nenhum contato adicionado' : 'Sem contato público'}</p>`}`
       }
       ${taught ? taughtActivityCard(p) : ''}
       ${own && c.publish === false ? `<span class="ct-hidden">${ic('eye')}Oculto</span>` : ''}</div>`;
 }
+/* Os autores do mural chegam com o identificador público p<número>, sem o cartão. */
+async function cartaoDoAutor(page, id) {
+  if (!API || !/^p[0-9]+$/.test(id) || !CARD_PERGUNTAS.some((q) => q.etiquetas?.length)) return;
+  try {
+    const p = await API.get(`/api/pessoas/${id.slice(1)}`);
+    const anterior = $('.social-card .ct-card', page);
+    if (anterior) anterior.outerHTML = cardPreview(p.card || {}, p, { own: false });
+  } catch (_) {
+    /* Sem conexão, mantém o nome e a foto da publicação. */
+  }
+}
 /* Perfil público de outra pessoa: dados de exemplo da comunidade ou colegas de teste. */
 const otherProfile = (id) => (window.DATA.demoProfiles || {})[id] || D.peers.find((x) => x.id === id) || null;
+const cardUma = (name, list, on) =>
+  `<div class="ct-chips">${list.map(([v, t]) => `<label class="ct-chip"><input type="radio" name="${esc(name)}" value="${esc(v)}" ${on === v ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
 const cardChips = (name, list, on) =>
-  `<div class="ct-chips">${list.map((v) => `<label class="ct-chip"><input type="checkbox" name="${name}" value="${esc(v)}" ${on?.includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div>`;
+  `<div class="ct-chips">${list.map((v) => `<label class="ct-chip"><input type="checkbox" name="${esc(name)}" value="${esc(v)}" ${on?.includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('')}</div>`;
+/* Só muda o que está na tela: o que o evento não pergunta continua como a pessoa deixou em outro. */
 function cardRead(f) {
   const d = new FormData(f);
   const t = (k, n) =>
     String(d.get(k) || '')
       .trim()
       .slice(0, n);
-  return {
+  const c = cardGet() || {};
+  const lido = {
     publish: d.get('publish') === 'on',
-    phone: t('phone', 20),
-    email: t('email', 80),
-    link: t('link', 80),
-    nadic: t('nadic', 10),
-    langs: d.getAll('langs'),
-    areas: d.getAll('areas'),
-    open: d.getAll('open'),
-    bio: t('bio', 140),
-    tema: t('tema', 20),
+    phone: c.phone || '',
+    email: c.email || '',
+    link: c.link || '',
+    nadic: c.nadic || '',
+    langs: c.langs || [],
+    areas: c.areas || [],
+    open: c.open || [],
+    bio: c.bio || '',
+    tema: arteDoCracha ? c.tema || '' : t('tema', 20),
+    respostas: {},
   };
+  if (cardTem('contato')) Object.assign(lido, { phone: t('phone', 20), email: t('email', 80), link: t('link', 80) });
+  if (cardTem('nadic')) lido.nadic = t('nadic', 10);
+  if (cardTem('bio')) lido.bio = t('bio', 140);
+  for (const k of ['langs', 'areas', 'open']) if (cardTem(k)) lido[k] = d.getAll(k);
+  for (const q of CARD_NOVAS) {
+    const k = `r-${q.id}`;
+    const v = q.tipo === 'varias' ? d.getAll(k) : t(k, q.tipo === 'longo' ? 5000 : 500);
+    if (!cardTemResposta(v)) continue;
+    lido.respostas[q.id] = q.tipo === 'sim_nao' ? v === 's' : q.tipo === 'numero' ? Number(v) : v;
+  }
+  return lido;
 }
 
 function profileEditOpen() {
@@ -983,7 +1095,7 @@ function profileEditOpen() {
 function profileEditRefresh() {
   const target = $('.profile-edit-photo', ov);
   if (!target || !profileEditDraft) return;
-  target.innerHTML = `<span class="av">${profileEditDraft.photo ? `<img src="${esc(profileEditDraft.photo)}" alt="Prévia da foto de perfil">` : esc(D.person.initials)}</span>`;
+  target.innerHTML = `<span class="av">${profileEditDraft.photo ? `<img src="${esc(assetUrl(profileEditDraft.photo))}" alt="Prévia da foto de perfil">` : esc(D.person.initials)}</span>`;
   const save = $('[data-form="profile-edit"] button[type="submit"]', ov);
   if (save) save.disabled = profilePhotoBusy;
   const remove = $('[data-act="profile-remove-photo"]', ov);
@@ -1127,7 +1239,7 @@ const communityTime = (p) =>
 const communityAvatar = (p) => {
   const own = p.author === String(D.person.id);
   const photo = own ? D.person.photo : p.photo;
-  return `<span class="community-avatar">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy">` : esc(own ? D.person.initials : p.initials || '?')}</span>`;
+  return `<span class="community-avatar">${photo ? `<img src="${esc(assetUrl(photo))}" alt="" loading="lazy">` : esc(own ? D.person.initials : p.initials || '?')}</span>`;
 };
 const communityPosts = (v) => SOCIAL.posts(v);
 const communityGate = () =>
@@ -1340,6 +1452,7 @@ Screens.communityPerson = ({ id }) => {
   const card = own ? cardGet() || {} : prof?.card || {};
   const who = own ? D.person : { ...person, ...(prof || {}), name: person.name, photo: person.photo };
   return {
+    mount: own ? undefined : (page) => cartaoDoAutor(page, person.id),
     html: `${header(own ? 'Seu perfil' : 'Participante')}<div class="pad social-card">${cardPreview(card, who, { own })}<div class="social-card-acts">${own ? `<button class="btn soft" data-go="cartao">${ic('pencil')}Editar perfil</button>` : communityPode() ? `<button class="btn soft" data-act="community-mention-person" data-id="${esc(person.id)}">${ic('contact')}Marcar na publicação</button>` : ''}</div></div><div class="community-feed">${posts.map((p) => communityPost(p, v)).join('') || communityEmpty('Ainda não há publicações.')}</div>`,
   };
 };
@@ -1477,7 +1590,7 @@ Screens.communityCompose = () => {
       <div class="community-compose">${
         communityPode()
           ? `<form id="community-post-form" class="post-editor" data-form="community-post">
-        <div class="community-identity">${meAv()}<div><b>${esc(D.person.name)}</b><small>${esc(D.event?.name || 'ETAL')}</small></div></div>
+        <div class="community-identity">${meAv()}<div><b>${esc(D.person.name)}</b><small>${esc(D.event?.name || EVT)}</small></div></div>
         <details class="compose-context"><summary>${ic(activity ? 'pin' : 'cal')}<span><b>${esc(activity?.short || 'Adicionar atividade')}</b><small>${activity ? `${diaMes(activity.day)} · ${esc(activity.room)}` : 'Opcional'}${activity && communityDraft.contextReason === 'qr' ? ' · Check-in realizado' : activity && communityDraft.contextReason === 'agenda' ? ' · Na sua agenda agora' : ''}</small></span>${ic('chev')}</summary>
           <div class="compose-context-fields"><label>Atividade<select name="activity" data-community-draft="activity"><option value="">Sem atividade vinculada</option>${D.sessions
             .filter((a) => a.type !== 'Credenciamento')
@@ -1911,30 +2024,107 @@ function suapFields() {
         <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
         <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
       </div>`;
+  /* A matrícula e a senha só aparecem quando a página do SUAP (OAuth) não está cadastrada ou não respondeu. */
+  const reserva =
+    API && suapReserva
+      ? `<p class="lg-nota">A página do ${LOGIN.nome} não respondeu. Entre com a matrícula e a senha.</p>`
+      : '';
+  /* Outras instituições com SUAP (login.outras): a pessoa escolhe de onde é antes da matrícula. */
+  const outras = LOGIN.outras || [];
+  const onde = outras.length
+    ? `<label class="field" for="linst"><span>Instituição</span><select id="linst">${[{ sigla: INST.sigla, nome: INST.nome }, ...outras].map((o) => `<option value="${esc(o.sigla)}">${esc(o.nome || o.sigla)}</option>`).join('')}</select></label>`
+    : '';
   return `<form class="login-form" data-form="login" novalidate>
-        <label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do SUAP" required></label>
-        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do SUAP" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
+        ${reserva}${onde}<label class="field" for="mat"><span>Matrícula</span><input id="mat" inputmode="numeric" autocomplete="username" placeholder="Sua matrícula do ${LOGIN.nome}" required></label>
+        <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do ${LOGIN.nome}" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
-        <button class="btn primary big" type="submit"><span>Entrar com o SUAP</span><i class="spin"></i></button>
-        ${API ? `<button class="btn ghost" type="button" data-act="suapoauth">Entrar pela página do SUAP</button>` : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        <button class="btn primary big" type="submit"><span>Entrar com o ${LOGIN.nome}</span><i class="spin"></i></button>
+${API ? '' : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        ${voltarBtn()}
+      </form>`;
+}
+/* Uma forma de entrar aparece se está ligada na marca e, com servidor, se o servidor diz que está pronta. Sem servidor
+   (protótipo), aparece para mostrar como fica, e o toque só avisa que é exemplo. */
+const pronto = (m) => !!METODOS[m] && (!API || !METODOS_SERVIDOR || !!METODOS_SERVIDOR[m]);
+const NOME_EXTERNO = { microsoft: 'Microsoft', sigaa: 'SIGAA', cafe: 'CAFe' };
+const nomeExterno = (m) => METODOS_SERVIDOR?.nomes?.[m] || LOGIN.provedores?.[m]?.nome || NOME_EXTERNO[m];
+const LOGO_CONTA = {
+  google:
+    '<svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>',
+  microsoft:
+    '<svg viewBox="0 0 18 18" width="19" height="19" aria-hidden="true"><path fill="#F25022" d="M1 1h7.5v7.5H1z"/><path fill="#7FBA00" d="M9.5 1H17v7.5H9.5z"/><path fill="#00A4EF" d="M1 9.5h7.5V17H1z"/><path fill="#FFB900" d="M9.5 9.5H17V17H9.5z"/></svg>',
+};
+/* As outras formas de entrar, em grade, embaixo do botão da instituição. O e-mail abre os campos na própria tela. */
+function outrasContas() {
+  const externas = ['google', 'microsoft', 'sigaa', 'cafe'].filter(pronto).map((m) => {
+    const nome = m === 'google' ? 'Google' : esc(nomeExterno(m));
+    const act = m === 'google' ? 'data-act="googleoauth"' : `data-act="externo" data-v="${m}"`;
+    return `<button class="lg-conta" type="button" ${act} aria-label="Entrar com ${nome}">${LOGO_CONTA[m] || ic('id')}<span>${nome}</span></button>`;
+  });
+  if (METODOS.email || comFormulario())
+    externas.push(
+      `<button class="lg-conta" type="button" data-act="lgmode" data-v="guest">${ic('mail')}<span>E-mail</span></button>`,
+    );
+  return externas;
+}
+/* A primeira tela: a conta da instituição em destaque e o resto embaixo. */
+function lgOpcoes() {
+  const contas = outrasContas();
+  const suap = METODOS.instituicao
+    ? `<button class="btn primary big lg-suap" type="button" data-act="suapoauth">${/suap/i.test(LOGIN.nome) ? '<img src="assets/suap-logo.svg" alt="">' : ''}<span>Entrar com ${esc(LOGIN.nome)}</span></button>`
+    : '';
+  return `<div class="login-form">
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        ${suap}${suap && contas.length ? '<p class="lx-or">ou</p>' : ''}
+        ${contas.length ? `<div class="lg-contas">${contas.join('')}</div>` : ''}
+        ${comFormulario() ? '<div class="lg-pe"><a href="./inscricao?como=formulario">Criar conta</a></div>' : ''}
+      </div>`;
+}
+/* Só o e-mail ligado: não há o que escolher, os campos já aparecem. */
+const soEmail = () => !METODOS.instituicao && outrasContas().length < 2 && (METODOS.email || comFormulario());
+const voltarBtn = () =>
+  window.ETAL_DEMO || soEmail()
+    ? ''
+    : `<div class="lg-pe"><button type="button" data-act="lgmode">${ic('back')}Outras formas de entrar</button></div>`;
+const lgCampos = (mode) =>
+  mode === 'guest' || soEmail() ? guestFields() : mode === 'suap' || window.ETAL_DEMO ? suapFields() : lgOpcoes();
+/* Quem é de fora cria a conta no cadastro do evento, com e-mail e senha, e depois entra por aqui. */
+const comFormulario = () => !!METODOS_SERVIDOR?.formulario;
+const comSenha = () => !!API && !!METODOS_SERVIDOR && (comFormulario() || METODOS.email);
+const olhoDaSenha = () =>
+  `<button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button>`;
+function senhaForm() {
+  const esqueci = S.lgSenha === 'esqueci';
+  const criar = comFormulario()
+    ? '<a href="./inscricao?como=formulario">Criar conta</a>'
+    : '<button type="button" data-act="lgsenha" data-v="criar">Criar conta</button>';
+  return `<form class="login-form" data-form="senha" novalidate>
+        <label class="field" for="semail"><span>E-mail</span><input id="semail" type="email" inputmode="email" autocomplete="username" required></label>
+        ${esqueci ? '' : `<label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" required>${olhoDaSenha()}</div></label>`}
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        <button class="btn primary big" type="submit"><span>${esqueci ? 'Receber o link' : 'Entrar'}</span><i class="spin"></i></button>
+        <div class="lg-pe">${esqueci ? '<button type="button" data-act="lgsenha">Voltar</button>' : `${criar}<button type="button" data-act="lgsenha" data-v="esqueci">Esqueci a senha</button>`}</div>
       </form>`;
 }
 function guestFields() {
+  if (comSenha() && S.lgSenha !== 'criar') return senhaForm() + voltarBtn();
   const saved = guestSaved();
   return `${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
       <form class="login-form guest-form" data-form="guest" novalidate>
         <label class="field" for="gname"><span>Nome completo</span><input id="gname" autocomplete="name" placeholder="Como vai aparecer no crachá" required></label>
         <label class="field" for="gmail"><span>E-mail</span><input id="gmail" type="email" inputmode="email" autocomplete="email" placeholder="Para receber o certificado" required></label>
+        ${comSenha() ? `<label class="field" for="pwd"><span>Crie uma senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais" required>${olhoDaSenha()}</div></label>` : ''}
         <fieldset class="g-kind"><legend>Você é</legend>${GUEST_KINDS.map(([v, t], i) => `<label><input type="radio" name="gkind" value="${v}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}</fieldset>
         <div class="g-two">
           <label class="field" for="ginst"><span>Instituição</span><input id="ginst" autocomplete="organization" placeholder="Opcional"></label>
           <label class="field" for="gcity"><span>Cidade</span><input id="gcity" list="gcities" autocomplete="address-level2" placeholder="Sua cidade" required></label>
         </div>
-        <datalist id="gcities">${['Pau dos Ferros', 'Mossoró', 'São Miguel', 'Alexandria', 'Encanto', 'Rafael Fernandes', 'Portalegre', 'Marcelino Vieira', 'Cajazeiras', 'Natal'].map((c) => `<option value="${c}">`).join('')}</datalist>
-        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ETAL use estes dados só para o credenciamento e os certificados.</span></label>
+        <datalist id="gcities">${(INST.cidades || []).map((c) => `<option value="${c}">`).join('')}</datalist>
+        <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ${EVT} use estes dados só para o credenciamento e os certificados.</span></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Criar conta</span><i class="spin"></i></button>
-      </form>`;
+        ${comSenha() ? '<div class="lg-pe"><button type="button" data-act="lgsenha">Já tenho conta</button></div>' : ''}
+      </form>${voltarBtn()}`;
 }
 /* Frente do crachá. Sem perfil, é o cartão em branco que vai se preenchendo enquanto a pessoa digita. */
 const bxClip =
@@ -1944,16 +2134,16 @@ function badgeFace(p) {
   const av = blank
     ? `<span class="bx-av ph">${ic('user')}</span>`
     : p.photo
-      ? `<span class="bx-av"><img src="${p.photo}" alt=""></span>`
+      ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
       : `<span class="bx-av ini">${esc(p.initials)}</span>`;
   const role = blank ? ['ph', 'Credencial'] : p.source === 'visitante' ? ['guest', 'Visitante'] : ['', 'Participante'];
   return `<i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
+      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span>${blank ? '' : '<i class="bx-holo"></i>'}</div>
       <span class="bx-photo">${av}${blank ? '' : `<button class="badge-photo-edit" data-act="profile-edit" aria-label="Editar nome e foto do crachá">${ic('pencil')}</button>`}</span>
       <div class="bx-body">
         ${
           blank
-            ? `<b class="bx-name ph" data-live="name">Seu nome</b><span class="bx-sub" data-live="sub">${S.lgMode === 'guest' ? 'Visitante' : 'Matrícula do SUAP'}</span>`
+            ? `<b class="bx-name ph" data-live="name">Seu nome</b><span class="bx-sub" data-live="sub">${S.lgMode === 'suap' ? 'Matrícula do SUAP' : 'Participante'}</span>`
             : `<b class="bx-name">${esc(p.name)}</b>${officialName(p) !== p.name ? `<small class="bx-real">${ic('lock')}${esc(officialName(p))}</small>` : ''}<span class="bx-sub">${esc(p.course || '')}</span><small class="bx-sub2">${esc([p.year, p.campus].filter(Boolean).join(' · '))}</small>`
         }
         <div class="bx-row">${
@@ -1965,15 +2155,16 @@ function badgeFace(p) {
       <div class="bx-role ${role[0]}"><b>${role[1]}</b><span>${periodoEvento()}</span></div>
       <i class="bx-sheen"></i>`;
 }
-const yardText = 'ETAL · CONNECT · '.repeat(16);
+const yardText = `${M.app.palavra} · ${M.app.complemento} · `.toUpperCase().repeat(16);
 
 Screens.login = () => {
-  const guest = S.lgMode === 'guest';
+  if (suapReserva && !S.lgMode && METODOS.instituicao) S.lgMode = 'suap';
+  const guest = S.lgMode === 'guest' || soEmail();
   return {
     chrome: false,
     mount: (el) => mountBadgeLogin(el),
     html: `<div class="login lx lx-cracha${guest ? ' guest-mode' : ''}">
-        <header class="lx-brand dark">${mark('mark xs')}<b>etal</b><span>connect</span></header>
+        <header class="lx-brand dark">${mark('mark xs')}${wordmark()}</header>
         <div class="lx-hang" id="lxhang">
           <svg class="lx-yard" aria-hidden="true">${['lyA', 'lyB'].map((id) => `<g class="ly"><path class="ly-e"/><path class="ly-m" id="${id}"/><text dy="2.600"><textPath href="#${id}">${yardText}</textPath></text></g>`).join('')}</svg>
           <div class="lx-card" aria-hidden="true"><div class="bx">${bxClip}<div class="bx-flip"><div class="bx-face blank">${badgeFace(null)}</div><div class="bx-face filled"></div></div></div></div>
@@ -1981,16 +2172,12 @@ Screens.login = () => {
         <p class="lx-pull" aria-hidden="true"><span class="lx-arrow">${ic('chev')}</span><span class="t1">Puxe o crachá para baixo</span><span class="t2">Solte para abrir</span></p>
         <div class="lx-bottom">
           <div class="lx-start">
-            <div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
-              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">Sou do IFRN</button>
-              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">Vim de fora</button>
-            </div>
-            <div class="lx-form">${guest ? guestFields() : suapFields()}</div>
+            <div class="lx-form">${lgCampos(S.lgMode)}</div>
           </div>
           <div class="lx-done" role="status">
             <h2 class="lx-q" data-live="hello">Tudo certo!</h2>
             <button class="btn ghost badge-edit" data-act="profile-edit" type="button">${ic('pencil')}Editar nome e foto</button>
-            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ETAL</button>
+            <button class="btn primary big" data-act="lgenter" type="button">Entrar no ${EVT}</button>
             <button class="btn ghost" data-act="lgredo" type="button">Não sou eu</button>
           </div>
         </div>
@@ -2170,7 +2357,7 @@ function mountBadgeLogin(el) {
       el.remove();
       app.style.transition = app.style.transform = app.style.filter = '';
       app.classList.remove('lx-under');
-      if (!abrirQrDeEntrada() && !abrirPerfilPendente()) {
+      if (!abrirLinkPendente()) {
         qrPendente();
         cardIntro(660);
       }
@@ -2305,6 +2492,8 @@ function lgFilled(prof) {
     lgPhys.kick(0, 0, 1.3, 1400);
   }
   setTimeout(() => $('[data-act="lgenter"]', lg)?.focus({ preventScroll: true }), 700);
+  /* Quem chegou pelo QR da porta já é credenciado: mostra o crachá e entra sem pedir outro toque. */
+  if (API && localStorage.getItem('etal-qr')) setTimeout(lgOpenApp, 1100);
 }
 /* A tela de entrada desce e o app aparece por trás. */
 function lgOpenApp() {
@@ -2347,7 +2536,7 @@ function badge() {
       <div class="flip ${S.flipSeen ? '' : 'hint'}" data-act="flip" role="button" tabindex="0" aria-label="Virar crachá. Toque duas vezes para abrir Meu QR">
         <div class="flip-in">
           <div class="face front">
-            <div class="b-top"><span class="b-mark">${mark('mark xs')}etal</span>${pinsSvg}</div>
+            <div class="b-top"><span class="b-mark">${mark('mark xs')}${esc(M.app.palavra)}</span>${pinsSvg}</div>
             <div class="b-id">${meAv('av')}<span class="b-name"><strong>${esc(D.person.name)}${nadicSelo(souBolsista())}</strong><span>${esc(D.person.course)}</span><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small></span></div>
             <span class="flip-tip">${ic('qr')}Dois toques: Meu QR</span>
           </div>
@@ -2360,7 +2549,7 @@ function badge() {
       ${
         ok
           ? `<button class="b-strip ok" data-go="credential">${ic('check', 'i dot')}<span><b>Credenciamento confirmado</b><small>Entrada às ${S.credAt} na recepção</small></span>${ic('chev')}</button>`
-          : `<button class="b-strip pend" data-act="scan">${ic('qr', 'i dot')}<span><b>Credenciamento pendente</b><small>Leia o QR da recepção, no térreo</small></span>${ic('chev')}</button>`
+          : `<button class="b-strip pend" data-act="scan">${ic('qr', 'i dot')}<span><b>Credenciamento pendente</b><small>Leia o QR da recepção</small></span>${ic('chev')}</button>`
       }
     </section>`;
 }
@@ -2389,7 +2578,13 @@ function destaqueHome() {
     validas[0];
   if (!s) return { s: null, titulo: '', minhas };
   const minha = minhas.includes(s);
-  const titulo = isNow(s) ? (minha ? 'Agora' : 'Agora no ETAL') : minha ? 'Sua próxima atividade' : 'A seguir no ETAL';
+  const titulo = isNow(s)
+    ? minha
+      ? 'Agora'
+      : `Agora no ${EVT}`
+    : minha
+      ? 'Sua próxima atividade'
+      : `A seguir no ${EVT}`;
   return { s, titulo, minhas: minhas.filter((x) => x !== s) };
 }
 /* Ao lado do título do Início: antes do evento, quanto falta; durante, o dia e a hora; depois, encerrado. */
@@ -2411,7 +2606,7 @@ function destaqueCard(s) {
       ? `<span class="tag ok">${ic('check')}Inscrito</span>`
       : S.saved.has(s.id)
         ? `<span class="tag salva">${ic('bookmark')}Na sua agenda</span>`
-        : comInscricao(s)
+        : comInscricao(s) && !inscApp(s)
           ? `<span class="tag">Inscrição no SUAP</span>`
           : inscApp(s)
             ? `<span class="tag">Inscrição pelo app</span>`
@@ -2421,10 +2616,10 @@ function destaqueCard(s) {
     : `<button class="btn primary" data-act="openmap" data-floor="${s.floor}" data-zone="${s.zone}">Como chegar</button>`;
   const segundo = agora
     ? `<button class="btn soft" data-act="scan">${ic('qr')}Presença</button>`
-    : comInscricao(s) && !inscrito(s) && linkInscricao(s)
+    : comInscricao(s) && !inscApp(s) && !inscrito(s) && linkInscricao(s)
       ? `<a class="btn soft" href="${esc(linkInscricao(s))}" target="_blank" rel="noopener">${ic('open')}Inscrever-se</a>`
       : inscAberta(s) && !inscMinha(s)
-        ? `<button class="btn soft" data-go="inscricao" data-id="${s.id}">${ic('id')}Inscrever-se</button>`
+        ? `<button class="btn soft" ${inscDireta() ? 'data-act="insc-ja"' : 'data-go="inscricao"'} data-id="${s.id}">${ic('id')}Inscrever-se</button>`
         : !comInscricao(s) && !S.saved.has(s.id)
           ? `<button class="btn soft" data-act="save" data-id="${s.id}">${ic('bookmark')}Salvar</button>`
           : `<button class="btn soft remind-btn ${S.reminders.has(s.id) ? 'on' : ''}" data-act="remind" data-id="${s.id}" aria-pressed="${S.reminders.has(s.id)}">${ic('alarm')}${S.reminders.has(s.id) ? 'Lembrete ligado' : 'Lembrar'}</button>`;
@@ -2437,6 +2632,17 @@ function destaqueCard(s) {
             <div class="now-actions">${here ? `<button class="btn primary" data-go="activity" data-id="${s.id}">Abrir aula</button>` : comoChegar + segundo}</div>
           </article>`;
 }
+function inscricaoEvento(pagina) {
+  if (pagina?.inscricao?.modo !== 'app') return '';
+  const minha = pagina.minhaInscricao ?? pagina.minha;
+  const texto = {
+    confirmada: 'Inscrição confirmada',
+    espera: 'Inscrição na lista de espera',
+    cancelada: 'Inscrição cancelada',
+  }[minha?.situacao ?? minha];
+  return `<a class="org-cta" href="inscricao">${ic('id')}<span><b>${texto || 'Inscreva-se no evento'}</b><small>${texto ? 'Ver inscrição' : 'Abrir formulário'}</small></span>${ic('chev')}</a>`;
+}
+
 Screens.home = () => {
   const d = destaqueHome();
   const speakers = speakersList();
@@ -2447,21 +2653,21 @@ Screens.home = () => {
     ['file', 'Materiais', 'data-go="materials"'],
     ['award', 'Certificados', 'data-go="certificates"'],
     ['contact', 'Contatos', 'data-go="network"'],
-    ['trophy', 'Campeonatos', 'data-go="games"'],
-  ];
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'data-go="games"'],
+  ].filter(Boolean);
   return {
     sky: UI.sky,
     mount: mountHome,
     html: `<section class="${UI.sky ? 'hm-sky' : 'hm-plain'}">${UI.sky ? skyArt() : ''}
-          <header class="apphead"><span class="wm ${UI.sky ? 'on-sky' : ''}">${mark('mark xs')}<b>etal</b><span>connect</span></span>
+          <header class="apphead"><span class="wm ${UI.sky ? 'on-sky' : ''}">${mark('mark xs')}${wordmark()}</span>
           <span class="hd-acts"><button class="iconbtn ${UI.sky ? 'on-sky' : ''}" data-act="tema" aria-label="${isDark() ? 'Usar o tema claro' : 'Usar o tema escuro'}">${ic(isDark() ? 'sun' : 'moon')}</button>
           <button class="iconbtn ${UI.sky ? 'on-sky' : ''}" data-go="notices" aria-label="Avisos, ${D.notices.filter((n) => n.fresh).length} novos">${ic('bell')}${D.notices.some((n) => n.fresh) ? `<u class="badge-num">${D.notices.filter((n) => n.fresh).length}</u>` : ''}</button>${profileShortcut()}</span></header>
         </section>
         <div class="pad stack home">
           ${badge()}
-          ${formularioEventoSuap()}
+          ${S.inscricaoEvento || formularioEventoSuap()}
           ${inscBanner()}
-          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
+          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${
@@ -2481,7 +2687,7 @@ Screens.home = () => {
           }
           ${UI.home.atalhos ? `<nav class="quick rv" aria-label="Atalhos">${actions.map(([i, t, a], n) => `<button ${a} style="--n:${n}"><span>${ic(i)}</span><em>${t}</em></button>`).join('')}</nav>` : ''}
 
-          ${!standalone() && !prefs.get('etal-instalar-oculto') ? `<div class="instalar rv"><button class="inst-main" data-act="install">${ic('download')}<span><b>Instale o ETAL Connect</b><small>Lembretes no celular e mapa sem internet</small></span></button><button class="inst-x" data-act="instalar-fechar" aria-label="Agora não">${ic('x')}</button></div>` : ''}
+          ${!standalone() && !prefs.get('etal-instalar-oculto') ? `<div class="instalar rv"><button class="inst-main" data-act="install">${ic('download')}<span><b>Instale o ${esc(M.app.nome)}</b><small>${MOD.mapa ? 'Lembretes no celular e mapa sem internet' : 'Lembretes no celular e programação sem internet'}</small></span></button><button class="inst-x" data-act="instalar-fechar" aria-label="Agora não">${ic('x')}</button></div>` : ''}
           ${UI.home.colmeia ? combCard() : ''}
 
           ${
@@ -2492,9 +2698,13 @@ Screens.home = () => {
           }
 
           <footer class="made rv">
-            <div><small>Desenvolvido por</small><button data-go="nadic" aria-label="Sobre o NADIC"><img src="assets/nadic-logo.svg" alt="NADIC" width="64" height="28"></button></div>
-            <i></i>
-            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="IFRN Campus Pau dos Ferros, abre em nova aba" class="made-ifrn">IFRN</a><button data-go="etal" aria-label="O que é o ETAL">${mark('mark xs')}<b>etal</b></button></span></div>
+            ${
+              GRUPO
+                ? `<div><small>Desenvolvido por</small><button data-go="nadic" aria-label="Sobre o ${GRUPO.sigla}"><img src="${GRUPO.logo}" alt="${GRUPO.sigla}" width="64" height="28"></button></div>
+            <i></i>`
+                : ''
+            }
+            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="${INST.nome}, abre em nova aba" class="made-ifrn">${INST.sigla}</a><button data-go="etal" aria-label="O que é o ${EVT}">${mark('mark xs')}<b>${M.app.palavra}</b></button></span></div>
           </footer>
         </div>`,
   };
@@ -2542,15 +2752,17 @@ Screens.agenda = () => {
        marcador à direita. O tipo aparece no hexágono colorido (as cores são as dos hexágonos do logo do ETAL), não em
        texto; a legenda das cores são os filtros logo acima. Vagas só aparecem quando acabando ou esgotadas. */
   const bm = (s) =>
-    comInscricao(s) || inscrito(s)
-      ? ''
-      : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
+    inscDireta() && inscPede(s)
+      ? inscNaAgenda(s)
+      : comInscricao(s) || inscrito(s)
+        ? ''
+        : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
   const hexa = (s) =>
     `<span class="ses-hex" role="img" aria-label="${s.type}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18.5 16-9.25v18.5L0 18.5-16 9.25v-18.5Z"/></svg>${ic(iconeDe(s))}</span>`;
   const selo = (s) => {
     /* minicurso: inscrito no SUAP, ou as vagas preenchidas (discreto) */
     if (inscrito(s)) return `<span class="ses-selo inscrito">${ic('check')}Inscrito</span>`;
-    if (comInscricao(s)) return vagasLinha(s);
+    if (comInscricao(s) || (inscDireta() && inscPede(s))) return vagasLinha(s);
     if (s.emBreve) return '<span class="ses-selo breve">Detalhes em breve</span>';
     /* "agora" já aparece na linha do tempo */ if (!s.seats) return '';
     const n = s.seats - s.taken;
@@ -2601,8 +2813,9 @@ Screens.agenda = () => {
   return {
     html: `<header class="apphead"><h1 class="title">${f === 'saved' ? 'Minha agenda' : 'Programação'}</h1><button class="iconbtn" data-act="finder" aria-label="Buscar">${ic('search')}</button></header>
       <div class="pad stack agenda">
-        <div class="days st" style="--i:0;--k:${idx}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
+        <div class="days st" style="--i:0;--k:${idx};--n:${D.days.length}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
         <p class="ag-resumo st" ${st(1)}><b>${dia.long ? dia.long.split(',')[0] : dia.week}</b><span>${list.length} ${list.length === 1 ? 'atividade' : 'atividades'}${agora ? ` · <em>${agora} agora</em>` : ''}${meus ? ` · ${meus} ${meus === 1 ? 'sua' : 'suas'}` : ''}</span></p>
+        ${inscAte() ? `<p class="ag-prazo st" ${st(1)}>${ic('clock')}<span>Inscrições até <b>${inscAte()}</b></span></p>` : ''}
         ${lugar ? `<p class="ag-lugar st" ${st(1)}>${ic('map')}<span>Só no <b>${lugar.nome}</b></span><button data-act="agendaLugar" aria-label="Mostrar todos os lugares">${ic('x')}</button></p>` : ''}
         <div class="chips ag-chips st" ${st(1)}>${filters.map(([k, t]) => `<button class="${k === f ? 'on' : ''} f-${tp(k)}" data-act="filter" data-f="${k}">${TIPOS_G.has(k) ? '<i></i>' : ''}${k === 'saved' ? ic('bookmark') : ''}${t}</button>`).join('')}</div>
         <div class="agenda-list ag-trilho" data-swap>
@@ -2629,7 +2842,6 @@ Screens.agenda = () => {
      visualizador dentro do app; o GitHub vira um cartão com os dados públicos do repositório. */
 const GH = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 const YT = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/i;
-const matUrl = (u) => (u && u.startsWith('/api/') && API ? API.url(u) : u || '');
 
 function formularioEventoSuap() {
   const cadastro = S.cadastroSuap;
@@ -2639,7 +2851,7 @@ function formularioEventoSuap() {
   return `<button type="button" class="org-cta" data-abrir-suap aria-haspopup="dialog"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</button><dialog class="suap-modal" aria-labelledby="suap-titulo">
     <header><img src="assets/suap-logo.svg" alt="SUAP"><button type="button" data-fechar-suap aria-label="Fechar">×</button></header>
     <h2 id="suap-titulo">Complete sua inscrição</h2>
-    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ETAL envia seus dados ao SUAP.</p>
+    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ${EVT} envia seus dados ao SUAP.</p>
     <dl class="suap-conta"><dt>Nome</dt><dd>${esc(cadastro.nome)}</dd>${cadastro.email ? `<dt>E-mail</dt><dd>${esc(cadastro.email)}</dd>` : ''}</dl>
     <label>CPF<input placeholder="000.000.000-00" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off"></label>
     ${cadastro.email ? '' : '<label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email"></label>'}
@@ -2699,7 +2911,7 @@ async function ghRepo(o, r) {
 const numK = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')} mil` : String(n));
 async function matAbrir(m) {
   const inf = matInfo(m);
-  let url = matUrl(m.url);
+  let url = assetUrl(m.url);
   if (!url) {
     toast('Este material ainda não tem arquivo nem link.');
     return;
@@ -2723,9 +2935,9 @@ async function matAbrir(m) {
     corpo = `<div class="mv-card"><span class="mat-ic ${inf.cls} big">${ic(inf.icon)}</span><b>${esc(m.name)}</b><small>${esc(inf.rot)}</small></div>`;
   const acoes =
     inf.tipo === 'github'
-      ? `<a class="btn primary" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('github')}Abrir no GitHub</a><button class="btn soft" data-act="mv-clone" data-url="${esc(m.url.replace(/\/$/, ''))}.git">${ic('copy')}Copiar git clone</button>`
+      ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${ic('github')}Abrir no GitHub</a><button class="btn soft" data-act="mv-clone" data-url="${esc(m.url.replace(/\/$/, ''))}.git">${ic('copy')}Copiar git clone</button>`
       : inf.tipo === 'link' || inf.tipo === 'youtube'
-        ? `<a class="btn primary" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('open')}Abrir ${inf.tipo === 'youtube' ? 'no YouTube' : 'o link'}</a>`
+        ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${ic('open')}Abrir ${inf.tipo === 'youtube' ? 'no YouTube' : 'o link'}</a>`
         : `<a class="btn soft" href="${esc(url)}" target="_blank" rel="noopener">${ic('open')}Nova aba</a><a class="btn primary" href="${esc(baixar)}" download="${esc(m.name)}">${ic('download')}Baixar</a>`;
   openOverlay(
     `<div class="mv" role="dialog" aria-label="${esc(m.name)}"><header><span class="mat-ic ${inf.cls}">${ic(inf.icon)}</span><span><b>${esc(m.name)}</b><small>${esc(inf.rot)}</small></span><button class="iconbtn" data-act="closeov" aria-label="Fechar">${ic('x')}</button></header><div class="mv-corpo">${corpo}</div><footer>${acoes}</footer></div>`,
@@ -2757,11 +2969,11 @@ function questionsOf(id) {
 }
 
 /* Prévia em 3D: uma imagem parada do andar, com a sala em destaque. Lugar ainda sem marcação no mapa: sem prévia. */
-const semMapa = (x) => !x.place && x.zone == null;
+const semMapa = (x) => !MOD.mapa || (!x.place && x.zone == null);
 const thumb = (x, i) =>
   semMapa(x)
     ? ''
-    : `<button class="mapthumb st" ${st(i)} ${mapAct(x)} aria-label="Ver ${x.room} no mapa"><canvas class="thumb3d"></canvas><span>Ver no mapa ${ic('arrow')}</span></button>`;
+    : `<button class="mapthumb st" ${st(i)} ${mapAct(x)} aria-label="Ver ${esc(x.room || 'local')} no mapa"><canvas class="thumb3d"></canvas><span>Ver no mapa ${ic('arrow')}</span></button>`;
 const mountThumb = (x) => (page) => {
   const cv = $('canvas.thumb3d', page);
   if (!cv) return;
@@ -2777,7 +2989,7 @@ const mountThumb = (x) => (page) => {
 const capaTema = (s) => {
   const tm = temaDe(s);
   if (!tm) return '';
-  return `<div class="capa-tema capa-${s.icon} st" ${st(2)}><span class="ct-hex" aria-hidden="true">${ic(s.icon)}</span><span class="ct-tx"><small>${tm.rot}</small>${s.emBreve ? '<b>Detalhes em breve</b>' : ''}<code class="ct-tela" aria-hidden="true">${tm.tela.map((l) => `<span>${l}</span>`).join('')}</code></span></div>`;
+  return `<div class="capa-tema capa-${s.icon} st" ${st(2)}><span class="ct-hex" aria-hidden="true">${ic(s.icon)}</span><span class="ct-tx"><small>${tm.rot}</small>${s.emBreve ? '<b>Detalhes em breve</b>' : ''}<code class="ct-tela" aria-hidden="true">${tm.tela.map((l) => `<span>${esc(l)}</span>`).join('')}</code></span></div>`;
 };
 
 /* O que a pessoa ministra (cada um ministra uma atividade): a foto escolhida para ela e os dados completos. */
@@ -2785,15 +2997,15 @@ function taughtShow(x) {
   const d = dayOf(x.day);
   const req = x.prerequisites || (x.requirements ? [x.requirements] : []);
   const vagas = x.seats && contagemReal(x) ? Math.max(0, x.seats - (x.taken || 0)) : null;
-  return `<h2 class="h st" ${st(1)}>Ministrando no ETAL</h2>
+  return `<h2 class="h st" ${st(1)}>Ministrando no ${EVT}</h2>
       <article class="mc-show st" ${st(2)}>
-        <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(x.speakerPhoto)}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
+        <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(assetUrl(x.speakerPhoto))}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
         <div class="mc-body"><h3>${esc(x.title)}</h3>
           <ul class="mc-meta"><li>${ic('cal')}${d.long} · ${x.time} às ${x.end}</li><li>${ic('pin')}${esc(whereOf(x))}</li>${vagas !== null ? `<li>${ic('users')}${vagas} de ${x.seats} vagas</li>` : x.seats ? `<li>${ic('users')}${x.seats} vagas</li>` : ''}</ul>
-          <p class="mc-desc">${esc(x.description)}</p>
+          ${x.description ? `<p class="mc-desc">${esc(x.description)}</p>` : ''}
           ${req.length ? `<h4>Pré-requisitos</h4><ul class="mc-req">${req.map((r) => `<li>${ic('check')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
           ${x.learn?.length ? `<h4>O que você vai fazer</h4><ol class="mc-learn">${x.learn.map((l, i) => `<li><b>${i + 1}</b><span>${esc(l)}</span></li>`).join('')}</ol>` : ''}
-          <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button><button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button></div>
+          <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button>${semMapa(x) ? '' : `<button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button>`}</div>
         </div></article>`;
 }
 /* Todos os palestrantes e ministrantes ("Ver todos" e o atalho do Início), na ordem em que se apresentam. */
@@ -2812,6 +3024,7 @@ Screens.speakers = () => {
 };
 Screens.speaker = ({ id }) => {
   const base = byId(id);
+  if (!base.speaker && !base.speakerShort) return Screens.activity({ id });
   if (base.speakerId) {
     const own = base.speakerId === String(D.person.id);
     const profile = own
@@ -2832,18 +3045,18 @@ Screens.speaker = ({ id }) => {
       html: `${header('Ministrante')}<div class="pad stack speaker"><div class="sp-card st" ${st(0)}>${cardPreview(extra, person, { own, taught: false })}<span class="sp-badge">${ic('mic')}Palestrante</span></div>${taughtShow(base)}</div>`,
     };
   }
-  const list = D.sessions.filter((x) => x.speakerShort === base.speakerShort);
+  const list = D.sessions.filter((x) => (x.speakerShort || x.speaker) === (base.speakerShort || base.speaker));
   return {
     html: `${header('')}<div class="pad stack speaker">
-        ${base.self ? `<div class="sp-card st" ${st(0)}>${cardPreview(cardGet() || { publish: true }, D.person)}<span class="sp-badge">${ic('mic')}Palestrante</span></div>` : `<section class="sp-hero st" ${st(0)}>${spAv(base, true)}<h1>${base.speaker}</h1><p>${base.role}</p></section>`}
-        <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade no ETAL' : 'Atividades no ETAL'}</h2>
-        <ul class="splist st" ${st(2)}>${list.map((x) => `<li ${goOf(x)}><span class="date"><small>${dayOf(x.day).week}</small><b>${x.day}</b></span><span><b>${x.short}</b><small>${x.type}</small><em>${x.time} às ${x.end} · ${x.room}</em></span>${ic('chev', 'i chev')}</li>`).join('')}</ul>
+        ${base.self ? `<div class="sp-card st" ${st(0)}>${cardPreview(cardGet() || { publish: true }, D.person)}<span class="sp-badge">${ic('mic')}Palestrante</span></div>` : `<section class="sp-hero st" ${st(0)}>${spAv(base, true)}<h1>${esc(base.speaker || base.speakerShort)}</h1>${base.role ? `<p>${esc(base.role)}</p>` : ''}</section>`}
+        <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade' : 'Atividades'} no ${EVT}</h2>
+        <ul class="splist st" ${st(2)}>${list.map((x) => `<li ${goOf(x)}><span class="date"><small>${dayOf(x.day).week}</small><b>${x.day}</b></span><span><b>${x.short}</b><small>${x.type}</small><em>${x.time} às ${x.end}${x.room ? ` · ${esc(x.room)}` : ''}</em></span>${ic('chev', 'i chev')}</li>`).join('')}</ul>
         ${
-          list.some((x) => x.learn.length)
+          list.some((x) => x.learn?.length)
             ? `<h2 class="h st" ${st(3)}>Assuntos</h2><ul class="learn st" ${st(4)}>${list
-                .flatMap((x) => x.learn)
+                .flatMap((x) => x.learn || [])
                 .slice(0, 5)
-                .map((l) => `<li>${ic('check')}<span>${l}</span></li>`)
+                .map((l) => `<li>${ic('check')}<span>${esc(l)}</span></li>`)
                 .join('')}</ul>`
             : ''
         }
@@ -2856,57 +3069,81 @@ Screens.activity = ({ id }) => {
   const s = byId(id);
   const here = S.present[id];
   const d = dayOf(s.day);
+  const t = Object.hasOwn(TIPOS, s.type) ? tipoDe(s) : tipoDe({ type: '' });
+  const icone = t.k === 'out' ? t.icon : iconeDe(s);
+  const capa = s.cover
+    ? `<img class="foto-atividade st" ${st(2)} src="${esc(assetUrl(s.cover))}" alt="" onerror="this.remove()">`
+    : t.k === 'out'
+      ? ''
+      : capaTema(s);
+  const sobre = s.description
+    ? `<section class="sobre st" ${st(6)}><h2 class="h">Sobre</h2><p class="desc clamp" data-act="lermais">${esc(s.description)}</p></section>`
+    : '';
+  const assuntos = (s.learn || []).filter(Boolean);
+  const levar = s.requirements ? s.requirements.split(/\n/).filter(Boolean) : s.prerequisites || [];
+  const extra = [
+    assuntos.length
+      ? `<section class="st" ${st(7)}><h2 class="h">O que vai ter</h2><ol class="passos-aula">${assuntos.map((l) => `<li>${esc(l)}</li>`).join('')}</ol></section>`
+      : '',
+    levar.length
+      ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'O que levar')}</h2><ul>${levar.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>`
+      : '',
+  ].join('');
+  const nome = s.speakerShort || s.speaker;
+  const mesa = t.g === 'mesa';
+  const pessoas = mesa ? pessoasDe({ ...s, speakerShort: nome }) : (s.guests || []).filter((p) => p.name);
+  const principal =
+    nome && !mesa
+      ? `<button class="teacher ${t.g === 'pal' ? 'quem-fala' : ''} st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, t.g === 'pal')}<span><b>${esc(nome)}</b>${s.role ? `<small>${esc(s.role)}</small>` : ''}</span>${ic('chev', 'i card-chev')}</button>`
+      : '';
+  const quem =
+    principal +
+    (pessoas.length
+      ? `<section class="roda ${mesa ? '' : 'convidados'} st" ${st(2)}>${mesa ? '<h2 class="h">Quem conversa</h2>' : ''}<ul>${pessoas
+          .map(
+            (p) =>
+              `<li>${spAv(p)}<span><b>${esc(p.name)}</b>${p.role ? `<small class="clamp" data-act="lermais">${esc(p.role)}</small>` : ''}</span></li>`,
+          )
+          .join('')}</ul></section>`
+      : '');
+  const materiais = s.materials || [];
+  const lista =
+    here && materiais.length
+      ? `<section class="st" ${st(4)}><h2 class="h">Materiais</h2></section><ul class="mats">${materiais.map(materialRow).join('')}</ul>`
+      : '';
+  const bloqueio = materiais.length
+    ? `<p class="locked st" ${st(9)}>${ic('lock')}${materiais.length} ${materiais.length === 1 ? 'material' : 'materiais'} depois da presença</p>`
+    : '';
   if (s.simple) {
     return {
       mount: mountThumb(s),
-      html: `${header('')}<div class="pad stack detail">
-          <span class="kind st" ${st(0)}>${s.type}</span>
-          <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
-          <ul class="info st" ${st(2)}><li>${ic('cal')}${d.long} · ${s.time} às ${s.end}</li><li>${ic('pin')}${whereOf(s)}</li></ul>
+      html: `${header('')}<div class="pad stack detail detalhe-v2">
+          <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(icone)}${esc(s.type)}</span>
+          <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
+          <ul class="info st" ${st(2)}><li>${ic('cal')}${d.long} · ${s.time} às ${s.end}</li>${s.room ? `<li>${ic('pin')}${esc(whereOf(s))}</li>` : ''}</ul>
           ${thumb(s, 3)}
-          <p class="desc st" ${st(4)}>${s.description}</p>
+          ${capa}${quem}${sobre}${extra}${here ? lista : bloqueio}
         </div>
-        <div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`,
+        ${semMapa(s) ? '' : `<div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`}`,
     };
   }
   if (here) {
     return {
       html: `${header('', { right: `<button class="iconbtn" data-act="share" data-id="${id}" aria-label="Enviar para o computador">${ic('laptop')}</button>` })}
-        <div class="pad stack class-open">
-          <div class="co-head st" ${st(0)}><span class="tag ok">${ic('check')}${S.left[id] ? `Das ${here} às ${S.left[id]}` : `Presença às ${here}`}</span><span class="kind">${s.type} · ${s.room}</span></div>
-          <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
-          <div class="co-rapido st" ${st(1)}><button data-act="rolar" data-alvo=".mats">${ic('file')}Materiais${s.materials?.length ? ` <em>${s.materials.length}</em>` : ''}</button><button data-act="ask" data-id="${id}">${ic('chat')}Perguntar</button><button data-act="${S.left[id] ? 'avaliar' : 'rolar'}" data-id="${id}" data-alvo=".rate-lock">${ic('star')}${notaDe(id) ? `${notaDe(id)}/5` : 'Avaliar'}</button></div>
-          <button class="teacher st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, true)}<span><b>${s.speakerShort}</b><small>${s.role}</small></span><span class="time"><b>${s.time}–${s.end}</b><small>${d.week}, ${diaMes(s.day)}</small></span></button>
-          <button class="sendpc st" ${st(3)} data-act="share" data-id="${id}"><span class="sp-ic">${ic('laptop')}</span><span><b>Abrir no computador</b><small>${s.link}</small></span>${ic('chev')}</button>
-          <section class="st" ${st(4)}><h2 class="h">Materiais</h2></section>
-          <ul class="mats">${s.materials.map(materialRow).join('')}</ul>
-          <section class="block st" ${st(10)}><h2 class="h">Nesta aula</h2><ul class="learn">${s.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></section>
-          <section class="block st" ${st(11)}><h2 class="h">Leve para a sala</h2><p class="desc">${s.requirements}</p></section>
+        <div class="pad stack class-open detalhe-v2">
+          <div class="co-head st" ${st(0)}><span class="tag ok">${ic('check')}${S.left[id] ? `Das ${here} às ${S.left[id]}` : `Presença às ${here}`}</span><span class="kind">${ic(icone)}${esc(s.type)}${s.room ? ` · ${esc(s.room)}` : ''}</span></div>
+          <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
+          ${capa}
+          <div class="co-rapido st" ${st(1)}>${materiais.length ? `<button data-act="rolar" data-alvo=".mats">${ic('file')}Materiais <em>${materiais.length}</em></button>` : ''}<button data-act="ask" data-id="${id}">${ic('chat')}Perguntar</button><button data-act="${S.left[id] ? 'avaliar' : 'rolar'}" data-id="${id}" data-alvo=".rate-lock">${ic('star')}${notaDe(id) ? `${notaDe(id)}/5` : 'Avaliar'}</button></div>
+          ${quem}
+          <button class="sendpc st" ${st(3)} data-act="share" data-id="${id}"><span class="sp-ic">${ic('laptop')}</span><span><b>Abrir no computador</b><small>${esc(linkAtividade(id))}</small></span>${ic('chev')}</button>
+          ${lista}${sobre}${extra}
           <section class="block st" ${st(12)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>
           <div class="st" ${st(13)}>${rateBlock(id)}</div>
         </div>`,
     };
   }
-  /* bloco de cada tipo: palestra destaca quem fala; mesa mostra a roda de conversa; minicurso e oficina, o que se faz e o que levar */
-  /* Detalhe no padrão "bater o olho": tipo e título; quem; dois blocos grandes (quando e vagas); o mapa com a sala como
-       cartão (tocar leva até lá); o lembrete numa linha só. Os textos (sobre, o que se faz, o que levar, perguntas) vêm
-       depois, curtos, e a descrição abre com "Ler mais". */
-  const t = tipoDe(s);
   const lembrete = S.reminders.has(id);
-  /* cada pessoa com a apresentação dela (três linhas; o toque mostra o resto) */
-  const roda = (ps, cls = '') =>
-    `<section class="roda ${cls} st" ${st(2)}><ul>${ps
-      .map(
-        (p) =>
-          `<li>${spAv(p)}<span><b>${esc(p.name)}</b>${p.role ? `<small class="clamp" data-act="lermais">${esc(p.role)}</small>` : ''}</span></li>`,
-      )
-      .join('')}</ul></section>`;
-  const quem =
-    t.g === 'mesa'
-      ? roda(pessoasDe(s))
-      : s.speakerShort
-        ? `<button class="teacher ${t.g === 'pal' ? 'quem-fala' : ''} st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, t.g === 'pal')}<span><b>${s.speakerShort}</b><small>${s.role}</small></span>${ic('chev', 'i card-chev')}</button>${s.guests?.length ? roda(s.guests, 'convidados') : ''}`
-        : '';
   const vagasRestam = s.seats && contagemReal(s) ? Math.max(0, s.seats - (s.taken || 0)) : null;
   const blocos = `<div class="glance st" ${st(3)}>
         <div class="gl-quando"><small>${d.week} · ${diaMes(s.day)}</small><b>${s.time}</b><span>até ${s.end}${duracao(s) ? ` · ${duracao(s)}` : ''}</span></div>
@@ -2914,29 +3151,24 @@ Screens.activity = ({ id }) => {
         ${vagasRestam == null ? '' : `<div class="gl-vagas ${vagasRestam === 0 ? 'cheio' : vagasRestam <= 5 ? 'pouca' : ''}"><small>Vagas</small><b>${vagasRestam === 0 ? 'Esgotado' : vagasRestam}</b>${vagasRestam ? `<span>de ${s.seats}</span>` : ''}${seatBar(s)}</div>`}
       </div>`;
   /* minicurso: a inscrição é no SUAP (vaga limitada); o app mostra se a pessoa já está inscrita ou leva até lá */
-  const link = linkInscricao(s);
-  const inscricao = inscApp(s)
-    ? inscBloco(s)
-    : inscrito(s)
-      ? `<div class="inscricao ok st" ${st(3)}>${ic('check')}<span><b>Inscrição feita</b><small>Você se inscreveu pelo SUAP. Chegue no horário para registrar a presença.</small></span></div>`
-      : !comInscricao(s)
-        ? ''
-        : `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${vagasRestam === 0 ? 'Vagas esgotadas' : 'Inscrição pelo SUAP'}</b><small>${vagasRestam === 0 ? 'Confira no SUAP se abriu alguma vaga.' : 'Vagas limitadas: a inscrição é feita no SUAP, pelo botão abaixo. Cada pessoa se inscreve em um minicurso só.'}</small></span></div>`;
-  const lugar = semMapa(s)
-    ? `<div class="lugar sem-mapa st" ${st(4)}><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : 'Ainda sem marcação no mapa'}</small></span></div>`
-    : `<button class="lugar st" ${st(4)} ${mapAct(s)} aria-label="Ver ${s.room} no mapa"><canvas class="thumb3d"></canvas><span class="lg-tx"><b>${s.room}</b><small>${s.notebook ? 'Leve seu próprio notebook' : Number.isInteger(s.floor) ? floorOf(s.floor).label : ''}</small></span><span class="lg-ir">${ic('route')}Como chegar</span></button>`;
+  const link = inscApp(s) ? '' : linkInscricao(s);
+  const inscricao =
+    inscApp(s)?.aberta === false
+      ? ''
+      : inscApp(s)
+        ? inscBloco(s)
+        : inscrito(s)
+          ? `<div class="inscricao ok st" ${st(3)}>${ic('check')}<span><b>Inscrição feita</b><small>Você se inscreveu pelo SUAP. Chegue no horário para registrar a presença.</small></span></div>`
+          : !comInscricao(s)
+            ? ''
+            : `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${vagasRestam === 0 ? 'Vagas esgotadas' : 'Inscrição pelo SUAP'}</b><small>${vagasRestam === 0 ? 'Confira no SUAP se abriu alguma vaga.' : 'Vagas limitadas: a inscrição é feita no SUAP, pelo botão abaixo. Cada pessoa se inscreve em um minicurso só.'}</small></span></div>`;
+  const lugar =
+    semMapa(s) && !s.room && !s.notebook
+      ? ''
+      : semMapa(s)
+        ? `<div class="lugar sem-mapa st" ${st(4)}><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : 'Ainda sem marcação no mapa'}</small></span></div>`
+        : `<button class="lugar st" ${st(4)} ${mapAct(s)} aria-label="Ver ${esc(s.room || 'local')} no mapa"><canvas class="thumb3d"></canvas><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : Number.isInteger(s.floor) ? floorOf(s.floor).label : ''}</small></span><span class="lg-ir">${ic('route')}Como chegar</span></button>`;
   const lembrar = `<button class="remindrow st ${lembrete ? 'on' : ''}" ${st(5)} data-act="remind" data-id="${id}" aria-pressed="${lembrete}">${ic('alarm')}<span>${lembrete ? `Lembrete às ${hhmm(toMin(s.time) - LEAD)}` : `Lembrar ${LEAD} min antes`}</span><i class="switch"></i></button>`;
-  const fonte = '';
-  const sobre = s.description
-    ? `<section class="sobre st" ${st(6)}><h2 class="h">Sobre</h2><p class="desc clamp" data-act="lermais">${s.description}</p></section>`
-    : '';
-  /* "Notebook com Node.js instalado e conhecimentos básicos de JavaScript." vira dois itens */
-  const leva =
-    s.prerequisites ||
-    (s.requirements || '')
-      .replace(/\.$/, '')
-      .split(/,\s*|\s+e\s+(?=[a-zà-ú]+\s)/i)
-      .filter(Boolean);
   /* competição de jogos sem chave publicada: os jogos do ano (tela Campeonatos) e a inscrição pelo formulário */
   const jogos = t.g === 'camp' && !s.tournament && s.type === 'Campeonato' ? jogosAno() : null;
   const prazo = jogos && prazoJogos(jogos);
@@ -2950,40 +3182,37 @@ Screens.activity = ({ id }) => {
           '',
         )}</div><p class="jg-sub">${prazo.t}. A vaga é pedida no formulário dos jogos, à parte do SUAP.</p></section>`
     : '';
-  const extra =
-    t.g === 'mini'
-      ? `${s.learn?.length ? `<section class="st" ${st(7)}><h2 class="h">O que você vai fazer</h2><ol class="passos-aula">${s.learn.map((l) => `<li>${l}</li>`).join('')}</ol></section>` : ''}${leva.length ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'Leve para a sala')}</h2><ul>${leva.map((l) => `<li>${l.charAt(0).toUpperCase() + l.slice(1)}</li>`).join('')}</ul></section>` : ''}`
-      : t.g === 'camp' && (s.learn?.length || leva.length)
-        ? `${s.learn?.length ? `<section class="st" ${st(7)}><h2 class="h">Como funciona</h2><ol class="passos-aula">${s.learn.map((l) => `<li>${l}</li>`).join('')}</ol></section>` : ''}${leva.length ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'Leve')}</h2><ul>${leva.map((l) => `<li>${l.charAt(0).toUpperCase() + l.slice(1)}</li>`).join('')}</ul></section>` : ''}`
-        : t.g === 'pal' || t.g === 'mesa'
-          ? `<section class="block st" ${st(7)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>`
-          : '';
+  const perguntas =
+    t.g === 'pal' || t.g === 'mesa'
+      ? `<section class="block st" ${st(7)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>`
+      : '';
   return {
     mount: mountThumb(s),
-    html: `${header('', { right: comInscricao(s) || inscrito(s) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
+    html: `${header('', { right: comInscricao(s) || inscrito(s) || (inscDireta() && inscPede(s)) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
       <div class="pad stack detail detalhe-v2">
-        <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(iconeDe(s))}${s.type}</span>
-        <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
-        ${capaTema(s)}
+        <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(icone)}${esc(s.type)}</span>
+        <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
+        ${capa}
         ${API && pendenteDe(id) ? `<p class="leitura-pendente st" ${st(1)}>${ic('qr')}<span><b>Leitura guardada, ainda sem valer.</b> O app envia a presença quando a internet voltar.</span></p>` : ''}
-        ${t.g === 'mesa' ? '' : quem}
+        ${mesa ? '' : quem}
         ${blocos}
         ${inscricao}
         ${lugar}
-        ${t.g === 'mesa' ? quem.replace('<ul>', '<h2 class="h">Quem conversa</h2><ul>') : ''}
+        ${mesa ? quem : ''}
         ${lembrar}
         ${DEMO && lembrete ? `<button class="remindtest st" ${st(5)} data-act="remindtest" data-id="${id}">${ic('bell')}Ver como o lembrete chega</button>` : ''}
-        ${fonte}${sobre}
+        ${sobre}
         ${blocoJogos}
         ${extra}
-        ${s.materials.length ? `<p class="locked st" ${st(9)}>${ic('lock')}${s.materials.length} ${s.materials.length === 1 ? 'material' : 'materiais'} depois da presença</p>` : ''}
+        ${perguntas}
+        ${bloqueio}
       </div>
       <div class="cta-bar">${
         comInscricao(s) && !inscrito(s) && link
           ? `<a class="btn ${vagasRestam === 0 ? 'soft' : 'primary'} big" href="${esc(link)}" target="_blank" rel="noopener">${ic('open')}${vagasRestam === 0 ? 'Ver no SUAP' : 'Inscrever-se no SUAP'}</a>`
           : prazo?.k === 'aberta'
             ? botaoFormulario(jogos)
-            : inscAberta(s)
+            : inscAberta(s) || inscPodeSair(s)
               ? inscBotao(s)
               : `<button class="btn primary big" data-act="scan">${ic('qr')}Registrar presença</button>`
       }</div>`,
@@ -3036,7 +3265,7 @@ function campusSheet() {
       <div class="sh-btns">
         ${!window.Campus3D.hasRoute(id) ? '' : `<button class="btn ${p.floors || p.link || p.plan ? 'soft' : 'primary'}" data-act="placeroute" data-id="${id}">${ic('route')}${on ? 'Rota no mapa' : 'Como chegar'}</button>`}
         ${p.floors ? `<button class="btn primary" data-act="enterbloco">${ic('building')}Ver os andares</button>` : ''}
-        ${p.link ? `<button class="btn primary" data-go="${p.link}">Sobre o NADIC</button>` : ''}
+        ${p.link && GRUPO ? `<button class="btn primary" data-go="${p.link}">Sobre o ${GRUPO.sigla}</button>` : ''}
         ${p.plan ? `<button class="btn primary" data-act="openmap" data-floor="${p.plan[0]}" data-zone="${p.plan[1]}">${ic('building')}Ver na planta</button>` : ''}
       </div>
     </div>`;
@@ -3063,7 +3292,7 @@ const dadosMapa = (extra = {}) => ({
   tema: isDark() ? 'escuro' : 'claro',
   proxima: proximaMinha(),
   origem: origemAgora(),
-  foto: D.person.photo || null,
+  foto: assetUrl(D.person.photo) || null,
   nome: D.person.name || '',
   hour: skyHour,
   reduced: reduce,
@@ -3193,7 +3422,7 @@ const dadosAba = (type, pedida = {}) => ({
   tema: isDark() ? 'escuro' : 'claro',
   proxima: proximaMinha(),
   origem: origemAgora(),
-  foto: D.person.photo || null,
+  foto: assetUrl(D.person.photo) || null,
   nome: D.person.name || '',
   hour: skyHour,
   reduced: reduce,
@@ -3294,7 +3523,7 @@ Screens.campus = () =>
     ? telaMapaNovo()
     : {
         html: `<div class="map-screen campus">
-      <canvas class="campus3d" tabindex="0" role="application" aria-label="Mapa do campus IFRN Pau dos Ferros, com a área do evento em destaque. Arraste para mover e use os botões para aproximar."></canvas>
+      <canvas class="campus3d" tabindex="0" role="application" aria-label="Mapa do ${INST.lugar} ${INST.nome}, com a área do evento em destaque. Arraste para mover e use os botões para aproximar."></canvas>
       ${fpsHud()}
       ${mapBottom(campusSheet())}
     </div>`,
@@ -3443,7 +3672,7 @@ function colmeiaArte() {
       return `<g transform="translate(${x} ${y})"><path d="${HEX}" ${borda} stroke-linejoin="round"/><path d="${HEX}" transform="scale(.8)" ${miolo} stroke-linejoin="round"/>${on ? '<path d="M-8.6-6.4 0-11.4 8.6-6.4C5-7.6-5-7.6-8.6-6.4Z" fill="#fff" fill-opacity=".34"/>' : ''}<g transform="scale(.56) translate(-12 -12)" fill="none" stroke="${on ? '#5b3600' : '#ffffff'}" stroke-opacity="${on ? 1 : 0.42}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></g>`;
     })
     .join('');
-  const evento = [D.event?.name || 'ETAL', periodoEvento(true)].filter(Boolean).join(' · ');
+  const evento = [D.event?.name || EVT, periodoEvento(true)].filter(Boolean).join(' · ');
   const nome = D.person?.name || '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
     <defs>
@@ -3460,7 +3689,7 @@ function colmeiaArte() {
       <g transform="translate(540 590) scale(7.4)">${celulas}</g>
       <text x="540" y="1075" text-anchor="middle" fill="#ffffff" font-size="72" font-weight="700"><tspan fill="#ffcf58">${got.length}</tspan> de ${lista.length} favos</text>
       <text x="540" y="1140" text-anchor="middle" fill="#ffffff" fill-opacity=".88" font-size="38" font-weight="600">${esc(nome)}</text>
-      <text x="540" y="1270" text-anchor="middle" fill="#ffffff" fill-opacity=".5" font-size="26" font-weight="500" letter-spacing="1">ETAL Connect · IFRN Campus Pau dos Ferros</text>
+      <text x="540" y="1270" text-anchor="middle" fill="#ffffff" fill-opacity=".5" font-size="26" font-weight="500" letter-spacing="1">${esc(M.app.nome)} · ${esc(INST.nome)}</text>
     </g>
   </svg>`;
 }
@@ -3555,6 +3784,9 @@ function combToast(c) {
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---- céu do Alto Oeste: muda com o horário, sem imagem nenhuma ---- */
+/* visual.horizonte: "campus" (prédio do campus de Pau dos Ferros, vem do perfil "pau-dos-ferros"), "serra" (só serra e
+   mata, o padrão para outras instituições) ou o endereço de uma foto ou desenho do campus da instituição. */
+const HORIZONTE = M.visual?.horizonte || 'serra';
 const SKY_KEYS = [
   [5, '#111a3d', '#343b6c', '#a8685e'],
   [6.25, '#3d5c9f', '#e6a174', '#fbd7a6'],
@@ -3604,7 +3836,7 @@ function applySky() {
   const t = b === a ? 0 : Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
   const [c1, c2, c3] = [1, 2, 3].map((i) => mixC(hex2(a[i]), hex2(b[i]), t));
   const night = Math.max(0, Math.min(1, h < 6 ? (6 - h) / 0.8 : (h - 18.2) / 0.8));
-  const navy = hex2('#1b2d5c');
+  const navy = hex2(getComputedStyle(document.documentElement).getPropertyValue('--marca-escura').trim() || '#1b2d5c');
   const st_ = device.style;
   st_.setProperty('--sky-1', css(c1));
   st_.setProperty('--sky-2', css(c2));
@@ -3656,10 +3888,21 @@ function skyTo(target) {
   };
   skyAnim = requestAnimationFrame(step);
 }
+/* O prédio do campus do ETAL fica só para a marca com visual.horizonte "campus" (o padrão). */
+const predioArt = (predios, jan, copa) => `
+      <g class="sl-b">${predios}</g><g class="sl-luz" fill="url(#sk-shade)">${predios}</g>
+      <rect class="sl-plat" x="150" y="86" width="150" height="5.200"/><path class="sl-plat" d="M150 96h-32c-10 0-18 7-18 16v5.500c0-9 8-16.500 18-16.500h32Z"/><rect class="sl-plat" x="318" y="104" width="62" height="3.600"/><rect class="sl-plat" x="300" y="103" width="19" height="29" opacity=".35"/>
+      <path class="sl-rim" d="M100 112c0-9 8-16 18-16h32M150 86h150M300 103h19M318 104h62M22 113.500q22-11 44 0"/>
+      <g class="sl-win">${jan}<rect x="306" y="119" width="7" height="13" rx="1"/></g>
+      <path class="sl-near" d="M174 120l54-7 54 7v2.200H174Z"/>${[180, 228, 276].map((x) => `<rect class="sl-near" x="${x}" y="121" width="1.500" height="12"/>`).join('')}
+      <rect class="sl-near" x="236.300" y="100" width="3" height="33"/><rect class="sl-mark" x="236.800" y="103" width="2" height="4.500" rx=".6"/>
+      ${copa(206, 122, 0.8)}${copa(262, 124, 0.7)}`;
 /* Vista da rua, desenhada em camadas para ter profundidade: serras do Alto Oeste ao fundo, névoa, a linha de árvores,
      o campus (ginásio, auditório de fachada curva, bloco principal com as três fileiras de janelas, entrada, laboratórios,
      cobertura do pátio, obelisco), o muro e as carnaúbas na frente. As cores vêm do céu da hora. */
 function skyline() {
+  if (HORIZONTE !== 'campus' && HORIZONTE !== 'serra')
+    return `<img class="hm-skyline hm-skyline-img" src="${esc(HORIZONTE)}" alt="">`;
   const R = (() => {
     let v = 7;
     return () => {
@@ -3706,13 +3949,7 @@ function skyline() {
       <path class="sl-far" d="M0 150V98c22-8 44-6 62 0 20 6 38 4 58-3 24-9 44-8 66-1 22 7 40 8 62 2 24-7 46-9 70-2 26 7 48 5 72-2V150Z"/>
       <rect class="sl-haze" x="0" y="80" width="390" height="46" fill="url(#sk-haze)"/>
       <path class="sl-mata" d="${mata(116, 0, 392, 9, 9)}"/>
-      <g class="sl-b">${predios}</g><g class="sl-luz" fill="url(#sk-shade)">${predios}</g>
-      <rect class="sl-plat" x="150" y="86" width="150" height="5.200"/><path class="sl-plat" d="M150 96h-32c-10 0-18 7-18 16v5.500c0-9 8-16.500 18-16.500h32Z"/><rect class="sl-plat" x="318" y="104" width="62" height="3.600"/><rect class="sl-plat" x="300" y="103" width="19" height="29" opacity=".35"/>
-      <path class="sl-rim" d="M100 112c0-9 8-16 18-16h32M150 86h150M300 103h19M318 104h62M22 113.500q22-11 44 0"/>
-      <g class="sl-win">${jan}<rect x="306" y="119" width="7" height="13" rx="1"/></g>
-      <path class="sl-near" d="M174 120l54-7 54 7v2.200H174Z"/>${[180, 228, 276].map((x) => `<rect class="sl-near" x="${x}" y="121" width="1.500" height="12"/>`).join('')}
-      <rect class="sl-near" x="236.300" y="100" width="3" height="33"/><rect class="sl-mark" x="236.800" y="103" width="2" height="4.500" rx=".6"/>
-      ${copa(206, 122, 0.8)}${copa(262, 124, 0.7)}
+      ${HORIZONTE === 'campus' ? predioArt(predios, jan, copa) : ''}
       <path class="sl-near" d="M0 150v-16.500h390V150Z"/><path class="sl-cap" d="M0 133.500h390"/>
       ${copa(28, 126, 1.15)}${copa(324, 127, 1)}${carnauba(64, 42, 2)}${carnauba(88, 31, -3)}${carnauba(352, 38, -2)}${carnauba(372, 27, 3)}
       <path class="sl-near" d="${mata(143, 0, 392, 13, 5)}"/>
@@ -3895,11 +4132,12 @@ Screens.map = () => {
 
 Screens.nadic = () => {
   const n = D.nadic;
+  if (!n) return Screens.etal();
   return {
-    html: `${header('NADIC')}<div class="pad stack about">
+    html: `${header(GRUPO.sigla)}<div class="pad stack about">
         <section class="ab-hero st" ${st(0)}>
           <svg class="ab-pins" viewBox="0 0 200 120" aria-hidden="true"><path d="M150 120V70M170 120V50M190 120V70M0 34H96l14 14h40"/><circle cx="150" cy="64" r="5"/><circle cx="170" cy="44" r="5"/><circle cx="190" cy="64" r="5"/><circle cx="156" cy="48" r="5"/></svg>
-          <img src="assets/nadic-logo.svg" alt="NADIC" width="170" height="74">
+          <img src="${GRUPO.logo}" alt="${GRUPO.sigla}" width="170" height="74">
           <h1>${n.full}</h1>
           <p>${n.motto}</p>
         </section>
@@ -3915,7 +4153,7 @@ Screens.nadic = () => {
           <li><b>E-mail</b><small class="sel">${n.email}</small></li>
           <li><b>Endereço</b><small>${n.address}</small></li>
         </ul>
-        <a class="btn primary big st" ${st(8)} href="${n.url}" target="_blank" rel="noopener">Abrir o site do NADIC ${ic('open')}</a>
+        <a class="btn primary big st" ${st(8)} href="${n.url}" target="_blank" rel="noopener">Abrir o site do ${GRUPO.sigla} ${ic('open')}</a>
         <p class="nadic-src st" ${st(9)}>${n.source}</p>
       </div>`,
   };
@@ -3924,15 +4162,15 @@ Screens.nadic = () => {
 Screens.etal = () => {
   const e = D.etal;
   return {
-    html: `${header('O que é o ETAL')}<div class="pad stack about">
-        <div class="ab-logo st" ${st(0)}><img src="assets/etal-logo.png" alt="ETAL"></div>
+    html: `${header(`O que é o ${EVT}`)}<div class="pad stack about">
+        <div class="ab-logo st" ${st(0)}><img src="${M.evento.logo}" alt="${EVT}"></div>
         <h1 class="title-lg st" ${st(1)}>${e.full}</h1>
         <p class="desc st" ${st(2)}>${e.about}</p>
         <ul class="ab-tags st" ${st(3)}>${e.areas.map((f) => `<li>${f}</li>`).join('')}</ul>
         <ul class="ab-list st" ${st(4)}><li><b>Como acontece</b><small>${e.formats}</small></li><li><b>Onde</b><small>${e.place}</small></li></ul>
         <h2 class="h st" ${st(5)}>Edições</h2>
         <ol class="ab-time st" ${st(6)}>${e.editions.map(([y, n, d]) => `<li><time>${y}</time><span><b>${n}</b><small>${d}</small></span></li>`).join('')}</ol>
-        <div class="ab-btns st" ${st(7)}><a class="btn primary" href="${e.site}" target="_blank" rel="noopener">Site do evento ${ic('open')}</a><a class="btn soft" href="${e.portal}" target="_blank" rel="noopener">Página no IFRN ${ic('open')}</a></div>
+        <div class="ab-btns st" ${st(7)}><a class="btn primary" href="${e.site}" target="_blank" rel="noopener">Site do evento ${ic('open')}</a><a class="btn soft" href="${e.portal}" target="_blank" rel="noopener">Página no ${INST.sigla} ${ic('open')}</a></div>
         <p class="nadic-src st" ${st(8)}>${e.source}</p>
       </div>`,
   };
@@ -4152,14 +4390,14 @@ function retroSlides(r) {
   const got = conquistas.length;
   const n = r.list.length;
   return [
-    `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ETAL</h1><p>${esc(D.event?.name || 'VII ETAL')}, ${periodoEvento(true)}, em Pau dos Ferros.</p><strong>${esc(D.person.name)}</strong></div>`,
-    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia no ETAL' : 'dias no ETAL'}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
+    `<div class="re-c">${mark('mark re-mark')}${tag}<h1>Seu ${EVT}</h1><p>${esc(D.event?.name || M.evento.edicao)}, ${periodoEvento(true)}, em ${INST.cidade}.</p><strong>${esc(D.person.name)}</strong></div>`,
+    `<div class="re-c re-participacao"><small>Sua participação</small><h1><span class="re-dias">${r.dias.size}</span> ${r.dias.size === 1 ? 'dia' : 'dias'} no ${EVT}</h1><p>${r.minicursos.length} ${r.minicursos.length === 1 ? 'minicurso frequentado' : 'minicursos frequentados'} · ${n} ${n === 1 ? 'atividade registrada' : 'atividades registradas'}</p><ul class="re-list">${r.minicursos.map((s) => `<li>${esc(s.short || s.title)}<small>${esc(dayOf(s.day)?.long || '')}</small>${inscricao(s)}</li>`).join('')}</ul><button class="re-salvar" data-act="retrosalvar">${ic('download')}Salvar imagem</button><footer class="re-assinatura">${meAv('re-avatar')}<div class="re-autoria"><strong>${esc(D.person.name)}</strong>${conquistas.length ? `<ul aria-label="Conquistas da Colmeia">${conquistas.map((c) => `<li title="${esc(c.title)}"><span class="sr">${esc(c.title)}</span>${combHex(c, true)}</li>`).join('')}</ul>` : ''}</div></footer></div>`,
     `<div class="re-c">${tag}<small>Tempo de aprendizado</small><b class="re-num" data-to="${r.hours}">0</b><p>em ${n} ${n === 1 ? 'atividade' : 'atividades'}.</p><ul class="re-list">${r.list.map((x) => `<li>${x.short}<small>${x.type}, ${x.room}</small></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>O que você aprendeu</small><ul class="re-learn">${r.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></div>`,
     `<div class="re-c">${tag}<small>Quem fez parte</small><div class="re-people">${r.people.map((x) => `<span><i>${x.initials}</i>${x.speakerShort}</span>`).join('')}</div><dl class="re-stats"><div><dd>${r.questions}</dd><dt>${r.questions === 1 ? 'pergunta' : 'perguntas'}</dt></div><div><dd>${r.contacts}</dd><dt>${r.contacts === 1 ? 'contato' : 'contatos'}</dt></div><div><dd>${r.ratings}</dd><dt>${r.ratings === 1 ? 'avaliação' : 'avaliações'}</dt></div></dl></div>`,
     `<div class="re-c">${tag}<small>Sua colmeia</small><div class="re-comb">${comb('big', r.demo)}</div><p>${got} de ${D.combs.length} favos.</p></div>`,
-    `<div class="re-c">${tag}<small>O que é o ETAL</small><p class="re-long">${D.etal.about}</p><ol class="re-time">${D.etal.editions.map(([y, nm]) => `<li class="${y === String(D.event?.year || 2025) ? 'on' : ''}"><time>${y}</time>${nm}</li>`).join('')}</ol></div>`,
-    `<div class="re-c re-end">${mark('mark re-mark')}${tag}<h1>Até o próximo ETAL</h1><p>${horasTxt(r.hours)} ${r.hours === 1 ? 'hora' : 'horas'}, ${n} ${n === 1 ? 'atividade' : 'atividades'} e ${got} ${got === 1 ? 'favo' : 'favos'}.</p><div class="re-actions"><button class="btn big re-primary" data-act="retroshare">${ic('share')}Compartilhar</button><button class="btn big re-ghost" data-act="retroclose">Fechar</button></div></div>`,
+    `<div class="re-c">${tag}<small>O que é o ${EVT}</small><p class="re-long">${D.etal.about}</p><ol class="re-time">${D.etal.editions.map(([y, nm]) => `<li class="${y === String(D.event?.year || 2025) ? 'on' : ''}"><time>${y}</time>${nm}</li>`).join('')}</ol></div>`,
+    `<div class="re-c re-end">${mark('mark re-mark')}${tag}<h1>Até o próximo ${EVT}</h1><p>${horasTxt(r.hours)} ${r.hours === 1 ? 'hora' : 'horas'}, ${n} ${n === 1 ? 'atividade' : 'atividades'} e ${got} ${got === 1 ? 'favo' : 'favos'}.</p><div class="re-actions"><button class="btn big re-primary" data-act="retroshare">${ic('share')}Compartilhar</button><button class="btn big re-ghost" data-act="retroclose">Fechar</button></div></div>`,
   ];
 }
 let retro = null;
@@ -4207,7 +4445,7 @@ function retroOpen(demo) {
     i: 0,
     slides: retroSlides(data),
     t: 0,
-    text: `Meu ETAL: ${horasTxt(data.hours)} horas em ${data.list.length} atividades e ${demo ? D.combs.length : combEarned().length} favos na colmeia.`,
+    text: `Meu ${EVT}: ${horasTxt(data.hours)} horas em ${data.list.length} atividades e ${demo ? D.combs.length : combEarned().length} favos na colmeia.`,
   };
   openOverlay(Overlays.retro(retro.slides.length), 'retro');
   retroShow(0);
@@ -4219,7 +4457,7 @@ Screens.mais = () => ({
         <div class="sec st" ${st(0)}><h2>Aplicativo</h2></div>
         <ul class="menu st" ${st(1)}>
           <li data-go="personalizar">${ic('moon')}<span>Personalizar</span><em>${(THEMES[UI.theme] || THEMES.etal).name}</em>${ic('chev', 'i chev')}</li>
-          ${standalone() ? '' : `<li data-act="install">${ic('download')}<span>Instalar o ETAL Connect</span><em>Sem internet</em>${ic('chev', 'i chev')}</li>`}
+          ${standalone() ? '' : `<li data-act="install">${ic('download')}<span>Instalar o ${M.app.nome}</span><em>Sem internet</em>${ic('chev', 'i chev')}</li>`}
         </ul>
         ${
           orgDe()
@@ -4231,10 +4469,10 @@ Screens.mais = () => ({
         }
         <div class="sec st" ${st(4)}><h2>Sobre</h2></div>
         <ul class="menu st" ${st(5)}>
-          <li data-go="etal">${ic('info')}<span>O que é o ETAL</span>${ic('chev', 'i chev')}</li>
+          <li data-go="etal">${ic('info')}<span>O que é o ${EVT}</span>${ic('chev', 'i chev')}</li>
           <li data-go="sobre">${ic('list')}<span>Sobre o aplicativo</span>${ic('chev', 'i chev')}</li>
-          <li data-go="nadic">${ic('info')}<span>Sobre o NADIC</span>${ic('chev', 'i chev')}</li>
-          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>IFRN Pau dos Ferros</span></li>
+          ${GRUPO ? `<li data-go="nadic">${ic('info')}<span>Sobre o ${GRUPO.sigla}</span>${ic('chev', 'i chev')}</li>` : ''}
+          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>${INST.curto.replace(' · ', ' ')}</span></li>
         </ul>
         <a class="dev-credito st" ${st(6)} href="https://github.com/kellyson71" target="_blank" rel="noopener"><img src="${esc(assetUrl('assets/credito/kellyson71.jpg'))}" alt="" loading="lazy"><span><small>Desenvolvido por</small><b>Kellyson Raphael</b><em>${ic('github')}kellyson71</em></span>${ic('open', 'i dc-ir')}</a>
       </div>`,
@@ -4244,9 +4482,9 @@ Screens.profile = () => ({
       <div class="pad stack">
         <section data-act="perfil-qr" class="profile-hero st" ${st(0)}><button class="profile-portrait" data-act="profile-edit" aria-label="Editar foto e nome">${meAv('av')}<span class="profile-pencil">${ic('pencil')}</span></button><h2>${esc(D.person.name)}</h2><div class="profile-link">${linkLine()}</div><p>${esc(D.person.courseFull || D.person.course || '')}</p><small>${esc([D.person.year, D.person.campus].filter(Boolean).join(' · '))}</small><button class="profile-edit-link" data-go="cartao">${ic('pencil')}Editar perfil</button><button class="profile-edit-link" data-act="scan" data-mode="meu">${ic('qr')}Meu QR</button></section>
         ${taughtActivityCard(D.person)}
-        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
+        ${S.professor ? `<a class="org-cta st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
         ${orgDe() ? `<button class="org-cta st" ${st(1)} data-go="org">${ic('building')}<span><small>Você é da organização · ${esc(orgDe().papel)}</small><b>Painel da organização</b></span>${ic('chev')}</button>` : ''}
-        <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ETAL</small></span>${ic('chev')}</button>
+        <button class="retro-cta st" ${st(1)} data-act="retro">${comb('tiny')}<span><b>Minha retrospectiva</b><small>O que você fez e aprendeu no ${EVT}</small></span>${ic('chev')}</button>
         <ul class="menu st" ${st(1)}>
           <li data-go="credential">${ic('id')}<span>Minha credencial</span><em>${S.credAt ? 'Ativa' : 'Pendente'}</em>${ic('chev', 'i chev')}</li>
           <li data-act="mine">${ic('list')}<span>Minha agenda</span><em>${S.saved.size}</em>${ic('chev', 'i chev')}</li>
@@ -4264,6 +4502,7 @@ Screens.profile = () => ({
           })()}</em>${ic('chev', 'i chev')}</li>
           <li data-go="mais">${ic('list')}<span>Mais opções</span><em>Aparência e sobre</em>${ic('chev', 'i chev')}</li>
         </ul>
+        ${METODOS.instituicao && D.person.source === 'guest' && pronto('instituicao') ? `<ul class="menu st" ${st(4)}><li data-act="ligarsuap">${ic('id')}<span>Ligar minha conta do ${LOGIN.nome}</span><em>Traz curso e matrícula</em>${ic('chev', 'i chev')}</li></ul>` : ''}
         <ul class="menu danger st" ${st(5)}><li data-act="logout">${ic('logout')}<span>Sair</span></li></ul>
       </div>`,
 });
@@ -4299,7 +4538,7 @@ const orgDe = () =>
       /* no /demo todo mundo vê as telas da organização, para testar */
       (window.ETAL_DEMO ? { matricula: String(D.person.id || ''), papel: 'Organização (demonstração)' } : null);
 const semAcesso = () => ({
-  html: `${header('Painel da organização')}<div class="pad stack"><div class="empty st" ${st(0)}>${illo('mark')}<h3>Só para a organização</h3><p>O painel abre para as matrículas cadastradas como organizadoras do ETAL.</p></div></div>`,
+  html: `${header('Painel da organização')}<div class="pad stack"><div class="empty st" ${st(0)}>${illo('mark')}<h3>Só para a organização</h3><p>O painel abre para as matrículas cadastradas como organizadoras do ${EVT}.</p></div></div>`,
 });
 /* Painel no celular: números do momento e atalhos para o que a equipe faz durante o evento. */
 /* Galeria de QR Codes para a equipe: com servidor, os QRs assinados (/api/org/qrs/lista); sem servidor, os de teste
@@ -4307,13 +4546,18 @@ const semAcesso = () => ({
 let oqItens = [];
 let oqI = 0;
 async function oqCarregar() {
-  if (API) return (await API.get('/api/org/qrs/lista')).map((q) => ({ ...q, texto: q.token }));
+  if (API)
+    return (await API.get('/api/org/qrs/lista')).map((q) => ({
+      ...q,
+      texto: EVENTO.qr(q.url || `/q/${q.token}`),
+    }));
+  const exemplo = (id) => (EVENTO.prefixo ? new URL(`?qr=etal:${id}`, location.href).href : `etal:${id}`);
   return [
-    { id: null, title: 'Credenciamento', where: 'Recepção', texto: 'etal:recepcao' },
+    { id: null, title: 'Credenciamento', where: 'Recepção', texto: exemplo('recepcao') },
     ...D.sessions
-      .filter((x) => x.id !== 'credenciamento')
+      .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
-      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: `etal:${x.id}` })),
+      .map((x) => ({ id: x.id, title: x.title, where: x.room, day: x.day, time: x.time, texto: exemplo(x.id) })),
   ];
 }
 const oqOnde = (q) => [q.where, q.day ? `${dayOf(q.day).week} ${q.day}` : '', q.time].filter(Boolean).join(' · ');
@@ -4326,6 +4570,37 @@ function oqTela(i) {
   $('.oq-t', el).textContent = q.title;
   $('.oq-w', el).textContent = oqOnde(q);
   $('.oq-n', el).textContent = `${oqI + 1} / ${oqItens.length}`;
+  oqMudar(q);
+}
+/* QR que muda (marca.json, presenca.qr = "muda"): em tela cheia, o QR troca sozinho pela janela do relógio do servidor,
+   com os QRs dos próximos minutos que a API entrega de uma vez (/api/org/telao). */
+const QR_MUDA = (M.presenca || {}).qr === 'muda';
+/* Neste modo ninguém escaneia a tela: a equipe lê o crachá de cada pessoa (telao.html abre a câmera). */
+const leCracha = () => (M.presenca || {}).qr === 'cracha';
+let oqTimer = 0;
+async function oqMudar(q) {
+  clearInterval(oqTimer);
+  if (!API || !QR_MUDA) return;
+  let t;
+  try {
+    t = await API.get(`/api/org/telao${q.id ? `?atividade=${encodeURIComponent(q.id)}` : ''}`);
+  } catch (_) {
+    return;
+  }
+  const desvio = t.agora - Date.now();
+  let mostrada = null;
+  const quadro = () => {
+    const el = $('.oq-full', ov);
+    if (!el || oqItens[oqI] !== q) return clearInterval(oqTimer);
+    const j = Math.floor((Date.now() + desvio) / 1000 / t.passo);
+    if (j === mostrada) return;
+    const x = t.qrs.find((k) => k.janela === j);
+    if (!x) return clearInterval(oqTimer);
+    $('.oq-qr', el).innerHTML = window.QRCode.svg(EVENTO.qr(x.url), { margin: 2 });
+    mostrada = j;
+  };
+  quadro();
+  oqTimer = setInterval(quadro, 500);
 }
 /* Baixar o QR como imagem (PNG), com o nome da atividade e o local embaixo, pronto para mandar ou imprimir. */
 const oqArquivo = (q) =>
@@ -4386,7 +4661,7 @@ Screens.orgQrs = () => {
   if (!orgDe() && !D.person.org) return semAcesso();
   return {
     html: `${header('QR Codes das salas')}<div class="pad stack oq">
-        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.</span></p>
+        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${leCracha() ? 'A equipe lê o crachá de cada pessoa.' : 'Toque num QR para mostrar em tela cheia.'} <a href="telao.html" target="_blank" rel="noopener">${leCracha() ? 'Abrir a câmera' : 'Abrir no telão'}</a></span></p>
         <label class="oq-busca st" ${st(1)}>${ic('search')}<input type="search" placeholder="Buscar atividade ou sala" aria-label="Buscar QR"></label>
         <div class="oq-lista st" ${st(2)}><p class="oq-vazio">Carregando os QR Codes…</p></div>
         <button class="btn soft st" ${st(3)} data-act="oq-baixar-todos">${ic('download')}Baixar todas as imagens</button>
@@ -4444,7 +4719,7 @@ Screens.org = () => {
   const todas = [
     ['bell', 'Enviar aviso', 'Para todo mundo, na hora', 'orgAviso'],
     ['route', 'Trocar sala', 'E avisar os inscritos', 'orgSala'],
-    ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'Resultados, regras e chave', 'orgJogos'],
     ['id', 'Credenciar', 'Cadastro manual de quem não consegue', 'orgCred'],
     [
       'users',
@@ -4454,9 +4729,9 @@ Screens.org = () => {
         : `${organizadores().length} matrículas na organização`,
       'orgEquipe',
     ],
-    ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
+    MOD.publicacoes && ['flag', 'Moderação', 'Denúncias e conteúdo da comunidade', 'orgCommunity'],
     ['qr', 'QR Codes das salas', 'Para quando o impresso rasga ou não lê', 'orgQrs'],
-  ];
+  ].filter(Boolean);
   const ferramentas = orgComServidor()
     ? todas.filter(([, , , go]) => ['orgCommunity', 'orgQrs', 'orgEquipe', 'orgJogos'].includes(go))
     : todas;
@@ -4615,6 +4890,23 @@ Screens.orgEquipe = () =>
       </form></div>`,
         }
       : semAcesso();
+/* Leitura pelo monitor (marca.json, presenca.monitorLe): a atividade em que cada crachá lido registra a presença.
+   null = leitor comum. */
+let monitorLe = null;
+async function monitorRegistrar(texto, id) {
+  if (!API) {
+    const p = pessoasLocais().find((x) => String(x.id) === String(id));
+    toast(`Exemplo sem servidor: presença de ${p ? p.name : 'participante'} em ${monitorLe.title}`);
+    return;
+  }
+  try {
+    const r = await API.post('/api/org/presenca-lida', { qr: texto, atividade: monitorLe.id });
+    buzz(r.nova ? [20, 30, 20] : 10);
+    toast(r.nova ? `Presença de ${r.nome} registrada` : `${r.nome} já estava com presença`);
+  } catch (x) {
+    toast(x.message || 'Não deu para registrar. Tente de novo.');
+  }
+}
 
 /* ===== app/16-avaliacao-e-pessoas.js ===== */
 /* app/16-avaliacao-e-pessoas.js · avaliação no fim da atividade, crachá para mostrar e busca de pessoas.
@@ -4758,6 +5050,8 @@ function qrPerfil(p = D.person) {
   if (!id) return '';
   const url = new URL(location.pathname.replace(/\/index\.html$/, '/'), location.href);
   url.searchParams.set('perfil', id);
+  /* com o código assinado, o monitor registra a presença lendo este QR (marca.json, presenca.monitorLe) */
+  if (p === D.person && p.qrPresenca) url.searchParams.set('c', p.qrPresenca);
   return window.QRCode.svg(url.href, { margin: 4 }).replace('<svg ', '<svg class="qrcode" ');
 }
 function idPerfilQr(texto) {
@@ -4772,29 +5066,77 @@ function idPerfilQr(texto) {
   }
 }
 function abrirPerfilPendente() {
-  const id = sessionStorage.getItem('etal-perfil');
+  const id = sessionStorage.getItem('etal-perfil-qr');
   if (!id || !S.auth) return false;
-  sessionStorage.removeItem('etal-perfil');
+  sessionStorage.removeItem('etal-perfil-qr');
   push('pessoa', { id });
   return true;
 }
+const lugarNoCracha = ({ x, y, l, a = l }) =>
+  `left:${(x - l / 2) / 10.24}%;top:${(y - a / 2) / 14.4}%;width:${l / 10.24}%;height:${a / 14.4}%`;
+/* A maior letra que cabe na caixa, como no painel. */
+function textoNoCracha(classe, texto, c, vezes) {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const medir = (t, s) => {
+    ctx.font = `700 ${s}px ${getComputedStyle(document.body).fontFamily}`;
+    return ctx.measureText(t).width * 1.04;
+  };
+  let tam = Math.min(c.a * 0.92, 170);
+  for (; tam > 24; tam -= 2) {
+    const linhas = [''];
+    for (const p of String(texto).trim().split(/\s+/)) {
+      const i = linhas.length - 1;
+      const junta = `${linhas[i]} ${p}`.trim();
+      if (linhas[i] && linhas.length < vezes && medir(junta, tam) > c.l) linhas.push(p);
+      else linhas[i] = junta;
+    }
+    if (linhas.every((l) => medir(l, tam) <= c.l) && linhas.length * tam * 1.06 <= c.a) break;
+  }
+  const cor = /^#[a-f0-9]{6}$/i.test(c.cor) ? c.cor : '#141b2b';
+  return `<span class="cr-texto ${classe}" style="${lugarNoCracha(c)};color:${cor};font-size:${tam / 10.24}cqw;text-align:${c.lado === 'esquerda' ? 'left' : 'center'}"><span>${esc(texto)}</span></span>`;
+}
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
+  if (p !== D.person && c.publish === false) c = {};
   const av = p.photo
-    ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista do NADIC' : c.nadic === 'ex' ? 'Ex-bolsista do NADIC' : '';
-  const tags = [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
+  const nadic = !nadicOriginal
+    ? ''
+    : c.nadic === 'bolsista'
+      ? `Bolsista do ${GRUPO.sigla}`
+      : c.nadic === 'ex'
+        ? `Ex-bolsista do ${GRUPO.sigla}`
+        : '';
+  const detalhes = detalhesDoCartao(c);
+  const tags = detalhes.tags.slice(0, 3);
+  const nome = `<b class="cr-nome">${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>
+    <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>`;
+  const etiquetas = nadic
+    ? `<span class="cr-nadic"><img src="${esc(GRUPO.logo)}" alt="">${esc(nadic)}</span>${detalhes.etiquetas}`
+    : detalhes.etiquetas;
+  const rodape = legenda ? `<small class="cr-leg">${legenda}</small>` : '';
+  if (arteDoCracha) {
+    const { foto, nome: nm, linha, qr } = LUGARES_CRACHA;
+    const sub = p.course || p.role || (isGuest(p) ? 'Visitante' : '');
+    const raio = foto && { redonda: '50%', quadrada: '13%' }[foto.forma];
+    return `<div class="cracha cr-proprio"><div class="cr-arte">
+      <img class="cr-fundo" src="${arteDoCracha}" alt="">
+      <i class="cr-furo"></i>
+      ${foto ? `<span class="cr-foto" style="${lugarNoCracha(foto)};border-radius:${raio || 0}">${av}</span>` : ''}
+      ${nm ? textoNoCracha('cr-nome', p.name, nm, 2) : ''}
+      ${linha ? textoNoCracha('cr-sub', sub, linha, 1) : ''}
+      ${qr ? `<span class="cr-qr" style="${lugarNoCracha(qr)}">${qrHtml || ic('contact')}</span>` : ''}
+    </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
+  }
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
       <i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span><i class="bx-holo"></i></div>
+      <div class="bx-head"><span class="bx-ed">${esc(INST.curto || '')}</span><span class="bx-brand">${mark('mark')}<b>${esc(M.app.palavra)}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
-        <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
-        <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
-        ${nadic ? `<span class="cr-nadic"><img src="assets/nadic-logo.svg" alt="">${nadic}</span>` : ''}
+        ${nome}${etiquetas}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}
         ${qrHtml ? `<span class="cr-qr">${qrHtml}</span>` : ''}
-        ${legenda ? `<small class="cr-leg">${legenda}</small>` : ''}
+        ${rodape}
       </div>
       <div class="cr-pe"><span>${isGuest(p) ? 'Visitante' : 'Participante'}</span><span>${periodoEvento()}</span></div>
     </div>`;
@@ -4837,7 +5179,7 @@ function colocacao(t, pessoa) {
 const pessoaItem = (p) => {
   const c = p.card || {};
   const tags = c.publish === false ? [] : [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
-  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${c.nadic === 'bolsista' ? ' · NADIC' : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
+  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${GRUPO && c.nadic === 'bolsista' ? ` · ${GRUPO.sigla}` : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
 };
 Screens.pessoas = () => ({
   html: `${header('Encontrar pessoas')}<div class="pad stack pessoas">
@@ -4907,7 +5249,9 @@ function linhaEstadoQr(s, entrou, saiu) {
 }
 function minhasLeituras() {
   const guardadas = new Set(pendentes().map((p) => p.q));
-  const atividades = D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  const atividades = D.sessions
+    .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo')
+    .sort(emOrdem);
   if (!atividades.length) return '';
   const linha = (s) =>
     `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
@@ -4931,10 +5275,12 @@ function pessoaConteudo(p, extra = {}) {
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
   const semEntrada = Array.isArray(extra.attended)
-    ? D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    ? D.sessions
+        .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s))
+        .sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
-  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
+  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: arteDoCracha && !priv ? qrPerfil({ ...p, serverId: p.id }) : '' })}</div>
       ${priv ? '' : cardPreview(c, p, { own: false, taught: false })}
       ${
         priv
@@ -4952,7 +5298,7 @@ function pessoaConteudo(p, extra = {}) {
         ),
       )}
       ${semEntrada.length ? `<details class="ps-bloco"><summary>Atividades sem leitura de entrada (${semEntrada.length})</summary><ul class="splist">${semEntrada.map(linha).join('')}</ul></details>` : ''}
-      ${nada ? `<p class="note">${API ? 'Ainda sem presenças registradas no ETAL.' : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
+      ${nada ? `<p class="note">${API ? `Ainda sem presenças registradas no ${EVT}.` : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
       }`;
 }
 Screens.pessoa = ({ id }) => {
@@ -4985,8 +5331,8 @@ Screens.pessoa = ({ id }) => {
 /* ---- o que é real e o que é exemplo neste protótipo ---- */
 Screens.sobre = () => ({
   html: `${header('Sobre o aplicativo')}<div class="pad stack sobre">
-    <section class="sb-card"><h2>ETAL Connect</h2><p>Programação, caminhos pelo campus e encontros em um só lugar.</p><p>${esc(D.event?.name || 'VII ETAL')} · IFRN Campus Pau dos Ferros<br>${periodoEvento(true)}</p></section>
-    <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ETAL</span>${ic('chev')}</li><li data-go="nadic">${ic('building')}<span>NADIC</span>${ic('chev')}</li></ul>
+    <section class="sb-card"><h2>${esc(M.app.nome)}</h2><p>Programação, caminhos pelo campus e encontros em um só lugar.</p><p>${esc(D.event?.name || M.evento.edicao)} · ${esc(INST.nome)}<br>${periodoEvento(true)}</p></section>
+    <ul class="menu"><li data-go="etal">${ic('cal')}<span>Conheça o ${EVT}</span>${ic('chev')}</li>${GRUPO ? `<li data-go="nadic">${ic('building')}<span>${GRUPO.sigla}</span>${ic('chev')}</li>` : ''}</ul>
     ${GA_ID ? '<p class="note">Usamos o Google Analytics para contar visitas às telas e o uso de recursos como lembretes e inscrições.</p>' : ''}
     <p class="note">Seu nome e sua foto podem ser personalizados no Perfil. As alterações não modificam sua conta do SUAP.</p>
     <a class="btn soft" href="${esc(D.etal.portal)}" target="_blank" rel="noopener">Página do evento ${ic('open')}</a>
@@ -5011,8 +5357,8 @@ Screens.suapEvents = () => ({
   html: `${header('Meus eventos no SUAP')}<div class="pad stack">
       <p class="note">Eventos e certificados da sua conta. A inscrição é concluída no portal oficial do SUAP.</p>
       ${API && !suapSummary ? '<p role="status">Consultando sua sessão…</p>' : suapSummary?.connected ? `<ul class="ab-list">${suapSummary.events.map((e) => `<li><b>${esc(e.name)}</b><a href="${esc(e.url)}" target="_blank" rel="noopener">Abrir no SUAP ${ic('open')}</a></li>`).join('') || '<li>Nenhum evento encontrado nesta sessão.</li>'}</ul><h2 class="h">Certificados disponíveis</h2><ul class="ab-list">${suapSummary.certificates.map((c) => `<li><b>${esc(c.name)}</b><a class="btn soft" href="${esc(API.url('/api/eu/suap/certificados/' + encodeURIComponent(c.id)))}" target="_blank" rel="noopener">${ic('download')}Baixar PDF</a></li>`).join('') || '<li>O SUAP não disponibilizou certificados nesta sessão.</li>'}</ul>` : `<p class="note">${esc(suapSummary?.message || 'Entre com sua matrícula e senha para consultar seus eventos e certificados.')}</p>`}
-      <a class="btn primary" href="https://suap.ifrn.edu.br/admin/eventos/evento/?tab=tab_participante" target="_blank" rel="noopener">Abrir meus eventos no SUAP ${ic('open')}</a>
-      <a class="btn soft" href="${esc(D.etal.inscricao)}" target="_blank" rel="noopener">Inscrições do VIII ETAL no SUAP ${ic('open')}</a>
+      <a class="btn primary" href="${LOGIN.url}/admin/eventos/evento/?tab=tab_participante" target="_blank" rel="noopener">Abrir meus eventos no SUAP ${ic('open')}</a>
+      <a class="btn soft" href="${esc(D.etal.inscricao)}" target="_blank" rel="noopener">Inscrições do ${esc(M.evento.edicao)} no SUAP ${ic('open')}</a>
     </div>`,
   mount: () => {
     if (API && !suapSummary) loadSuapSummary();
@@ -5040,47 +5386,67 @@ const cartaoEu = () =>
    achar. A barra de progresso e o crachá ao vivo no topo puxam para completar; na primeira vez, "Agora não" fica pequeno
    embaixo do botão principal, e o convite não volta depois. */
 const ctPasso = (n, parte, titulo, dica, corpo, c) =>
-  `<section class="ct-sec ct-passo ${CARD_PARTES.find(([k]) => k === parte)?.[1](c) ? 'feito' : ''}" data-parte="${parte}"><h3><span class="ct-n">${n}</span><span class="ct-tt"><b>${titulo}</b>${dica ? `<small>${dica}</small>` : ''}</span><i class="ct-ok">${ic('check')}</i></h3>${corpo}</section>`;
+  `<section class="ct-sec ct-passo ${CARD_PARTES.find(([k]) => k === parte)?.[1](c) ? 'feito' : ''}" data-parte="${esc(parte)}"><h3><span class="ct-n">${n}</span><span class="ct-tt"><b>${esc(titulo)}</b>${dica ? `<small>${esc(dica)}</small>` : ''}</span><i class="ct-ok">${ic('check')}</i></h3>${corpo}</section>`;
 const ctProg = (c) => {
   const p = cardProgresso(c);
   const falta = CARD_PARTES.find(([, f]) => !f(c));
-  const prox = {
-    nadic: 'Comece dizendo se você é do NADIC',
-    areas: 'Agora seus interesses: é o que mais ajuda a te achar',
-    langs: 'Marque as linguagens que você usa',
-    open: 'Conte o que você procura no evento',
-    contato: 'Deixe um jeito de falarem com você',
-    bio: 'Uma frase sobre você e pronto',
-  }[falta?.[0]];
-  return `<div class="ct-prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><p><b>${p === 100 ? 'Perfil completo!' : `${p}% completo`}</b><small>${p === 100 ? 'Seu crachá está com a sua cara.' : prox}</small></p>`;
+  const prox =
+    {
+      areas: 'Seus interesses são o que mais ajuda a te achar',
+      open: 'Conte o que você procura no evento',
+      contato: 'Deixe um jeito de falarem com você',
+      bio: 'Uma frase sobre você e pronto',
+    }[falta?.[0]] || CARD_PERGUNTAS.find((q) => q.id === falta?.[0])?.rotulo;
+  return `<div class="ct-prog-bar" role="progressbar" aria-label="Perfil completo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><p><b>${p === 100 ? 'Perfil completo!' : `${p}% completo`}</b><small>${p === 100 ? 'Seu crachá está com a sua cara.' : esc(prox)}</small></p>`;
+};
+/* O corpo de cada pergunta. As do evento usam o prefixo r- para não se misturar com as de origem. */
+const ctCorpo = (q, c) => {
+  if (q.id === 'nadic')
+    return `<div class="ct-seg ct-seg-big">${CARD_NADIC.map((v, i) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' && GRUPO?.logo ? `<img src="${esc(GRUPO.logo)}" alt="">` : ''}${esc(q.opcoes[i] || v)}</span></label>`).join('')}</div>`;
+  if (q.id === 'contato')
+    return `<label class="ct-field">${ic('phone')}<input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="WhatsApp ou telefone" value="${esc(c.phone || '')}" autocomplete="tel"></label>
+          <label class="ct-field">${ic('mail')}<input name="email" type="email" maxlength="80" placeholder="E-mail" value="${esc(c.email || '')}" autocomplete="email"></label>
+          <label class="ct-field">${ic('link')}<input name="link" maxlength="80" placeholder="GitHub, LinkedIn ou portfólio" value="${esc(c.link || '')}" autocomplete="url"></label>`;
+  if (q.id === 'bio')
+    return `<label class="ct-field area"><textarea name="bio" maxlength="140" rows="2" aria-label="${esc(q.rotulo)}">${esc(c.bio || '')}</textarea><em class="ct-count">${(c.bio || '').length}/140</em></label>`;
+  if (CARD_PROPRIAS.includes(q.id)) return cardChips(q.id, q.opcoes, c[q.id]);
+  const nome = `r-${q.id}`;
+  const v = c.respostas?.[q.id];
+  const texto = v === undefined || v === null ? '' : String(v);
+  if (q.tipo === 'varias') return cardChips(nome, q.opcoes, v);
+  if (q.tipo === 'escolha')
+    return cardUma(
+      nome,
+      q.opcoes.map((o) => [o, o]),
+      v,
+    );
+  if (q.tipo === 'sim_nao')
+    return cardUma(
+      nome,
+      [
+        ['s', 'Sim'],
+        ['n', 'Não'],
+      ],
+      v === true ? 's' : v === false ? 'n' : '',
+    );
+  if (q.tipo === 'longo')
+    return `<label class="ct-field area"><textarea name="${esc(nome)}" maxlength="5000" rows="3" aria-label="${esc(q.rotulo)}">${esc(texto)}</textarea></label>`;
+  const tipo = q.tipo === 'telefone' ? 'tel' : q.tipo === 'numero' ? 'number' : 'text';
+  return `<label class="ct-field"><input name="${esc(nome)}" type="${tipo}" ${tipo === 'number' ? 'step="any"' : ''} maxlength="${tipo === 'tel' ? 24 : 500}" aria-label="${esc(q.rotulo)}" value="${esc(texto)}"></label>`;
 };
 Screens.cartao = (pp = {}) => {
   const c = cardGet() || { publish: true, email: D.person.email || '', nadic: '', langs: [], areas: [], open: [] };
   const intro = !!pp.intro;
-  const temas = `<div class="ct-temas">${CRACHA_TEMAS.map(([v, t]) => `<label class="ct-tema"><input type="radio" name="tema" value="${v}" ${(c.tema || '') === v ? 'checked' : ''}><span class="bxt-${v || 'etal'}"><i></i>${t}</span></label>`).join('')}</div>`;
+  const temas = `<div class="ct-temas">${CRACHA_TEMAS.map(([v, t]) => `<label class="ct-tema"><input type="radio" name="tema" value="${v}" ${(c.tema || '') === v ? 'checked' : ''}><span class="bxt-${v || 'etal'}"><i></i>${esc(t)}</span></label>`).join('')}</div>`;
   return {
     html: `${header(intro ? '' : 'Editar perfil')}
       <form class="ct-form pad ct-guiado" id="ct-form" data-form="cartao" novalidate>
-        ${intro ? `<div class="ct-hello st" ${st(0)}><small>Leva 1 minuto</small><h2>Monte seu perfil do ETAL</h2><p>Quem ler o QR do seu crachá vê seus interesses e como falar com você. É assim que se acha dupla, estágio e grupo de estudo.</p></div>` : ''}
+        ${intro ? `<div class="ct-hello st" ${st(0)}><small>Leva 1 minuto</small><h2>${esc(PERFIL.titulo)}</h2>${PERFIL.texto ? `<p>${esc(PERFIL.texto)}</p>` : ''}</div>` : ''}
         <div class="ct-preview st" ${st(1)}>${cardPreview(c)}</div>
         <div class="ct-prog st" ${st(1)}>${ctProg(c)}</div>
         ${intro ? '' : `<div class="st" ${st(2)}>${cartaoEu()}</div>`}
-        ${ctPasso(1, 'nadic', 'Você é do NADIC?', '', `<div class="ct-seg ct-seg-big">${CARD_NADIC.map(([v, t]) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' ? '<img src="assets/nadic-logo.svg" alt="">' : ''}${t}</span></label>`).join('')}</div>`, c)}
-        ${ctPasso(2, 'areas', 'O que te interessa?', 'Toque em quantos quiser', cardChips('areas', CARD_AREAS, c.areas), c)}
-        ${ctPasso(3, 'langs', 'Linguagens que você usa', 'Mesmo que esteja começando', cardChips('langs', CARD_LANGS, c.langs), c)}
-        ${ctPasso(4, 'open', 'Está aberto a…', '', cardChips('open', CARD_OPEN, c.open), c)}
-        ${ctPasso(
-          5,
-          'contato',
-          'Como falar com você',
-          'Só aparece para quem você deixar ver',
-          `<label class="ct-field">${ic('phone')}<input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="WhatsApp ou telefone" value="${esc(c.phone || '')}" autocomplete="tel"></label>
-          <label class="ct-field">${ic('mail')}<input name="email" type="email" maxlength="80" placeholder="E-mail" value="${esc(c.email || '')}" autocomplete="email"></label>
-          <label class="ct-field">${ic('link')}<input name="link" maxlength="80" placeholder="GitHub, LinkedIn ou portfólio" value="${esc(c.link || '')}" autocomplete="url"></label>`,
-          c,
-        )}
-        ${ctPasso(6, 'bio', 'Uma frase sobre você', '', `<label class="ct-field area"><textarea name="bio" maxlength="140" rows="2" placeholder="Ex.: Curto jogos e estou aprendendo Godot.">${esc(c.bio || '')}</textarea><em class="ct-count">${(c.bio || '').length}/140</em></label>`, c)}
-        <section class="ct-sec ct-extra st"><h3><span class="ct-n">${ic('id')}</span><span class="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>${temas}</section>
+        ${CARD_PERGUNTAS.map((q, i) => ctPasso(i + 1, q.id, q.rotulo, q.ajuda, ctCorpo(q, c), c)).join('')}
+        ${arteDoCracha ? '' : `<section class="ct-sec ct-extra st"><h3><span class="ct-n">${ic('id')}</span><span class="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>${temas}</section>`}
         <label class="ct-switch st"><span><b>Perfil visível</b><small>Para quem buscar seu nome ou ler seu QR</small></span><input type="checkbox" name="publish" ${c.publish !== false ? 'checked' : ''}><i></i></label>
       </form>
       <div class="cta-bar ct-barra ${intro ? 'intro' : ''}"><button class="btn primary big" type="submit" form="ct-form">${ic('check')}Salvar perfil</button>${intro ? '<button class="ct-depois" type="button" data-act="cartao-pular">Agora não</button>' : ''}</div>`,
@@ -5090,7 +5456,8 @@ Screens.cartao = (pp = {}) => {
       const live = () => {
         const v = cardRead(f);
         $('.ct-preview', page).innerHTML = cardPreview(v);
-        $('.ct-count', page).textContent = `${v.bio.length}/140`;
+        const conta = $('.ct-count', page);
+        if (conta) conta.textContent = `${v.bio.length}/140`;
         $('.ct-prog', page).innerHTML = ctProg(v);
         page
           .querySelectorAll('.ct-passo')
@@ -5147,7 +5514,7 @@ Screens.network = () => ({
   html: `${header('Contatos')}<div class="pad stack">
       ${
         S.contacts.length
-          ? `<ul class="splist">${S.contacts.map((c, i) => `<li class="st" ${st(i)} ${c.card ? `data-go="peer" data-id="${esc(c.id)}"` : ''}>${c.photo ? `<span class="ava lg has-photo"><img src="${esc(c.photo)}" alt=""></span>` : `<span class="ava lg">${c.initials}</span>`}<span><b>${c.name}</b><small>${c.course}${c.nadic ? ' · NADIC' : ''}</small><em>${[c.interest, ...(c.langs || [])].join(' · ')}</em></span></li>`).join('')}</ul>`
+          ? `<ul class="splist">${S.contacts.map((c, i) => `<li class="st" ${st(i)} ${c.card ? `data-go="peer" data-id="${esc(c.id)}"` : ''}>${c.photo ? `<span class="ava lg has-photo"><img src="${esc(assetUrl(c.photo))}" alt=""></span>` : `<span class="ava lg">${c.initials}</span>`}<span><b>${c.name}</b><small>${c.course}${c.nadic ? ' · NADIC' : ''}</small><em>${[c.interest, ...(c.langs || [])].join(' · ')}</em></span></li>`).join('')}</ul>`
           : `<div class="empty st" ${st(0)}>${illo('people')}<h3>Nenhum contato ainda</h3><p>Leia o QR do crachá de um colega para trocar contatos.</p></div>`
       }
       <div class="net-actions st" ${st(1)}><button class="btn primary" data-act="scan" data-mode="ler">${ic('qr')}Ler QR de um colega</button><button class="btn soft" data-act="scan" data-mode="meu">Mostrar meu crachá</button><button class="btn soft" data-go="pessoas">${ic('search')}Encontrar pelo nome</button></div>
@@ -5159,7 +5526,7 @@ Screens.credential = () => {
   return {
     html: `${header('Credencial')}
       <div class="pad stack cred">
-        <section class="cred-cracha st ${ok ? '' : 'pending'}" ${st(0)}>${crachaGrande(D.person, cardGet() || {}, { qrHtml: `${qrPerfil()}${ok ? '' : `<span class="qr-lock">${ic('lock')}</span>`}`, legenda: ok ? `${ic('check')}Credenciado às ${S.credAt} · ${esc(D.person.id)}` : `Credenciamento pendente · ${esc(D.person.id)}` })}</section>
+        <section class="cred-cracha st ${ok ? '' : 'pending'}" ${st(0)}>${crachaGrande(D.person, cardGet() || {}, { qrHtml: `${qrPerfil()}${ok ? '' : `<span class="qr-lock">${ic('lock')}</span>`}`, legenda: ok ? `${ic('check')}Credenciado às ${esc(S.credAt)} · ${esc(D.person.id)}` : `Credenciamento pendente · ${esc(D.person.id)}` })}</section>
         ${
           ok
             ? `<p class="note st" ${st(1)}>Mostre este código quando a organização pedir.</p>`
@@ -5197,8 +5564,6 @@ Screens.materials = () => {
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---- campeonatos ---- */
-/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
-const assetUrl = (p) => (window.ASSET_DATA || {})[p] || p;
 /* Banner: se existir assets/banner-mk.jpg ou banner-fifa.jpg, a imagem cobre a arte original. */
 function gameArt(t) {
   return `${gameBase(t)}<img class="art art-photo" src="${assetUrl(t.banner || `assets/banner-${t.theme}.jpg`)}" alt="" onerror="this.remove()"><span class="art art-scrim"></span>`;
@@ -5211,7 +5576,7 @@ function gameBase(t) {
 
 const titleOf = (t, cls = '') =>
   t.logo
-    ? `<img class="p-logo ${cls}" src="${t.logo}" alt="${t.name}">`
+    ? `<img class="p-logo ${cls}" src="${esc(assetUrl(t.logo))}" alt="${t.name}">`
     : t.hideName
       ? `<span class="sr">${t.name}</span>`
       : `<span class="p-name">${t.name}</span>`;
@@ -5553,6 +5918,23 @@ Screens.tournament = ({ id }) => {
    inscrições por grupo: atividades do mesmo grupo (os dois turnos da competição de programação) aceitam uma só. */
 const INSC_LOCAL = 'etal-inscricoes';
 S.compInsc = {};
+/* Modo "Direto no app": quem entrou já deu os dados na inscrição do evento; aqui só as atividades com vaga limitada,
+   com um toque e até o prazo. Vem de /api/pagina. */
+let inscEvento = null;
+const inscDireta = () => inscEvento?.inscricao.modo === 'agenda';
+/* sem nada para responder, o toque já inscreve */
+const inscUmToque = (x) => {
+  const c = inscApp(x);
+  return inscDireta() && !(c.campos || c.regulamento || c.perguntas?.length);
+};
+const inscDia = (iso) =>
+  `${+iso.slice(8, 10)} ${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+iso.slice(5, 7) - 1]}`;
+/* "20 fev", enquanto o prazo do evento corre */
+const inscAte = () =>
+  inscDireta() && inscEvento.inscricao.situacao === 'aberta' && inscEvento.inscricao.fecha
+    ? inscDia(inscEvento.inscricao.fecha)
+    : '';
+const inscPede = (x) => !!inscApp(x) && inscApp(x).aberta !== false;
 const inscApp = (x) => (x && x.inscricao && typeof x.inscricao === 'object' ? x.inscricao : null);
 const inscGrupo = (x) => inscApp(x)?.grupo || x.id;
 const inscIrmas = (x) =>
@@ -5561,7 +5943,12 @@ const inscIrmas = (x) =>
     .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
 /* a inscrição da pessoa no grupo da atividade (em qualquer turno) */
 const inscMinha = (x) => (inscApp(x) && S.compInsc[inscGrupo(x)]) || null;
-const inscAberta = (x) => !!inscApp(x) && !isNow(x) && !acabou(x);
+const inscAberta = (x) =>
+  !!inscApp(x) &&
+  inscApp(x).aberta !== false &&
+  !isNow(x) &&
+  !acabou(x) &&
+  (!inscDireta() || inscEvento.inscricao.situacao === 'aberta');
 /* vagas que restam (null quando a competição não tem limite); `ocupadas` vem da programação do servidor */
 const inscVagas = (x) => {
   const c = inscApp(x);
@@ -5608,7 +5995,8 @@ async function inscCarregar() {
     return;
   }
   try {
-    const r = await API.get('/api/eu/inscricoes');
+    const [r, ev] = await Promise.all([API.get('/api/eu/inscricoes'), API.get('/api/pagina').catch(() => null)]);
+    inscEvento = ev;
     S.compInsc = Object.fromEntries((r.inscricoes || []).map((i) => [i.group, i]));
     if (S.auth && ['activity', 'inscricao', 'agenda', 'home'].includes(top().s)) rerender();
   } catch (_) {
@@ -5654,14 +6042,82 @@ function inscBloco(s) {
     }`;
   if (inscAberta(s) && inscLotada(s))
     return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>Vagas esgotadas</b><small>Todas as vagas deste horário foram preenchidas.${inscIrmas(s).some((y) => y.id !== s.id && inscAberta(y) && !inscLotada(y)) ? ' Ainda há vagas no outro turno.' : ''}</small></span></div>`;
+  if (inscDireta() && inscAberta(s)) return '';
+  if (inscDireta() && !isNow(s) && !acabou(s)) {
+    const c = inscEvento.inscricao;
+    const antes = c.situacao === 'antes';
+    return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${antes ? `Inscrições a partir de ${inscDia(c.abre)}` : 'Inscrições encerradas'}</b>${!antes && c.fecha ? `<small>O prazo foi até ${inscDia(c.fecha)}.</small>` : ''}</span></div>`;
+  }
   return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${inscAberta(s) ? `Inscrição pelo app${inscVagas(s) != null ? ` · ${inscVagasTxt(s)}` : ''}` : 'Inscrições encerradas'}</b><small>${inscAberta(s) ? 'Nome e matrícula já vêm do seu login. Responda as perguntas e confirme; dá para mudar até a atividade começar.' : 'A atividade já começou.'}</small></span></div>`;
 }
 
 /* Botão de baixo no detalhe: inscrever-se ou ver a inscrição, enquanto as inscrições estão abertas */
+const inscPodeSair = (s) =>
+  inscDireta() &&
+  inscMinha(s)?.activity === s.id &&
+  inscMinha(s).role !== 'integrante' &&
+  !isNow(s) &&
+  !acabou(s) &&
+  (!inscAberta(s) || (inscUmToque(s) && inscIrmas(s).length < 2));
 const inscBotao = (s) =>
-  inscAberta(s) && !(inscLotada(s) && !inscMinha(s))
-    ? `<button class="btn ${inscMinha(s) ? 'soft' : 'primary'} big" data-go="inscricao" data-id="${s.id}">${ic('id')}${!inscMinha(s) ? 'Inscrever-se' : inscMinha(s).role === 'integrante' ? 'Ver inscrição' : 'Ver ou mudar inscrição'}</button>`
-    : '';
+  inscPodeSair(s)
+    ? `<button class="btn soft big" data-act="insc-cancelar" data-id="${s.id}">Cancelar inscrição</button>`
+    : inscDireta() && inscAberta(s) && !inscMinha(s) && !inscLotada(s)
+      ? `<button class="btn primary big" data-act="insc-ja" data-id="${s.id}">${ic('check')}Inscrever-se</button>`
+      : inscAberta(s) && !(inscLotada(s) && !inscMinha(s))
+        ? `<button class="btn ${inscMinha(s) ? 'soft' : 'primary'} big" data-go="inscricao" data-id="${s.id}">${ic('id')}${!inscMinha(s) ? 'Inscrever-se' : inscMinha(s).role === 'integrante' ? 'Ver inscrição' : 'Ver ou mudar inscrição'}</button>`
+        : '';
+
+/* Na agenda: inscrever direto do cartão. Já inscrito aparece no selo. */
+const inscNaAgenda = (s) =>
+  inscMinha(s) || isNow(s) || acabou(s)
+    ? ''
+    : !inscAberta(s)
+      ? `<span class="insc-ja cheio">${inscEvento.inscricao.situacao === 'antes' ? `Abre ${inscDia(inscEvento.inscricao.abre)}` : 'Encerrada'}</span>`
+      : inscLotada(s)
+        ? '<span class="insc-ja cheio">Esgotado</span>'
+        : `<button class="insc-ja" data-act="insc-ja" data-id="${s.id}" aria-label="Inscrever-se em ${esc(s.title)}">Inscrever</button>`;
+
+/* Pergunta do evento ou da atividade, com o mesmo formato que o servidor confere */
+function inscPergunta(p, de) {
+  const n = `${de}:${p.id}`;
+  const req = p.obrigatoria ? 'required' : '';
+  const rot = `${esc(p.rotulo)}${p.obrigatoria ? '' : ' <small>(opcional)</small>'}`;
+  const ops = (tipo, lista) =>
+    `<fieldset class="insc-opcoes"><legend>${rot}</legend>${lista.map(([v, t]) => `<label><input type="${tipo}" name="${esc(n)}" value="${esc(v)}" ${tipo === 'radio' ? req : ''}><span><b>${esc(t)}</b></span></label>`).join('')}</fieldset>`;
+  if (p.tipo === 'escolha' || p.tipo === 'varias')
+    return ops(
+      p.tipo === 'varias' ? 'checkbox' : 'radio',
+      p.opcoes.map((o) => [o, o]),
+    );
+  if (p.tipo === 'sim_nao')
+    return ops('radio', [
+      ['sim', 'Sim'],
+      ['nao', 'Não'],
+    ]);
+  if (p.tipo === 'longo')
+    return `<label class="field"><span>${rot}</span><textarea name="${esc(n)}" rows="3" maxlength="5000" ${req}></textarea></label>`;
+  const tipo = { numero: 'type="number" step="any"', telefone: 'type="tel" inputmode="tel" maxlength="24"' }[p.tipo];
+  return `<label class="field"><span>${rot}</span><input name="${esc(n)}" ${tipo || 'maxlength="500"'} ${req}></label>`;
+}
+function inscRespostas(f, lista, de) {
+  const out = {};
+  (lista || []).forEach((p) => {
+    const els = [...f.elements].filter((el) => el.name === `${de}:${p.id}`);
+    const marcados = els.filter((el) => el.checked).map((el) => el.value);
+    const v =
+      p.tipo === 'varias'
+        ? marcados
+        : p.tipo === 'escolha'
+          ? marcados[0]
+          : p.tipo === 'sim_nao'
+            ? marcados[0] && marcados[0] === 'sim'
+            : els[0]?.value.trim();
+    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) return;
+    out[p.id] = p.tipo === 'numero' ? Number(v) : v;
+  });
+  return out;
+}
 
 const inscCampoTxt = (id, rot, attrs = '') =>
   `<label class="field" for="${id}"><span>${rot}</span><input id="${id}" ${attrs}></label>`;
@@ -5706,6 +6162,7 @@ Screens.inscricao = ({ id }) => {
       : '';
   const form = `<form class="insc-form stack" data-form="inscricao" data-id="${s.id}" novalidate>
       ${turnos}
+      ${(c.perguntas || []).map((p) => inscPergunta(p, 'ativ')).join('')}
       ${campos.includes('curso') ? sel('curso', 'Curso', c.cursos || [], d.curso || inscCursoSuap(c.cursos || [])) : ''}
       ${campos.includes('turno') ? sel('turno', 'Turno em que você estuda', c.turnos || [], d.turno) : ''}
       ${
@@ -5723,7 +6180,7 @@ Screens.inscricao = ({ id }) => {
       }
       ${campos.includes('contato') ? inscCampoTxt('insc-contato', 'WhatsApp ou e-mail para contato', `name="contato" maxlength="120" required value="${esc(d.contato || '')}" placeholder="É por aqui que avisamos quem ganhou"`) : ''}
       ${c.regulamento ? `<a class="insc-regulamento" href="${esc(assetUrl(c.regulamento))}" target="_blank" rel="noopener">${ic('open')}<span><b>Regulamento</b><small>Leia antes de confirmar</small></span></a>` : ''}
-      <label class="insc-aceite"><input type="checkbox" name="aceite" ${i ? 'checked' : ''} required><span>Li o regulamento e aceito as regras</span></label>
+      ${c.campos || c.regulamento ? `<label class="insc-aceite"><input type="checkbox" name="aceite" ${i ? 'checked' : ''} required><span>Li o regulamento e aceito as regras</span></label>` : ''}
       <button class="btn primary big" type="submit">${ic('check')}${i ? 'Salvar mudanças' : 'Confirmar inscrição'}</button>
       ${i ? `<button class="btn soft insc-cancelar" type="button" data-act="insc-cancelar" data-id="${i.activity}">Cancelar inscrição</button>` : ''}
     </form>`;
@@ -5755,6 +6212,51 @@ document.addEventListener('change', (e) => {
     if (el) el.required = equipe;
   });
 });
+
+/* Guarda a inscrição que voltou do servidor e acerta as vagas na tela */
+function inscRegistrar(s, feita) {
+  const grupo = inscGrupo(s);
+  const antes = S.compInsc[grupo];
+  const atividade = feita.activity;
+  S.compInsc[grupo] = feita;
+  if (antes) inscContar(antes.activity, -inscPessoas(antes.data));
+  inscContar(atividade, inscPessoas(feita.data));
+  if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
+  S.saved.add(atividade);
+}
+function inscContar(id, delta) {
+  const x = byId(id);
+  const c = inscApp(x);
+  if (!c) return;
+  c.ocupadas = Math.max(0, (c.ocupadas || 0) + delta);
+  if (inscDireta()) x.taken = Math.max(0, (x.taken || 0) + delta);
+}
+const inscAviso = (feita) =>
+  feita.conflitos?.some((par) => par.includes(feita.activity))
+    ? 'Inscrito. Há outra atividade neste horário'
+    : 'Inscrição feita';
+
+ACOES['insc-ja'] = async (el) => {
+  const s = byId(el.dataset.id);
+  if (!s || el.dataset.busy) return;
+  if (!inscUmToque(s)) {
+    push('inscricao', { id: s.id });
+    return;
+  }
+  el.dataset.busy = '1';
+  el.setAttribute('aria-busy', 'true');
+  try {
+    const feita = await API.put(`/api/eu/inscricoes/${encodeURIComponent(s.id)}`, {});
+    inscRegistrar(s, feita);
+    medir('inscricao_feita', { competicao: inscGrupo(s), atividade: s.id, modalidade: 'individual' });
+    buzz?.([20, 40, 20]);
+    toast(inscAviso(feita));
+  } catch (x) {
+    toast(x.message || 'Não foi possível fazer a inscrição.');
+    inscCarregar();
+  }
+  rerender();
+};
 
 document.addEventListener('submit', async (e) => {
   const f = e.target;
@@ -5798,6 +6300,7 @@ document.addEventListener('submit', async (e) => {
         : [],
     contato: v('contato'),
     aceite: !!f.elements.aceite?.checked,
+    respostas: inscRespostas(f, inscApp(s).perguntas, 'ativ'),
   };
   const grupo = inscGrupo(s);
   const antes = S.compInsc[grupo];
@@ -5826,15 +6329,7 @@ document.addEventListener('submit', async (e) => {
     toast(x.message || 'Não foi possível fazer a inscrição.');
     return;
   }
-  S.compInsc[grupo] = feita;
-  const conta = (id, delta) => {
-    const c = inscApp(byId(id));
-    if (c) c.ocupadas = Math.max(0, (c.ocupadas || 0) + delta);
-  };
-  if (antes) conta(antes.activity, -inscPessoas(antes.data));
-  conta(atividade, inscPessoas(feita.data));
-  if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
-  S.saved.add(atividade);
+  inscRegistrar(s, feita);
   if (!API) inscGuardarLocal();
   medir(antes ? 'inscricao_alterada' : 'inscricao_feita', {
     competicao: grupo,
@@ -5842,7 +6337,7 @@ document.addEventListener('submit', async (e) => {
     modalidade: modalidade || 'individual',
   });
   buzz?.([20, 40, 20]);
-  toast(antes ? 'Inscrição atualizada' : 'Inscrição feita');
+  toast(antes ? 'Inscrição atualizada' : inscAviso(feita));
   ACOES.back();
 });
 
@@ -5866,13 +6361,14 @@ ACOES['insc-cancelar'] = async (el) => {
     return;
   }
   const antes = S.compInsc[inscGrupo(s)];
-  if (antes) inscApp(s).ocupadas = Math.max(0, (inscApp(s).ocupadas || 0) - inscPessoas(antes.data));
+  if (antes) inscContar(s.id, -inscPessoas(antes.data));
   delete S.compInsc[inscGrupo(s)];
   S.saved.delete(s.id);
   medir('inscricao_cancelada', { competicao: inscGrupo(s), atividade: s.id });
   if (!API) inscGuardarLocal();
   toast('Inscrição cancelada');
-  ACOES.back();
+  if (top().s === 'inscricao') ACOES.back();
+  else rerender();
 };
 
 /* No início, logo abaixo do crachá: as competições com inscrição aberta em que a pessoa ainda não entrou, no mesmo
@@ -5884,20 +6380,21 @@ function inscBanner() {
     if (inscAberta(x) && !inscMinha(x) && !grupos.has(inscGrupo(x))) grupos.set(inscGrupo(x), x);
   });
   if (!grupos.size) return '';
-  const linhas = [...grupos.values()].map((x) => {
+  const direta = inscDireta();
+  const linhas = [...grupos.values()].slice(0, direta ? 3 : undefined).map((x) => {
     const turnos = inscIrmas(x).filter((y) => inscAberta(y) && !inscLotada(y));
     const alvo = turnos[0] || x;
     const quando = turnos.length
       ? `${dayOf(x.day).week} ${turnos.map((y) => inscHora(y.time)).join(' ou ')}`
       : 'Vagas esgotadas';
     const vagas = turnos.reduce((n, y) => (inscVagas(y) == null ? n : (n ?? 0) + inscVagas(y)), null);
-    return `<li><button class="cp-linha cp-${esc(x.icon || 'desafio')}" data-go="inscricao" data-id="${alvo.id}" ${turnos.length ? '' : 'disabled'}>
+    return `<li><button class="cp-linha cp-${esc(x.icon || 'desafio')}" data-go="${direta ? 'activity' : 'inscricao'}" data-id="${alvo.id}" ${turnos.length ? '' : 'disabled'}>
         <span class="cp-hex" aria-hidden="true">${ic(iconeDe(x))}</span>
         <span class="cp-tx"><b>${esc(x.title.split(' · ')[0])}</b><small>${esc(quando)}${inscApp(x).chamada ? ` · ${esc(inscApp(x).chamada)}` : ''}</small>${vagas != null && turnos.length ? `<em>${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}</em>` : ''}</span>
         <span class="cp-ir">${turnos.length ? 'Inscrever' : ''}</span>
       </button></li>`;
   });
-  return `<section class="competicoes st" ${st(1)} aria-labelledby="cp-tit"><div class="sec"><h2 id="cp-tit">Competições</h2><span>Inscrição pelo app</span></div><ul class="cp-lista">${linhas.join('')}</ul></section>`;
+  return `<section class="competicoes st" ${st(1)} aria-labelledby="cp-tit"><div class="sec"><h2 id="cp-tit">${direta ? (inscAte() ? `Inscrições até ${inscAte()}` : 'Inscrições abertas') : 'Competições'}</h2>${direta ? '<button data-act="tab" data-tab="agenda">Ver agenda</button>' : '<span>Inscrição pelo app</span>'}</div><ul class="cp-lista">${linhas.join('')}</ul></section>`;
 }
 
 /* Link do site (?inscrever=<id>): depois do login, o formulário abre direto, por cima do início; ao confirmar ou
@@ -5953,23 +6450,23 @@ Overlays.scan = (mode = 'ler') => {
   return `<div class="scanner" data-mode="${mode}">
       <div class="scan-view">
         <div class="scene"><svg class="scene-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dfe6"/><stop offset=".62" stop-color="#b9c1ca"/><stop offset=".62" stop-color="#7b8590"/><stop offset="1" stop-color="#59626d"/></linearGradient></defs><rect width="400" height="700" fill="url(#wl)"/><path d="M0 0 150 190V470L0 700Z" fill="#a6afb9"/><path d="M400 0 250 190V470L400 700Z" fill="#98a2ad"/><rect x="150" y="190" width="100" height="280" fill="#eef1f4"/><path d="M12 70 22 80V530L12 590Z M60 130 70 140V490L60 530Z" fill="#3a5a9b"/><path d="M388 70 378 80V530L388 590Z M340 130 330 140V490L340 530Z" fill="#4f6270"/><path d="M165 60h70l-8 40h-54Z M120 0h160l-20 30H140Z" fill="#fff"/></svg></div>
-        <div class="placard-wrap">${API ? '' : placard(spot)}</div>
+        <div class="placard-wrap">${API || monitorLe ? '' : placard(spot)}</div>
         <video class="scan-cam" playsinline muted aria-label="Imagem da câmera"></video><svg class="scan-track" aria-hidden="true"><polygon class="tk-poly"/><path class="tk-brk"/><g class="tk-ok"><g class="tk-okin"><circle r="24"/><path d="M-10 0l6 6 13-14"/></g></g></svg><span class="tk-tag" aria-hidden="true"></span>
         <div class="scan-mask"></div>
         <div class="frame"><i></i><i></i><i></i><i></i><span class="scanline"></span></div>
         <div class="torch-glow"></div>
         <div class="scan-top">
           <button class="round" data-act="closeov" aria-label="Fechar">${ic('x')}</button>
-          <div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>
+          ${monitorLe ? `<b class="scan-sala">${esc(monitorLe.title)}</b>` : `<div class="scan-seg" style="--k:${mode === 'meu' ? 1 : 0}"><i></i><button data-act="scanmode" data-v="ler">Ler QR</button><button data-act="scanmode" data-v="meu">Meu QR</button></div>`}
           <button class="round" data-act="torch" aria-label="Lanterna" aria-pressed="false">${ic('flash')}</button>
         </div>
-        <p class="scan-hint" aria-live="polite"><span>${API ? 'Aponte para o QR do ETAL' : scanHint(spot)}</span></p>
+        <p class="scan-hint" aria-live="polite"><span>${monitorLe ? 'Aponte para o QR do crachá do participante' : API ? `Aponte para o QR do ${EVT}` : scanHint(spot)}</span></p>
       </div>
-      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">Aponte a câmera para o QR da sala ou da recepção.</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
+      <div class="scan-dock cam-dock ${canDebugQr() ? 'with-debug' : ''}"><p id="camst">${monitorLe ? 'Cada crachá lido registra a presença nesta atividade. A câmera segue aberta para o próximo.' : 'Aponte a câmera para o QR da sala ou da recepção.'}</p><button class="btn soft" data-act="camstart" hidden>Abrir a câmera</button></div>
       ${
-        canDebugQr()
+        canDebugQr() && !monitorLe
           ? `<details class="qr-debug"><summary>Debug · QR Codes</summary><div class="qr-debug-grid"><button type="button" data-act="simulate" data-q="recepcao">Credenciamento</button><button type="button" data-act="colega-teste"><b>Colega de teste</b><small>Crachá com perfil completo</small></button>${D.sessions
-              .filter((x) => x.id !== 'credenciamento')
+              .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
               .map(
                 (x) =>
                   `<button type="button" data-act="simulate" data-q="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.type)} · ${esc(diaMes(x.day))} ${x.time} · ${esc(x.room)}</small></button>`,
@@ -5987,7 +6484,7 @@ Overlays.welcome = (c = null) => `<div class="wl">
       <div class="w-top">${hxBadge('big')}
         <p class="w-kick">Credenciamento</p>
         <h1>Participação confirmada</h1>
-        <p class="w-sub">Boas-vindas ao ETAL, ${esc(D.person.first)}!</p>
+        <p class="w-sub">Boas-vindas ao ${EVT}, ${esc(D.person.first)}!</p>
       </div>
       <div class="w-ticket">
         <div class="wt-head">${meAv('av')}<span><b>${esc(D.person.name)}</b><small>${esc(D.person.course || '')}</small></span><span class="wt-ok">${ic('check')}Confirmado</span></div>
@@ -6097,7 +6594,7 @@ function peerResult(p, { again, c }) {
       ${c ? combRow(c) : ''}
       <div class="sr-actions"><button class="btn primary big" data-act="scanopen" data-q="colega">Ver meus contatos</button><button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button></div>`;
   return `<div class="sr-hero"><span class="sr-peer"><b>${esc(p.initials)}</b><i>${ic('check')}</i></span><div><small class="sr-kick">${again ? 'Vocês já são contatos' : 'Contato adicionado'}</small><h2>${esc(p.name)}</h2><p>${esc(p.course)}</p></div></div>
-      <div class="sr-tags"><span>${ic('star')}Interesse em ${esc(p.interest)}</span>${p.nadic ? `<span>${ic('flag')}Bolsista do NADIC</span>` : ''}${(p.langs || []).map((l) => `<span>${ic('code')}${esc(l)}</span>`).join('')}<span>${ic('contact')}Contato trocado agora</span></div>
+      <div class="sr-tags"><span>${ic('star')}Interesse em ${esc(p.interest)}</span>${p.nadic && GRUPO ? `<span>${ic('flag')}Bolsista do ${GRUPO.sigla}</span>` : ''}${(p.langs || []).map((l) => `<span>${ic('code')}${esc(l)}</span>`).join('')}<span>${ic('contact')}Contato trocado agora</span></div>
       ${c ? combRow(c) : ''}
       <div class="sr-actions"><button class="btn primary big" data-act="scanopen" data-q="colega">Ver meus contatos</button><button class="btn soft" data-act="scanagain">${ic('qr')}Ler outro QR</button></div>`;
 }
@@ -6107,12 +6604,12 @@ function credResult() {
 }
 
 Overlays.share = (id) => {
-  const s = byId(id);
+  const link = esc(linkAtividade(id));
   return `<div class="sheet" role="dialog" aria-label="Abrir no computador"><i class="grab"></i>
       <h2>Abrir no computador</h2>
       <p class="sh-p">Digite este endereço no navegador do computador para ver todos os materiais da aula.</p>
-      <div class="shortlink"><b>${s.link}</b><button class="btn soft sm" data-act="copy" data-text="https://${s.link}">${ic('copy')}<span>Copiar</span></button></div>
-      <div class="share-row"><button data-act="toast" data-msg="Link enviado para o seu e-mail">${ic('laptop')}<span>Por e-mail</span></button><button data-act="toast" data-msg="Compartilhando">${ic('share')}<span>Compartilhar</span></button></div>
+      <div class="shortlink"><b>${link}</b><button class="btn soft sm" data-act="copy" data-text="${link}">${ic('copy')}<span>Copiar</span></button></div>
+      <div class="share-row"><button data-act="link" data-url="mailto:?body=${encodeURIComponent(linkAtividade(id))}">${ic('laptop')}<span>Por e-mail</span></button><button data-act="compartilhar" data-id="${esc(id)}">${ic('share')}<span>Compartilhar</span></button></div>
     </div>`;
 };
 
@@ -6318,6 +6815,10 @@ function soonRoute() {
 }
 function switchTab(t, reset = false) {
   if (busy) return;
+  if ((t === 'map' && !MOD.mapa) || (t === 'community' && !MOD.publicacoes)) {
+    toast(t === 'map' ? 'Este evento não usa o mapa.' : 'Este evento não usa as publicações.');
+    return;
+  }
   /* O convite "Monte seu perfil" abre por cima do Início. Saindo dele pela barra de abas conta como "Agora não": ele sai
      da pilha, senão reaparecia toda vez que a pessoa voltava ao Início. */
   const h = S.stacks.home;
@@ -6335,13 +6836,16 @@ function switchTab(t, reset = false) {
   show(build(top()), 'fade');
 }
 function renderTabbar() {
-  const tabs = [
-    ['home', 'home', 'Início'],
-    ['agenda', 'cal', 'Programação'],
-    null,
-    ['map', 'map', 'Mapa'],
-    ['community', 'image', 'Publicações'],
-  ];
+  /* Mapa e Publicações só aparecem se o evento usa esses módulos (marca.json → modulos). Para o botão do QR
+     continuar no meio, o Perfil ocupa a vaga que sobrar; sem os dois, fica Início · QR · Programação. */
+  const direita = [MOD.mapa && ['map', 'map', 'Mapa'], MOD.publicacoes && ['community', 'image', 'Publicações']].filter(
+    Boolean,
+  );
+  if (direita.length === 1) direita.push(['profile', 'user', 'Perfil']);
+  const tabs = direita.length
+    ? [['home', 'home', 'Início'], ['agenda', 'cal', 'Programação'], null, ...direita]
+    : [['home', 'home', 'Início'], null, ['agenda', 'cal', 'Programação']];
+  tabbar.classList.toggle('t3', tabs.length === 3);
   tabbar.innerHTML = tabs
     .map((t) =>
       t
@@ -6467,12 +6971,12 @@ async function deliver(x, test) {
     body,
     icon: 'assets/pwa/icon-192.png',
     badge: 'assets/pwa/icon-192.png',
-    tag: `lembrete-${x.id}`,
+    tag: EVENTO.chave(`lembrete-${x.id}`),
     data: { id: x.id },
     vibrate: [60, 40, 60],
   };
   try {
-    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    const reg = PWA.reg;
     if (reg) await reg.showNotification(title, opts);
     else new Notification(title, opts);
   } catch (_) {
@@ -6513,17 +7017,18 @@ const swAllowed =
   (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
 if (swAllowed) {
   navigator.serviceWorker
-    .register('sw.js')
+    .register('sw.js', { scope: './' })
     .then((reg) => {
+      PWA.reg = reg;
       const watch = (w) =>
         w &&
         w.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) {
+          if (w.state === 'installed' && reg.active) {
             PWA.waiting = w;
             offerUpdate();
           }
         });
-      if (reg.waiting && navigator.serviceWorker.controller) {
+      if (reg.waiting && reg.active) {
         PWA.waiting = reg.waiting;
         offerUpdate();
       }
@@ -6537,6 +7042,7 @@ if (swAllowed) {
       /* sem service worker, o app segue online */
     });
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.source?.scriptURL !== new URL('sw.js', location.href).href) return;
     if (e.data?.type === 'ready') {
       PWA.ready = true;
       PWA.version = e.data.version;
@@ -6570,7 +7076,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   medir('pwa_instalado');
   PWA.prompt = null;
-  toast('ETAL Connect instalado');
+  toast(`${M.app.nome} instalado`);
 });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -6622,20 +7128,18 @@ function applyProfile(p) {
 }
 /* Troca entre IFRN e visitante sem refazer o crachá. */
 function lgSwap(mode) {
+  if (mode !== S.lgMode) S.lgSenha = null;
   S.lgMode = mode;
   const lg = $('.login');
   if (!lg) return;
   lg.classList.toggle('guest-mode', mode === 'guest');
-  lg.querySelectorAll('[data-act="lgmode"]').forEach((b) =>
-    b.setAttribute('aria-selected', String(b.dataset.v === (mode || 'suap'))),
-  );
   const box = $('.lx-form', lg);
-  box.innerHTML = mode === 'guest' ? guestFields() : suapFields();
+  box.innerHTML = lgCampos(mode);
   box.classList.remove('swap');
   void box.offsetWidth;
   box.classList.add('swap');
   $('[data-live="name"]', lg).textContent = 'Seu nome';
-  $('[data-live="sub"]', lg).textContent = mode === 'guest' ? 'Visitante' : 'Matrícula do SUAP';
+  $('[data-live="sub"]', lg).textContent = mode === 'suap' ? 'Matrícula do SUAP' : 'Participante';
   lg.querySelectorAll('.typed').forEach((n) => n.classList.remove('typed'));
   lgPhys?.kick(0, 0, 0.5, 900);
 }
@@ -7248,10 +7752,8 @@ ACOES['mat-abrir'] = (el, e, a) => {
 };
 
 ACOES['mv-clone'] = (el, e, a) => {
-  navigator.clipboard?.writeText(`git clone ${el.dataset.url}`).then(
-    () => toast('Comando copiado'),
-    () => toast(`git clone ${el.dataset.url}`),
-  );
+  const comando = `git clone ${el.dataset.url}`;
+  copiarTexto(comando).then((foi) => toast(foi ? 'Comando copiado' : comando));
 };
 
 ACOES['lermais'] = (el, e, a) => {
@@ -7606,13 +8108,46 @@ ACOES['community-delete'] = (el, e, a) => {
 /* app/25-acoes-entrada.js · ações de entrada.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+/* A página do SUAP (OAuth) é a entrada. Sem ela cadastrada, a matrícula e a senha abrem aqui mesmo. */
 ACOES['suapoauth'] = (el, e, a) => {
+  if (!API || LOGIN.modo === 'senha' || suapReserva || METODOS_SERVIDOR?.pagina === false) return lgSwap('suap');
   el.classList.add('loading');
   location.href = API.url('/api/auth/suap');
 };
 
+ACOES['googleoauth'] = (el, e, a) => {
+  if (!API) return toast('Exemplo sem servidor: aqui abriria a conta Google.');
+  el.classList.add('loading');
+  location.href = API.url('/api/auth/google');
+};
+
+/* Microsoft, SIGAA e CAFe (app/rotas/entrada_externa.py) */
+ACOES['externo'] = (el) => {
+  const m = el.dataset.v;
+  if (!API) return toast(`Exemplo sem servidor: aqui abriria a entrada pelo ${nomeExterno(m)}.`);
+  el.classList.add('loading');
+  location.href = API.url(`/api/auth/externo/${encodeURIComponent(m)}`);
+};
+
+/* Quem entrou por Google, e-mail ou outra forma liga a conta do SUAP depois (traz curso, matrícula e vínculo). */
+ACOES['ligarsuap'] = (el) => {
+  if (!API) return toast(`Exemplo sem servidor: aqui abriria a página do ${LOGIN.nome}.`);
+  el.classList.add('loading');
+  location.href = API.url('/api/auth/suap?ligar=1');
+};
+
 ACOES['lgmode'] = (el, e, a) => {
-  if ((el.dataset.v === 'guest') !== (S.lgMode === 'guest')) lgSwap(el.dataset.v === 'guest' ? 'guest' : null);
+  suapReserva = false;
+  lgSwap(el.dataset.v || null);
+};
+
+/* Entrar, criar conta ou pedir outra senha, sem perder o e-mail já digitado. */
+ACOES['lgsenha'] = (el) => {
+  const email = ($('#semail') || $('#gmail'))?.value;
+  S.lgSenha = el.dataset.v || null;
+  lgSwap(S.lgMode);
+  const campo = $('#semail') || $('#gmail');
+  if (campo && email) campo.value = email;
 };
 
 ACOES['lgenter'] = (el, e, a) => {
@@ -7646,11 +8181,25 @@ ACOES['togglepwd'] = (el, e, a) => {
   i.type = i.type === 'password' ? 'text' : 'password';
 };
 
+/* O evento pede a matrícula uma vez a quem entrou sem ela, como pelo Google (marca.json, login.pedirMatricula). */
+function pedirMatricula(pm) {
+  openOverlay(
+    `<form class="org-card" data-form="matricula">
+    <h2>Qual é a sua ${esc((pm.rotulo || 'Matrícula').toLowerCase())}?</h2>
+    <p>O ${esc(EVT)} usa para o certificado e a presença. Só pedimos uma vez.</p>
+    <label>${esc(pm.rotulo || 'Matrícula')}<input name="matricula" required maxlength="40" inputmode="text" autocapitalize="none" autocomplete="off"></label>
+    <button class="btn primary" type="submit">Salvar</button>
+    <p role="status"></p><button class="btn soft" type="button" data-act="closeov">Depois</button></form>`,
+    'manual',
+  );
+}
+
 /* ===== app/25-acoes-leitor-qr.js ===== */
 /* app/25-acoes-leitor-qr.js · ações de leitor qr.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 ACOES['scan'] = (el, e, a) => {
+  monitorLe = null;
   openOverlay(Overlays.scan(el.dataset.mode || 'ler'), 'scan');
   if ((el.dataset.mode || 'ler') === 'ler') setTimeout(camStart, 350);
 };
@@ -7677,7 +8226,10 @@ function toqueNoCracha(el) {
   const agora = performance.now();
   const duplo = ultimoToqueCracha?.el === el && agora - ultimoToqueCracha.quando < 450;
   ultimoToqueCracha = duplo ? null : { el, quando: agora };
-  if (duplo) openOverlay(Overlays.scan('meu'), 'scan');
+  if (duplo) {
+    monitorLe = null;
+    openOverlay(Overlays.scan('meu'), 'scan');
+  }
   return duplo;
 }
 ACOES['perfil-qr'] = (el) => toqueNoCracha(el);
@@ -7774,10 +8326,9 @@ ACOES['update'] = (el, e, a) => {
   atualizandoTela();
   const recarregarDoZero = async () => {
     try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      await reg?.update();
+      await PWA.reg?.update();
       const ks = await caches.keys();
-      await Promise.all(ks.filter((k) => k.startsWith('etal-app-')).map((k) => caches.delete(k)));
+      await Promise.all(ks.filter((k) => k.startsWith(EVENTO.cache)).map((k) => caches.delete(k)));
     } catch (_) {
       /* segue para o recarregamento */
     }
@@ -7996,17 +8547,18 @@ ACOES['share'] = (el, e, a) => {
   openOverlay(Overlays.share(el.dataset.id), 'share');
 };
 
+ACOES['compartilhar'] = (el) => {
+  if (navigator.share) navigator.share({ url: linkAtividade(el.dataset.id) }).catch(() => {});
+  else $('.shortlink button', ov).click();
+};
+
 ACOES['copy'] = (el, e, a) => {
   const txt = el.dataset.text;
-  const ok = () => {
+  copiarTexto(txt).then((foi) => {
+    if (!foi) return toast(txt);
     el.querySelector('span').textContent = 'Copiado';
     el.classList.add('done');
-  };
-  try {
-    navigator.clipboard.writeText(txt).then(ok, ok);
-  } catch (_) {
-    ok();
-  }
+  });
 };
 
 ACOES['toast'] = (el, e, a) => {
@@ -8018,8 +8570,13 @@ ACOES['toast'] = (el, e, a) => {
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
+  if (API && leCracha()) {
+    const id = oqItens[+el.dataset.i]?.id;
+    location.assign(`telao.html${id ? `?atividade=${encodeURIComponent(id)}` : ''}`);
+    return;
+  }
   openOverlay(
-    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small>${API ? '<button class="btn soft" data-act="oq-manual">Credenciar alguém</button>' : ''}<div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
+    `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-acoes">${M.presenca?.monitorLe !== false ? `<button class="btn primary" data-act="oq-monitor">${ic('qr')}Ler QR do crachá</button>` : ''}${API ? '<button class="btn soft" data-act="oq-manual">Digitar matrícula</button>' : ''}</div><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
   );
   oqTela(+el.dataset.i);
@@ -8040,6 +8597,18 @@ ACOES['oq-abrir'] = (el, e, a) => {
       x0 = null;
     });
   }
+};
+
+/* O monitor lê o QR do crachá de cada participante (marca.json, presenca.monitorLe): a câmera fica aberta e cada
+   crachá lido registra a presença na atividade deste QR. */
+ACOES['oq-monitor'] = () => {
+  const q = oqItens[oqI];
+  if (!q) return;
+  closeOverlay(() => {
+    monitorLe = { id: q.id || null, title: q.title };
+    openOverlay(Overlays.scan('ler'), 'scan');
+    setTimeout(camStart, 350);
+  });
 };
 
 ACOES['oq-manual'] = (el) => {
@@ -8203,16 +8772,11 @@ ACOES['retrosalvar'] = async (botao) => {
 };
 ACOES['retroshare'] = (el, e, a) => {
   const text = retro.text;
-  const done = () => toast('Texto copiado para compartilhar');
   if (navigator.share) {
-    navigator.share({ title: 'Meu ETAL', text }).catch(() => {});
+    navigator.share({ title: `Meu ${EVT}`, text }).catch(() => {});
     return;
   }
-  try {
-    navigator.clipboard.writeText(text).then(done, done);
-  } catch (_) {
-    done();
-  }
+  copiarTexto(text).then((foi) => toast(foi ? 'Texto copiado para compartilhar' : 'Não deu para copiar o texto'));
 };
 
 /* Compartilha a imagem da colmeia; onde o navegador não compartilha arquivos, a imagem é baixada. */
@@ -8224,9 +8788,9 @@ ACOES['colmeia-compartilhar'] = async (botao) => {
   try {
     blob = await colmeiaImagem();
     const arquivo = new File([blob], nome, { type: 'image/png' });
-    const text = `Minha colmeia no ${D.event?.name || 'ETAL'}: ${combEarned().length} de ${combLista().length} favos.`;
+    const text = `Minha colmeia no ${D.event?.name || EVT}: ${combEarned().length} de ${combLista().length} favos.`;
     if (navigator.canShare?.({ files: [arquivo] })) {
-      await navigator.share({ files: [arquivo], title: 'Minha colmeia no ETAL', text });
+      await navigator.share({ files: [arquivo], title: `Minha colmeia no ${EVT}`, text });
     } else {
       baixarArquivo(blob, nome);
       toast('Imagem da colmeia salva');
@@ -8449,6 +9013,29 @@ document.addEventListener('submit', async (e) => {
       form.querySelector('[role=status]').textContent = err.message || 'Não foi possível enviar. Tente novamente.';
     } finally {
       button.disabled = false;
+    }
+    return;
+  }
+  if (e.target.dataset.form === 'matricula') {
+    e.preventDefault();
+    const f = e.target;
+    const valor = f.elements.matricula.value.trim();
+    const msg = f.querySelector('[role=status]');
+    if (!/^[0-9A-Za-z./-]{3,40}$/.test(valor)) {
+      msg.textContent = 'Digite a matrícula como está na carteirinha, sem espaços.';
+      return;
+    }
+    const btn = f.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      if (API) await API.put('/api/eu/matricula', { matricula: valor });
+      closeOverlay();
+      toast('Matrícula salva.');
+    } catch (x) {
+      msg.textContent = x.message;
+    } finally {
+      btn.disabled = false;
     }
     return;
   }
@@ -8682,17 +9269,17 @@ document.addEventListener('submit', async (e) => {
     D.notices.unshift({
       time: skyClock(),
       title,
-      text: text || 'Aviso da organização do ETAL.',
+      text: text || `Aviso da organização do ${EVT}.`,
       fresh: true,
       org: true,
     });
     const nid = `n${Date.now()}`;
     orgSeen.add(nid);
     orgWrite((o) =>
-      o.notices.unshift({ id: nid, time: skyClock(), title, text: text || 'Aviso da organização do ETAL.' }),
+      o.notices.unshift({ id: nid, time: skyClock(), title, text: text || `Aviso da organização do ${EVT}.` }),
     );
     rerender();
-    notify(title, text || 'Aviso da organização do ETAL.');
+    notify(title, text || `Aviso da organização do ${EVT}.`);
     toast('Aviso enviado para todos');
     return;
   }
@@ -8797,6 +9384,43 @@ document.addEventListener('submit', async (e) => {
     toast('Sala trocada e inscritos avisados');
     return;
   }
+  const sf = e.target.closest('[data-form="senha"]');
+  if (sf) {
+    e.preventDefault();
+    const err = $('#lgerr');
+    const btn = $('button[type="submit"]', sf);
+    const say = (m, el) => {
+      err.textContent = m;
+      err.hidden = false;
+      el?.focus();
+      lgShake();
+    };
+    const email = $('#semail').value.trim();
+    const senha = $('#pwd')?.value;
+    err.hidden = true;
+    err.classList.remove('ok');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say('Confira o e-mail.', $('#semail'));
+    if (senha === '') return say('Escreva a senha.', $('#pwd'));
+    btn.classList.add('loading');
+    try {
+      if (senha === undefined) {
+        await API.post('/api/auth/senha/esqueci', { email });
+        err.classList.add('ok');
+        err.hidden = false;
+        err.innerHTML = `Se <b>${esc(email)}</b> tem conta, o link para criar outra senha chega em instantes.`;
+        return;
+      }
+      await API.post('/api/auth/senha', { email, senha });
+      apiState(await API.get('/api/eu'));
+      medir('login', { metodo: 'senha' });
+      lgFilled(D.person);
+    } catch (x) {
+      say(x.message);
+    } finally {
+      btn.classList.remove('loading');
+    }
+    return;
+  }
   const gf = e.target.closest('[data-form="guest"]');
   if (gf) {
     e.preventDefault();
@@ -8820,6 +9444,8 @@ document.addEventListener('submit', async (e) => {
       return say('Escreva o nome e o sobrenome, como devem sair no crachá.', $('#gname'));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))
       return say('Confira o e-mail: é por ele que chega o certificado.', $('#gmail'));
+    const senha = $('#pwd', gf)?.value;
+    if (senha !== undefined && senha.length < 8) return say('A senha precisa de pelo menos 8 caracteres.', $('#pwd'));
     if (!v.city) return say('Informe a sua cidade.', $('#gcity'));
     if (!$('#gok').checked) return say('Para criar a conta, é preciso concordar com o uso dos dados.', $('#gok'));
     if (API) {
@@ -8832,6 +9458,7 @@ document.addEventListener('submit', async (e) => {
           email: v.email,
           instituicao: v.inst || null,
           cidade: v.city,
+          senha: senha || null,
         });
         if (j.entrou) {
           /* Servidor sem e-mail: a conta de visitante já abriu a sessão. */
@@ -8889,7 +9516,11 @@ document.addEventListener('submit', async (e) => {
       const desde = Date.now();
       for (;;) {
         try {
-          await API.post('/api/auth/suap/senha', { matricula: mat, senha: pwd });
+          await API.post('/api/auth/suap/senha', {
+            matricula: mat,
+            senha: pwd,
+            instituicao: $('#linst')?.value || null,
+          });
           break;
         } catch (x) {
           if (x.status === 503 && x.retryAfter && Date.now() - desde < 240000) {
@@ -8910,7 +9541,7 @@ document.addEventListener('submit', async (e) => {
       lgFilled(D.person);
       return;
     }
-    const r = await fetch('api/login', {
+    const r = await fetch(EVENTO.url('/api/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ matricula: mat, senha: pwd }),
@@ -9101,10 +9732,77 @@ function orgSync(first) {
 }
 orgSync(true);
 window.addEventListener('storage', (e) => {
-  if (e.key !== ORG_KEY) return;
+  if (e.key !== EVENTO.chave(ORG_KEY)) return;
   orgSync(false);
   if (S.auth && vp.querySelector('.tour, .poster, .duel')) rerender();
 });
+
+/* ===== app/28-previa.js ===== */
+/* app/28-previa.js · o app dentro do painel, para ver como fica antes de salvar.
+   Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
+   (scripts/app/montar-app.mjs). O painel abre o app com ?previa=1 e diz a tela: 'atividade', 'agenda' ou 'entrar'.
+   Aqui nada entra na conta de ninguém, nada é gravado e os toques não fazem nada: só dá para rolar. */
+const PREVIA = window.parent !== window && new URLSearchParams(location.search).has('previa');
+const previaAvisar = (type, d) => window.parent.postMessage({ type: `etal:previa:${type}`, ...d }, location.origin);
+function previaAtividade(a) {
+  const x = { learn: [], materials: [], ...a, day: +a.date.slice(8, 10) };
+  const i = D.sessions.findIndex((s) => s.id === x.id);
+  if (i < 0) D.sessions.push(x);
+  else D.sessions[i] = x;
+  D.sessions.sort((p, q) => p.date.localeCompare(q.date) || p.time.localeCompare(q.time));
+  S.agendaDay = x.day;
+  return x;
+}
+function previaMostrar({ atividade, tela, inscricao, metodos }) {
+  const x = atividade && previaAtividade(atividade);
+  if (inscricao && inscEvento) Object.assign(inscEvento.inscricao, inscricao);
+  if (inscricao && !x) S.agendaDay = D.sessions.find(inscPede)?.day ?? S.agendaDay;
+  if (metodos) {
+    Object.keys(METODOS).forEach((m) => (METODOS[m] = !!metodos[m]));
+    METODOS_SERVIDOR = { ...METODOS_SERVIDOR, ...metodos };
+    S.lgMode = null;
+  }
+  S.tab = tela === 'agenda' ? 'agenda' : 'home';
+  S.stacks.agenda = [{ s: 'agenda' }];
+  S.stacks.home = [{ s: 'home' }, ...(x ? [{ s: 'activity', p: { id: x.id } }] : [])];
+  vp.querySelectorAll('.page').forEach((p) => p.remove());
+  show(build(tela === 'entrar' ? { s: 'login' } : top()), 'none');
+  const alvo = tela === 'agenda' && (x || D.sessions.find((s) => s.day === S.agendaDay && inscPede(s)));
+  if (alvo) vp.querySelector(`[data-id="${CSS.escape(alvo.id)}"]`)?.scrollIntoView({ block: 'center' });
+  /* a faixa da hora, no alto do celular, usa a cor de fundo da tela */
+  let el = vp.querySelector('.login') || vp.querySelector('.page');
+  while (el && /^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(el).backgroundColor)) el = el.parentElement;
+  previaAvisar('tela', { fundo: el ? getComputedStyle(el).backgroundColor : '' });
+}
+async function previaAbrir(pagina) {
+  [inscEvento, METODOS_SERVIDOR] = await Promise.all([
+    pagina || API.get('/api/pagina').catch(() => null),
+    API.get('/api/auth/metodos').catch(() => null),
+  ]);
+  Object.keys(D.person).forEach((k) => delete D.person[k]);
+  applyProfile(apiPerson({ id: 0, name: 'Participante', first: 'Participante', initials: 'P', source: 'visitante' }));
+  S.saved = new Set();
+  S.inscricoes = new Set();
+  S.compInsc = {};
+  S.present = {};
+  S.ratings = {};
+  D.enrolled.length = 0;
+  S.auth = true;
+  const parar = (e) => {
+    /* na tela de entrada, dá para trocar de lado e abrir o cadastro, que o painel mostra */
+    if (e.type === 'click' && e.target.closest?.('[data-act="lgmode"]')) return;
+    if (e.type === 'click' && e.target.closest?.('a[href*="como=formulario"]'))
+      previaAvisar('toque', { alvo: 'cadastro' });
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  ['click', 'submit', 'contextmenu'].forEach((t) => window.addEventListener(t, parar, true));
+  window.addEventListener('message', (e) => {
+    if (e.origin === location.origin && e.source === window.parent && e.data?.type === 'etal:previa')
+      previaMostrar(e.data);
+  });
+  previaAvisar('pronta');
+}
 
 /* ===== app/28-servidor.js ===== */
 /* app/28-servidor.js · servidor: config.js, api.js e eventos ao vivo.
@@ -9131,9 +9829,11 @@ function apiPerson(p) {
     serverId: p.id,
   };
 }
-function apiState(me) {
+function apiState(me, pagina) {
   Object.keys(D.person).forEach((k) => delete D.person[k]);
   applyProfile(apiPerson(me.person));
+  /* código assinado que vai no QR do crachá, para o monitor registrar a presença lendo esse QR */
+  D.person.qrPresenca = me.qrPresenca || null;
   S.saved = new Set(me.saved);
   S.inscricoes = new Set(me.inscricoes || []);
   S.cadastroSuap = me.cadastroSuap ? { ...me.cadastroSuap, pessoa: me.person.id } : null;
@@ -9155,7 +9855,21 @@ function apiState(me) {
   /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
   if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
   visualSincronizar(me.person);
+  S.inscricaoEvento = inscricaoEvento(pagina);
+  if (!pagina) carregarInscricaoEvento();
 }
+async function carregarInscricaoEvento() {
+  const pessoa = D.person.serverId;
+  const pagina = await API.get('/api/pagina').catch(() => null);
+  if (!pagina || pessoa !== D.person.serverId) return;
+  const aviso = inscricaoEvento(pagina);
+  if (aviso === (S.inscricaoEvento || '')) return;
+  S.inscricaoEvento = aviso;
+  if (S.auth && top().s === 'home' && !lgPending) rerender();
+}
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && API && S.auth) carregarInscricaoEvento();
+});
 /* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
    manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
 function visualSincronizar(p) {
@@ -9296,11 +10010,24 @@ setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
 function abrirQrDeEntrada() {
   if (!API) return false;
-  const token = sessionStorage.getItem('etal-qr');
-  if (!token) return false;
-  sessionStorage.removeItem('etal-qr');
+  let q = null;
+  try {
+    q = JSON.parse(localStorage.getItem('etal-qr'));
+  } catch (_) {
+    /* sem QR guardado */
+  }
+  localStorage.removeItem('etal-qr');
+  if (!q || Date.now() - q.em > 36e5) return false;
+  const token = q.token;
   setTimeout(() => apiQr(token), 600);
   return true;
+}
+/* O QR venceu ou não é do evento: é só escanear o que está na tela agora. */
+function qrInvalido(texto = 'QR Code inválido, escaneie novamente.') {
+  openOverlay(
+    `<div class="org-card qr-invalido" role="alertdialog" aria-label="QR Code inválido"><span class="qi-ic">${ic('qr')}</span><h2>${esc(texto)}</h2><button class="btn primary big" data-act="closeov">Entendi</button></div>`,
+    'manual',
+  );
 }
 async function apiQr(token) {
   openOverlay(Overlays.scan('ler'), 'scan');
@@ -9343,7 +10070,10 @@ async function apiScan(hit) {
       scanSheet(pendenteResult(q));
       return;
     }
-    closeOverlay(() => toast(falhaDeRede(x) ? 'Sem internet, e esse QR não é do ETAL.' : x.message));
+    closeOverlay(() => {
+      if ([400, 409].includes(x.status)) qrInvalido(x.message);
+      else toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message);
+    });
     return;
   }
   const first = !S.credAt;
@@ -9566,7 +10296,7 @@ function qrPendente() {
   setTimeout(() => {
     openOverlay(Overlays.scan(), 'scan');
     setTimeout(() => {
-      if (!demoHit(t)) toast('Esse QR não é de uma atividade do ETAL.');
+      if (!demoHit(t)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
     }, 650);
   }, 500);
 }
@@ -9657,7 +10387,7 @@ function trackDraw() {
   svg.dataset.state = trk.state;
   svg.classList.add('on');
   const top = P.reduce((m, p) => (p.y < m.y ? p : m), P[0]);
-  tag.textContent = { lock: 'QR reconhecido', ok: 'QR do ETAL', outro: 'Não é do ETAL' }[trk.state] || 'Lendo…';
+  tag.textContent = { lock: 'QR reconhecido', ok: `QR do ${EVT}`, outro: `Não é do ${EVT}` }[trk.state] || 'Lendo…';
   tag.dataset.state = trk.state;
   tag.style.transform = `translate(${cx.toFixed(0)}px, ${(top.y - 34).toFixed(0)}px) translateX(-50%)`;
   tag.classList.add('on');
@@ -9672,7 +10402,9 @@ async function camStart() {
   };
   if (!video) return;
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    say('A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ETAL Connect e registra a presença.');
+    say(
+      `A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ${M.app.nome} e registra a presença.`,
+    );
     return;
   }
   camStop();
@@ -9732,6 +10464,19 @@ async function camStart() {
             () => {
               if (me.stop) return;
               const id = idPerfilQr(hit);
+              if (id && monitorLe) {
+                medir('qr_lido', { tipo_qr: 'cracha' });
+                monitorRegistrar(hit, id).finally(() => {
+                  if (me.stop) return;
+                  root?.removeAttribute('data-busy');
+                  root?.classList.remove('is-locked');
+                  trackReset();
+                  ultimoCodigo = undefined;
+                  firm = 0;
+                  setTimeout(tick, 1200);
+                });
+                return;
+              }
               if (id) {
                 medir('qr_lido', { tipo_qr: 'perfil' });
                 closeOverlay(() => push('pessoa', { id }));
@@ -9744,7 +10489,7 @@ async function camStart() {
               }
               freezeCam();
               root?.removeAttribute('data-busy');
-              if (!demoHit(hit)) toast('Esse QR não é de uma atividade do ETAL.');
+              if (!demoHit(hit)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
             },
             reduce ? 150 : 900,
           );
@@ -9754,7 +10499,7 @@ async function camStart() {
           if (!qrInvalidoMedido) medir('qr_falhou', { motivo: 'invalido' });
           qrInvalidoMedido = true;
           warned = Date.now();
-          say('Esse QR não é do ETAL. Procure o QR da sala ou da recepção.');
+          say(`Esse QR não é do ${EVT}. Procure o QR da sala ou da recepção.`);
         }
       } catch (_) {
         /* quadro ainda carregando */
@@ -9775,9 +10520,8 @@ async function camStart() {
 const VOLTAR = 'etal-voltar';
 function guardarDestino(v) {
   try {
-    const u = new URL(v, location.origin);
-    if (u.origin === location.origin && u.pathname !== location.pathname)
-      sessionStorage.setItem(VOLTAR, u.pathname + u.search + u.hash);
+    const d = EVENTO.destino(v);
+    if (d) sessionStorage.setItem(VOLTAR, d);
   } catch (_) {
     /* endereço inválido: fica no app */
   }
@@ -9785,7 +10529,8 @@ function guardarDestino(v) {
 function irParaDestino() {
   let d = null;
   try {
-    d = sessionStorage.getItem(VOLTAR);
+    const salvo = sessionStorage.getItem(VOLTAR);
+    if (salvo) d = EVENTO.destino(salvo);
     sessionStorage.removeItem(VOLTAR);
   } catch (_) {
     /* sem sessionStorage: fica no app */
@@ -9795,6 +10540,7 @@ function irParaDestino() {
   return true;
 }
 async function apiStart() {
+  let pagina;
   const qs0 = new URLSearchParams(location.search);
   const qr = qs0.get('qr');
   const login = qs0.get('login');
@@ -9805,7 +10551,8 @@ async function apiStart() {
   const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
 
-  if (qr) sessionStorage.setItem('etal-qr', qr);
+  if (qr === 'invalido') setTimeout(qrInvalido, 900);
+  else if (qr) localStorage.setItem('etal-qr', JSON.stringify({ token: qr, em: Date.now() }));
   if (abrir) sessionStorage.setItem('etal-abrir', abrir);
   if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {
@@ -9814,12 +10561,17 @@ async function apiStart() {
     let prog;
     try {
       prog = await API.get('/api/programacao');
-      if (!Array.isArray(prog?.sessions) || !prog.sessions.length) throw new Error('Programação indisponível');
+      if (!Array.isArray(prog?.sessions)) throw new Error('Programação indisponível');
+      // As inscrições podem começar antes de a programação sair.
+      if (!prog.sessions.length) {
+        pagina = await API.get('/api/pagina');
+        if (pagina?.inscricao?.modo !== 'app' && !PREVIA) throw new Error('Programação indisponível');
+      }
       if (!demo) prefs.set(chave, JSON.stringify(prog));
     } catch (e) {
       if (demo) throw e;
       try {
-        prog = JSON.parse(prefs.get(chave));
+        prog = EVENTO.limpar(JSON.parse(prefs.get(chave)));
       } catch (_) {
         prog = null;
       }
@@ -9839,10 +10591,11 @@ async function apiStart() {
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
     prog.sessions.forEach((x) => D.sessions.push({ ...(demo && extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
-    const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
+    const datas = D.sessions.length ? D.sessions : [{ date: pagina.evento?.inicio }, { date: pagina.evento?.fim }];
+    const cal = !demo && API.calendario(D, datas);
     if (cal) {
       D.event = {
-        name: `ETAL ${cal.ano}`,
+        name: `${EVT} ${cal.ano}`,
         year: cal.ano,
         dates: cal.days.map((d) => d.date),
         source: D.etal.inscricao,
@@ -9870,6 +10623,7 @@ async function apiStart() {
   } catch (_) {
     toast('Sem conexão com o servidor: mostrando a programação salva.');
   }
+  if (PREVIA) return previaAbrir(pagina);
   if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
   let me = null;
   try {
@@ -9918,27 +10672,48 @@ async function apiStart() {
         'suap-indisponivel': 'O SUAP não respondeu. Tente de novo.',
         'suap-ocupado': 'Muita gente entrando agora. Toque em entrar de novo em instantes.',
         'link-expirado': 'Esse link expirou. Peça outro.',
+        'google-indisponivel': 'A entrada com o Google não está disponível agora.',
+        'google-recusado': 'Esta conta do Google não entra neste evento.',
+        'microsoft-indisponivel': 'A entrada com a Microsoft não está disponível agora.',
+        'microsoft-recusado': 'Esta conta da Microsoft não entra neste evento.',
+        'sigaa-indisponivel': `A entrada pelo ${nomeExterno('sigaa')} não está disponível agora.`,
+        'sigaa-recusado': `Não deu para entrar com esta conta do ${nomeExterno('sigaa')}.`,
+        'cafe-indisponivel': 'A entrada pela CAFe não está disponível agora.',
+        'cafe-recusado': 'A instituição não mandou o seu e-mail. Tente outra forma de entrar.',
+        'suap-ja-ligado': `Essa conta do ${LOGIN.nome} já está ligada a outra conta do app. Entre por ela.`,
       }[login] || 'Não foi possível entrar.',
     );
   if (!me) {
+    if (login === 'suap-indisponivel' || login === 'erro') suapReserva = true;
+    try {
+      METODOS_SERVIDOR = await API.get('/api/auth/metodos');
+    } catch (_) {
+      /* sem a lista, o app mostra o que a marca liga */
+    }
     show(build({ s: 'login' }), 'fade');
     return;
   }
   if (login === 'ok') medir('login', { metodo: me.person.source === 'visitante' ? 'visitante' : 'suap' });
   if (irParaDestino()) return;
-  apiState(me);
+  apiState(me, pagina);
   S.auth = true;
   show(build(top()), 'fade');
+  if (me.pedirMatricula) setTimeout(() => pedirMatricula(me.pedirMatricula), 900);
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
+  if (!abrirLinkPendente()) cardIntro(900);
+}
+function abrirLinkPendente() {
+  if (abrirQrDeEntrada() || abrirPerfilPendente()) return true;
+  if (!API) return false;
   const abrirDepois = sessionStorage.getItem('etal-abrir');
   const inscreverDepois = sessionStorage.getItem('etal-inscrever');
   sessionStorage.removeItem('etal-abrir');
   sessionStorage.removeItem('etal-inscrever');
-  if (abrirQrDeEntrada() || abrirPerfilPendente()) return;
-  else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (login === 'ok') cardIntro(900);
+  else return false;
+  return true;
 }
 
 /* ===== app/29-inicio-do-app.js ===== */
@@ -9983,16 +10758,22 @@ if (mapSaved && mapSaved.seen ? mapSaved.flat : UI.view === '2d') window.Campus3
    ficam neste navegador, como no protótipo: nada é gravado no banco nem vai para o SUAP. */
 async function demoProgramacao() {
   try {
-    const r = await fetch('/api/programacao', { credentials: 'omit' });
+    const r = await fetch(EVENTO.url('/api/programacao'), { credentials: 'omit' });
     if (!r.ok) return;
-    const prog = await r.json();
+    const prog = EVENTO.limpar(await r.json());
     if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
     D.sessions.length = 0;
     prog.sessions.forEach((x) => D.sessions.push({ ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = window.etalCalendario(D, D.sessions);
     if (cal) {
-      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      D.event = {
+        ...D.event,
+        name: `${EVT} ${cal.ano}`,
+        year: cal.ano,
+        dates: cal.days.map((d) => d.date),
+        notice: '',
+      };
       /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */
       if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: '08:00', time: '08:00', demo: true });
       S.agendaDay = D.now.day;
@@ -10006,7 +10787,7 @@ async function demoProgramacao() {
 if (window.ETAL_DEMO) demoProgramacao();
 const perfilQr = idPerfilQr(location.href);
 if (perfilQr) {
-  sessionStorage.setItem('etal-perfil', perfilQr);
+  sessionStorage.setItem('etal-perfil-qr', perfilQr);
   const url = new URL(location.href);
   url.searchParams.delete('perfil');
   history.replaceState(history.state, '', url);

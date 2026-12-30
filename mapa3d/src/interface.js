@@ -6,6 +6,8 @@ import { rota, maisPerto, PONTOS } from './rotas.js';
 import { LEGENDA } from './estilo.js';
 import { enquadrar } from './camera.js';
 
+const { localStorage, sessionStorage } = window.ETAL_EVENTO;
+
 const $ = (s) => document.querySelector(s);
 const norm = (s) =>
   String(s || '')

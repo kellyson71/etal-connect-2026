@@ -97,7 +97,12 @@
   border-radius: 22px;
   padding: 18px 18px 16px;
   color: #fff;
-  background: linear-gradient(140deg, #22386f 0%, #2c4785 55%, #3a5a9b 100%);
+  background: linear-gradient(
+    140deg,
+    var(--navy) 0%,
+    var(--marca-clara, #2c4785) 55%,
+    color-mix(in srgb, var(--marca-clara, #2c4785) 75%, white) 100%
+  );
   box-shadow: 0 22px 40px -26px rgba(20, 41, 90, 0.9);
   transition:
     filter 0.3s,
@@ -573,11 +578,11 @@
 
 .tp-out {
   --tp: #5d86dc;
-  --tp-ink: #22386f;
+  --tp-ink: var(--navy);
 }
 .ct-nadic {
   background: #fff;
-  color: #22386f;
+  color: var(--navy);
   padding: 4px 10px 4px 6px;
   gap: 5px;
 }
@@ -979,4 +984,22 @@
 }
 .scanner.cam-live .placard-wrap {
   visibility: hidden;
+}
+/* Respostas às perguntas que o evento criou para o perfil. */
+.ct-extras {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.ct-extras div {
+  min-width: 0;
+}
+.ct-extras dt {
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+.ct-extras dd {
+  margin: 1px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }

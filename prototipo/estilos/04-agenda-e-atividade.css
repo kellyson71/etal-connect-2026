@@ -5,7 +5,7 @@
 .days {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--n, 3), 1fr);
   gap: 8px;
 }
 .days button {
@@ -41,7 +41,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc((100% - 16px) / 3);
+  width: calc((100% - (var(--n, 3) - 1) * 8px) / var(--n, 3));
   border-radius: calc(16px * var(--rk, 1));
   background: var(--navy);
   transform: translateX(calc(var(--k) * (100% + 8px)));

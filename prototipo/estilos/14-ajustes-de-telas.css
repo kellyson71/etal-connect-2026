@@ -560,8 +560,8 @@ button.teacher {
   transition: all 0.2s;
 }
 .g-kind input:checked + span {
-  background: #22386f;
-  border-color: #22386f;
+  background: var(--navy);
+  border-color: var(--navy);
   color: #fff;
 }
 .g-kind input:focus-visible + span {
@@ -586,7 +586,7 @@ button.teacher {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: #22386f;
+  accent-color: var(--navy);
 }
 .g-note {
   display: flex;

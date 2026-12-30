@@ -56,7 +56,8 @@ def montar(jogo, resultados):
 
 
 def registro(db, jogo):
-    if jogo not in CHAVES:
+    from ..evento_atual import PADRAO, evento_id
+    if evento_id() != PADRAO or jogo not in CHAVES:
         raise HTTPException(404, 'Jogo não encontrado.')
     return db.get(ResultadoJogo, '2026/' + jogo)
 

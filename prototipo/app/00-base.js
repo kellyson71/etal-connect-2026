@@ -1,7 +1,36 @@
 /* app/00-base.js · dados, utilitários e ícones.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+const EVENTO = window.ETAL_EVENTO;
+const { localStorage, sessionStorage } = EVENTO;
 const D = window.DATA;
+/* Marca do app: nomes do evento, da instituição, do login e do grupo (backend/app/marca.json, gerada em marca.js). */
+const M = window.MARCA;
+const EVT = M.evento.sigla;
+const INST = M.instituicao;
+const LOGIN = M.login;
+/* Formas de entrar ligadas neste evento (marca.json, login.metodos). */
+/* Módulos que o evento usa. Desligado some da navegação (app e painel). */
+const MOD = { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(M.modulos || {}) };
+const METODOS = {
+  instituicao: true,
+  email: true,
+  google: false,
+  microsoft: false,
+  sigaa: false,
+  cafe: false,
+  ...(LOGIN.metodos || {}),
+};
+/* Com servidor, o que está mesmo pronto para usar (ligado na marca e com as credenciais): /api/auth/metodos. */
+let METODOS_SERVIDOR = null;
+/* A página do SUAP não abriu (ou não está cadastrada): mostra a matrícula e a senha como reserva. */
+let suapReserva = false;
+/* Grupo que realiza o app (o NADIC, no ETAL). Sem grupo na marca, a tela, o selo e a pergunta do perfil somem. */
+const GRUPO = M.grupo || null;
+/* Nome do app em duas partes, como no cabeçalho: "etal" em negrito e "connect" ao lado. */
+/* Marca sem os hexágonos do ETAL: o crachá perde o desenho de favos do canto (a pessoa ainda pode escolher a colmeia). */
+document.documentElement.dataset.simbolo = M.app.simbolo === 'hexagonos' ? 'hexagonos' : 'logo';
+const wordmark = () => `<b>${M.app.palavra}</b><span>${M.app.complemento}</span>`;
 const P = window.PLAN;
 const $ = (s, el = document) => el.querySelector(s);
 const osReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,13 +146,19 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* Marca: três hexágonos do ETAL. O "E" em pixels fica no vermelho. */
 const hexPath = 'M0-15 13-7.500V7.500L0 15-13 7.500V-7.500Z';
-const mark = (cls = 'mark') => `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
+/* Com outra marca (simbolo diferente de hexagonos), entra a logo do evento no lugar dos hexágonos; sem logo, só o nome. */
+const mark = (cls = 'mark') =>
+  M.app.simbolo !== 'hexagonos'
+    ? M.evento.logo
+      ? `<img class="${cls}" src="${M.evento.logo}" alt="" aria-hidden="true">`
+      : ''
+    : `<svg class="${cls}" viewBox="1 -3 44 78" aria-hidden="true">
     <g class="hx hx1" transform="translate(16 36)"><path d="${hexPath}" fill="#d6332c"/><path d="M-5-7h10v2.800h-6.800v2.800h5.400v2.800h-5.400v2.800h6.800V7H-5Z" fill="#fff"/></g>
     <g class="hx hx2" transform="translate(30 13)"><path d="${hexPath}" fill="#65b32e"/><path d="M0-7a4.600 4.600 0 0 1 2.700 8.300V3h-5.400V1.300A4.600 4.600 0 0 1 0-7ZM-2 5.200h4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g>
     <g class="hx hx3" transform="translate(30 59)"><path d="${hexPath}" fill="#65b32e"/><rect x="-6.500" y="-5" width="13" height="9" rx="1.500" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M-1.600-2.800V1.800L2.400-.500Z" fill="#fff"/><path d="M-3 6.500h6" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></g></svg>`;
 const meAv = (cls = 'av') =>
   D.person.photo
-    ? `<span class="${cls} has-photo"><img src="${esc(D.person.photo)}" alt=""></span>`
+    ? `<span class="${cls} has-photo"><img src="${esc(assetUrl(D.person.photo))}" alt=""></span>`
     : `<span class="${cls}">${esc(D.person.initials)}</span>`;
 const TINTS = [
   '#dfe8fa,#22386f',
@@ -194,7 +229,7 @@ const temaDe = (x) => TEMAS[x.icon] || null;
 /* Minicurso e oficina têm vaga limitada e a inscrição é feita no SUAP: no app não se salvam. No SUAP a inscrição é por
    atividade (minicurso, palestra, mesa...), feita antes do evento; o servidor acha a pessoa nas listas de inscritos e
    manda essas atividades em S.inscricoes. Sem servidor, os minicursos da agenda de exemplo contam como inscritos. */
-const comInscricao = (x) => tipoDe(x).g === 'mini';
+const comInscricao = (x) => tipoDe(x).g === 'mini' && !inscDireta();
 /* competições com inscrição no próprio app (app/17-inscricao-competicoes.js) também contam */
 const inscrito = (x) =>
   !!x &&
@@ -228,7 +263,7 @@ const pessoasDe = (x) =>
     { name: x.speakerShort, initials: x.initials, role: x.speakerBio || x.role, speakerPhoto: x.speakerPhoto },
     ...(x.guests || []),
   ].filter((p) => p.name);
-const whereOf = (x) => (x.floor === undefined ? x.room : `${x.room} · ${floorOf(x.floor).label}`);
+const whereOf = (x) => (x.floor === undefined ? x.room || 'Local a definir' : `${x.room} · ${floorOf(x.floor).label}`);
 const isNow = (x) => x.day === D.now.day && x.time <= D.now.time && D.now.time < x.end;
 /* Mapa novo: a rota sai da sala da atividade em que a pessoa está inscrita acontecendo agora; sem ela, da portaria. */
 const origemAgora = () => {
@@ -307,8 +342,11 @@ const buzz = (p) => {
 };
 const SAVE_KEY = 'etal-perfil';
 const API = window.ETAL_API; // null: só dados de exemplo
+/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
+const assetUrl = (p) => window.ASSET_DATA?.[p] || (API && !p.startsWith('blob:') ? API.url(p) : p);
+const linkAtividade = (id) => new URL(`?abrir=${encodeURIComponent(id)}`, location.href).href;
 /* /demo (ou ?demo=1): ferramentas de teste, como os botões que simulam a leitura dos QRs. */
-const DEMO = /^\/(demo|homologacao)(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('demo');
+const DEMO = /^\/(demo|homologacao)(\/|$)/.test(EVENTO.caminho) || new URLSearchParams(location.search).has('demo');
 const DEMO_PERSON = { ...D.person };
 const store = {
   get(k) {
@@ -361,3 +399,30 @@ const remSaved = () => {
 
 /* Ações dos elementos com data-act: cada assunto registra as suas aqui (arquivos 25-acoes-*.js). */
 const ACOES = Object.create(null);
+
+/* Copia o texto e diz se deu certo. Fora do HTTPS o navegador não libera a área de transferência: copia pela seleção. */
+async function copiarTexto(texto) {
+  if (window.isSecureContext && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch (_) {
+      /* sem permissão: tenta pela seleção */
+    }
+  }
+  const campo = document.createElement('textarea');
+  campo.value = texto;
+  campo.readOnly = true;
+  campo.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.append(campo);
+  campo.focus({ preventScroll: true });
+  campo.select();
+  let foi = false;
+  try {
+    foi = document.execCommand('copy');
+  } catch (_) {
+    /* o navegador recusou */
+  }
+  campo.remove();
+  return foi;
+}

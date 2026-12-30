@@ -180,7 +180,7 @@
 }
 .torch [data-act='torch'] {
   background: #fff;
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .scan-top {
   position: absolute;
@@ -224,7 +224,7 @@
 }
 .scanner[data-mode='ler'] .scan-seg button:first-of-type,
 .scanner[data-mode='meu'] .scan-seg button:last-of-type {
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .scan-hint {
   position: absolute;
@@ -326,7 +326,7 @@
   display: grid;
   place-items: center;
   padding: 60px 26px 26px;
-  background: linear-gradient(180deg, #1b2d5c, #2c4785);
+  background: linear-gradient(180deg, var(--marca-escura, #1b2d5c), var(--marca-clara, #2c4785));
   opacity: 0;
   pointer-events: none;
   transform: translateY(16px);

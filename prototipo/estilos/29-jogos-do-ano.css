@@ -17,7 +17,7 @@
   border-radius: calc(22px * var(--rk, 1));
   background:
     radial-gradient(120% 90% at 100% 0%, rgba(101, 179, 46, 0.35), transparent 55%),
-    linear-gradient(160deg, #2a4584, #1b2d5c);
+    linear-gradient(160deg, var(--marca-clara, #2c4785), var(--marca-escura, #1b2d5c));
   color: #fff;
   overflow: hidden;
 }
@@ -72,7 +72,7 @@
 }
 .jg-topo .btn.primary {
   background: #fff;
-  color: #1b2d5c;
+  color: var(--marca-escura, #1b2d5c);
 }
 .jg-topo .btn.soft {
   background: rgba(255, 255, 255, 0.14);

@@ -2,6 +2,14 @@
 
 O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta as funcionalidades e cada uma nasce num ramo `feature/*`.
 
+## Em desenvolvimento
+
+- O app vira plataforma: vários eventos no mesmo servidor, cada um com link do site, subdomínio ou domínio próprio, cores, crachá e formas de entrar.
+- Painel novo: resumo, programação em calendário, inscrição, pessoas, dia do evento com QR e ajustes com prévia do app.
+- Página de apresentação e página de inscrição com o crachá preenchido na hora.
+- "Entrar com SUAP" é o botão principal da entrada, com as outras contas embaixo.
+- Sem disco próprio, como na Vercel, as imagens e os materiais ficam guardados no banco.
+
 ## 0.25.0 (2026-12-09)
 
 - O painel do professor mostra a confiança de cada leitura do QR (confirmada, provável, revisar ou não conta) e separa o minicurso principal de cada horário dos extras.

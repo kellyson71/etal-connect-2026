@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import formatos
+from .. import formatos, perfil as perfil_do_app
 from ..db import sessao
 from ..limite import contar
+from ..modelos import Participacao
 from ..modelos import Atividade, Pessoa, Presenca
 from ..seguranca import pessoa_atual
 
@@ -23,7 +24,7 @@ def _dobra(s: str | None) -> str:
 def _publico(p: Pessoa) -> dict:
     nome = formatos.nome_de(p)
     partes = nome.split()
-    card = p.cartao or {}
+    card = perfil_do_app.cartao(p) or {}
     visivel = card.get('publish', True) is not False
     return {'id': p.id, 'name': nome, 'initials': ''.join(x[0] for x in partes[:1] + partes[-1:]).upper() if partes else '',
             'course': p.curso, 'campus': p.campus, 'source': p.tipo, 'photo': formatos.foto_de(p), 'public': visivel,
@@ -43,14 +44,14 @@ def buscar(q: str = Query('', max_length=80), eu: Pessoa = Depends(pessoa_atual)
     alvo = _dobra(q)
     if len(alvo) < 2:
         return []
-    achados = [p for p in db.scalars(select(Pessoa).order_by(Pessoa.nome)) if alvo in _dobra(p.nome) or alvo in _dobra(p.nome_completo)]
+    achados = [p for p in db.scalars(select(Pessoa).join(Participacao).order_by(Pessoa.nome)) if alvo in _dobra(p.nome) or alvo in _dobra(p.nome_completo)]
     return [_publico(p) for p in achados[:30]]
 
 
 @rota.get('/{pessoa_id}')
 def perfil(pessoa_id: int, eu: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Perfil público: atividades em que a pessoa registrou presença e as que conduziu. Perfil oculto não lista nada."""
-    p = db.get(Pessoa, pessoa_id)
+    p = db.scalar(select(Pessoa).join(Participacao).where(Pessoa.id == pessoa_id))
     if not p:
         raise HTTPException(404, 'Pessoa não encontrada.')
     d = _publico(p)

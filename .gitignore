@@ -89,4 +89,4 @@ prototipo/mapa3d/
 
 # materiais enviados no backend local (em produção ficam num volume)
 backend/arquivos/
-backend/.arquivos-teste/
+backend/.arquivos-teste*/

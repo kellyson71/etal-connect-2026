@@ -30,17 +30,18 @@ ACOES['share'] = (el, e, a) => {
   openOverlay(Overlays.share(el.dataset.id), 'share');
 };
 
+ACOES['compartilhar'] = (el) => {
+  if (navigator.share) navigator.share({ url: linkAtividade(el.dataset.id) }).catch(() => {});
+  else $('.shortlink button', ov).click();
+};
+
 ACOES['copy'] = (el, e, a) => {
   const txt = el.dataset.text;
-  const ok = () => {
+  copiarTexto(txt).then((foi) => {
+    if (!foi) return toast(txt);
     el.querySelector('span').textContent = 'Copiado';
     el.classList.add('done');
-  };
-  try {
-    navigator.clipboard.writeText(txt).then(ok, ok);
-  } catch (_) {
-    ok();
-  }
+  });
 };
 
 ACOES['toast'] = (el, e, a) => {

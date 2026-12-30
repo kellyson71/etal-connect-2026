@@ -1,0 +1,127 @@
+/* Regras do cartão e dos passos em estilos/25, 27 e 28 do app. */
+.previa-perfil {
+  --bg: #f4f6fa;
+  --card: #fff;
+  --ink: #1f2f57;
+  --ink-2: #3d4b6b;
+  --muted: #6a7896;
+  --line: #e3e8f1;
+  --navy: var(--ev);
+  --marca-meio: var(--ev);
+  --marca-fundo: color-mix(in srgb, var(--ev) 70%, black);
+  --marca-brilho: var(--marca-clara);
+  --marca-clara: color-mix(in srgb, var(--ev) 87%, white);
+  --blue: #3a5a9b;
+  --blue-50: #e8eef9;
+  --green: #4f9e22;
+  --green-50: #e6f3dc;
+  --green-ink: #2f6f12;
+  --display: var(--font-titulo);
+  --ui: var(--font-sans);
+  font: 15px/1.4 var(--ui);
+  color: var(--ink);
+  background: var(--bg);
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 68px 18px 0;
+}
+.previa-perfil .ct-form { display: flex; flex-direction: column; gap: 16px; padding-bottom: 40px; }
+.previa-perfil .ct-hello { text-align: center; padding: 4px 10px 0; }
+.previa-perfil .ct-hello small { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--green-ink); background: var(--green-50); padding: 4px 10px; border-radius: 99px; }
+.previa-perfil .ct-hello h2 { font: 600 22px/1.2 var(--display); letter-spacing: -0.02em; margin: 10px 0 6px; }
+.previa-perfil .ct-hello p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.previa-perfil .ct-card { position: relative; overflow: hidden; border-radius: 22px; padding: 18px 18px 16px; color: #fff; background: linear-gradient( 140deg, var(--navy) 0%, var(--marca-clara, #2c4785) 55%, color-mix(in srgb, var(--marca-clara, #2c4785) 75%, white) 100% ); box-shadow: 0 22px 40px -26px rgba(20, 41, 90, 0.9); }
+.previa-perfil .ct-glow { position: absolute; right: -50px; top: -60px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(200, 239, 157, 0.35), transparent 70%); pointer-events: none; }
+.previa-perfil .ct-top { position: relative; display: flex; align-items: center; gap: 12px; }
+.previa-perfil .ct-top .av { width: 52px; height: 52px; border-radius: 50%; flex: none; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.55); }
+.previa-perfil .ct-top .av img { width: 100%; height: 100%; object-fit: cover; }
+.previa-perfil .ct-top > div { flex: 1; min-width: 0; }
+.previa-perfil .ct-top b { display: block; font: 600 18px/1.15 var(--display); overflow-wrap: anywhere; }
+.previa-perfil .ct-top small { display: block; font-size: 12px; opacity: 0.8; margin-top: 2px; }
+.previa-perfil .ct-nadic { position: absolute; right: -4px; top: -6px; display: flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #553600; background: #f6c75a; padding: 4px 9px 4px 7px; border-radius: 99px; }
+.previa-perfil .ct-top:has(.ct-nadic) { padding-top: 16px; }
+.previa-perfil .ct-real { position: relative; display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 11.5px; opacity: 0.75; }
+.previa-perfil .ct-real .i { width: 12px; height: 12px; flex: none; }
+.previa-perfil .ct-tags { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.previa-perfil .ct-tags span { font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.18); }
+.previa-perfil .ct-tags.empty span { background: none; border-style: dashed; opacity: 0.65; }
+.previa-perfil .ct-switch { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.previa-perfil .ct-switch > span { flex: 1; }
+.previa-perfil .ct-switch b { display: block; font-size: 14.5px; font-weight: 600; }
+.previa-perfil .ct-switch small { display: block; font-size: 12px; color: var(--muted); }
+.previa-perfil .ct-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.previa-perfil .ct-switch i { position: relative; width: 46px; height: 28px; border-radius: 99px; background: var(--line-2); flex: none; }
+.previa-perfil .ct-switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); }
+.previa-perfil .ct-switch input:checked + i { background: var(--green); }
+.previa-perfil .ct-switch input:checked + i::after { transform: translateX(18px); }
+.previa-perfil .ct-sec { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+.previa-perfil .ct-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font: 600 15px var(--display); letter-spacing: -0.01em; }
+.previa-perfil .ct-sec h3 .i { width: 17px; height: 17px; color: var(--blue); }
+.previa-perfil .ct-field { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: var(--bg); border: 1.5px solid transparent; }
+.previa-perfil .ct-field > .i { width: 17px; height: 17px; color: var(--muted); flex: none; }
+.previa-perfil .ct-field input, .previa-perfil .ct-field textarea { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); padding: 13px 0; outline: 0; resize: none; }
+.previa-perfil .ct-field.area { padding: 0 14px 18px; }
+.previa-perfil .ct-count { position: absolute; right: 12px; bottom: 6px; font-style: normal; font-size: 10.5px; color: var(--muted); }
+.previa-perfil .ct-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border-radius: 14px; background: var(--bg); }
+.previa-perfil .ct-seg label { }
+.previa-perfil .ct-seg input, .previa-perfil .ct-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.previa-perfil .ct-seg span { display: block; text-align: center; font-size: 13px; font-weight: 600; padding: 10px 4px; border-radius: 11px; color: var(--ink-2); }
+.previa-perfil .ct-seg input:checked + span { background: var(--card); color: var(--ink); box-shadow: 0 4px 12px -6px rgba(20, 41, 90, 0.45); }
+.previa-perfil .ct-seg input[value='bolsista']:checked + span { background: #f6c75a; color: #553600; }
+.previa-perfil .ct-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.previa-perfil .ct-chip span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 8px 13px; border-radius: 99px; border: 1.5px solid var(--line); color: var(--ink-2); background: var(--card); }
+.previa-perfil .ct-chip input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; transform: scale(1.04); }
+.previa-perfil .ct-chip input:checked + span::before { content: '✓'; font-size: 11px; }
+.previa-perfil .ct-nadic img { height: 14px; width: auto; }
+.previa-perfil .ct-hello h2 { margin-bottom: 0; }
+.previa-perfil .ct-none { position: relative; display: flex; align-items: center; gap: 7px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.16); font-size: 12px; opacity: 0.6; }
+.previa-perfil .ct-none .i { width: 14px; height: 14px; flex: none; }
+.previa-perfil .ct-hello p { margin: 0 auto; max-width: 32ch; line-height: 1.45; }
+.previa-perfil .ct-guiado { gap: 12px; }
+.previa-perfil .ct-guiado .ct-hello h2 { font-size: 24px; }
+.previa-perfil .ct-prog { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.previa-perfil .ct-prog-bar { height: 8px; border-radius: 99px; background: var(--bg); overflow: hidden; }
+.previa-perfil .ct-prog-bar i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, var(--green), #7cc63f); }
+.previa-perfil .ct-prog p { display: flex; flex-direction: column; margin: 0; }
+.previa-perfil .ct-prog b { font: 600 14px var(--display); }
+.previa-perfil .ct-prog small { font-size: 12.5px; color: var(--muted); }
+.previa-perfil .ct-passo {  }
+.previa-perfil .ct-passo h3, .previa-perfil .ct-extra h3 { align-items: flex-start; gap: 10px; }
+.previa-perfil .ct-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue-50); color: var(--navy); font: 700 13px var(--display); }
+.previa-perfil .ct-n .i { width: 14px; height: 14px; }
+.previa-perfil .ct-tt { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.previa-perfil .ct-tt b { font: 600 15.5px/1.25 var(--display); }
+.previa-perfil .ct-tt small { font: 400 12.5px var(--ui); color: var(--muted); letter-spacing: 0; }
+.previa-perfil .ct-ok { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; opacity: 0; transform: scale(0.4); }
+.previa-perfil .ct-ok .i { width: 13px; height: 13px; stroke-width: 3; }
+.previa-perfil .ct-passo.feito { border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
+.previa-perfil .ct-passo.feito .ct-n { background: var(--green-50); color: var(--green-ink); }
+.previa-perfil .ct-passo.feito .ct-ok { opacity: 1; transform: none; }
+.previa-perfil .ct-seg-big span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; font-size: 13.5px; }
+.previa-perfil .ct-seg-big span img { height: 18px; }
+.previa-perfil .ct-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; max-width: 100%; }
+.previa-perfil .ct-etiqueta { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); font: 700 11.5px/1.3 var(--ui); overflow-wrap: anywhere; max-width: 100%; }
+.previa-perfil .ct-etiqueta img { width: 18px; height: 18px; object-fit: contain; background: white; border-radius: 50%; }
+.previa-perfil .ct-nadic { background: white; color: var(--navy); padding: 4px 10px 4px 6px; gap: 5px; }
+.previa-perfil .nadic-selo { display: inline-block; height: .82em; width: auto; margin-left: .35em; vertical-align: .02em; padding: .12em .28em; border-radius: .35em; background: white; }
+.previa-perfil .ct-tt { min-width: 0; }
+.previa-perfil .ct-chip span { max-width: 100%; }
+.previa-perfil .ct-barra { position: sticky; bottom: 0; padding: 10px 0 24px; text-align: center; background: color-mix(in srgb, var(--bg) 95%, transparent); }
+.previa-perfil .ct-barra b { display: flex; justify-content: center; align-items: center; gap: 8px; height: 52px; border-radius: 16px; color: #fff; background: var(--navy); }
+.previa-perfil .ct-barra small { display: block; margin-top: 10px; color: var(--muted); text-decoration: underline; }
+.previa-perfil .bxt-etal { --cr1: var(--marca-meio); --cr2: var(--marca-fundo); --cr3: var(--marca-brilho); }
+.previa-perfil .bxt-noite { --cr1: #1b1745; --cr2: #07081a; --cr3: #6a3fd1; }
+.previa-perfil .bxt-favo { --cr1: #f2a61c; --cr2: #b45f06; --cr3: #ffd46b; }
+.previa-perfil .bxt-codigo { --cr1: #0f3d2e; --cr2: #04140f; --cr3: #1fbf75; }
+.previa-perfil .bxt-por-do-sol { --cr1: #e8542b; --cr2: #7a1f5c; --cr3: #ffb35c; }
+.previa-perfil .bxt-mata { --cr1: #5f7d2a; --cr2: #2f3d14; --cr3: #c2a35a; }
+.previa-perfil .ct-temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.previa-perfil .ct-tema input { position: absolute; opacity: 0; pointer-events: none; }
+.previa-perfil .ct-tema span { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 8px; border-radius: 14px; border: 2px solid transparent; background: var(--bg); font-size: 12px; font-weight: 600; text-align: center; color: var(--ink-2); }
+.previa-perfil .ct-tema i { display: block; height: 38px; border-radius: 9px; background: radial-gradient(90% 80% at 88% 0%, var(--cr3) 0%, transparent 70%), linear-gradient(165deg, var(--cr1), var(--cr2)); }
+.previa-perfil .ct-tema input:checked + span { border-color: var(--navy); color: var(--ink); transform: translateY(-2px); }
+.previa-perfil .ct-top > div:has(.ct-etiquetas) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.previa-perfil .ct-top > div:has(.ct-etiquetas) small { flex-basis: 100%; }

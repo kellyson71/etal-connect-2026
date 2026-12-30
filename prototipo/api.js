@@ -2,22 +2,8 @@
 /* /demo: ambiente para testar as telas (entrada, credenciamento, leitura dos QRs, avaliação) com os dados de exemplo.
    Não fala com o servidor, então nada vai para o banco nem para o SUAP, e guarda tudo no navegador com outro prefixo,
    separado do app de verdade aberto no mesmo endereço. */
-window.ETAL_DEMO = /^\/demo(-admin)?(\/|$)/.test(location.pathname);
-if (window.ETAL_DEMO) {
-  const P = Storage.prototype;
-  const [g, s, r] = [P.getItem, P.setItem, P.removeItem];
-  const k = (x) => `etal-demo:${x}`;
-  P.getItem = function (x) {
-    return g.call(this, k(x));
-  };
-  P.setItem = function (x, v) {
-    return s.call(this, k(x), v);
-  };
-  P.removeItem = function (x) {
-    return r.call(this, k(x));
-  };
-  document.documentElement.classList.remove('prod');
-}
+window.ETAL_DEMO = window.ETAL_EVENTO.demo;
+if (window.ETAL_DEMO) document.documentElement.classList.remove('prod');
 /* Dias do evento a partir das datas da programação do servidor (o app embarca os de 2025). O "agora" é o dia de hoje
    durante o evento; antes dele, o primeiro dia às 00:00 (tudo por vir); depois, o último às 23:59 (tudo encerrado). */
 const SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -62,8 +48,9 @@ window.ETAL_API = (() => {
   if (cfg.api == null || window.ETAL_DEMO) return null;
   /* Com servidor é o app de verdade: sem moldura de celular nem enfeites de demonstração (ver app.css, html.prod). */
   if (!cfg.demo) document.documentElement.classList.add('prod');
-  const base = String(cfg.api).replace(/\/$/, '');
-  const url = (p) => base + p;
+  const { url } = window.ETAL_EVENTO;
+  /* Só no app: o painel, o professor e o telão escapam cada texto na hora de mostrar. */
+  const limpar = document.documentElement.dataset?.textos === 'limpos' ? window.ETAL_EVENTO.limpar : (v) => v;
   async function req(path, opts = {}) {
     const init = { method: opts.method || 'GET', credentials: 'include', headers: {} };
     if (opts.body !== undefined) {
@@ -79,7 +66,7 @@ window.ETAL_API = (() => {
       const retryAfter = +r.headers.get('Retry-After') || 0;
       throw Object.assign(new Error(msg || 'Não foi possível falar com o servidor.'), { status: r.status, retryAfter });
     }
-    return j;
+    return limpar(j);
   }
   /* Sem conexão contínua (hospedagem em funções, como a Vercel): consulta a cada minuto, só com a aba visível, e avisa
      só do que mudou. A programação e os avisos vêm com ETag: sem mudança, o servidor responde 304, sem corpo. No plano
@@ -165,7 +152,7 @@ window.ETAL_API = (() => {
       Object.entries(handlers).forEach(([k, f]) =>
         es.addEventListener(k, (e) => {
           try {
-            f(JSON.parse(e.data));
+            f(limpar(JSON.parse(e.data)));
           } catch (_) {
             /* evento malformado */
           }

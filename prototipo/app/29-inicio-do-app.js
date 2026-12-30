@@ -39,16 +39,22 @@ if (mapSaved && mapSaved.seen ? mapSaved.flat : UI.view === '2d') window.Campus3
    ficam neste navegador, como no protótipo: nada é gravado no banco nem vai para o SUAP. */
 async function demoProgramacao() {
   try {
-    const r = await fetch('/api/programacao', { credentials: 'omit' });
+    const r = await fetch(EVENTO.url('/api/programacao'), { credentials: 'omit' });
     if (!r.ok) return;
-    const prog = await r.json();
+    const prog = EVENTO.limpar(await r.json());
     if (!Array.isArray(prog.sessions) || !prog.sessions.length) return;
     D.sessions.length = 0;
     prog.sessions.forEach((x) => D.sessions.push({ ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
     const cal = window.etalCalendario(D, D.sessions);
     if (cal) {
-      D.event = { ...D.event, name: `ETAL ${cal.ano}`, year: cal.ano, dates: cal.days.map((d) => d.date), notice: '' };
+      D.event = {
+        ...D.event,
+        name: `${EVT} ${cal.ano}`,
+        year: cal.ano,
+        dates: cal.days.map((d) => d.date),
+        notice: '',
+      };
       /* antes do evento o relógio pararia às 00:00; no teste, começa às 8h do primeiro dia */
       if (D.now.fixo === '00:00') Object.assign(D.now, { fixo: '08:00', time: '08:00', demo: true });
       S.agendaDay = D.now.day;
@@ -62,7 +68,7 @@ async function demoProgramacao() {
 if (window.ETAL_DEMO) demoProgramacao();
 const perfilQr = idPerfilQr(location.href);
 if (perfilQr) {
-  sessionStorage.setItem('etal-perfil', perfilQr);
+  sessionStorage.setItem('etal-perfil-qr', perfilQr);
   const url = new URL(location.href);
   url.searchParams.delete('perfil');
   history.replaceState(history.state, '', url);

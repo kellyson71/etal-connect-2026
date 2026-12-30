@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tela de QR</title>
+<meta name="robots" content="noindex">
+<!-- marca:icone -->
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<!-- /marca:icone -->
+<!-- marca:cor -->
+<style>:root{--marca:#22386f;--marca-clara:#2c4785;--marca-escura:#1b2d5c;--marca-noite:#3f64b5;--marca-tinta-noite:#c3d6ff;--marca-grafico-1:#3b63b8;--marca-grafico-1-noite:#8fb0ee;--marca-grafico-2:#4f9a22}</style>
+<!-- /marca:cor -->
+</head>
+<body>
+<!-- A tela do QR mora no painel (web/src/painel/TelaDoQr.tsx). Este endereço antigo leva até ela. -->
+<p role="status" hidden>Abrindo…</p>
+<script>
+(async () => {
+  let slug = location.pathname.match(/^\/e\/([a-z0-9-]+)\//)?.[1];
+  if (!slug) slug = await fetch('api/marca').then((r) => r.json()).then((m) => m.ajustes.evento.slug, () => '');
+  location.replace(`/painel${slug ? `/${slug}/qr${location.search}` : ''}`);
+})();
+</script>
+</body>
+</html>

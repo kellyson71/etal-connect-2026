@@ -118,7 +118,7 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48'%3E%3Cpath d='M14 0L28 8V24L14 32L0 24V8ZM14 32V48' fill='none' stroke='%23fff' stroke-opacity='.06'/%3E%3C/svg%3E")
       0 0/30px auto,
     radial-gradient(80% 45% at 50% 18%, rgba(101, 179, 46, 0.32), rgba(101, 179, 46, 0) 70%),
-    linear-gradient(180deg, #14234f 0%, #1d3370 60%, #22397a 100%);
+    linear-gradient(180deg, var(--marca-fundo) 0%, var(--navy) 60%, var(--marca-meio) 100%);
 }
 .w-top {
   display: flex;
@@ -179,7 +179,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
   font: 700 16px var(--display);
 }
@@ -282,7 +282,7 @@
 }
 .w-main {
   background: #fff;
-  color: #14234f;
+  color: var(--marca-fundo);
   box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
 }
 .wl .btn.ghost {
@@ -405,7 +405,7 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: linear-gradient(150deg, #3a5a9b, #22386f);
+  background: linear-gradient(150deg, var(--marca-clara, #2c4785), var(--navy));
   color: #fff;
   font: 700 24px var(--display);
   animation: hxPop 0.55s var(--spring) 0.1s both;
@@ -520,7 +520,7 @@
   overflow: hidden;
   text-align: left;
   border-radius: calc(24px * var(--rk, 1));
-  background: linear-gradient(110deg, #1a2a5a, #22386f);
+  background: linear-gradient(110deg, var(--marca-escura, #1b2d5c), var(--navy));
   color: #fff;
   box-shadow:
     0 18px 40px -12px rgba(5, 10, 30, 0.6),

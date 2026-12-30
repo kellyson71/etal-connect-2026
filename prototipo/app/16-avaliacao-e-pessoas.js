@@ -139,6 +139,8 @@ function qrPerfil(p = D.person) {
   if (!id) return '';
   const url = new URL(location.pathname.replace(/\/index\.html$/, '/'), location.href);
   url.searchParams.set('perfil', id);
+  /* com o código assinado, o monitor registra a presença lendo este QR (marca.json, presenca.monitorLe) */
+  if (p === D.person && p.qrPresenca) url.searchParams.set('c', p.qrPresenca);
   return window.QRCode.svg(url.href, { margin: 4 }).replace('<svg ', '<svg class="qrcode" ');
 }
 function idPerfilQr(texto) {
@@ -153,29 +155,77 @@ function idPerfilQr(texto) {
   }
 }
 function abrirPerfilPendente() {
-  const id = sessionStorage.getItem('etal-perfil');
+  const id = sessionStorage.getItem('etal-perfil-qr');
   if (!id || !S.auth) return false;
-  sessionStorage.removeItem('etal-perfil');
+  sessionStorage.removeItem('etal-perfil-qr');
   push('pessoa', { id });
   return true;
 }
+const lugarNoCracha = ({ x, y, l, a = l }) =>
+  `left:${(x - l / 2) / 10.24}%;top:${(y - a / 2) / 14.4}%;width:${l / 10.24}%;height:${a / 14.4}%`;
+/* A maior letra que cabe na caixa, como no painel. */
+function textoNoCracha(classe, texto, c, vezes) {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const medir = (t, s) => {
+    ctx.font = `700 ${s}px ${getComputedStyle(document.body).fontFamily}`;
+    return ctx.measureText(t).width * 1.04;
+  };
+  let tam = Math.min(c.a * 0.92, 170);
+  for (; tam > 24; tam -= 2) {
+    const linhas = [''];
+    for (const p of String(texto).trim().split(/\s+/)) {
+      const i = linhas.length - 1;
+      const junta = `${linhas[i]} ${p}`.trim();
+      if (linhas[i] && linhas.length < vezes && medir(junta, tam) > c.l) linhas.push(p);
+      else linhas[i] = junta;
+    }
+    if (linhas.every((l) => medir(l, tam) <= c.l) && linhas.length * tam * 1.06 <= c.a) break;
+  }
+  const cor = /^#[a-f0-9]{6}$/i.test(c.cor) ? c.cor : '#141b2b';
+  return `<span class="cr-texto ${classe}" style="${lugarNoCracha(c)};color:${cor};font-size:${tam / 10.24}cqw;text-align:${c.lado === 'esquerda' ? 'left' : 'center'}"><span>${esc(texto)}</span></span>`;
+}
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
+  if (p !== D.person && c.publish === false) c = {};
   const av = p.photo
-    ? `<span class="bx-av"><img src="${esc(p.photo)}" alt=""></span>`
+    ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
-  const nadic = c.nadic === 'bolsista' ? 'Bolsista do NADIC' : c.nadic === 'ex' ? 'Ex-bolsista do NADIC' : '';
-  const tags = [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
+  const nadic = !nadicOriginal
+    ? ''
+    : c.nadic === 'bolsista'
+      ? `Bolsista do ${GRUPO.sigla}`
+      : c.nadic === 'ex'
+        ? `Ex-bolsista do ${GRUPO.sigla}`
+        : '';
+  const detalhes = detalhesDoCartao(c);
+  const tags = detalhes.tags.slice(0, 3);
+  const nome = `<b class="cr-nome">${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>
+    <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>`;
+  const etiquetas = nadic
+    ? `<span class="cr-nadic"><img src="${esc(GRUPO.logo)}" alt="">${esc(nadic)}</span>${detalhes.etiquetas}`
+    : detalhes.etiquetas;
+  const rodape = legenda ? `<small class="cr-leg">${legenda}</small>` : '';
+  if (arteDoCracha) {
+    const { foto, nome: nm, linha, qr } = LUGARES_CRACHA;
+    const sub = p.course || p.role || (isGuest(p) ? 'Visitante' : '');
+    const raio = foto && { redonda: '50%', quadrada: '13%' }[foto.forma];
+    return `<div class="cracha cr-proprio"><div class="cr-arte">
+      <img class="cr-fundo" src="${arteDoCracha}" alt="">
+      <i class="cr-furo"></i>
+      ${foto ? `<span class="cr-foto" style="${lugarNoCracha(foto)};border-radius:${raio || 0}">${av}</span>` : ''}
+      ${nm ? textoNoCracha('cr-nome', p.name, nm, 2) : ''}
+      ${linha ? textoNoCracha('cr-sub', sub, linha, 1) : ''}
+      ${qr ? `<span class="cr-qr" style="${lugarNoCracha(qr)}">${qrHtml || ic('contact')}</span>` : ''}
+    </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
+  }
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
       <i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">IFRN · Pau dos Ferros</span><span class="bx-brand">${mark('mark')}<b>etal</b></span><i class="bx-holo"></i></div>
+      <div class="bx-head"><span class="bx-ed">${esc(INST.curto || '')}</span><span class="bx-brand">${mark('mark')}<b>${esc(M.app.palavra)}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
-        <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
-        <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
-        ${nadic ? `<span class="cr-nadic"><img src="assets/nadic-logo.svg" alt="">${nadic}</span>` : ''}
+        ${nome}${etiquetas}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}
         ${qrHtml ? `<span class="cr-qr">${qrHtml}</span>` : ''}
-        ${legenda ? `<small class="cr-leg">${legenda}</small>` : ''}
+        ${rodape}
       </div>
       <div class="cr-pe"><span>${isGuest(p) ? 'Visitante' : 'Participante'}</span><span>${periodoEvento()}</span></div>
     </div>`;
@@ -218,7 +268,7 @@ function colocacao(t, pessoa) {
 const pessoaItem = (p) => {
   const c = p.card || {};
   const tags = c.publish === false ? [] : [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
-  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${c.nadic === 'bolsista' ? ' · NADIC' : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
+  return `<li class="ps-item" data-go="pessoa" data-id="${esc(p.id)}">${personAv(p)}<span><b>${esc(p.name)}</b><small>${esc(p.course || (p.source === 'visitante' ? 'Visitante' : ''))}${GRUPO && c.nadic === 'bolsista' ? ` · ${GRUPO.sigla}` : ''}</small>${tags.length ? `<em>${tags.map(esc).join(' · ')}</em>` : ''}</span>${ic('chev', 'i chev')}</li>`;
 };
 Screens.pessoas = () => ({
   html: `${header('Encontrar pessoas')}<div class="pad stack pessoas">
@@ -288,7 +338,9 @@ function linhaEstadoQr(s, entrou, saiu) {
 }
 function minhasLeituras() {
   const guardadas = new Set(pendentes().map((p) => p.q));
-  const atividades = D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo').sort(emOrdem);
+  const atividades = D.sessions
+    .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo')
+    .sort(emOrdem);
   if (!atividades.length) return '';
   const linha = (s) =>
     `<li ${goOf(s)}><span class="ps-dia"><small>${esc(dayOf(s.day)?.week || '')}</small><b>${s.day}</b></span><span><b>${esc(s.short)}</b><small>${s.time}–${s.end}</small>${guardadas.has(s.id) ? '<small>Leitura guardada · aguardando envio</small>' : linhaEstadoQr(s, S.present[s.id], S.left[s.id])}</span>${ic('chev', 'i chev')}</li>`;
@@ -312,10 +364,12 @@ function pessoaConteudo(p, extra = {}) {
       ? `<section class="ps-bloco"><h2 class="h">${ic(icone)}${titulo}</h2><ul class="splist">${itens.join('')}</ul></section>`
       : '';
   const semEntrada = Array.isArray(extra.attended)
-    ? D.sessions.filter((s) => s.id !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s)).sort(emOrdem)
+    ? D.sessions
+        .filter((s) => s.type?.toLowerCase() !== 'credenciamento' && s.type !== 'Intervalo' && !att.includes(s))
+        .sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
-  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
+  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: arteDoCracha && !priv ? qrPerfil({ ...p, serverId: p.id }) : '' })}</div>
       ${priv ? '' : cardPreview(c, p, { own: false, taught: false })}
       ${
         priv
@@ -333,7 +387,7 @@ function pessoaConteudo(p, extra = {}) {
         ),
       )}
       ${semEntrada.length ? `<details class="ps-bloco"><summary>Atividades sem leitura de entrada (${semEntrada.length})</summary><ul class="splist">${semEntrada.map(linha).join('')}</ul></details>` : ''}
-      ${nada ? `<p class="note">${API ? 'Ainda sem presenças registradas no ETAL.' : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
+      ${nada ? `<p class="note">${API ? `Ainda sem presenças registradas no ${EVT}.` : 'As atividades de cada pessoa aparecem aqui quando o app está ligado ao servidor.'}</p>` : ''}`
       }`;
 }
 Screens.pessoa = ({ id }) => {

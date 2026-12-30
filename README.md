@@ -57,7 +57,7 @@ Precisa de Python 3 (e de internet na primeira vez, para instalar a suapy).
 npm run prototipo        # ou: sh prototipo/rodar.sh
 ```
 
-- App: http://127.0.0.1:8770 · Painel: http://127.0.0.1:8770/admin.html · QR Codes de teste: http://127.0.0.1:8770/qrs.html
+- App: http://127.0.0.1:8770/e/etal/ · Apresentação: http://127.0.0.1:8770/ · Painel: http://127.0.0.1:8770/painel (o antigo segue em `/admin.html`) · QR Codes de teste: http://127.0.0.1:8770/qrs.html
 - **No celular, pelo Wi-Fi:** `REDE=<IP do computador> HTTPS=1 sh prototipo/rodar.sh` e abra `https://<IP>:8770`. O certificado é local: o navegador avisa uma vez (*Avançado → Continuar*). É o modo em que a câmera do leitor de QR abre.
 - **Com a API** (FastAPI, SQLite de demonstração do VII ETAL): `npm run demo`. Detalhes em [`backend/README.md`](backend/README.md).
 - **Sem servidor:** `npm run export:html` gera `dist/etal-connect.html`, um arquivo só que abre com duplo clique (sem login do SUAP). Ele também vai anexado a cada versão publicada no GitHub.

@@ -2,8 +2,6 @@
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 /* ---- campeonatos ---- */
-/* Na exportação em arquivo único, as imagens vêm embutidas em ASSET_DATA. */
-const assetUrl = (p) => (window.ASSET_DATA || {})[p] || p;
 /* Banner: se existir assets/banner-mk.jpg ou banner-fifa.jpg, a imagem cobre a arte original. */
 function gameArt(t) {
   return `${gameBase(t)}<img class="art art-photo" src="${assetUrl(t.banner || `assets/banner-${t.theme}.jpg`)}" alt="" onerror="this.remove()"><span class="art art-scrim"></span>`;
@@ -16,7 +14,7 @@ function gameBase(t) {
 
 const titleOf = (t, cls = '') =>
   t.logo
-    ? `<img class="p-logo ${cls}" src="${t.logo}" alt="${t.name}">`
+    ? `<img class="p-logo ${cls}" src="${esc(assetUrl(t.logo))}" alt="${t.name}">`
     : t.hideName
       ? `<span class="sr">${t.name}</span>`
       : `<span class="p-name">${t.name}</span>`;

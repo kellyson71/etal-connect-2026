@@ -22,7 +22,7 @@
 .capa-desafio {
   --ct-a: #ffc857;
   --ct-b: #1b2350;
-  --ct-c: #2c4785;
+  --ct-c: var(--marca-clara, #2c4785);
 }
 .ct-hex {
   flex: none;

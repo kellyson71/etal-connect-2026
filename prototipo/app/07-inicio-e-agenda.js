@@ -21,7 +21,13 @@ function destaqueHome() {
     validas[0];
   if (!s) return { s: null, titulo: '', minhas };
   const minha = minhas.includes(s);
-  const titulo = isNow(s) ? (minha ? 'Agora' : 'Agora no ETAL') : minha ? 'Sua próxima atividade' : 'A seguir no ETAL';
+  const titulo = isNow(s)
+    ? minha
+      ? 'Agora'
+      : `Agora no ${EVT}`
+    : minha
+      ? 'Sua próxima atividade'
+      : `A seguir no ${EVT}`;
   return { s, titulo, minhas: minhas.filter((x) => x !== s) };
 }
 /* Ao lado do título do Início: antes do evento, quanto falta; durante, o dia e a hora; depois, encerrado. */
@@ -43,7 +49,7 @@ function destaqueCard(s) {
       ? `<span class="tag ok">${ic('check')}Inscrito</span>`
       : S.saved.has(s.id)
         ? `<span class="tag salva">${ic('bookmark')}Na sua agenda</span>`
-        : comInscricao(s)
+        : comInscricao(s) && !inscApp(s)
           ? `<span class="tag">Inscrição no SUAP</span>`
           : inscApp(s)
             ? `<span class="tag">Inscrição pelo app</span>`
@@ -53,10 +59,10 @@ function destaqueCard(s) {
     : `<button class="btn primary" data-act="openmap" data-floor="${s.floor}" data-zone="${s.zone}">Como chegar</button>`;
   const segundo = agora
     ? `<button class="btn soft" data-act="scan">${ic('qr')}Presença</button>`
-    : comInscricao(s) && !inscrito(s) && linkInscricao(s)
+    : comInscricao(s) && !inscApp(s) && !inscrito(s) && linkInscricao(s)
       ? `<a class="btn soft" href="${esc(linkInscricao(s))}" target="_blank" rel="noopener">${ic('open')}Inscrever-se</a>`
       : inscAberta(s) && !inscMinha(s)
-        ? `<button class="btn soft" data-go="inscricao" data-id="${s.id}">${ic('id')}Inscrever-se</button>`
+        ? `<button class="btn soft" ${inscDireta() ? 'data-act="insc-ja"' : 'data-go="inscricao"'} data-id="${s.id}">${ic('id')}Inscrever-se</button>`
         : !comInscricao(s) && !S.saved.has(s.id)
           ? `<button class="btn soft" data-act="save" data-id="${s.id}">${ic('bookmark')}Salvar</button>`
           : `<button class="btn soft remind-btn ${S.reminders.has(s.id) ? 'on' : ''}" data-act="remind" data-id="${s.id}" aria-pressed="${S.reminders.has(s.id)}">${ic('alarm')}${S.reminders.has(s.id) ? 'Lembrete ligado' : 'Lembrar'}</button>`;
@@ -69,6 +75,17 @@ function destaqueCard(s) {
             <div class="now-actions">${here ? `<button class="btn primary" data-go="activity" data-id="${s.id}">Abrir aula</button>` : comoChegar + segundo}</div>
           </article>`;
 }
+function inscricaoEvento(pagina) {
+  if (pagina?.inscricao?.modo !== 'app') return '';
+  const minha = pagina.minhaInscricao ?? pagina.minha;
+  const texto = {
+    confirmada: 'Inscrição confirmada',
+    espera: 'Inscrição na lista de espera',
+    cancelada: 'Inscrição cancelada',
+  }[minha?.situacao ?? minha];
+  return `<a class="org-cta" href="inscricao">${ic('id')}<span><b>${texto || 'Inscreva-se no evento'}</b><small>${texto ? 'Ver inscrição' : 'Abrir formulário'}</small></span>${ic('chev')}</a>`;
+}
+
 Screens.home = () => {
   const d = destaqueHome();
   const speakers = speakersList();
@@ -79,21 +96,21 @@ Screens.home = () => {
     ['file', 'Materiais', 'data-go="materials"'],
     ['award', 'Certificados', 'data-go="certificates"'],
     ['contact', 'Contatos', 'data-go="network"'],
-    ['trophy', 'Campeonatos', 'data-go="games"'],
-  ];
+    MOD.campeonatos && ['trophy', 'Campeonatos', 'data-go="games"'],
+  ].filter(Boolean);
   return {
     sky: UI.sky,
     mount: mountHome,
     html: `<section class="${UI.sky ? 'hm-sky' : 'hm-plain'}">${UI.sky ? skyArt() : ''}
-          <header class="apphead"><span class="wm ${UI.sky ? 'on-sky' : ''}">${mark('mark xs')}<b>etal</b><span>connect</span></span>
+          <header class="apphead"><span class="wm ${UI.sky ? 'on-sky' : ''}">${mark('mark xs')}${wordmark()}</span>
           <span class="hd-acts"><button class="iconbtn ${UI.sky ? 'on-sky' : ''}" data-act="tema" aria-label="${isDark() ? 'Usar o tema claro' : 'Usar o tema escuro'}">${ic(isDark() ? 'sun' : 'moon')}</button>
           <button class="iconbtn ${UI.sky ? 'on-sky' : ''}" data-go="notices" aria-label="Avisos, ${D.notices.filter((n) => n.fresh).length} novos">${ic('bell')}${D.notices.some((n) => n.fresh) ? `<u class="badge-num">${D.notices.filter((n) => n.fresh).length}</u>` : ''}</button>${profileShortcut()}</span></header>
         </section>
         <div class="pad stack home">
           ${badge()}
-          ${formularioEventoSuap()}
+          ${S.inscricaoEvento || formularioEventoSuap()}
           ${inscBanner()}
-          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ETAL</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
+          ${S.professor ? `<a class="org-cta hm-prof st" ${st(1)} href="professor.html">${ic('list')}<span><small>Seus alunos no ${EVT}</small><b>Painel do professor</b></span>${ic('chev')}</a>` : ''}
           ${UI.home.live ? `<button class="hm-live st" ${st(1)} aria-live="polite"><span class="hm-live-tag"><i></i>${D.now.fixo === '00:00' ? 'Em breve' : D.now.fixo && !D.now.demo ? 'Encerrado' : 'Ao vivo'}</span><span class="hm-live-row"><span class="hm-live-msg"></span></span>${ic('chev')}</button>` : ''}
 
           ${
@@ -113,7 +130,7 @@ Screens.home = () => {
           }
           ${UI.home.atalhos ? `<nav class="quick rv" aria-label="Atalhos">${actions.map(([i, t, a], n) => `<button ${a} style="--n:${n}"><span>${ic(i)}</span><em>${t}</em></button>`).join('')}</nav>` : ''}
 
-          ${!standalone() && !prefs.get('etal-instalar-oculto') ? `<div class="instalar rv"><button class="inst-main" data-act="install">${ic('download')}<span><b>Instale o ETAL Connect</b><small>Lembretes no celular e mapa sem internet</small></span></button><button class="inst-x" data-act="instalar-fechar" aria-label="Agora não">${ic('x')}</button></div>` : ''}
+          ${!standalone() && !prefs.get('etal-instalar-oculto') ? `<div class="instalar rv"><button class="inst-main" data-act="install">${ic('download')}<span><b>Instale o ${esc(M.app.nome)}</b><small>${MOD.mapa ? 'Lembretes no celular e mapa sem internet' : 'Lembretes no celular e programação sem internet'}</small></span></button><button class="inst-x" data-act="instalar-fechar" aria-label="Agora não">${ic('x')}</button></div>` : ''}
           ${UI.home.colmeia ? combCard() : ''}
 
           ${
@@ -124,9 +141,13 @@ Screens.home = () => {
           }
 
           <footer class="made rv">
-            <div><small>Desenvolvido por</small><button data-go="nadic" aria-label="Sobre o NADIC"><img src="assets/nadic-logo.svg" alt="NADIC" width="64" height="28"></button></div>
-            <i></i>
-            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="IFRN Campus Pau dos Ferros, abre em nova aba" class="made-ifrn">IFRN</a><button data-go="etal" aria-label="O que é o ETAL">${mark('mark xs')}<b>etal</b></button></span></div>
+            ${
+              GRUPO
+                ? `<div><small>Desenvolvido por</small><button data-go="nadic" aria-label="Sobre o ${GRUPO.sigla}"><img src="${GRUPO.logo}" alt="${GRUPO.sigla}" width="64" height="28"></button></div>
+            <i></i>`
+                : ''
+            }
+            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="${INST.nome}, abre em nova aba" class="made-ifrn">${INST.sigla}</a><button data-go="etal" aria-label="O que é o ${EVT}">${mark('mark xs')}<b>${M.app.palavra}</b></button></span></div>
           </footer>
         </div>`,
   };
@@ -174,15 +195,17 @@ Screens.agenda = () => {
        marcador à direita. O tipo aparece no hexágono colorido (as cores são as dos hexágonos do logo do ETAL), não em
        texto; a legenda das cores são os filtros logo acima. Vagas só aparecem quando acabando ou esgotadas. */
   const bm = (s) =>
-    comInscricao(s) || inscrito(s)
-      ? ''
-      : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
+    inscDireta() && inscPede(s)
+      ? inscNaAgenda(s)
+      : comInscricao(s) || inscrito(s)
+        ? ''
+        : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
   const hexa = (s) =>
     `<span class="ses-hex" role="img" aria-label="${s.type}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18.5 16-9.25v18.5L0 18.5-16 9.25v-18.5Z"/></svg>${ic(iconeDe(s))}</span>`;
   const selo = (s) => {
     /* minicurso: inscrito no SUAP, ou as vagas preenchidas (discreto) */
     if (inscrito(s)) return `<span class="ses-selo inscrito">${ic('check')}Inscrito</span>`;
-    if (comInscricao(s)) return vagasLinha(s);
+    if (comInscricao(s) || (inscDireta() && inscPede(s))) return vagasLinha(s);
     if (s.emBreve) return '<span class="ses-selo breve">Detalhes em breve</span>';
     /* "agora" já aparece na linha do tempo */ if (!s.seats) return '';
     const n = s.seats - s.taken;
@@ -233,8 +256,9 @@ Screens.agenda = () => {
   return {
     html: `<header class="apphead"><h1 class="title">${f === 'saved' ? 'Minha agenda' : 'Programação'}</h1><button class="iconbtn" data-act="finder" aria-label="Buscar">${ic('search')}</button></header>
       <div class="pad stack agenda">
-        <div class="days st" style="--i:0;--k:${idx}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
+        <div class="days st" style="--i:0;--k:${idx};--n:${D.days.length}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
         <p class="ag-resumo st" ${st(1)}><b>${dia.long ? dia.long.split(',')[0] : dia.week}</b><span>${list.length} ${list.length === 1 ? 'atividade' : 'atividades'}${agora ? ` · <em>${agora} agora</em>` : ''}${meus ? ` · ${meus} ${meus === 1 ? 'sua' : 'suas'}` : ''}</span></p>
+        ${inscAte() ? `<p class="ag-prazo st" ${st(1)}>${ic('clock')}<span>Inscrições até <b>${inscAte()}</b></span></p>` : ''}
         ${lugar ? `<p class="ag-lugar st" ${st(1)}>${ic('map')}<span>Só no <b>${lugar.nome}</b></span><button data-act="agendaLugar" aria-label="Mostrar todos os lugares">${ic('x')}</button></p>` : ''}
         <div class="chips ag-chips st" ${st(1)}>${filters.map(([k, t]) => `<button class="${k === f ? 'on' : ''} f-${tp(k)}" data-act="filter" data-f="${k}">${TIPOS_G.has(k) ? '<i></i>' : ''}${k === 'saved' ? ic('bookmark') : ''}${t}</button>`).join('')}</div>
         <div class="agenda-list ag-trilho" data-swap>
@@ -261,7 +285,6 @@ Screens.agenda = () => {
      visualizador dentro do app; o GitHub vira um cartão com os dados públicos do repositório. */
 const GH = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 const YT = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/i;
-const matUrl = (u) => (u && u.startsWith('/api/') && API ? API.url(u) : u || '');
 
 function formularioEventoSuap() {
   const cadastro = S.cadastroSuap;
@@ -271,7 +294,7 @@ function formularioEventoSuap() {
   return `<button type="button" class="org-cta" data-abrir-suap aria-haspopup="dialog"><span><b>Sua inscrição no SUAP está pendente</b><small>Preencher cadastro do evento</small></span>${ic('chev')}</button><dialog class="suap-modal" aria-labelledby="suap-titulo">
     <header><img src="assets/suap-logo.svg" alt="SUAP"><button type="button" data-fechar-suap aria-label="Fechar">×</button></header>
     <h2 id="suap-titulo">Complete sua inscrição</h2>
-    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ETAL envia seus dados ao SUAP.</p>
+    <form data-form="cadastro-evento-suap"><p>Falta só o seu CPF. A equipe do ${EVT} envia seus dados ao SUAP.</p>
     <dl class="suap-conta"><dt>Nome</dt><dd>${esc(cadastro.nome)}</dd>${cadastro.email ? `<dt>E-mail</dt><dd>${esc(cadastro.email)}</dd>` : ''}</dl>
     <label>CPF<input placeholder="000.000.000-00" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off"></label>
     ${cadastro.email ? '' : '<label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email"></label>'}

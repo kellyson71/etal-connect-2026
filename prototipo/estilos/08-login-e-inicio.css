@@ -10,8 +10,8 @@
   --muted: #6a7896;
   --line: #e3e8f1;
   --blue: #3a5a9b;
-  --navy: #22386f;
-  --accent-ink: #22386f;
+  --navy: var(--marca, #22386f);
+  --accent-ink: var(--navy);
   position: relative;
   flex: 1;
   min-height: 100%;
@@ -60,11 +60,11 @@
   display: none;
 }
 .login .btn.primary {
-  background: #22386f;
+  background: var(--navy);
   color: #fff;
 }
 .login .btn.ghost {
-  color: #22386f;
+  color: var(--navy);
   padding: 6px;
 }
 .btn[hidden] {
@@ -600,4 +600,75 @@
   border-radius: 0.35em;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(20, 36, 83, 0.12);
+}
+/* Instituição (login.outras) e entrada com o Google (login.metodos.google) */
+.field select {
+  font: inherit;
+  width: 100%;
+  border: 1px solid var(--line, #e2e7f0);
+  background: #f5f7fb;
+  border-radius: calc(15px * var(--rk, 1));
+  padding: 12px 13px;
+  color: #1f2f57;
+}
+/* A conta da instituição em destaque; as outras em grade, embaixo */
+.login .lg-suap {
+  gap: 12px;
+  padding-block: 11px;
+  font-size: 17px;
+}
+.lg-suap img {
+  height: 38px;
+  padding: 5px 9px;
+  border-radius: calc(10px * var(--rk, 1));
+  background: #fff;
+}
+.lg-contas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.lg-conta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #e2e7f0);
+  border-radius: calc(15px * var(--rk, 1));
+  background: #fff;
+  color: #1f2f57;
+  font: 600 15.5px var(--ui);
+}
+.lg-conta:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.lg-conta .i {
+  width: 20px;
+  height: 20px;
+}
+
+.lg-pe {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lg-pe > :only-child {
+  margin: 0 auto;
+}
+.lg-pe a,
+.lg-pe button {
+  min-height: 44px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  color: #1f2f57;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
 }

@@ -28,6 +28,7 @@ class Quieto(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
+    http.server.ThreadingHTTPServer.request_queue_size = 128  # a fila padrão (5) derruba scripts e gera erros falsos
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quieto, directory=str(PROTO)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'

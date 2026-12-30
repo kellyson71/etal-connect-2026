@@ -3,13 +3,15 @@
    (scripts/app/montar-app.mjs). */
 /* ---------------- personalização ---------------- */
 const THEMES = {
-  etal: { name: 'ETAL', desc: 'Azul do NADIC', accent: '#22386f', hue: null },
+  etal: { name: EVT, desc: M.app.corNome || 'Cor do evento', accent: M.app.cor, hue: null },
   mel: { name: 'Mel', desc: 'Da apicultura', accent: '#8a5300', hue: 38 },
   mandacaru: { name: 'Mandacaru', desc: 'Verde da caatinga', accent: '#22633a', hue: 140 },
   sertao: { name: 'Sertão', desc: 'Terra e telha', accent: '#9c3f1f', hue: 18 },
   entardecer: { name: 'Entardecer', desc: 'Céu do fim de tarde', accent: '#55368f', hue: 265 },
 };
-const ACCENTS = ['#22386f', '#1f6fb2', '#0f766e', '#2f7d32', '#8a5300', '#b4372f', '#b0307a', '#55368f'];
+const ACCENTS = [
+  ...new Set([M.app.cor, '#22386f', '#1f6fb2', '#0f766e', '#2f7d32', '#8a5300', '#b4372f', '#b0307a', '#55368f']),
+].slice(0, 8);
 const UI_DEFAULT = {
   mapa: 'novo',
   theme: 'etal',
@@ -221,7 +223,7 @@ function applyUI(opts = {}) {
   const C = window.Campus3D;
   if (C) {
     C.setReduced?.(reduce);
-    C.setAccent?.(tk['--navy'] || '#22386f');
+    C.setAccent?.(tk['--navy'] || M.app.cor);
     C.redraw?.();
   }
 }

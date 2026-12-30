@@ -9,17 +9,18 @@ const swAllowed =
   (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
 if (swAllowed) {
   navigator.serviceWorker
-    .register('sw.js')
+    .register('sw.js', { scope: './' })
     .then((reg) => {
+      PWA.reg = reg;
       const watch = (w) =>
         w &&
         w.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) {
+          if (w.state === 'installed' && reg.active) {
             PWA.waiting = w;
             offerUpdate();
           }
         });
-      if (reg.waiting && navigator.serviceWorker.controller) {
+      if (reg.waiting && reg.active) {
         PWA.waiting = reg.waiting;
         offerUpdate();
       }
@@ -33,6 +34,7 @@ if (swAllowed) {
       /* sem service worker, o app segue online */
     });
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.source?.scriptURL !== new URL('sw.js', location.href).href) return;
     if (e.data?.type === 'ready') {
       PWA.ready = true;
       PWA.version = e.data.version;
@@ -66,7 +68,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   medir('pwa_instalado');
   PWA.prompt = null;
-  toast('ETAL Connect instalado');
+  toast(`${M.app.nome} instalado`);
 });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -118,20 +120,18 @@ function applyProfile(p) {
 }
 /* Troca entre IFRN e visitante sem refazer o crachá. */
 function lgSwap(mode) {
+  if (mode !== S.lgMode) S.lgSenha = null;
   S.lgMode = mode;
   const lg = $('.login');
   if (!lg) return;
   lg.classList.toggle('guest-mode', mode === 'guest');
-  lg.querySelectorAll('[data-act="lgmode"]').forEach((b) =>
-    b.setAttribute('aria-selected', String(b.dataset.v === (mode || 'suap'))),
-  );
   const box = $('.lx-form', lg);
-  box.innerHTML = mode === 'guest' ? guestFields() : suapFields();
+  box.innerHTML = lgCampos(mode);
   box.classList.remove('swap');
   void box.offsetWidth;
   box.classList.add('swap');
   $('[data-live="name"]', lg).textContent = 'Seu nome';
-  $('[data-live="sub"]', lg).textContent = mode === 'guest' ? 'Visitante' : 'Matrícula do SUAP';
+  $('[data-live="sub"]', lg).textContent = mode === 'suap' ? 'Matrícula do SUAP' : 'Participante';
   lg.querySelectorAll('.typed').forEach((n) => n.classList.remove('typed'));
   lgPhys?.kick(0, 0, 0.5, 900);
 }

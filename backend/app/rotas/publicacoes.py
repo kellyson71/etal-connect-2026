@@ -17,6 +17,7 @@ import binascii
 import io
 import secrets
 import time
+from collections import defaultdict
 from datetime import datetime
 from typing import Literal
 
@@ -30,10 +31,12 @@ from sqlalchemy.orm import Session
 from .. import arquivos, formatos
 from ..ao_vivo import canal
 from ..config import config
+from ..evento_atual import evento_id
 from ..db import sessao
 from ..limite import contar, limitar
+from ..modelos import Participacao
 from ..modelos import Curtida, Denuncia, Moderacao, Pessoa, Publicacao, Salvo
-from ..seguranca import agora, organizacao, pessoa_atual
+from ..seguranca import agora, fuso, organizacao, pessoa_atual
 
 rota = APIRouter(prefix='/api/publicacoes', tags=['publicações'])
 
@@ -44,7 +47,7 @@ FOTO_LADO = 1600
 MAX_POSTS, MAX_MENSAGENS = 300, 200  # o que o app recebe: as mais recentes
 # Versão das publicações: muda a cada alteração. O aviso ao vivo leva só o número, e o app que já tem essa versão não
 # busca de novo (com centenas de celulares abertos, cada mudança não vira centenas de downloads repetidos).
-_versao = {'n': int(time.time() * 1000)}
+_versao = defaultdict(lambda: int(time.time() * 1000))
 
 
 def evento_em_andamento(db: Session) -> bool:
@@ -103,7 +106,7 @@ def _ms(d: datetime) -> int:
 
 def estado(db: Session, eu: Pessoa) -> dict:
     """Tudo o que a tela de publicações mostra, no formato de prototipo/community.js."""
-    org = eu.papel == 'organizacao'
+    org = eu.organiza
     def recentes(tipo, n):
         q = select(Publicacao).where(Publicacao.tipo == tipo).order_by(Publicacao.criada_em.desc(), Publicacao.id.desc()).limit(n)
         return db.scalars(q if org else q.where(Publicacao.oculta.is_(False))).all()
@@ -115,7 +118,7 @@ def estado(db: Session, eu: Pessoa) -> dict:
         vivos = {x.id for x in itens if x.tipo == 'post'}
         itens = [x for x in itens if x.tipo != 'comentario' or x.pai_id in vivos]
     pessoas = {p.id: p for p in db.scalars(select(Pessoa).where(Pessoa.id.in_({x.pessoa_id for x in itens})))} if itens else {}
-    v = {'versao': _versao['n'], 'semCredencial': not evento_em_andamento(db), 'posts': [], 'messages': [], 'comments': {}, 'likes': {}, 'bookmarks': {}, 'reports': [], 'moderation': {},
+    v = {'versao': _versao[evento_id()], 'semCredencial': not evento_em_andamento(db), 'posts': [], 'messages': [], 'comments': {}, 'likes': {}, 'bookmarks': {}, 'reports': [], 'moderation': {},
          'audit': [], 'mentionSeen': {}}
     ids = {x.id for x in itens}
     for x in itens:
@@ -150,8 +153,8 @@ def estado(db: Session, eu: Pessoa) -> dict:
 
 def _avisar(tipo: str = 'mudou') -> None:
     """Os celulares abertos buscam o estado de novo (o aviso não leva conteúdo)."""
-    _versao['n'] += 1
-    canal.publicar('publicacoes', {'tipo': tipo, 'versao': _versao['n']})
+    _versao[evento_id()] += 1
+    canal.publicar('publicacoes', {'tipo': tipo, 'versao': _versao[evento_id()]})
 
 
 @rota.get('', dependencies=[Depends(limitar('publicacoes'))])
@@ -161,7 +164,7 @@ def ver(versao: int | None = None, eu: Pessoa = Depends(pessoa_atual), db: Sessi
     organização, também o que está oculto, as denúncias e o histórico da moderação. Com `versao` igual à atual,
     responde só `{versao, igual: true, semCredencial}`."""
     contar('publicacoes-ver', str(eu.id), 60, msg='Muitas atualizações seguidas. Espere um pouco.')
-    if versao == _versao['n']:
+    if versao == _versao[evento_id()]:
         return {'versao': versao, 'igual': True, 'semCredencial': not evento_em_andamento(db)}
     return estado(db, eu)
 
@@ -212,7 +215,7 @@ def _foto(f: Foto) -> bytes:
 
 def _mencoes(lista: list[str], eu: Pessoa, db: Session) -> list[int]:
     ids = {i for i in (_id_interno(x, eu) for x in lista) if i is not None}
-    return sorted(db.scalars(select(Pessoa.id).where(Pessoa.id.in_(ids))).all()) if ids else []
+    return sorted(db.scalars(select(Pessoa.id).join(Participacao).where(Pessoa.id.in_(ids))).all()) if ids else []
 
 
 def _novo_id() -> str:
@@ -222,7 +225,7 @@ def _novo_id() -> str:
 def _agora_exato() -> datetime:
     """Com frações de segundo: duas mensagens no mesmo segundo ficam na ordem em que chegaram."""
     from zoneinfo import ZoneInfo
-    return datetime.now(ZoneInfo(config().fuso)).replace(tzinfo=None)
+    return datetime.now(ZoneInfo(fuso())).replace(tzinfo=None)
 
 
 @rota.post('', dependencies=[Depends(limitar('publicar'))])
@@ -323,7 +326,7 @@ def _apagar(db: Session, x: Publicacao) -> None:
     db.execute(delete(Publicacao).where(Publicacao.pai_id == x.id))
     for f in x.fotos or []:
         try:
-            arquivos.caminho(f['id']).unlink(missing_ok=True)
+            arquivos.apagar(f['id'])
         except ValueError:
             pass
     db.delete(x)
@@ -342,12 +345,12 @@ def _ocultar(db: Session, x: Publicacao, por: str, nota: str, acao: str = 'hide'
 def apagar(pid: str, eu: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """O autor apaga de vez o que é seu. A organização, num conteúdo de outra pessoa, tira do ar (fica no histórico)."""
     x = db.get(Publicacao, pid)
-    if not x or (x.oculta and eu.papel != 'organizacao'):
+    if not x or (x.oculta and not eu.organiza):
         raise HTTPException(404, 'Esta publicação não está mais disponível.')
     if x.pessoa_id == eu.id:
         _apagar(db, x)
         resultado = 'apagada'
-    elif eu.papel == 'organizacao':
+    elif eu.organiza:
         _ocultar(db, x, eu.nome, 'Excluída diretamente nas publicações.')
         resultado = 'oculta'
     else:
@@ -391,13 +394,24 @@ def denunciar(pid: str, n: NovaDenuncia, eu: Pessoa = Depends(_participante), db
 
 
 @rota.get('/fotos/{fid}')
-def foto(fid: str, eu: Pessoa = Depends(pessoa_atual)):
+def foto(fid: str, eu: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """Foto de uma publicação (só para quem entrou no app)."""
     try:
         cam = arquivos.caminho(fid)
     except ValueError:
         raise HTTPException(404)
+    from ..modelos import Arquivo
     if not cam.exists():
+        perfil = select(Pessoa.id).join(Participacao).where(Pessoa.foto_exibida == f'/api/publicacoes/fotos/{fid}')
+        if not db.scalar(perfil):
+            raise HTTPException(404)
+        cam = arquivos.caminho(fid, perfil=True)
+        if not cam.exists():
+            # Fotos de perfil anteriores à separação ficavam na raiz dos arquivos.
+            from ..evento_atual import no_evento
+            with no_evento(None):
+                cam = arquivos.caminho(fid)
+    if not cam.exists() or db.get(Arquivo, fid):
         raise HTTPException(404)
     return FileResponse(cam, media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=86400'})
 

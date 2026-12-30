@@ -3,8 +3,31 @@
    Avisos, trocas de sala e credenciamentos ficam em localStorage (etal-org) e chegam ao app aberto no mesmo navegador. */
 (() => {
   'use strict';
+  const { localStorage, sessionStorage, chave } = window.ETAL_EVENTO;
   const D = window.DATA,
     P = window.PLAN;
+  /* Nomes do evento, da instituição e do grupo (backend/app/marca.json, gerada em marca.js). */
+  const EVT = window.MARCA.evento.sigla,
+    INST = window.MARCA.instituicao.sigla,
+    GRUPO = window.MARCA.grupo?.sigla || '';
+  /* Módulos que o evento usa (marca.json → modulos). O que estiver desligado some do menu. */
+  const MOD = {
+    mapa: true,
+    campeonatos: true,
+    publicacoes: true,
+    avaliacoes: true,
+    suap: true,
+    ...(window.MARCA.modulos || {}),
+  };
+  if (window.MARCA.login?.metodos?.instituicao === false) MOD.suap = false;
+  const SECAO_MOD = {
+    planta: 'mapa',
+    salas: 'mapa',
+    campeonatos: 'campeonatos',
+    comunidade: 'publicacoes',
+    avaliacoes: 'avaliacoes',
+    suap: 'suap',
+  };
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -40,6 +63,7 @@
     star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9Z"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     sheet: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
     copy: '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
   };
   const ic = (n) =>
@@ -146,7 +170,7 @@
       render();
       return;
     }
-    if (e.key === KEY) {
+    if (e.key === chave(KEY)) {
       ORG = load();
       applyMoves();
       applyRooms();
@@ -399,7 +423,7 @@
     const conta = (id) => todos.filter((p) => p.saved.includes(id) || p.present.includes(id)).length;
     const porTipo = {};
     D.sessions
-      .filter((x) => x.id !== 'credenciamento')
+      .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
       .forEach((x) => (porTipo[x.type] = porTipo[x.type] || []).push(x));
     const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel === v ? 'selected' : ''}>${esc(t)}</option>`;
     const cursos = [...new Set(todos.map((p) => p.course).filter(Boolean))].sort();
@@ -413,15 +437,19 @@
       )
       .join('')}</select></label>
       <label class="fld">Situação na atividade<select data-filtro="fsit" ${state.fativ ? '' : 'disabled'}>${SITUACOES.map(([k, t]) => opt(k, t, state.fsit)).join('')}</select></label>
-      <label class="fld">NADIC<select data-filtro="fnadic">${[
-        ['', 'Todos'],
-        ['bolsista', 'Bolsistas'],
-        ['ex', 'Ex-bolsistas'],
-        ['nao', 'Não são do NADIC'],
-        ['sem', 'Sem perfil preenchido'],
-      ]
-        .map(([v, t]) => opt(v, t, state.fnadic))
-        .join('')}</select></label>
+      ${
+        GRUPO
+          ? `<label class="fld">${GRUPO}<select data-filtro="fnadic">${[
+              ['', 'Todos'],
+              ['bolsista', 'Bolsistas'],
+              ['ex', 'Ex-bolsistas'],
+              ['nao', `Não são do ${GRUPO}`],
+              ['sem', 'Sem perfil preenchido'],
+            ]
+              .map(([v, t]) => opt(v, t, state.fnadic))
+              .join('')}</select></label>`
+          : ''
+      }
       <label class="fld">Curso<select data-filtro="fcurso"><option value="">Todos</option>${cursos.map((c) => opt(c, c, state.fcurso)).join('')}</select></label>
       <label class="fld">Interesse ou linguagem<select data-filtro="flang"><option value="">Todos</option>${langs.map((c) => opt(c, c, state.flang)).join('')}</select></label>`;
   }
@@ -778,7 +806,8 @@
     ['suap', 'Presenças no SUAP', 'check'],
     ['equipe', 'Equipe e monitores', 'users'],
     ['sistema', 'Servidor', 'pulse'],
-  ];
+    ['configuracoes', 'Configurações do evento', 'gear'],
+  ].filter(([id]) => !SECAO_MOD[id] || MOD[SECAO_MOD[id]]);
   const state = {
     day: D.now.day,
     ptype: 'todos',
@@ -799,7 +828,9 @@
   };
   const current = () => (SECTIONS.find(([k]) => `#${k}` === location.hash) || SECTIONS[0])[0];
   /* No celular a barra lateral vira uma barra de abas embaixo: as quatro seções do dia a dia e "Mais" (as outras). */
-  const PRINCIPAIS = ['visao', 'planta', 'programacao', 'participantes'];
+  const PRINCIPAIS = ['visao', 'planta', 'programacao', 'participantes'].filter((id) =>
+    SECTIONS.some(([k]) => k === id),
+  );
   const CURTO = { visao: 'Início', planta: 'Planta', programacao: 'Agenda', participantes: 'Pessoas' };
   function nav() {
     const k = current();
@@ -817,7 +848,7 @@
     dlg.className = 'sheet';
     dlg.innerHTML = `<nav class="mais-lista">${SECTIONS.filter(([id]) => !PRINCIPAIS.includes(id))
       .map(([id, t, i]) => `<a href="#${id}" data-act="close">${ic(i)}${t}</a>`)
-      .join('')}<a href="./" target="_blank" rel="noopener">${ic('open')}Abrir o app</a></nav>`;
+      .join('')}<a href="./?origem=painel" target="_blank" rel="noopener">${ic('open')}Abrir o app</a></nav>`;
     dlg.showModal();
     dlg.addEventListener(
       'click',
@@ -967,11 +998,11 @@
       const a = list.filter((p) => p.ifrn).length,
         b = list.length - a;
       const pa = Math.round((a / list.length) * 100);
-      return `<div class="stack-row"><span>${label}</span><div class="stack" role="img" aria-label="${label}: ${a} do IFRN, ${b} visitantes">
-        <div style="flex:${a};background:var(--s-ifrn)" data-tip="${label} do IFRN: ${a} (${pa}%)" tabindex="0">${a} · ${pa}%</div>
+      return `<div class="stack-row"><span>${label}</span><div class="stack" role="img" aria-label="${label}: ${a} do ${INST}, ${b} visitantes">
+        <div style="flex:${a};background:var(--s-ifrn)" data-tip="${label} do ${INST}: ${a} (${pa}%)" tabindex="0">${a} · ${pa}%</div>
         <div style="flex:${b};background:var(--s-vis)" data-tip="${label} visitantes: ${b} (${100 - pa}%)" tabindex="0">${b}</div></div></div>`;
     };
-    return `<ul class="legend"><li><i style="background:var(--s-ifrn)"></i>IFRN</li><li><i style="background:var(--s-vis)"></i>Visitantes</li></ul>
+    return `<ul class="legend"><li><i style="background:var(--s-ifrn)"></i>${INST}</li><li><i style="background:var(--s-vis)"></i>Visitantes</li></ul>
       ${row(API ? 'No app' : 'Inscritos', pessoas())}${row('Credenciados', pessoas().filter(credOf))}`;
   }
   function cityBars() {
@@ -1085,7 +1116,164 @@
   /* Plano B (docs/contingencia.md): listas em papel para imprimir e o lançamento delas depois. */
   let papelResultado = '';
   let inscImportResultado = '';
+  /* ---------- Configurações do evento ----------
+     Nome, logo, cor, formas de entrar e módulos. Salvar guarda no servidor (PUT /api/org/configuracoes) e neste
+     navegador; o app e os painéis aplicam por cima do marca.json ao abrir (marca-ajustes.js). Sem servidor, fica só
+     neste navegador, para demonstração. */
+  const CFG_METODOS = [
+    ['instituicao', 'SUAP', 'Botão do SUAP primeiro; matrícula e senha só de reserva.'],
+    ['email', 'Link no e-mail', 'Para quem não tem conta nas outras.'],
+    ['google', 'Google', 'Qualquer conta; o domínio diz se é aluno ou servidor.'],
+    ['microsoft', 'Microsoft', 'Precisa da chave do Azure no servidor.'],
+    ['sigaa', 'SIGAA', 'Precisa da chave da universidade.'],
+    ['cafe', 'CAFe', 'Precisa da adesão da instituição à RNP.'],
+  ];
+  const CFG_MODULOS = [
+    ['mapa', 'Mapa e planta', 'Mapa do campus no app e planta ao vivo no painel.'],
+    ['publicacoes', 'Publicações', 'Mural de fotos e recados entre participantes.'],
+    ['campeonatos', 'Campeonatos', 'Chaves, inscrições e resultados.'],
+    ['avaliacoes', 'Avaliações', 'Nota e comentário depois de cada atividade.'],
+    ['suap', 'Presenças no SUAP', 'Envio das presenças para o SUAP.'],
+  ];
+  let cfgS = null;
+  let cfgErro = '';
+  let cfgBuscando = false;
+  let cfgRasc = null;
+  const cfgClone = (o) => JSON.parse(JSON.stringify(o || {}));
+  const cfgDoArquivo = () => {
+    const B = window.MARCA_BASE || window.MARCA;
+    return {
+      app: {
+        nome: B.app.nome,
+        curto: B.app.curto,
+        palavra: B.app.palavra,
+        complemento: B.app.complemento || '',
+        cor: B.app.cor,
+        icone: B.app.icone || '',
+      },
+      login: {
+        metodos: {
+          instituicao: true,
+          email: true,
+          google: true,
+          microsoft: false,
+          sigaa: false,
+          cafe: false,
+          ...(B.login?.metodos || {}),
+        },
+      },
+      modulos: { mapa: true, campeonatos: true, publicacoes: true, avaliacoes: true, suap: true, ...(B.modulos || {}) },
+      visual: { horizonte: B.visual?.horizonte || 'serra' },
+    };
+  };
+  const cfgMesclar = (a, b) => {
+    for (const [k, v] of Object.entries(b || {}))
+      if (v && typeof v === 'object' && a[k] && typeof a[k] === 'object') cfgMesclar(a[k], v);
+      else a[k] = v;
+    return a;
+  };
+  async function cfgCarregar() {
+    if (cfgBuscando) return;
+    cfgBuscando = true;
+    try {
+      if (window.ETAL_API) {
+        const r = await window.ETAL_API.get('/api/org/configuracoes');
+        cfgS = {
+          arquivo: cfgMesclar(cfgDoArquivo(), r.arquivo),
+          ajustes: r.ajustes || {},
+          atualizadoEm: r.atualizadoEm,
+        };
+      } else {
+        const g = window.MARCA_AJUSTES?.atual;
+        cfgS = { arquivo: cfgDoArquivo(), ajustes: g?.ajustes || {}, atualizadoEm: g?.atualizadoEm || null };
+      }
+      cfgRasc = cfgMesclar(cfgClone(cfgS.arquivo), cfgClone(cfgS.ajustes));
+      cfgErro = '';
+    } catch (x) {
+      cfgErro = x.message;
+    } finally {
+      cfgBuscando = false;
+    }
+    if (current() === 'configuracoes') render();
+  }
+  /* só o que difere do arquivo vira ajuste */
+  const cfgDiferenca = (rasc, arq) => {
+    const out = {};
+    for (const [k, v] of Object.entries(rasc)) {
+      if (v && typeof v === 'object') {
+        const d = cfgDiferenca(v, arq?.[k] || {});
+        if (Object.keys(d).length) out[k] = d;
+      } else if (v !== arq?.[k] && !(v === '' && !arq?.[k])) out[k] = v;
+    }
+    return out;
+  };
+  const cfgGet = (cam) => cam.split('.').reduce((o, k) => o?.[k], cfgRasc);
+  const cfgSet = (cam, v) => {
+    const ks = cam.split('.');
+    const fim = ks.pop();
+    ks.reduce((o, k) => (o[k] = o[k] || {}), cfgRasc)[fim] = v;
+  };
+  const cfgTg = (grupo, chave, rotulo, nota) => {
+    const on = !!cfgGet(`${grupo}.${chave}`);
+    return `<label class="cfg-tg"><span><b>${esc(rotulo)}</b><small>${esc(nota)}</small></span><input type="checkbox" data-cfg="${grupo}.${chave}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+  };
+  const cfgPrevia = () => {
+    const a = cfgRasc.app;
+    const logo = window.ETAL_EVENTO.url(a.icone) || 'assets/icon.svg';
+    const metodos = CFG_METODOS.filter(([k]) => cfgRasc.login.metodos[k]);
+    return `<div class="cfg-previa" style="--p:${esc(a.cor)}">
+        <div class="cfg-previa-topo"><img src="${esc(logo)}" alt=""><b>${esc(a.palavra)}</b> ${esc(a.complemento || '')}</div>
+        <p>Entrar no ${esc(a.nome)}</p>
+        ${metodos.map(([k, t], i) => `<span class="cfg-previa-bt ${i ? '' : 'p'}">Entrar com ${esc(k === 'email' ? 'link no e-mail' : t)}</span>`).join('') || '<em>Nenhuma forma de entrar ligada.</em>'}
+      </div>`;
+  };
   const Views = {
+    configuracoes() {
+      if (!cfgS) {
+        setTimeout(cfgCarregar);
+        return `<section class="card"><h2>Configurações do evento</h2><p>${cfgErro ? esc(cfgErro) : 'Carregando…'}</p></section>`;
+      }
+      const a = cfgRasc.app;
+      const mudou = Object.keys(cfgDiferenca(cfgRasc, cfgS.arquivo)).length > 0;
+      const salvo = cfgS.atualizadoEm
+        ? `Salvo em ${new Date(cfgS.atualizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`
+        : 'Ainda igual ao arquivo da marca.';
+      const semServidor = window.ETAL_API ? '' : ' Sem servidor, fica só neste navegador.';
+      return `<p class="cfg-sub">Tudo aqui vale para o app, o painel e a tela do QR. ${salvo}${semServidor}</p>
+        <form class="cfg" data-form="configuracoes">
+          <div class="grid g-2">
+            <section class="card"><h2>Marca</h2>
+              <div class="cfg-campos">
+                <label class="fld">Nome do app<input name="app.nome" value="${esc(a.nome)}" maxlength="40" required></label>
+                <label class="fld">Nome curto<input name="app.curto" value="${esc(a.curto)}" maxlength="20" required></label>
+                <label class="fld">Palavra do topo<input name="app.palavra" value="${esc(a.palavra)}" maxlength="20" required></label>
+                <label class="fld">Complemento<input name="app.complemento" value="${esc(a.complemento || '')}" maxlength="20"></label>
+                <label class="fld">Cor principal<span class="cfg-cor"><input type="color" name="app.cor" value="${esc(a.cor)}"><code>${esc(a.cor)}</code></span></label>
+                <label class="fld">Topo da tela inicial<select name="visual.horizonte">
+                  <option value="serra" ${cfgRasc.visual.horizonte === 'serra' ? 'selected' : ''}>Serra (serve para qualquer lugar)</option>
+                  <option value="campus" ${cfgRasc.visual.horizonte === 'campus' ? 'selected' : ''}>Prédio do campus de Pau dos Ferros</option>
+                </select></label>
+              </div>
+              <div class="cfg-logo"><img src="${esc(window.ETAL_EVENTO.url(a.icone) || 'assets/icon.svg')}" alt="Logo atual">
+                <span><b>Logo</b><small>PNG, JPG ou WebP, até 2 MB. Fica quadrada, até 512 px.</small></span>
+                <label class="btn soft sm">Trocar<input type="file" accept="image/png,image/jpeg,image/webp" data-cfg-logo hidden></label>
+                ${a.icone ? '<button type="button" class="btn ghost sm" data-act="cfg-sem-logo">Usar a do arquivo</button>' : ''}
+              </div>
+            </section>
+            <section class="card"><h2>Como fica a entrada</h2>${cfgPrevia()}</section>
+            <section class="card"><h2>Formas de entrar</h2>
+              ${CFG_METODOS.map(([k, t, n]) => cfgTg('login.metodos', k, t, n)).join('')}
+            </section>
+            <section class="card"><h2>Módulos</h2>
+              ${CFG_MODULOS.map(([k, t, n]) => cfgTg('modulos', k, t, n)).join('')}
+            </section>
+          </div>
+          <div class="cfg-acoes">
+            <button type="submit" class="btn primary" ${mudou || Object.keys(cfgS.ajustes).length ? '' : 'disabled'}>Salvar e aplicar</button>
+            <button type="button" class="btn soft" data-act="cfg-padrao" ${Object.keys(cfgS.ajustes).length || mudou ? '' : 'disabled'}>Voltar ao arquivo da marca</button>
+          </div>
+        </form>`;
+    },
     contingencia() {
       const API = window.ETAL_API;
       if (!API)
@@ -1095,7 +1283,7 @@
       return `<div class="grid g-2">
           <section class="card"><h2>Imprimir antes de cada dia</h2>
             <p>Se o app, a internet ou o servidor caírem, a equipe passa a lista em papel na sala e na recepção. Cada folha já vem com quem salvou a atividade na agenda, mais linhas em branco.</p>
-            <div class="cont-acoes">${D.days.map((d) => link(`/api/org/listas-papel?dia=${d.day}`, `${ic('download')}Listas do dia ${d.day}`)).join('')}${link('/api/org/qrs', `${ic('grid')}QRs das salas`)}</div>
+            <div class="cont-acoes">${D.days.map((d) => link(`/api/org/listas-papel?dia=${d.day}`, `${ic('download')}Listas do dia ${d.day}`)).join('')}${link('/api/org/qrs', `${ic('grid')}QRs das salas`)}<a class="btn primary sm" target="_blank" rel="noopener" href="telao.html">${ic('grid')}Tela de QR da sala</a></div>
             <h2 class="mt">Guardar uma cópia agora</h2>
             <p>Para ter os dados mesmo se o servidor sair do ar.</p>
             <div class="cont-acoes">${link('/api/org/presencas.csv', `${ic('download')}Presenças (CSV)`)}${link('/api/org/credenciados.csv', `${ic('download')}Credenciados (CSV)`)}</div>
@@ -1103,7 +1291,7 @@
           <section class="card"><h2>Lançar lista em papel</h2>
             <form data-form="papel" class="cont-form">
               <label class="fld">Lista<select name="atividade"><option value="">Credenciamento (recepção)</option>${D.sessions
-                .filter((x) => x.id !== 'credenciamento')
+                .filter((x) => x.type?.toLowerCase() !== 'credenciamento')
                 .map((x) => `<option value="${esc(x.id)}">${esc(x.short)} · ${x.day}/11 ${x.time}</option>`)
                 .join('')}</select></label>
               <label class="fld">Matrículas ou e-mails<textarea name="pessoas" rows="7" required placeholder="Um por linha, como estão na folha"></textarea><small>Quem ainda não estava credenciado é credenciado junto. A presença fica marcada como manual.</small></label>
@@ -1435,11 +1623,11 @@
       };
       const perfilTxt = (p) =>
         p.profile
-          ? `${p.nadic === 'bolsista' ? '<span class="pill ifrn">NADIC</span> ' : p.nadic === 'ex' ? '<span class="pill vis">Ex-NADIC</span> ' : ''}<small>${esc([...(p.langs || []), ...(p.areas || [])].slice(0, 3).join(' · '))}</small>`
+          ? `${p.nadic === 'bolsista' ? `<span class="pill ifrn">${GRUPO}</span> ` : p.nadic === 'ex' ? `<span class="pill vis">Ex-${GRUPO}</span> ` : ''}<small>${esc([...(p.langs || []), ...(p.areas || [])].slice(0, 3).join(' · '))}</small>`
           : '<small class="muted">Sem perfil</small>';
       return `<section class="card"><div class="toolbar">${seg('ptype', [
         ['todos', 'Todos'],
-        ['ifrn', 'IFRN'],
+        ['ifrn', INST],
         ['vis', 'Visitantes'],
       ])}${seg('pstat', [
         ['todos', 'Todos'],
@@ -1458,7 +1646,7 @@
           .map((p) => {
             const c = credOf(p);
             return `<tr><td class="title"><b>${esc(p.name)}${p.here ? ' <span class="pill vis">neste aparelho</span>' : ''}</b><small>${esc(p.email)}</small></td>
-          <td>${p.ifrn ? `<span class="pill ifrn">IFRN</span> ${esc(p.course)}` : `<span class="pill vis">Visitante</span> ${esc(p.kind || '')}${p.city ? ` · ${esc(p.city)}` : ''}`}</td><td class="num">${esc(p.code || p.id)}</td>
+          <td>${p.ifrn ? `<span class="pill ifrn">${INST}</span> ${esc(p.course)}` : `<span class="pill vis">Visitante</span> ${esc(p.kind || '')}${p.city ? ` · ${esc(p.city)}` : ''}`}</td><td class="num">${esc(p.code || p.id)}</td>
           <td>${ativTxt(p)}</td><td>${perfilTxt(p)}</td>
           <td>${c ? `<span class="pill ok">${ic('check')}às ${c}</span>` : '<span class="pill wait">Pendente</span>'}</td>
           <td class="r">${API ? `<button class="btn soft sm" data-act="presenca-individual" data-id="${esc(p.id)}">Registrar presença</button>` : ''}${c ? '' : `<button class="btn soft sm" data-act="cred" data-id="${esc(p.id)}" type="button">Credenciar</button>`}</td></tr>`;
@@ -1477,9 +1665,9 @@
       const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0);
       const nadic = Object.fromEntries(d.nadic);
       return `<div class="grid g-kpi">
-          <section class="card kpi"><b>${d.pessoas}</b><span>pessoas no app</span><small>${d.ifrn} do IFRN · ${d.visitantes} visitantes</small></section>
+          <section class="card kpi"><b>${d.pessoas}</b><span>pessoas no app</span><small>${d.ifrn} do ${INST} · ${d.visitantes} visitantes</small></section>
           <section class="card kpi"><b>${pc(d.perfis, d.pessoas)}%</b><span>preencheram o perfil</span><span class="bar"><i style="width:${pc(d.perfis, d.pessoas)}%"></i></span><small>${d.perfis} perfis · ${d.perfisPublicos} visíveis</small></section>
-          <section class="card kpi"><b>${nadic.bolsista || 0}</b><span>bolsistas do NADIC</span><small>${nadic.ex || 0} ex-bolsistas · ${nadic.nao || 0} não são</small></section>
+          ${GRUPO ? `<section class="card kpi"><b>${nadic.bolsista || 0}</b><span>bolsistas do ${GRUPO}</span><small>${nadic.ex || 0} ex-bolsistas · ${nadic.nao || 0} não são</small></section>` : ''}
           <section class="card kpi"><b>${d.publicacoes.posts}</b><span>publicações</span><small>${d.publicacoes.comentarios} comentários · ${d.publicacoes.mensagens} mensagens no chat</small></section>
         </div>
         <div class="grid g-2 mt">
@@ -1668,7 +1856,7 @@
     if (API) {
       API.post('/api/org/avisos', {
         titulo: title,
-        texto: text || 'Aviso da organização do ETAL.',
+        texto: text || `Aviso da organização do ${EVT}.`,
         atividade: activity || null,
       })
         .then(() => toast('Aviso enviado para todos'))
@@ -1679,7 +1867,7 @@
       id: `n${Date.now()}`,
       time: stamp(),
       title,
-      text: text || 'Aviso da organização do ETAL.',
+      text: text || `Aviso da organização do ${EVT}.`,
       to: to || '',
     });
     save();
@@ -2053,7 +2241,7 @@
             ],
             ...filtrados().map((p) => [
               p.name,
-              p.ifrn ? 'IFRN' : 'Visitante',
+              p.ifrn ? INST : 'Visitante',
               p.ifrn ? p.course : p.city,
               p.code || p.id,
               p.email,
@@ -2091,6 +2279,16 @@
             ? API.put('/api/org/suap/auto', { ligado: !suapS.auto })
             : API.del('/api/org/suap/sessao');
       feito.catch((x) => toast(x.message)).finally(() => suapCarregar());
+      return;
+    }
+    if (a === 'cfg-padrao') {
+      el.disabled = true;
+      cfgSalvar({}).catch((x) => toast(x.message));
+      return;
+    }
+    if (a === 'cfg-sem-logo') {
+      cfgSet('app.icone', cfgS.arquivo.app.icone || '');
+      render();
       return;
     }
     if (a === 'sala-editar') {
@@ -2283,7 +2481,7 @@
       const dlg = $('#dlg');
       dlg.className = '';
       const opts = D.sessions
-        .filter((s) => s.id !== 'credenciamento')
+        .filter((s) => s.type?.toLowerCase() !== 'credenciamento')
         .map(
           (s) =>
             `<option value="${esc(s.id)}" ${s.id === state.fativ ? 'selected' : ''}>${esc(s.date || s.day)} · ${esc(s.time)} · ${esc(s.title)}</option>`,
@@ -2324,8 +2522,82 @@
       e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     }
   });
+  /* Configurações do evento: os campos mudam o rascunho; a prévia acompanha sem redesenhar a tela inteira. */
+  const cfgAtualizarPrevia = () => {
+    const box = document.querySelector('.cfg-previa');
+    if (box) box.outerHTML = cfgPrevia();
+    const mudou = Object.keys(cfgDiferenca(cfgRasc, cfgS.arquivo)).length > 0 || Object.keys(cfgS.ajustes).length > 0;
+    document.querySelectorAll('.cfg-acoes .btn').forEach((b) => (b.disabled = !mudou));
+  };
+  document.addEventListener('input', (e) => {
+    const f = e.target.closest('form[data-form="configuracoes"]');
+    if (!f || !e.target.name) return;
+    cfgSet(e.target.name, e.target.value);
+    if (e.target.type === 'color') e.target.nextElementSibling.textContent = e.target.value;
+    cfgAtualizarPrevia();
+  });
+  document.addEventListener('change', (e) => {
+    const cam = e.target.dataset?.cfg;
+    if (cam) {
+      cfgSet(cam, e.target.checked);
+      cfgAtualizarPrevia();
+      return;
+    }
+    if (!e.target.matches('[data-cfg-logo]')) return;
+    const arq = e.target.files?.[0];
+    if (!arq) return;
+    if (arq.size > 2 * 1024 * 1024) return toast('Logo grande demais (até 2 MB)');
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+      try {
+        const url = window.ETAL_API
+          ? (await window.ETAL_API.post('/api/org/configuracoes/logo', { dados: leitor.result })).url
+          : leitor.result;
+        cfgSet('app.icone', url);
+        render();
+      } catch (x) {
+        toast(x.message);
+      }
+    };
+    leitor.readAsDataURL(arq);
+  });
+  async function cfgSalvar(ajustes) {
+    let r = { ajustes, atualizadoEm: new Date().toISOString() };
+    if (window.ETAL_API) {
+      const s = await window.ETAL_API.put('/api/org/configuracoes', ajustes);
+      r = { ajustes: s.ajustes, atualizadoEm: s.atualizadoEm };
+    }
+    window.MARCA_AJUSTES?.guardar(r);
+    try {
+      sessionStorage.setItem(
+        'cfg-aviso',
+        Object.keys(ajustes).length ? 'Configurações aplicadas' : 'De volta ao arquivo da marca',
+      );
+    } catch (_) {
+      /* sem armazenamento */
+    }
+    location.reload();
+  }
+  try {
+    const aviso = sessionStorage.getItem('cfg-aviso');
+    if (aviso) {
+      sessionStorage.removeItem('cfg-aviso');
+      setTimeout(() => toast(aviso), 300);
+    }
+  } catch (_) {
+    /* sem armazenamento */
+  }
   document.addEventListener('submit', (e) => {
     const f = e.target;
+    if (f.dataset.form === 'configuracoes') {
+      e.preventDefault();
+      f.querySelectorAll('.cfg-acoes .btn').forEach((b) => (b.disabled = true));
+      cfgSalvar(cfgDiferenca(cfgRasc, cfgS.arquivo)).catch((x) => {
+        toast(x.message);
+        cfgAtualizarPrevia();
+      });
+      return;
+    }
     if (f.dataset.form === 'presenca-individual') {
       e.preventDefault();
       const btn = f.querySelector('[type=submit]');
@@ -2683,7 +2955,7 @@
     if (!me.person.org) {
       $('#nav').innerHTML = '';
       $('#title').textContent = 'Painel da organização';
-      view.innerHTML = `<section class="card"><h2>Só para a organização do ETAL</h2><p class="sub">Você entrou como ${esc(me.person.name)}, que não está na lista da organização. Se deveria estar, peça para incluírem a sua matrícula ou o seu e-mail e entre de novo.</p><a class="btn primary" href="./">Voltar ao ETAL</a></section>`;
+      view.innerHTML = `<section class="card"><h2>Só para a organização do ${EVT}</h2><p class="sub">Você entrou como ${esc(me.person.name)}, que não está na lista da organização. Se deveria estar, peça para incluírem a sua matrícula ou o seu e-mail e entre de novo.</p><a class="btn primary" href="./?origem=painel">Voltar ao ETAL</a></section>`;
       return;
     }
     const sync = async () => {
@@ -2750,7 +3022,7 @@
      navegador, junto com o /demo. */
   async function demoProgramacao() {
     try {
-      const r = await fetch('/api/programacao', { credentials: 'omit' });
+      const r = await fetch(window.ETAL_EVENTO.url('/api/programacao'), { credentials: 'omit' });
       const prog = r.ok ? await r.json() : null;
       if (prog?.sessions?.length) {
         D.sessions.splice(0, D.sessions.length, ...prog.sessions.map((x) => ({ ...x })));

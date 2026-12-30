@@ -1,0 +1,21 @@
+[
+  {"sigla": "IFAC", "nome": "Instituto Federal do Acre", "uf": "AC", "sistema": "suap", "url": "https://suap.ifac.edu.br"},
+  {"sigla": "IFAL", "nome": "Instituto Federal de Alagoas", "uf": "AL", "sistema": "suap", "url": "https://suap.ifal.edu.br"},
+  {"sigla": "IFB", "nome": "Instituto Federal de Brasília", "uf": "DF", "sistema": "suap", "url": "https://suap.ifb.edu.br"},
+  {"sigla": "IFF", "nome": "Instituto Federal Fluminense", "uf": "RJ", "sistema": "suap", "url": "https://suap.iff.edu.br"},
+  {"sigla": "IFGoiano", "nome": "Instituto Federal Goiano", "uf": "GO", "sistema": "suap", "url": "https://suap.ifgoiano.edu.br"},
+  {"sigla": "IFMA", "nome": "Instituto Federal do Maranhão", "uf": "MA", "sistema": "suap", "url": "https://suap.ifma.edu.br"},
+  {"sigla": "IFMG", "nome": "Instituto Federal de Minas Gerais", "uf": "MG", "sistema": "suap", "url": "https://suap.ifmg.edu.br"},
+  {"sigla": "IFPE", "nome": "Instituto Federal de Pernambuco", "uf": "PE", "sistema": "suap", "url": "https://suap.ifpe.edu.br"},
+  {"sigla": "IFPI", "nome": "Instituto Federal do Piauí", "uf": "PI", "sistema": "suap", "url": "https://suap.ifpi.edu.br"},
+  {"sigla": "IFRN", "nome": "Instituto Federal do Rio Grande do Norte", "uf": "RN", "sistema": "suap", "url": "https://suap.ifrn.edu.br"},
+  {"sigla": "IFRO", "nome": "Instituto Federal de Rondônia", "uf": "RO", "sistema": "suap", "url": "https://suap.ifro.edu.br"},
+  {"sigla": "IFRR", "nome": "Instituto Federal de Roraima", "uf": "RR", "sistema": "suap", "url": "https://suap.ifrr.edu.br"},
+  {"sigla": "IFS", "nome": "Instituto Federal de Sergipe", "uf": "SE", "sistema": "suap", "url": "https://suap.ifs.edu.br"},
+  {"sigla": "IFSertãoPE", "nome": "Instituto Federal do Sertão Pernambucano", "uf": "PE", "sistema": "suap", "url": "https://suap.ifsertao-pe.edu.br"},
+  {"sigla": "IFSul", "nome": "Instituto Federal Sul-rio-grandense", "uf": "RS", "sistema": "suap", "url": "https://suap.ifsul.edu.br"},
+  {"sigla": "IFTO", "nome": "Instituto Federal do Tocantins", "uf": "TO", "sistema": "suap", "url": "https://suap.ifto.edu.br"},
+  {"sigla": "UFRN", "nome": "Universidade Federal do Rio Grande do Norte", "uf": "RN", "sistema": "sigaa"},
+  {"sigla": "UFERSA", "nome": "Universidade Federal Rural do Semi-Árido", "uf": "RN", "sistema": "cafe"},
+  {"sigla": "UERN", "nome": "Universidade do Estado do Rio Grande do Norte", "uf": "RN", "sistema": "cafe"}
+]

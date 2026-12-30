@@ -280,3 +280,51 @@
 :root[data-theme='dark'] .cp-ctf .cp-hex {
   background: #1d4a52;
 }
+
+/* "Inscrever" no cartão da agenda (inscrição direto no app) */
+.insc-ja {
+  flex: none;
+  align-self: center;
+  min-height: 40px;
+  margin-right: 6px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.insc-ja[aria-busy] {
+  opacity: 0.55;
+}
+.insc-ja.cheio {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  background: none;
+  color: var(--muted);
+}
+.insc-form .field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.ag-prazo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--blue-50);
+  color: var(--accent-ink);
+  font-size: 14px;
+}
+.ag-prazo .i {
+  width: 18px;
+  height: 18px;
+}

@@ -22,9 +22,11 @@ function apiPerson(p) {
     serverId: p.id,
   };
 }
-function apiState(me) {
+function apiState(me, pagina) {
   Object.keys(D.person).forEach((k) => delete D.person[k]);
   applyProfile(apiPerson(me.person));
+  /* código assinado que vai no QR do crachá, para o monitor registrar a presença lendo esse QR */
+  D.person.qrPresenca = me.qrPresenca || null;
   S.saved = new Set(me.saved);
   S.inscricoes = new Set(me.inscricoes || []);
   S.cadastroSuap = me.cadastroSuap ? { ...me.cadastroSuap, pessoa: me.person.id } : null;
@@ -46,7 +48,21 @@ function apiState(me) {
   /* o convite "Monte seu perfil" já apareceu para esta pessoa (em qualquer aparelho): não abre de novo */
   if (me.profileInviteSeen) prefs.set(`etal-cartao-pulado:${D.person.id}`, '1');
   visualSincronizar(me.person);
+  S.inscricaoEvento = inscricaoEvento(pagina);
+  if (!pagina) carregarInscricaoEvento();
 }
+async function carregarInscricaoEvento() {
+  const pessoa = D.person.serverId;
+  const pagina = await API.get('/api/pagina').catch(() => null);
+  if (!pagina || pessoa !== D.person.serverId) return;
+  const aviso = inscricaoEvento(pagina);
+  if (aviso === (S.inscricaoEvento || '')) return;
+  S.inscricaoEvento = aviso;
+  if (S.auth && top().s === 'home' && !lgPending) rerender();
+}
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && API && S.auth) carregarInscricaoEvento();
+});
 /* Nome e foto do "Editar nome e foto": o servidor manda. Quem trocou só no aparelho, antes de isso ir para o servidor,
    manda uma vez agora; se o servidor já tem os escolhidos, a cópia antiga do aparelho sai. */
 function visualSincronizar(p) {
@@ -187,11 +203,24 @@ setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
 function abrirQrDeEntrada() {
   if (!API) return false;
-  const token = sessionStorage.getItem('etal-qr');
-  if (!token) return false;
-  sessionStorage.removeItem('etal-qr');
+  let q = null;
+  try {
+    q = JSON.parse(localStorage.getItem('etal-qr'));
+  } catch (_) {
+    /* sem QR guardado */
+  }
+  localStorage.removeItem('etal-qr');
+  if (!q || Date.now() - q.em > 36e5) return false;
+  const token = q.token;
   setTimeout(() => apiQr(token), 600);
   return true;
+}
+/* O QR venceu ou não é do evento: é só escanear o que está na tela agora. */
+function qrInvalido(texto = 'QR Code inválido, escaneie novamente.') {
+  openOverlay(
+    `<div class="org-card qr-invalido" role="alertdialog" aria-label="QR Code inválido"><span class="qi-ic">${ic('qr')}</span><h2>${esc(texto)}</h2><button class="btn primary big" data-act="closeov">Entendi</button></div>`,
+    'manual',
+  );
 }
 async function apiQr(token) {
   openOverlay(Overlays.scan('ler'), 'scan');
@@ -234,7 +263,10 @@ async function apiScan(hit) {
       scanSheet(pendenteResult(q));
       return;
     }
-    closeOverlay(() => toast(falhaDeRede(x) ? 'Sem internet, e esse QR não é do ETAL.' : x.message));
+    closeOverlay(() => {
+      if ([400, 409].includes(x.status)) qrInvalido(x.message);
+      else toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message);
+    });
     return;
   }
   const first = !S.credAt;
@@ -457,7 +489,7 @@ function qrPendente() {
   setTimeout(() => {
     openOverlay(Overlays.scan(), 'scan');
     setTimeout(() => {
-      if (!demoHit(t)) toast('Esse QR não é de uma atividade do ETAL.');
+      if (!demoHit(t)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
     }, 650);
   }, 500);
 }
@@ -548,7 +580,7 @@ function trackDraw() {
   svg.dataset.state = trk.state;
   svg.classList.add('on');
   const top = P.reduce((m, p) => (p.y < m.y ? p : m), P[0]);
-  tag.textContent = { lock: 'QR reconhecido', ok: 'QR do ETAL', outro: 'Não é do ETAL' }[trk.state] || 'Lendo…';
+  tag.textContent = { lock: 'QR reconhecido', ok: `QR do ${EVT}`, outro: `Não é do ${EVT}` }[trk.state] || 'Lendo…';
   tag.dataset.state = trk.state;
   tag.style.transform = `translate(${cx.toFixed(0)}px, ${(top.y - 34).toFixed(0)}px) translateX(-50%)`;
   tag.classList.add('on');
@@ -563,7 +595,9 @@ async function camStart() {
   };
   if (!video) return;
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    say('A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ETAL Connect e registra a presença.');
+    say(
+      `A câmera só abre com o app em HTTPS. Use a câmera do celular: ela abre o ${M.app.nome} e registra a presença.`,
+    );
     return;
   }
   camStop();
@@ -623,6 +657,19 @@ async function camStart() {
             () => {
               if (me.stop) return;
               const id = idPerfilQr(hit);
+              if (id && monitorLe) {
+                medir('qr_lido', { tipo_qr: 'cracha' });
+                monitorRegistrar(hit, id).finally(() => {
+                  if (me.stop) return;
+                  root?.removeAttribute('data-busy');
+                  root?.classList.remove('is-locked');
+                  trackReset();
+                  ultimoCodigo = undefined;
+                  firm = 0;
+                  setTimeout(tick, 1200);
+                });
+                return;
+              }
               if (id) {
                 medir('qr_lido', { tipo_qr: 'perfil' });
                 closeOverlay(() => push('pessoa', { id }));
@@ -635,7 +682,7 @@ async function camStart() {
               }
               freezeCam();
               root?.removeAttribute('data-busy');
-              if (!demoHit(hit)) toast('Esse QR não é de uma atividade do ETAL.');
+              if (!demoHit(hit)) toast(`Esse QR não é de uma atividade do ${EVT}.`);
             },
             reduce ? 150 : 900,
           );
@@ -645,7 +692,7 @@ async function camStart() {
           if (!qrInvalidoMedido) medir('qr_falhou', { motivo: 'invalido' });
           qrInvalidoMedido = true;
           warned = Date.now();
-          say('Esse QR não é do ETAL. Procure o QR da sala ou da recepção.');
+          say(`Esse QR não é do ${EVT}. Procure o QR da sala ou da recepção.`);
         }
       } catch (_) {
         /* quadro ainda carregando */
@@ -666,9 +713,8 @@ async function camStart() {
 const VOLTAR = 'etal-voltar';
 function guardarDestino(v) {
   try {
-    const u = new URL(v, location.origin);
-    if (u.origin === location.origin && u.pathname !== location.pathname)
-      sessionStorage.setItem(VOLTAR, u.pathname + u.search + u.hash);
+    const d = EVENTO.destino(v);
+    if (d) sessionStorage.setItem(VOLTAR, d);
   } catch (_) {
     /* endereço inválido: fica no app */
   }
@@ -676,7 +722,8 @@ function guardarDestino(v) {
 function irParaDestino() {
   let d = null;
   try {
-    d = sessionStorage.getItem(VOLTAR);
+    const salvo = sessionStorage.getItem(VOLTAR);
+    if (salvo) d = EVENTO.destino(salvo);
     sessionStorage.removeItem(VOLTAR);
   } catch (_) {
     /* sem sessionStorage: fica no app */
@@ -686,6 +733,7 @@ function irParaDestino() {
   return true;
 }
 async function apiStart() {
+  let pagina;
   const qs0 = new URLSearchParams(location.search);
   const qr = qs0.get('qr');
   const login = qs0.get('login');
@@ -696,7 +744,8 @@ async function apiStart() {
   const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
 
-  if (qr) sessionStorage.setItem('etal-qr', qr);
+  if (qr === 'invalido') setTimeout(qrInvalido, 900);
+  else if (qr) localStorage.setItem('etal-qr', JSON.stringify({ token: qr, em: Date.now() }));
   if (abrir) sessionStorage.setItem('etal-abrir', abrir);
   if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {
@@ -705,12 +754,17 @@ async function apiStart() {
     let prog;
     try {
       prog = await API.get('/api/programacao');
-      if (!Array.isArray(prog?.sessions) || !prog.sessions.length) throw new Error('Programação indisponível');
+      if (!Array.isArray(prog?.sessions)) throw new Error('Programação indisponível');
+      // As inscrições podem começar antes de a programação sair.
+      if (!prog.sessions.length) {
+        pagina = await API.get('/api/pagina');
+        if (pagina?.inscricao?.modo !== 'app' && !PREVIA) throw new Error('Programação indisponível');
+      }
       if (!demo) prefs.set(chave, JSON.stringify(prog));
     } catch (e) {
       if (demo) throw e;
       try {
-        prog = JSON.parse(prefs.get(chave));
+        prog = EVENTO.limpar(JSON.parse(prefs.get(chave)));
       } catch (_) {
         prog = null;
       }
@@ -730,10 +784,11 @@ async function apiStart() {
     /* complementa com o exemplo embarcado só a mesma atividade (mesmo id e mesmo dia): outra edição pode repetir ids */
     prog.sessions.forEach((x) => D.sessions.push({ ...(demo && extra[x.id]?.day === x.day ? extra[x.id] : {}), ...x }));
     applyRoomNumbers(prog.rooms || {}, prog.roomNames || {});
-    const cal = !window.ETAL_CONFIG?.demo && API.calendario(D, D.sessions);
+    const datas = D.sessions.length ? D.sessions : [{ date: pagina.evento?.inicio }, { date: pagina.evento?.fim }];
+    const cal = !demo && API.calendario(D, datas);
     if (cal) {
       D.event = {
-        name: `ETAL ${cal.ano}`,
+        name: `${EVT} ${cal.ano}`,
         year: cal.ano,
         dates: cal.days.map((d) => d.date),
         source: D.etal.inscricao,
@@ -761,6 +816,7 @@ async function apiStart() {
   } catch (_) {
     toast('Sem conexão com o servidor: mostrando a programação salva.');
   }
+  if (PREVIA) return previaAbrir(pagina);
   if (qr || login || voltar || abrir || inscrever) history.replaceState(history.state, '', location.pathname);
   let me = null;
   try {
@@ -809,25 +865,46 @@ async function apiStart() {
         'suap-indisponivel': 'O SUAP não respondeu. Tente de novo.',
         'suap-ocupado': 'Muita gente entrando agora. Toque em entrar de novo em instantes.',
         'link-expirado': 'Esse link expirou. Peça outro.',
+        'google-indisponivel': 'A entrada com o Google não está disponível agora.',
+        'google-recusado': 'Esta conta do Google não entra neste evento.',
+        'microsoft-indisponivel': 'A entrada com a Microsoft não está disponível agora.',
+        'microsoft-recusado': 'Esta conta da Microsoft não entra neste evento.',
+        'sigaa-indisponivel': `A entrada pelo ${nomeExterno('sigaa')} não está disponível agora.`,
+        'sigaa-recusado': `Não deu para entrar com esta conta do ${nomeExterno('sigaa')}.`,
+        'cafe-indisponivel': 'A entrada pela CAFe não está disponível agora.',
+        'cafe-recusado': 'A instituição não mandou o seu e-mail. Tente outra forma de entrar.',
+        'suap-ja-ligado': `Essa conta do ${LOGIN.nome} já está ligada a outra conta do app. Entre por ela.`,
       }[login] || 'Não foi possível entrar.',
     );
   if (!me) {
+    if (login === 'suap-indisponivel' || login === 'erro') suapReserva = true;
+    try {
+      METODOS_SERVIDOR = await API.get('/api/auth/metodos');
+    } catch (_) {
+      /* sem a lista, o app mostra o que a marca liga */
+    }
     show(build({ s: 'login' }), 'fade');
     return;
   }
   if (login === 'ok') medir('login', { metodo: me.person.source === 'visitante' ? 'visitante' : 'suap' });
   if (irParaDestino()) return;
-  apiState(me);
+  apiState(me, pagina);
   S.auth = true;
   show(build(top()), 'fade');
+  if (me.pedirMatricula) setTimeout(() => pedirMatricula(me.pedirMatricula), 900);
   inscCarregar();
   setTimeout(enviarPendentes, 2500);
+  if (!abrirLinkPendente()) cardIntro(900);
+}
+function abrirLinkPendente() {
+  if (abrirQrDeEntrada() || abrirPerfilPendente()) return true;
+  if (!API) return false;
   const abrirDepois = sessionStorage.getItem('etal-abrir');
   const inscreverDepois = sessionStorage.getItem('etal-inscrever');
   sessionStorage.removeItem('etal-abrir');
   sessionStorage.removeItem('etal-inscrever');
-  if (abrirQrDeEntrada() || abrirPerfilPendente()) return;
-  else if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
+  if (inscreverDepois && byId(inscreverDepois)) setTimeout(() => inscAbrirDireto(inscreverDepois), 600);
   else if (abrirDepois && byId(abrirDepois)) setTimeout(() => openActivity(abrirDepois), 600);
-  else if (login === 'ok') cardIntro(900);
+  else return false;
+  return true;
 }

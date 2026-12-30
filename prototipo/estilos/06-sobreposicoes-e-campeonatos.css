@@ -275,6 +275,7 @@
   background: var(--bg);
 }
 .shortlink b {
+  overflow-wrap: anywhere;
   font:
     600 18px ui-monospace,
     SFMono-Regular,

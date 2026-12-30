@@ -8,6 +8,7 @@
   'use strict';
   const API = window.ETAL_API;
   const D = window.DATA || {};
+  const APP = window.MARCA?.app.nome || 'ETAL Connect';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) =>
     String(s ?? '').replace(
@@ -94,7 +95,7 @@
     },
     faltou: { rotulo: 'Faltou', classe: 'neutro', icone: 'faltou', dica: 'Inscrito no SUAP, não leu o QR da sala' },
     'sem-presenca': { rotulo: 'Não foi', classe: 'apagado', icone: 'nada', dica: 'Entrou no app e não leu nenhum QR' },
-    'sem-app': { rotulo: 'Sem app', classe: 'apagado', icone: 'semApp', dica: 'Não entrou no ETAL Connect' },
+    'sem-app': { rotulo: 'Sem app', classe: 'apagado', icone: 'semApp', dica: `Não entrou no ${APP}` },
   };
   const situacao = (a) =>
     !a.usouApp && !a.faltas.length
@@ -822,23 +823,29 @@
   function topo() {
     $('#topo-busca').hidden = false;
     $('#quem').innerHTML =
-      `<span class="pf-quem-tx"><b>${esc(dados.professor.nome)}</b></span><button class="pf-btn fino" data-act="sair">${ic('sair')}<span>Sair</span></button>`;
+      `<span class="pf-quem-tx"><b>${esc(dados.professor.nome)}</b></span><a class="pf-btn fino" href="telao.html" target="_blank" rel="noopener">${ic('qr')}<span>QR da sala</span></a><button class="pf-btn fino" data-act="sair">${ic('sair')}<span>Sair</span></button>`;
   }
 
   /* ---------- entrada ---------- */
   function telaEntrar(msg = '') {
     $('#quem').innerHTML = '';
     $('#topo-busca').hidden = true;
-    raiz.innerHTML = `<section class="pf-entrar">
-      <img class="pf-entrar-logo" src="assets/icon.svg" alt="" width="52" height="52">
-      <h1>Painel do professor</h1>
-      <form id="entrar" class="pf-form">
+    /* Como no app (login.modo "pagina_e_reserva"): a página do SUAP é a entrada; matrícula e senha só como reserva,
+       quando a página não está cadastrada ou não respondeu (?login=suap-indisponivel). */
+    const SISTEMA = window.MARCA?.login?.nome || 'SUAP';
+    const modo = window.MARCA?.login?.modo || 'pagina_e_reserva';
+    const reserva = modo !== 'pagina_e_reserva' || /login=(suap-indisponivel|erro)/.test(location.search) || msg;
+    const formulario = `<form id="entrar" class="pf-form">
         <label>Matrícula<input name="matricula" autocomplete="username" required inputmode="numeric"></label>
-        <label>Senha do SUAP<input name="senha" type="password" autocomplete="current-password" required></label>
+        <label>Senha do ${esc(SISTEMA)}<input name="senha" type="password" autocomplete="current-password" required></label>
         <p class="pf-erro" role="alert">${msg ? `${ic('erro')}${esc(msg)}` : ''}</p>
         <button class="pf-btn primario" type="submit">${ic('entrar')}Entrar</button>
-      </form>
-      <a class="pf-link pf-entrar-alt" href="${esc(API.url('/api/auth/suap?volta=professor'))}">Entrar pela página do SUAP</a>
+      </form>`;
+    const pagina = `<a class="pf-btn primario pf-entrar-pagina" href="${esc(API.url('/api/auth/suap?volta=professor'))}">${ic('entrar')}Entrar pela página do ${esc(SISTEMA)}</a>`;
+    raiz.innerHTML = `<section class="pf-entrar">
+      <img class="pf-entrar-logo" src="${esc(window.MARCA?.app?.icone || 'assets/icon.svg')}" alt="" width="52" height="52">
+      <h1>Painel do professor</h1>
+      ${reserva ? `${formulario}<a class="pf-link pf-entrar-alt" href="${esc(API.url('/api/auth/suap?volta=professor'))}">Tentar a página do ${esc(SISTEMA)}</a>` : `${pagina}<p class="pf-entrar-nota">A senha é digitada no próprio ${esc(SISTEMA)}.</p>`}
     </section>`;
   }
   function telaAviso(titulo, msg, botao) {
@@ -870,8 +877,8 @@
     if (!API)
       return telaAviso(
         'Painel do professor',
-        'O painel precisa do servidor do ETAL Connect.',
-        '<a class="pf-btn" href="./">Voltar ao app</a>',
+        `O painel precisa do servidor do ${APP}.`,
+        '<a class="pf-btn" href="./?origem=painel">Voltar ao app</a>',
       );
     try {
       dados = await API.get('/api/professor/painel');

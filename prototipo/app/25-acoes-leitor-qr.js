@@ -2,6 +2,7 @@
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 ACOES['scan'] = (el, e, a) => {
+  monitorLe = null;
   openOverlay(Overlays.scan(el.dataset.mode || 'ler'), 'scan');
   if ((el.dataset.mode || 'ler') === 'ler') setTimeout(camStart, 350);
 };
@@ -28,7 +29,10 @@ function toqueNoCracha(el) {
   const agora = performance.now();
   const duplo = ultimoToqueCracha?.el === el && agora - ultimoToqueCracha.quando < 450;
   ultimoToqueCracha = duplo ? null : { el, quando: agora };
-  if (duplo) openOverlay(Overlays.scan('meu'), 'scan');
+  if (duplo) {
+    monitorLe = null;
+    openOverlay(Overlays.scan('meu'), 'scan');
+  }
   return duplo;
 }
 ACOES['perfil-qr'] = (el) => toqueNoCracha(el);

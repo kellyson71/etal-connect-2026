@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from . import marca
 from .config import config
 
 VALIDADE = 600  # segundos com a página guardada
@@ -73,6 +74,9 @@ def ler_pagina(html: str) -> list[AtividadeSuap]:
 
 def atividades() -> list[AtividadeSuap] | None:
     """A página do evento, guardada por VALIDADE segundos. None se não há endereço ou se o SUAP não respondeu."""
+    from .evento_atual import PADRAO, evento_id
+    if evento_id() != PADRAO:
+        return None
     url = config().suap_inscricoes_url.strip()
     if not url:
         return None
@@ -82,7 +86,7 @@ def atividades() -> list[AtividadeSuap] | None:
     if agora - _cache['erro_em'] < ESPERA_ERRO:
         return _cache['atividades'] if _cache['url'] == url else None
     try:
-        r = httpx.get(url, timeout=5, follow_redirects=True, headers={'User-Agent': 'ETAL Connect'})
+        r = httpx.get(url, timeout=5, follow_redirects=True, headers={'User-Agent': marca.app()})
         r.raise_for_status()
         lidas = ler_pagina(r.text)
         if not lidas:

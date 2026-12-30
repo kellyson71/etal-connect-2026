@@ -7,6 +7,9 @@
   grid-template-columns: 1fr 1fr 64px 1fr 1fr;
   justify-items: center;
 }
+.tabbar.t3 {
+  grid-template-columns: 1fr 64px 1fr;
+}
 .tabbar > button {
   min-width: 0;
   width: 100%;
@@ -852,7 +855,7 @@
   height: 27px;
   border-radius: 50%;
   border: 2px solid white;
-  background: #22386f;
+  background: var(--navy);
   color: white;
   cursor: pointer;
 }

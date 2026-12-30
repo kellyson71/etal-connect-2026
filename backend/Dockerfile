@@ -1,8 +1,8 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-credenciais.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-credenciais.txt
 COPY app ./app
 COPY seed ./seed
 # migrações do banco: a API aplica as que faltam ao iniciar (app/db.py)

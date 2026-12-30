@@ -42,7 +42,7 @@ boot = f'<script>window.ASSET_DATA = {json.dumps(assets)};</script>\n'
 def inline_script(m):
     name = m.group(1)
     code = (SRC / name).read_text()
-    if name in ('app.js', 'data.js', 'community.js'):
+    if name in ('app.js', 'data.js', 'community.js', 'marca.js'):
         code = inline_literals(code)
     return f'<script>/* {name} */\n{code.replace("</script", "<\\/script")}\n</script>'
 

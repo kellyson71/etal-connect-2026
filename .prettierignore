@@ -10,6 +10,8 @@ prototipo/sprites.js
 # montados a partir de prototipo/app/ e prototipo/estilos/ (npm run app)
 prototipo/app.js
 prototipo/app.css
+# gerado de backend/app/marca.json (npm run app)
+prototipo/marca.js
 # a versão e a lista de arquivos são regravadas por npm run pwa
 prototipo/sw.js
 dados/

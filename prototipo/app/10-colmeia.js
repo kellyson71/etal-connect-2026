@@ -139,7 +139,7 @@ function colmeiaArte() {
       return `<g transform="translate(${x} ${y})"><path d="${HEX}" ${borda} stroke-linejoin="round"/><path d="${HEX}" transform="scale(.8)" ${miolo} stroke-linejoin="round"/>${on ? '<path d="M-8.6-6.4 0-11.4 8.6-6.4C5-7.6-5-7.6-8.6-6.4Z" fill="#fff" fill-opacity=".34"/>' : ''}<g transform="scale(.56) translate(-12 -12)" fill="none" stroke="${on ? '#5b3600' : '#ffffff'}" stroke-opacity="${on ? 1 : 0.42}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${combGlyph(c)}</g></g>`;
     })
     .join('');
-  const evento = [D.event?.name || 'ETAL', periodoEvento(true)].filter(Boolean).join(' · ');
+  const evento = [D.event?.name || EVT, periodoEvento(true)].filter(Boolean).join(' · ');
   const nome = D.person?.name || '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
     <defs>
@@ -156,7 +156,7 @@ function colmeiaArte() {
       <g transform="translate(540 590) scale(7.4)">${celulas}</g>
       <text x="540" y="1075" text-anchor="middle" fill="#ffffff" font-size="72" font-weight="700"><tspan fill="#ffcf58">${got.length}</tspan> de ${lista.length} favos</text>
       <text x="540" y="1140" text-anchor="middle" fill="#ffffff" fill-opacity=".88" font-size="38" font-weight="600">${esc(nome)}</text>
-      <text x="540" y="1270" text-anchor="middle" fill="#ffffff" fill-opacity=".5" font-size="26" font-weight="500" letter-spacing="1">ETAL Connect · IFRN Campus Pau dos Ferros</text>
+      <text x="540" y="1270" text-anchor="middle" fill="#ffffff" fill-opacity=".5" font-size="26" font-weight="500" letter-spacing="1">${esc(M.app.nome)} · ${esc(INST.nome)}</text>
     </g>
   </svg>`;
 }

@@ -5,9 +5,10 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent / 'backend'
 sys.path.insert(0, str(BACKEND))
-# Na Vercel só /tmp aceita escrita: materiais e fotos das publicações ficam lá (somem quando a função recomeça; é a
-# versão de teste). Em produção, um volume do Docker.
+# Na Vercel só /tmp aceita escrita: materiais e fotos das publicações passam por
+# lá e ficam guardados no banco. Em produção, um volume do Docker.
 os.environ.setdefault('ETAL_ARQUIVOS', '/tmp/etal-arquivos')
+os.environ.setdefault('ETAL_ARQUIVOS_NO_BANCO', '1')
 
 from sqlalchemy import func, select  # noqa: E402
 

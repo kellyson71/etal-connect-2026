@@ -26,6 +26,8 @@ ao servidor por SSH (`python -m app.suap_sincronia salvar`, lendo da entrada pad
 import re
 import threading
 import time
+from collections import defaultdict
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from types import SimpleNamespace
@@ -36,7 +38,10 @@ from bs4 import BeautifulSoup
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import marca
 from .config import config
+from .modelos import Evento, Participacao
+from .evento_atual import PADRAO, atual, evento_id, no_evento
 from .modelos import Atividade, Configuracao, LinkAcesso, Pessoa, Presenca, SuapEnvio, SuapSituacao
 from .professor import vale_no_suap
 from .seguranca import agora
@@ -83,7 +88,7 @@ class Linha:
     marcado: bool
 
 
-estado: dict = {'sessao': None, 'verificada_em': None, 'ultima': None, 'resumo': None, 'erro': None,
+_inicial: dict = {'sessao': None, 'verificada_em': None, 'ultima': None, 'resumo': None, 'erro': None,
                 'problemas': [], 'rodando': False, 'sid_ruim': None, 'login_em': None, 'login_tentado': 0.0,
                 'login_falhas': 0, 'login_erro': None, 'tentativas': {}, 'falhas_seguidas': 0}
 LOGIN_INTERVALO = 10 * 60   # s entre duas entradas automáticas
@@ -94,10 +99,28 @@ ESPERA_MAX = 30 * 60        # s: com o SUAP falhando, o intervalo dobra a cada r
 MAX_POR_RODADA = 300        # credenciamentos por rodada (o resto vai na seguinte)
 LOGIN_ESPERA_FALHA = 20 * 60
 LOGIN_MAX_FALHAS = 3
-_trava = threading.Lock()
+
+_estados = defaultdict(lambda: deepcopy(_inicial))
+_travas = defaultdict(threading.Lock)
+estado = _estados[PADRAO]
 
 
-# ----------------------------------------------------------------------------- leitura do HTML do SUAP
+def estado_atual():
+    return _estados[evento_id()]
+
+
+def codigo_evento():
+    e = atual.get()
+    ajustes = e.ajustes if e else marca.ajustes()
+    if not e and not ajustes:
+        return config().suap_evento
+    suap = ajustes.get('suap') or {}
+    return suap.get('evento') or ajustes.get('suapEvento')
+
+
+def login_automatico():
+    return evento_id() == PADRAO and bool(config().suap_org_usuario and config().suap_org_senha)
+
 
 def ler_participantes(html: str) -> list[Participante]:
     """Cartões da aba de participantes (tipo "Participante"). Outras abas (organizador, palestrante) são ignoradas."""
@@ -151,11 +174,13 @@ def ler_lista(html: str) -> tuple[str, list[Linha]]:
 class Suap:
     def __init__(self, sessionid: str, base: str | None = None, transporte=None):
         self.base = (base or config().suap_api_url).rstrip('/')
-        self.evento = config().suap_evento
+        self.evento = codigo_evento()
+        if not self.evento:
+            raise SessaoExpirada('Preencha o código deste evento no SUAP.')
         self.tipo = config().suap_tipo_participante
         self.c = httpx.Client(base_url=self.base, cookies={'sessionid': sessionid}, follow_redirects=True,
                               timeout=25, transport=transporte,
-                              headers={'User-Agent': 'ETAL Connect (presencas do evento)'})
+                              headers={'User-Agent': f'{marca.app()} (presencas do evento)'})
 
     def fechar(self):
         self.c.close()
@@ -260,7 +285,7 @@ def entrar(usuario: str, senha: str, base: str | None = None, transporte=None) -
     """Faz o login pelo formulário do SUAP e devolve o sessionid. Não tenta de novo: quem chama controla o ritmo."""
     base = (base or config().suap_api_url).rstrip('/')
     with httpx.Client(base_url=base, follow_redirects=True, timeout=25, transport=transporte,
-                      headers={'User-Agent': 'Mozilla/5.0 (ETAL Connect)'}) as c:
+                      headers={'User-Agent': f'Mozilla/5.0 ({marca.app()})'}) as c:
         r = c.get('/accounts/login/')
         r.raise_for_status()
         pagina = BeautifulSoup(r.text, 'html.parser')
@@ -270,7 +295,7 @@ def entrar(usuario: str, senha: str, base: str | None = None, transporte=None) -
         if _captcha_visivel(pagina):
             raise LoginFalhou('O SUAP está pedindo captcha. Gere o cookie com o suap-cookie.')
         dados = {i['name']: i.get('value', '') for i in form.select('input[name][type=hidden]')}
-        dados.update(username=usuario, password=senha, next=f'/eventos/participantes/{config().suap_evento}/')
+        dados.update(username=usuario, password=senha, next=f'/eventos/participantes/{codigo_evento()}/')
         r = c.post(str(r.url), data=dados, headers={'Referer': str(r.url)})
         r.raise_for_status()
         if '/accounts/login' in urlsplit(str(r.url)).path:
@@ -289,12 +314,12 @@ def entrar(usuario: str, senha: str, base: str | None = None, transporte=None) -
 
 def _pode_entrar() -> bool:
     cfg = config()
-    if not (cfg.suap_org_usuario and cfg.suap_org_senha):
+    if not login_automatico():
         return False
-    if estado['login_falhas'] >= LOGIN_MAX_FALHAS:
+    if estado_atual()['login_falhas'] >= LOGIN_MAX_FALHAS:
         return False
-    espera = LOGIN_ESPERA_FALHA if estado['login_falhas'] else LOGIN_INTERVALO
-    return time.monotonic() - estado['login_tentado'] >= espera or not estado['login_tentado']
+    espera = LOGIN_ESPERA_FALHA if estado_atual()['login_falhas'] else LOGIN_INTERVALO
+    return time.monotonic() - estado_atual()['login_tentado'] >= espera or not estado_atual()['login_tentado']
 
 
 def _salvar_sessao(db: Session, sid: str) -> None:
@@ -304,51 +329,51 @@ def _salvar_sessao(db: Session, sid: str) -> None:
     else:
         db.add(Configuracao(chave=CHAVE_SESSAO, valor=sid))
     db.commit()
-    estado.update(sid_ruim=None)
+    estado_atual().update(sid_ruim=None)
 
 
 def nova_sessao_manual() -> None:
     """Um cookie colado à mão (ou vindo do suap-cookie) zera as falhas de login."""
-    estado.update(sid_ruim=None, login_falhas=0, login_erro=None, sessao='ok', erro=None)
+    estado_atual().update(sid_ruim=None, login_falhas=0, login_erro=None, sessao='ok', erro=None)
 
 
 def abrir(db: Session, transporte=None) -> 'Suap':
     """Sessão conferida no SUAP: a salva, ou uma nova pelo login automático quando a salva expirou."""
     sid = sessao_salva(db)
-    if sid and sid != estado['sid_ruim']:
+    if sid and sid != estado_atual()['sid_ruim']:
         suap = Suap(sid, transporte=transporte)
         try:
             suap.verificar()
             guardar_renovada(db, sid, suap)
-            estado.update(sessao='ok', verificada_em=agora().isoformat())
-            if estado['login_falhas'] and sid != estado.get('sid_da_falha'):
-                estado.update(login_falhas=0, login_erro=None)  # chegou um cookie novo (painel ou suap-cookie)
+            estado_atual().update(sessao='ok', verificada_em=agora().isoformat())
+            if estado_atual()['login_falhas'] and sid != estado_atual().get('sid_da_falha'):
+                estado_atual().update(login_falhas=0, login_erro=None)  # chegou um cookie novo (painel ou suap-cookie)
             return suap
         except SemAcesso:
             suap.fechar()
             raise
         except SessaoExpirada:
             suap.fechar()
-            estado.update(sid_ruim=sid)
+            estado_atual().update(sid_ruim=sid)
         except BaseException:
             suap.fechar()
             raise
     if not _pode_entrar():
-        estado.update(sessao='expirada' if sid else None)
-        if estado['login_erro']:
-            raise SessaoExpirada(f'A sessão do SUAP expirou e o login automático falhou: {estado["login_erro"]}')
+        estado_atual().update(sessao='expirada' if sid else None)
+        if estado_atual()['login_erro']:
+            raise SessaoExpirada(f'A sessão do SUAP expirou e o login automático falhou: {estado_atual()["login_erro"]}')
         raise SessaoExpirada('A sessão do SUAP expirou. Cole um sessionid novo no painel ou rode o suap-cookie.'
                              if sid else 'Nenhuma sessão do SUAP salva. Cole o sessionid no painel ou rode o suap-cookie.')
-    estado['login_tentado'] = time.monotonic()
+    estado_atual()['login_tentado'] = time.monotonic()
     cfg = config()
     try:
         novo = entrar(cfg.suap_org_usuario, cfg.suap_org_senha, transporte=transporte)
     except (LoginFalhou, httpx.HTTPError) as e:
-        estado['login_falhas'] += 1
-        estado['sid_da_falha'] = sid
-        estado.update(sessao='expirada', login_erro=str(e) if isinstance(e, LoginFalhou) else f'SUAP fora do ar ({type(e).__name__})')
-        raise SessaoExpirada(f'A sessão do SUAP expirou e o login automático falhou: {estado["login_erro"]}') from None
-    estado.update(login_falhas=0, login_erro=None, login_em=agora().isoformat())
+        estado_atual()['login_falhas'] += 1
+        estado_atual()['sid_da_falha'] = sid
+        estado_atual().update(sessao='expirada', login_erro=str(e) if isinstance(e, LoginFalhou) else f'SUAP fora do ar ({type(e).__name__})')
+        raise SessaoExpirada(f'A sessão do SUAP expirou e o login automático falhou: {estado_atual()["login_erro"]}') from None
+    estado_atual().update(login_falhas=0, login_erro=None, login_em=agora().isoformat())
     _salvar_sessao(db, novo)
     suap = Suap(novo, transporte=transporte)
     try:
@@ -356,7 +381,7 @@ def abrir(db: Session, transporte=None) -> 'Suap':
     except BaseException:
         suap.fechar()
         raise
-    estado.update(sessao='ok', verificada_em=agora().isoformat())
+    estado_atual().update(sessao='ok', verificada_em=agora().isoformat())
     return suap
 
 
@@ -400,17 +425,17 @@ def guardar_renovada(db: Session, antiga: str, suap: 'Suap') -> None:
 def manter_viva(db: Session) -> None:
     """Com o envio automático desligado, uma leitura leve a cada intervalo segura a sessão (e entra de novo se
     ela expirou e há usuário e senha no .env)."""
-    if not _trava.acquire(blocking=False):
+    if not codigo_evento() or not _travas[evento_id()].acquire(blocking=False):
         return
     try:
         abrir(db).fechar()
-        estado.update(erro=None)
+        estado_atual().update(erro=None)
     except SessaoExpirada as e:
-        estado.update(erro=str(e))
+        estado_atual().update(erro=str(e))
     except httpx.HTTPError:
         pass
     finally:
-        _trava.release()
+        _travas[evento_id()].release()
 
 
 def sessao_salva(db: Session) -> str | None:
@@ -425,7 +450,7 @@ def auto_ligado(db: Session) -> bool:
 
 def pendencias(db: Session, somente: set[int] | None = None) -> dict:
     feitos = set(db.execute(select(SuapEnvio.pessoa_id, SuapEnvio.alvo)).all())
-    evento = [p for p in db.scalars(select(Pessoa).where(Pessoa.credenciado_em.is_not(None)))
+    evento = [p for p in db.scalars(select(Pessoa).join(Participacao).where(Participacao.credenciado_em.is_not(None)))
               if (p.id, 'evento') not in feitos and (somente is None or p.id in somente)]
     minis: dict[int, list[Pessoa]] = {}
     for pres, pessoa in db.execute(select(Presenca, Pessoa).join(Pessoa, Pessoa.id == Presenca.pessoa_id)
@@ -451,12 +476,12 @@ def _copia(p: Pessoa) -> Alvo:
 
 
 def _desistiu(pessoa_id: int, alvo: str) -> bool:
-    return estado['tentativas'].get((pessoa_id, alvo), 0) >= MAX_TENTATIVAS
+    return estado_atual()['tentativas'].get((pessoa_id, alvo), 0) >= MAX_TENTATIVAS
 
 
 def _falhou(pessoa_id: int, alvo: str) -> int:
-    n = estado['tentativas'].get((pessoa_id, alvo), 0) + 1
-    estado['tentativas'][(pessoa_id, alvo)] = n
+    n = estado_atual()['tentativas'].get((pessoa_id, alvo), 0) + 1
+    estado_atual()['tentativas'][(pessoa_id, alvo)] = n
     return n
 
 
@@ -494,16 +519,18 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
                 manual: bool = False) -> dict:
     """Uma rodada. `somente`: ids de pessoas do app (para testar com uma pessoa). `teste`: só lê e diz o que faria.
     `manual` ("Enviar agora" no painel): tenta de novo quem as rodadas automáticas deixaram de lado."""
-    if not _trava.acquire(blocking=False):
+    if not codigo_evento():
+        return {'ok': False, 'erro': 'O evento não tem código do SUAP.'}
+    if not _travas[evento_id()].acquire(blocking=False):
         return {'ok': False, 'erro': 'Já há uma sincronização em andamento.'}
-    estado['rodando'] = True
+    estado_atual()['rodando'] = True
     suap = None
     resumo = {'ok': True, 'teste': teste, 'evento': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0},
               'minicursos': {'confirmados': 0, 'ja_estavam': 0, 'falharam': 0},
               'inscricoes': {'feitas': 0, 'lotadas': 0}, 'problemas': []}
     problemas = resumo['problemas']
     if manual and not teste:
-        estado['tentativas'].clear()
+        estado_atual()['tentativas'].clear()
     try:
         suap = abrir(db, transporte=transporte)
         suap.prazo = time.monotonic() + PRAZO_RODADA
@@ -673,9 +700,9 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
         if suap:
             guardar_renovada(db, sid, suap)
             suap.fechar()
-        estado.update(rodando=False, ultima=agora().isoformat(), resumo=resumo, erro=resumo.get('erro'),
+        estado_atual().update(rodando=False, ultima=agora().isoformat(), resumo=resumo, erro=resumo.get('erro'),
                       problemas=problemas[:300])
-        _trava.release()
+        _travas[evento_id()].release()
 
 
 # ----------------------------------------------------------------------------- rodadas automáticas
@@ -683,24 +710,36 @@ def sincronizar(db: Session, somente: set[int] | None = None, teste: bool = Fals
 def proxima_espera() -> float:
     """O intervalo normal; com rodadas falhando em seguida (SUAP fora, sessão perdida), dobra até ESPERA_MAX."""
     base = config().suap_intervalo
-    return min(base * 2 ** min(estado['falhas_seguidas'], 8), max(base, ESPERA_MAX))
+    return min(base * 2 ** min(estado_atual()['falhas_seguidas'], 8), max(base, ESPERA_MAX))
 
 
 def _laco(parar: threading.Event):
     from .db import SessionLocal
-    while not parar.wait(proxima_espera()):
+    proximas = {}
+    while not parar.wait(config().suap_intervalo):
         try:
             with SessionLocal() as db:
-                if auto_ligado(db):
-                    r = sincronizar(db)
-                    ok = r.get('ok') or 'andamento' in (r.get('erro') or '')
-                else:
-                    manter_viva(db)
-                    ok = estado['sessao'] == 'ok' or not sessao_salva(db)
-            estado['falhas_seguidas'] = 0 if ok else estado['falhas_seguidas'] + 1
-        except Exception as e:  # o laço não pode morrer no meio do evento
-            estado['falhas_seguidas'] += 1
-            estado.update(erro=f'Falha inesperada: {type(e).__name__}')
+                eventos = list(db.scalars(select(Evento).where(Evento.situacao == 'publicado')))
+        except Exception:
+            continue
+        for evento in eventos:
+            with no_evento(evento):
+                if not codigo_evento() or time.monotonic() < proximas.get(evento.id, 0):
+                    continue
+                dados = estado_atual()
+                try:
+                    with SessionLocal() as db:
+                        if auto_ligado(db):
+                            r = sincronizar(db)
+                            ok = r.get('ok') or 'andamento' in (r.get('erro') or '')
+                        else:
+                            manter_viva(db)
+                            ok = dados['sessao'] == 'ok' or not sessao_salva(db)
+                    dados['falhas_seguidas'] = 0 if ok else dados['falhas_seguidas'] + 1
+                except Exception as erro:
+                    dados['falhas_seguidas'] += 1
+                    dados.update(erro=f'Falha inesperada: {type(erro).__name__}')
+                proximas[evento.id] = time.monotonic() + proxima_espera()
 
 
 def iniciar() -> threading.Event:
