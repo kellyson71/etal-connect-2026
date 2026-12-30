@@ -66,8 +66,14 @@ export function Historia() {
   const e = EVENTOS[ev];
   const conta = cena >= 2 ? e.conta : escolha ?? (cena === 1 ? 'suap' : null);
   const c = CONTAS.find((x) => x.id === conta);
-  const quem = c ? PESSOAS[c.quem] : null;
-  const arte: Arte = { logo: e.logo, cores: e.cores, cor: e.cor, fita: e.fita, evento: e.nome, data: e.data, acima: c && cena < 2 ? c.onde : e.onde, pessoa: quem?.nome || '', foto: quem?.foto, retrato: null, campos: c ? c.campos : [['', 'Entre com a sua conta']] };
+  // Cada virada traz outra pessoa, na ida e na volta. A primeira é sempre a Beatriz.
+  const face = conta ? `${conta}|${cena < 2 ? '' : e.nome}` : '';
+  const [volta, setVolta] = useState({ face: '', n: -1 });
+  if (volta.face !== face) setVolta({ face, n: face ? volta.n + 1 : -1 });
+  const quem = c ? PESSOAS[Math.max(0, volta.n) % PESSOAS.length] : null;
+  const usuario = quem?.nome.split(' ')[0].normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
+  const campos = c?.campos.map(([k, v]): [string, string] => [k, k === 'E-mail' ? v.replace(/^[^@]+/, usuario!) : v]);
+  const arte: Arte = { logo: e.logo, cores: e.cores, cor: e.cor, fita: e.fita, evento: e.nome, data: e.data, acima: c && cena < 2 ? c.onde : e.onde, pessoa: quem?.nome || '', foto: quem?.foto, retrato: null, campos: campos || [['', 'Entre com a sua conta']] };
   const lugar = largo ? (cena === 1 || cena === 3 ? -0.23 : 0.22) : 0;
   const alturaMovel = cena === 2 ? 'h-[min(66svh,calc(100svh-15rem))]!' : 'h-[49svh]!';
   const escura = cena >= 2;

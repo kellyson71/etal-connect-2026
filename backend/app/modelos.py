@@ -80,6 +80,15 @@ class Credencial(ChaveDoEvento, Base):
     atualizada_em: Mapped[datetime]
 
 
+class ChaveDaConta(Base):
+    """Credenciais que a pessoa guarda no próprio perfil para usar nos eventos dela."""
+    __tablename__ = 'chaves_da_conta'
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey('pessoas.id', ondelete='CASCADE'), primary_key=True)
+    provedor: Mapped[str] = mapped_column(String(16), primary_key=True)
+    cifrada: Mapped[bytes] = mapped_column(LargeBinary)
+    atualizada_em: Mapped[datetime]
+
+
 class Convite(DoEvento, Base):
     __tablename__ = 'convites'
     __table_args__ = {'sqlite_autoincrement': True}

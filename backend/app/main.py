@@ -12,7 +12,7 @@ from . import documentacao, marca
 from .db import migrar
 from .monitor import Monitor
 from .evento_atual import ResolverEvento
-from .rotas import (auth, configuracoes, contingencia, convites, credenciais, dominios, entrada_externa, eu, eventos, homologacao, inscricoes,
+from .rotas import (auth, configuracoes, conta, contingencia, convites, credenciais, dominios, entrada_externa, eu, eventos, homologacao, inscricoes,
                     integracoes, jogos, org, org_suap, pagina, passe, perfil, pessoas, professor, publicacoes, publico, sala, suap)
 from .seguranca import publica
 
@@ -49,7 +49,7 @@ app.add_middleware(Monitor)
 app.add_middleware(ResolverEvento)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in config().origens.split(',') if o.strip()],
                    allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
-for r in (eventos.rota, convites.org, convites.rota, credenciais.rota, pagina.rota, pagina.org, pagina.recepcao,
+for r in (eventos.rota, convites.org, convites.rota, credenciais.rota, credenciais.conta, conta.rota, pagina.rota, pagina.org, pagina.recepcao,
           dominios.rota, integracoes.rota, passe.rota, auth.rota, entrada_externa.rota, eu.rota, inscricoes.rota,
           inscricoes.org, jogos.rota, perfil.rota, pessoas.rota, publico.rota, publicacoes.rota, org.rota, org.dia, org.planilha,
           configuracoes.rota, configuracoes.publica, professor.rota, sala.rota, contingencia.rota, homologacao.rota,

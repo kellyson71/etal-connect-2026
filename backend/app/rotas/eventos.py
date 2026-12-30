@@ -20,10 +20,11 @@ from ..limite import contar
 from ..modelos import Arquivo, Atividade, Evento, Participacao, Pessoa
 from ..seguranca import administra_plataforma, agora, pessoa_atual, pessoa_da_sessao
 from .configuracoes import COR, IMAGEM
+from .conta import resumo
 from .org import HORA, _slug, id_atividade
 
 rota = APIRouter(prefix='/api', tags=['plataforma'])
-RESERVADOS = {'convite', 'novo'}
+RESERVADOS = {'convite', 'novo', 'perfil'}
 SLUG = r'[a-z0-9-]{3,40}'
 NOME = Field(min_length=3, max_length=200)
 
@@ -116,7 +117,7 @@ def plataforma(request: Request, db: Session = Depends(sessao)):
     return {'nome': marca.base()['app']['nome'], 'dominioBase': config().dominio_base,
             'podeCriar': pode_criar(p), 'podePublicar': _pode_publicar(p),
             'administra': bool(p and administra_plataforma(p)),
-            'pessoa': {'id': p.id, 'nome': formatos.nome_de(p), 'email': p.email, 'foto': formatos.foto_de(p)} if p else None}
+            'pessoa': resumo(p) if p else None}
 
 
 @rota.get('/plataforma/entradas')

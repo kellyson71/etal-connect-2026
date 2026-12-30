@@ -58,16 +58,16 @@ def cifra():
         raise HTTPException(503, ERRO_CHAVE) from None
 
 
-def cifrar(nome, dados, f):
-    conteudo = json.dumps([evento_id(), nome, dados]).encode()
-    return f.encrypt(conteudo)
+def cifrar(nome, dados, f, dono=None):
+    """dono: 'conta:<id>' nas chaves do perfil. O valor cifrado só abre no evento ou na conta em que foi gravado."""
+    return f.encrypt(json.dumps([dono or evento_id(), nome, dados]).encode())
 
 
-def abrir(linha):
+def abrir(linha, dono=None):
     f = cifra()
     try:
-        eid, nome, dados = json.loads(f.decrypt(linha.cifrada))
-        if (eid, nome) == (evento_id(), linha.provedor):
+        de, nome, dados = json.loads(f.decrypt(linha.cifrada))
+        if (de, nome) == (dono or evento_id(), linha.provedor):
             return dados
     except (InvalidToken, ValueError, TypeError):
         pass

@@ -13,7 +13,7 @@ from app.db import Base, SessionLocal
 from app.evento_atual import no_evento
 from app.main import app
 from app.modelos_passe import Passe
-from app.modelos import Atividade, Aviso, Configuracao, DoEvento, Evento, LinkAcesso, Participacao, Pessoa
+from app.modelos import ChaveDaConta, Atividade, Aviso, Configuracao, DoEvento, Evento, LinkAcesso, Participacao, Pessoa
 from conftest import entrar
 
 INICIO = '2035-05-14'
@@ -36,7 +36,7 @@ def atividade(c, base, titulo='Oficina', tipo='Oficina'):
 
 def test_todas_as_tabelas_locais_tem_mixin():
     for mapper in Base.registry.mappers:
-        if mapper.class_ in (Evento, Pessoa, LinkAcesso, Passe):
+        if mapper.class_ in (Evento, Pessoa, LinkAcesso, Passe, ChaveDaConta):
             continue
         assert issubclass(mapper.class_, DoEvento), mapper.class_
         coluna = mapper.local_table.c.evento_id

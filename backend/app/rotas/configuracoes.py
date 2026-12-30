@@ -90,8 +90,41 @@ class Suap(_Base):
     evento: int | None = Field(None, gt=0, le=2_147_483_647)
 
 
+class Caixa(_Base):
+    """Centro e largura, na folha de 1024 por 1440."""
+    x: int = Field(ge=0, le=1024)
+    y: int = Field(ge=0, le=1440)
+    l: int = Field(ge=40, le=1024)
+
+
+class CaixaFoto(Caixa):
+    forma: Literal['redonda', 'quadrada', 'reta'] = 'redonda'
+
+
+class CaixaTexto(Caixa):
+    a: int = Field(ge=24, le=1440)
+    cor: str = Field('#141b2b', pattern=COR)
+    lado: Literal['centro', 'esquerda'] = 'centro'
+
+
+class Posicoes(_Base):
+    """O que falta não aparece no crachá."""
+    foto: CaixaFoto | None = None
+    nome: CaixaTexto | None = None
+    linha: CaixaTexto | None = None
+    qr: Caixa | None = None
+
+
+class ArteEnviada(_Base):
+    arte: str = Field(pattern=IMAGEM_ENVIADA)
+    posicoes: Posicoes | None = None
+
+
 class Cracha(_Base):
-    arte: str | None = Field(None, pattern=IMAGEM_ENVIADA)
+    modelo: Literal['classico', 'cheio', 'limpo', 'retrato', 'proprio'] | None = None
+    arte: str | None = Field(None, pattern=IMAGEM_ENVIADA, description='Fundo pronto, sem os dados da pessoa.')
+    posicoes: Posicoes | None = None
+    minha: ArteEnviada | None = Field(None, description='A arte da organização, guardada ao testar outro modelo.')
 
 
 class Ajustes(_Base):

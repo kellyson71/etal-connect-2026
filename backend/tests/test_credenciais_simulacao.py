@@ -343,3 +343,19 @@ def test_senha_de_teste_so_vale_para_conta_inventada_em_desenvolvimento(app_clie
     monkeypatch.setattr(config(), 'login_dev', False)
     assert entrar('70010001', '70010001') == 401
     assert len(chamadas) == 3
+
+
+def test_chave_do_perfil_vai_para_o_evento(cofre):
+    c = cofre
+    conta = '/api/plataforma/conta/chaves'
+    assert c.post(URL + '/google/da-conta').status_code == 404
+    r = c.put(conta + '/google', json=ACESSO)
+    assert r.status_code == 200 and r.json()['configurada'] and ACESSO['clientSecret'] not in r.text
+    assert c.put(conta + '/sigaa', json=ACESSO).status_code == 422
+    r = c.post(URL + '/google/da-conta')
+    assert r.status_code == 200 and r.json()['clientId'] == '****5678'
+    outra = TestClient(app)
+    entrar(outra, 'Zeca', matricula='zeca')
+    assert not any(x['configurada'] for x in outra.get(conta).json())
+    assert c.delete(conta + '/google').status_code == 204
+    assert next(x for x in c.get(URL).json() if x['provedor'] == 'google')['configurada']
