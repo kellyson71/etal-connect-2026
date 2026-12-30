@@ -21,6 +21,13 @@ function linhas(ctx: CanvasRenderingContext2D, texto: string, largura: number) {
   }
   return r;
 }
+/* Um endereço comprido quebra antes do caminho (site.com /e/evento) ou depois do subdomínio. */
+const quebravel = (v: string) => (v.includes('/') ? v.replace('/', ' /') : v.replace('.', ' .'));
+const caber = (ctx: CanvasRenderingContext2D, t: string, largura: number) => {
+  if (ctx.measureText(t).width <= largura) return t;
+  while (t && ctx.measureText(`${t}…`).width > largura) t = t.slice(0, -1);
+  return `${t}…`;
+};
 /* Diminui a letra até o texto caber na largura e no número de linhas. */
 function escrever(ctx: CanvasRenderingContext2D, texto: string, x: number, y: number, largura: number, maximo: number, vezes: number, fonte = TITULO, minimo = 34) {
   let t = maximo, l: string[] = [];
@@ -29,7 +36,7 @@ function escrever(ctx: CanvasRenderingContext2D, texto: string, x: number, y: nu
     l = linhas(ctx, texto, largura);
     if (l.length <= vezes && l.every((x2) => ctx.measureText(x2).width <= largura)) break;
   }
-  l.slice(0, vezes).forEach((x2, i) => ctx.fillText(x2, x, y + t * 0.8 + i * t * 1.02));
+  l.slice(0, vezes).forEach((x2, i) => ctx.fillText(caber(ctx, x2, largura), x, y + t * 0.8 + i * t * 1.02));
   return y + Math.min(l.length, vezes) * t * 1.02;
 }
 function qr(ctx: CanvasRenderingContext2D, texto: string, x: number, y: number, lado: number) {
@@ -163,7 +170,7 @@ function desenharFrente(tela: HTMLCanvasElement, crua: Arte, imprimir = false) {
   if (branco) { ctx.strokeStyle = '#ccd4e2'; ctx.lineWidth = 5; ctx.setLineDash([16, 12]); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = '#a5b1c7'; ctx.lineWidth = 9; for (const [i, j] of [[0, 0], [1, 0], [0, 1]]) { ctx.beginPath(); ctx.roundRect(134 + i * 48, 1124 + j * 48, 32, 32, 8); ctx.stroke(); } ctx.fillStyle = '#a5b1c7'; ctx.fillRect(180, 1170, 14, 14); ctx.fillRect(202, 1192, 14, 14); }
   else { ctx.fillStyle = '#141b2b'; qr(ctx, destino || `cracha:${evento}:${pessoa}`, 104, 1094, 140); }
   if (branco) { ctx.fillStyle = '#5d6980'; ctx.font = `500 42px ${TEXTO}`; (vazio || 'Seu QR aparece aqui|depois de entrar').split('|').forEach((x, i, l) => ctx.fillText(x, 300, (l.length > 1 ? 1152 : 1180) + i * 54)); }
-  else (resto.length ? resto : destino ? ([['Endereço', destino.replace(/^https?:\/\//, '').replace(/\/$/, '')]] as const) : []).slice(0, 2).forEach(([k, v], i, l) => { const b = l.length > 1 ? 1080 + i * 88 : 1118; ctx.fillStyle = '#5d6980'; ctx.font = `500 30px ${TEXTO}`; ctx.fillText(k, 300, b + 26); ctx.fillStyle = '#141b2b'; escrever(ctx, v, 300, b + 34, L - 400, 44, 1, TEXTO, 28); });
+  else (resto.length ? resto : destino ? ([['Endereço', destino.replace(/^https?:\/\//, '').replace(/\/$/, '')]] as const) : []).slice(0, 2).forEach(([k, v], i, l) => { const b = l.length > 1 ? 1080 + i * 88 : k === 'Endereço' && v.length > 30 ? 1102 : 1118; ctx.fillStyle = '#5d6980'; ctx.font = `500 30px ${TEXTO}`; ctx.fillText(k, 300, b + 26); ctx.fillStyle = '#141b2b'; ctx.font = `600 34px ${TEXTO}`; const longo = k === 'Endereço' && ctx.measureText(v).width > L - 400; escrever(ctx, longo ? quebravel(v) : v, 300, b + 34, L - 400, longo ? 38 : 44, longo ? 2 : 1, TEXTO, 28); });
   ctx.fillStyle = branco ? '#e2e8f1' : mistura(cor, 255, 0.86); ctx.fillRect(0, 1314, L, A - 1314);
   ctx.fillStyle = branco ? '#7f8ba2' : tinta(cor) === '#ffffff' ? corValida(cor) : '#141b2b'; ctx.font = `700 40px ${TITULO}`; ctx.letterSpacing = '7px';
   ctx.fillText((papel || (doEvento ? 'Evento' : branco ? 'Credencial' : 'Participante')).toLocaleUpperCase('pt-BR'), 66, 1392);
