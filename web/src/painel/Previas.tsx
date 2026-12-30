@@ -16,3 +16,8 @@ export function Previa({ de, grande }: { de: keyof typeof telas; grande?: boolea
     {de === 'campeonatos' && <span aria-hidden className="absolute inset-x-0 top-0 h-[6.3%] bg-[#150c0f]" />}
   </Iphone>;
 }
+
+/* A parte da tela que explica o recurso sozinha, sempre no mesmo tamanho. */
+const CORTE = { publicacoes: '64%', avaliacoes: '43%', campeonatos: '75%', mapa: '37%', suap: '17%' };
+export const Trecho = ({ de }: { de: keyof typeof telas }) =>
+  <img src={imagem(`app/${telas[de][0]}.webp`)} alt="" loading="lazy" style={{ objectPosition: `50% ${CORTE[de]}` }} className="aspect-[4/3] w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.04]" />;

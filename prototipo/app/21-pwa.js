@@ -125,16 +125,13 @@ function lgSwap(mode) {
   const lg = $('.login');
   if (!lg) return;
   lg.classList.toggle('guest-mode', mode === 'guest');
-  lg.querySelectorAll('[data-act="lgmode"]').forEach((b) =>
-    b.setAttribute('aria-selected', String(b.dataset.v === (mode || 'suap'))),
-  );
   const box = $('.lx-form', lg);
-  box.innerHTML = mode === 'guest' ? guestFields() : suapFields();
+  box.innerHTML = lgCampos(mode);
   box.classList.remove('swap');
   void box.offsetWidth;
   box.classList.add('swap');
   $('[data-live="name"]', lg).textContent = 'Seu nome';
-  $('[data-live="sub"]', lg).textContent = mode === 'guest' ? 'Visitante' : 'Matrícula do SUAP';
+  $('[data-live="sub"]', lg).textContent = mode === 'suap' ? 'Matrícula do SUAP' : 'Participante';
   lg.querySelectorAll('.typed').forEach((n) => n.classList.remove('typed'));
   lgPhys?.kick(0, 0, 0.5, 900);
 }

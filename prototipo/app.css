@@ -3235,22 +3235,43 @@ svg.swap {
   padding: 12px 13px;
   color: #1f2f57;
 }
-/* Google, Microsoft e as integrações da instituição (SIGAA, CAFe), uma embaixo da outra */
+/* A conta da instituição em destaque; as outras em grade, embaixo */
+.login .lg-suap {
+  gap: 12px;
+  padding-block: 11px;
+  font-size: 17px;
+}
+.lg-suap img {
+  height: 38px;
+  padding: 5px 9px;
+  border-radius: calc(10px * var(--rk, 1));
+  background: #fff;
+}
 .lg-contas {
   display: grid;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
 }
-.lg-google,
-.lg-ms,
-.lg-inst {
+.lg-conta {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #e2e7f0);
+  border-radius: calc(15px * var(--rk, 1));
   background: #fff;
   color: #1f2f57;
-  border: 1px solid var(--line, #e2e7f0);
+  font: 600 15.5px var(--ui);
+}
+.lg-conta:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.lg-conta .i {
+  width: 20px;
+  height: 20px;
 }
 
 .lg-pe {
@@ -3267,6 +3288,7 @@ svg.swap {
   padding: 0 6px;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   background: none;
   border: 0;
   color: #1f2f57;
@@ -7417,25 +7439,6 @@ button.teacher {
 }
 .lx-cracha.guest-mode .lx-bottom {
   padding-top: 8px;
-}
-.lx-seg {
-  display: flex;
-  padding: 4px;
-  margin-bottom: 14px;
-  border-radius: 14px;
-  background: #e3e9f3;
-}
-.lx-seg button {
-  flex: 1;
-  padding: 10px;
-  border-radius: 11px;
-  font: 600 14.5px var(--display);
-  color: var(--ink-2);
-}
-.lx-seg button[aria-selected='true'] {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 1px 4px rgba(20, 32, 70, 0.12);
 }
 .lx-form.swap > * {
   animation: rise 0.4s var(--ease) both;

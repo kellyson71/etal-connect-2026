@@ -1,6 +1,6 @@
 /* Login do evento: quais contas valem e as credenciais da instituição, quando ela tem as próprias. */
 import { Check, ClipboardList, KeyRound, MoreHorizontal, PencilLine, PlugZap, ShieldCheck, Trash2, UserRound } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -65,6 +65,16 @@ export function Entrada() {
   const [abrir, setAbrir] = useState(false);
   const [tela, setTela] = useState('entrar');
   const [teste, setTeste] = useState<Record<string, { ok: boolean; detalhe: string } | 'indo'>>({});
+  /* O celular acompanha a rolagem: nas contas, a tela de entrada; de volta ao cadastro, os campos. */
+  const contas = useRef<HTMLLIElement>(null);
+  const pronto = !!dados;
+  useEffect(() => {
+    const el = contas.current;
+    if (!abrir || !el) return;
+    const o = new IntersectionObserver(([x]) => setTela(x.isIntersecting || x.boundingClientRect.top < 0 ? 'entrar' : 'cadastro'), { rootMargin: '0px 0px -42% 0px' });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [abrir, pronto]);
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!dados) return <Abrindo />;
   const on: Record<string, boolean> = { formulario: false, ...dados.g.emUso.login?.metodos };
@@ -98,12 +108,12 @@ export function Entrada() {
           {aqui ? comForm && <Button type="button" variant={abrir ? 'default' : 'outline'} aria-expanded={abrir} className={cn('h-10 rounded-full', !abrir && 'bg-white')} onClick={() => { setAbrir(!abrir); setTela(abrir ? 'entrar' : 'cadastro'); }}>{abrir ? <Check /> : <PencilLine />}{abrir ? 'Pronto' : 'Personalizar'}</Button>
             : <Button asChild variant="ghost" size="icon" className="size-11 rounded-full hover:bg-white/70"><a href={`${PAINEL}/${e.slug}/inscricao`} aria-label="Abrir a inscrição" title="Abrir a inscrição"><PencilLine /></a></Button>}
           {aqui && comForm && abrir && <div className="mt-1 grid w-full grid-cols-[minmax(0,1fr)] gap-6 rounded-xl bg-white p-4 sm:p-5"><Cadastro f={f} mudar={(d) => setCad((x) => ({ ...x, ...d }))} /></div>}</li>
-        {usa.map((x) => {
+        {usa.map((x, n) => {
         const k = metodo(x.id), t = teste[x.id], pronta = x.situacao === 'pronta' || x.situacao === 'desligada', c = dados.c.find((y) => y.provedor === x.id);
-        return <li key={x.id} className={cn('rounded-2xl p-3 transition-colors', liga(k) && pronta ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
+        return <li key={x.id} ref={n ? undefined : contas} className={cn('rounded-2xl p-3 transition-colors', liga(k) && pronta ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2"><Logo id={x.id} /><b className="min-w-20 flex-1 font-semibold">{nome(x)}</b>
             {!pronta && c && <Button type="button" className="h-10 rounded-full" onClick={() => setChave(x)}><KeyRound />Colocar credenciais</Button>}
-            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-label={nome(x)} className="mx-2 scale-125 max-sm:mx-1.5 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}
+            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => { setMud({ ...mud, [k]: v }); setTela('entrar'); }} aria-label={nome(x)} className="mx-2 scale-125 max-sm:mx-1.5 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}
             {((pronta && liga(k)) || c) && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={`Mais opções de ${nome(x)}`} className="size-11 rounded-full hover:bg-white/70"><MoreHorizontal /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 {pronta && liga(k) && <DropdownMenuItem disabled={t === 'indo'} onSelect={() => testar(x.id)}><PlugZap />Testar</DropdownMenuItem>}
@@ -113,10 +123,10 @@ export function Entrada() {
           <p role="status" className={cn('px-1 pt-2 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t === 'indo' ? 'Testando…' : t ? t.detalhe : ''}</p>
           {x.id === 'suap' && pronta && liga(k) && atual && <div className="mt-2 flex items-center gap-3 rounded-xl bg-white p-2 pl-4"><LogoInstituicao i={{ sigla: atual }} className="h-8 max-w-14" /><b className="flex-1 font-semibold">{atual}</b><Button type="button" variant="ghost" className="h-10 rounded-full" onClick={() => setTrocar(true)}>Trocar</Button></div>}</li>; })}</ul>
     </Salvar></div>
-    <aside className="grid justify-items-center gap-4 xl:sticky xl:top-4">
+    <aside className="grid justify-items-center gap-2 xl:sticky xl:top-24">
       {comForm && <Lados rotulo="Tela do app" valor={cadastrando ? 'cadastro' : 'entrar'} mudar={setTela} opcoes={[['entrar', 'Entrada'], ['cadastro', 'Cadastro']]} />}
-      <div className={cadastrando ? 'hidden' : undefined}><AppVivo escala={0.74} aoTocar={setTela} mensagem={{ tela: 'entrar', metodos: { formulario: comForm, suap: atual, ...Object.fromEntries(['instituicao', 'email', 'google', 'microsoft', 'sigaa', 'cafe'].map((k) => [k, vale(k)])) } }} /></div>
-      {cadastrando && <Celular chaves={[...campos.map(([k]) => k), ...f.perguntas.map((p) => p.id)]} className="w-[323px]"><TelaInscricao e={{ nome: e.nome, cor: e.cor, logo: urlDaLogo(e.logo, e.slug), quando: periodo(e.inicio, e.fim, false), local: e.local }} campos={campos.map(([k]) => k)} perguntas={f.perguntas} /></Celular>}
+      <div className="grid [&>*]:[grid-area:1/1] [&>*]:transition-[opacity,translate] [&>*]:duration-500 motion-reduce:[&>*]:transition-none"><div inert={cadastrando} className={cn(cadastrando && '-translate-x-6 opacity-0')}><AppVivo escala={0.74} aoTocar={setTela} mensagem={{ tela: 'entrar', metodos: { formulario: comForm, suap: atual, ...Object.fromEntries(['instituicao', 'email', 'google', 'microsoft', 'sigaa', 'cafe'].map((k) => [k, vale(k)])) } }} /></div>
+      {comForm && <div inert={!cadastrando} className={cn(!cadastrando && 'translate-x-6 opacity-0')}><Celular chaves={[...campos.map(([k]) => k), ...f.perguntas.map((p) => p.id)]} className="w-[323px]"><TelaInscricao e={{ nome: e.nome, cor: e.cor, logo: urlDaLogo(e.logo, e.slug), quando: periodo(e.inicio, e.fim, false), local: e.local }} campos={campos.map(([k]) => k)} perguntas={f.perguntas} /></Celular></div>}</div>
     </aside>
     <Dialog open={trocar} onOpenChange={setTrocar}><DialogContent className="rounded-[2rem] sm:max-w-xl"><DialogHeader><DialogTitle className="text-2xl">De qual instituto?</DialogTitle><DialogDescription className="text-base">Cada um tem o próprio SUAP.</DialogDescription></DialogHeader>
       <Instituicoes lista={dados.t.instituicoes.filter((i) => i.sistema === 'suap')} valor={atual} mudar={(s) => { if (s) setInst(s); setTrocar(false); }} className="h-[min(26rem,60dvh)] shadow-[inset_0_0_0_1px_#d5dae3]" /></DialogContent></Dialog>

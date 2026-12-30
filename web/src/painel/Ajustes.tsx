@@ -1,6 +1,6 @@
 /* Ajustes: cada coisa num lugar só. Uma parte por vez, com o próprio botão de salvar. */
 import { PAINEL, irPara } from '@/lib/rota';
-import { Blocks, CalendarDays, Eye, Globe, IdCard, KeyRound, Palette, Trash2, UsersRound, type LucideIcon, MapPinned, Upload } from 'lucide-react';
+import { Blocks, CalendarDays, Eye, Globe, IdCard, KeyRound, Palette, Trash2, UsersRound, type LucideIcon, Upload } from 'lucide-react';
 import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
@@ -22,7 +22,9 @@ import { useEvento, useSujo } from './App';
 import { Endereco } from './Dominio';
 import { Entrada } from './Entrada';
 import { Perfil } from './Perfil';
-import { Previa } from './Previas';
+import { Switch } from '@/components/ui/switch';
+import { Previa, Trecho } from './Previas';
+import logoIf from '@/assets/if.svg';
 import { Local } from './Local';
 import { Cores, EscolherLogo } from './Identidade';
 import { Abrindo, BarraSalvar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
@@ -133,11 +135,6 @@ const RECURSOS = [
   ['mapa', 'Mapa do lugar', 'planta', 'Abrir'],
   ['suap', 'Presenças no SUAP', 'suap', 'Configurar'],
 ] as const;
-/* Por enquanto só existe uma planta pronta. Anexar a de outro lugar fica para depois. */
-const Plantas = () => <ul aria-label="Mapas disponíveis" className="mb-4 grid gap-2 text-[15px]">
-  <li className="flex min-h-13 items-center gap-3 rounded-2xl bg-white px-4 font-semibold"><MapPinned aria-hidden className="size-5 shrink-0 text-(--ev-forte)" /><span className="min-w-0 flex-1 py-2.5 leading-snug">IFRN Pau dos Ferros<span className="block text-sm font-normal text-muted-foreground">Único mapa por enquanto</span></span></li>
-  <li className="flex min-h-13 items-center gap-3 rounded-2xl border border-dashed border-input px-4 text-muted-foreground"><Upload aria-hidden className="size-5 shrink-0" /><span className="min-w-0 flex-1 py-2.5 leading-snug">Anexar o mapa de outro lugar</span><span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-sm font-medium">Em breve</span></li>
-</ul>;
 function Recursos() {
   const { evento: e, ev } = useEvento();
   const { dados: g, erro, recarregar } = useConfig();
@@ -150,22 +147,26 @@ function Recursos() {
   return <>
     <Titulo t="Recursos do app" />
     <Salvar sujo={Object.entries(mud).some(([k, v]) => v !== !!on[k])} salvar={async () => { await ev.put('/org/configuracoes', { ...g.ajustes, modulos: { ...g.ajustes.modulos, ...mud } }); await recarregar(); setMud({}); }}>
-      <ul className={cn('grid gap-4 sm:grid-cols-2!', recursos.length === 5 && 'xl:grid-cols-3!')}>
-        {recursos.map((r,i) => {
+      <ul className={cn('grid gap-5 sm:grid-cols-2!', recursos.length === 5 && 'xl:grid-cols-3!')}>
+        {recursos.map((r) => {
           const [k, t, sec, bt] = r;
           const ligado = mud[k] ?? !!on[k];
-          const destaque = recursos.length === 5 && i === 0;
-          return <li key={k} className={cn('flex min-w-0 flex-col overflow-hidden rounded-3xl bg-secondary/60', destaque && 'xl:row-span-2')}>
-            <button type="button" aria-label={`Ver como fica, ${t}`} onClick={() => setVer(r)} className="group relative block min-h-72 w-full flex-1 overflow-hidden bg-[color-mix(in_srgb,var(--ev)_13%,white)] outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3">
-              <div className={cn('absolute top-5 left-1/2 w-[84%] max-w-78 -translate-x-1/2 motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-2', destaque && 'xl:top-8 xl:w-[92%] xl:max-w-92', !ligado && 'opacity-85')}><Previa de={k} /></div>
-              <span className="vidro absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-semibold"><Eye aria-hidden className="size-4" />Ver</span>
+          return <li key={k} className="flex min-w-0 flex-col overflow-hidden rounded-3xl bg-white shadow-[0_0_0_1px_#141b2b1a]">
+            <button type="button" aria-label={`Ver como fica, ${t}`} onClick={() => setVer(r)} className="group relative block w-full overflow-hidden outline-ring focus-visible:outline-3 focus-visible:-outline-offset-3">
+              <Trecho de={k} />
+              {k === 'mapa' && <span className="absolute bottom-3 left-3 flex h-11 items-center gap-2.5 rounded-full bg-white pr-4 pl-3 text-[15px] font-semibold shadow-md"><img src={logoIf} alt="" className="h-6" />IFRN Pau dos Ferros</span>}
+              <span className="absolute right-3 bottom-3 grid size-11 place-items-center rounded-full bg-white shadow-md"><Eye aria-hidden className="size-5" /></span>
             </button>
-            <div className="px-4 [overflow-wrap:anywhere]">
-              <Chave titulo={t} ligado={ligado} mudar={(v) => setMud({ ...mud, [k]: v })} extra={on[k] ? <Button asChild variant="outline" size="sm" className="rounded-full bg-white"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button> : undefined} />
-              {k === 'mapa' && <Plantas />}
+            <div className="flex min-h-18 items-center gap-3 border-t px-5">
+              <h3 id={`r-${k}`} className="min-w-0 flex-1 text-lg leading-tight">{t}</h3>
+              {on[k] && ligado && <Button asChild variant="outline" className="h-10 rounded-full bg-white px-4"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button>}
+              <Switch checked={ligado} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-labelledby={`r-${k}`} className="mr-1 scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />
             </div>
           </li>;
         })}
+        {/* Só existe a planta do IFRN Pau dos Ferros. Anexar a de outro lugar fica para depois. */}
+        <li className={cn('grid min-h-36 place-content-center justify-items-center gap-2 rounded-3xl border-2 border-dashed border-input p-6 text-center text-muted-foreground', recursos.length === 5 ? 'xl:min-h-0' : 'sm:col-span-2')}>
+          <Upload aria-hidden className="size-7" /><b className="text-lg font-semibold text-foreground">Mapa de outro lugar</b><span className="rounded-full bg-secondary px-3 py-1 text-sm font-medium">Em breve</span></li>
       </ul>
     </Salvar>
     <Dialog open={!!ver} onOpenChange={(v) => !v && setVer(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] bg-[color-mix(in_srgb,var(--ev)_13%,white)] sm:max-w-md"><DialogHeader><DialogTitle className="text-2xl">{ver?.[1]}</DialogTitle><DialogDescription className="sr-only">Como aparece no celular de quem participa</DialogDescription></DialogHeader>

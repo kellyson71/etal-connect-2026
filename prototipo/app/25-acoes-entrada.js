@@ -1,7 +1,9 @@
 /* app/25-acoes-entrada.js · ações de entrada.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+/* A página do SUAP (OAuth) é a entrada. Sem ela cadastrada, a matrícula e a senha abrem aqui mesmo. */
 ACOES['suapoauth'] = (el, e, a) => {
+  if (!API || LOGIN.modo === 'senha' || suapReserva || METODOS_SERVIDOR?.pagina === false) return lgSwap('suap');
   el.classList.add('loading');
   location.href = API.url('/api/auth/suap');
 };
@@ -28,7 +30,8 @@ ACOES['ligarsuap'] = (el) => {
 };
 
 ACOES['lgmode'] = (el, e, a) => {
-  if ((el.dataset.v === 'guest') !== (S.lgMode === 'guest')) lgSwap(el.dataset.v === 'guest' ? 'guest' : null);
+  suapReserva = false;
+  lgSwap(el.dataset.v || null);
 };
 
 /* Entrar, criar conta ou pedir outra senha, sem perder o e-mail já digitado. */

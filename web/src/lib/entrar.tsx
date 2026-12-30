@@ -18,6 +18,8 @@ export function FormasDeEntrar({ ev, volta, entrou, criar, digitou }: { ev: Api;
   const [modo, setModo] = useState<'entrar' | 'criar' | 'esqueci'>('entrar');
   const [enviado, setEnviado] = useState('');
   const [email, setEmail] = useState('');
+  // Sem a página do SUAP cadastrada, o botão abre a matrícula e a senha aqui mesmo.
+  const [comSenha, setComSenha] = useState(false);
   const ir = (c: string) => `${ev.url(c)}?volta=${encodeURIComponent(volta)}`;
   const mandar = (f: (d: Record<string, FormDataEntryValue>) => Promise<unknown>) => async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -31,14 +33,15 @@ export function FormasDeEntrar({ ev, volta, entrou, criar, digitou }: { ev: Api;
   const outros = ([['google', 'o Google', '/auth/google'], ['microsoft', 'a Microsoft', '/auth/externo/microsoft'], ['sigaa', `o ${m.nomes?.sigaa || 'SIGAA'}`, '/auth/externo/sigaa'], ['cafe', `a ${m.nomes?.cafe || 'CAFe'}`, '/auth/externo/cafe']] as const).filter(([k]) => m[k]);
   return (
     <div className="grid gap-5">
-      {m.pagina ? <Button asChild size="lg" className="h-15 justify-start gap-4 rounded-2xl px-5 text-lg"><a href={ir('/auth/suap')}><span className="rounded-lg bg-white px-2 py-1"><LogoConta de="suap" className="h-6" /></span>Entrar com o SUAP</a></Button>
+      {m.pagina ? <Button asChild size="lg" className="h-16 justify-center gap-4 rounded-2xl px-5 text-lg font-semibold"><a href={ir('/auth/suap')}><span className="rounded-lg bg-white px-2 py-1"><LogoConta de="suap" className="h-7" /></span>Entrar com SUAP</a></Button>
+        : m.instituicao && !comSenha ? <Button type="button" size="lg" className="h-16 justify-center gap-4 rounded-2xl px-5 text-lg font-semibold" onClick={() => setComSenha(true)}><span className="rounded-lg bg-white px-2 py-1"><LogoConta de="suap" className="h-7" /></span>Entrar com SUAP</Button>
         : m.instituicao && <form onSubmit={mandar(async (d) => { await ev.post('/auth/suap/senha', d); entrou(); })} className="grid gap-3">
-          <Rotulo t={<span className="flex items-center justify-between">Matrícula <LogoConta de="suap" className="h-6" /></span>}><Input name="matricula" autoComplete="username" inputMode="numeric" required onChange={(x) => digitou?.(x.target.value.trim())} className={linha} /></Rotulo>
+          <Rotulo t={<span className="flex items-center justify-between">Matrícula <LogoConta de="suap" className="h-6" /></span>}><Input name="matricula" autoFocus autoComplete="username" inputMode="numeric" required onChange={(x) => digitou?.(x.target.value.trim())} className={linha} /></Rotulo>
           <Rotulo t="Senha do SUAP"><Senha name="senha" autoComplete="current-password" required className={linha} /></Rotulo>
           <p role="alert" className="font-medium text-destructive empty:hidden">{falha}</p>
           <Button disabled={indo} className="group mt-1 h-14 rounded-2xl text-lg font-semibold">{indo ? 'Entrando…' : 'Entrar'}{!indo && <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />}</Button></form>}
-      {(m.pagina || m.instituicao) && outros.length > 0 && <p aria-hidden className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">ou</p>}
-      {outros.length > 0 && <div className="grid auto-cols-fr grid-cols-2 gap-2.5">{outros.map(([k, t, c]) => <a key={k} href={ir(c)} aria-label={`Entrar com ${t}`} className="flex h-15 min-w-0 items-center justify-center gap-3 rounded-2xl bg-secondary/70 px-3 font-semibold outline-ring transition-[background-color,translate] hover:-translate-y-0.5 hover:bg-secondary focus-visible:outline-3">{k === 'google' || k === 'microsoft' ? <LogoConta de={k} /> : <Building2 aria-hidden className="size-5 text-muted-foreground" />}<span className="truncate">{t.slice(2)}</span></a>)}</div>}
+      {(m.pagina || m.instituicao) && (outros.length > 0 || m.senha) && <p aria-hidden className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">ou</p>}
+      {outros.length > 0 && <div className="grid grid-cols-2 gap-2.5 [&>:last-child:nth-child(odd)]:col-span-2">{outros.map(([k, t, c]) => <a key={k} href={ir(c)} aria-label={`Entrar com ${t}`} className="flex h-15 min-w-0 items-center justify-center gap-3 rounded-2xl bg-secondary/70 px-3 font-semibold outline-ring transition-[background-color,translate] hover:-translate-y-0.5 hover:bg-secondary focus-visible:outline-3">{k === 'google' || k === 'microsoft' ? <LogoConta de={k} /> : <Building2 aria-hidden className="size-5 text-muted-foreground" />}<span className="truncate">{t.slice(2)}</span></a>)}</div>}
       {m.senha && <details open={!m.pagina && !m.instituicao && !outros.length} className="rounded-2xl bg-secondary/70 px-5"><summary className="flex h-15 cursor-pointer items-center justify-center gap-3 font-semibold"><LogoConta de="email" />E-mail e senha</summary>
         <form className="grid gap-3 pt-1 pb-5" onSubmit={mandar(async (d) => {
           if (modo === 'esqueci') { await ev.post('/auth/senha/esqueci', { email }); setEnviado(email); return; }

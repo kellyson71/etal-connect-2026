@@ -2024,23 +2024,10 @@ function suapFields() {
         <p class="lg-nota">Ambiente de demonstração: dados de exemplo, nada vai para o servidor nem para o SUAP.</p>
         <button class="btn primary big" type="button" data-act="demo"><span>Entrar com dados de exemplo</span></button>
       </div>`;
-  /* Como quem é da instituição entra (login.modo na marca): "senha_e_pagina" mostra a matrícula e a senha e, abaixo,
-     o botão que abre a página de login do SUAP (OAuth); "pagina" só o botão; "senha" só a matrícula e a senha.
-     Sem servidor não há página do SUAP para abrir, então fica a matrícula e a senha. */
-  const modo = LOGIN.modo || 'pagina_e_reserva';
-  const pagina = `Entrar pela página do ${LOGIN.nome}`;
-  /* "pagina_e_reserva" (padrão): a página do SUAP é a entrada. A matrícula e a senha só aparecem como reserva, quando
-     a página não está cadastrada no servidor, está mal cadastrada ou não respondeu. */
-  const paginaPronta = METODOS_SERVIDOR ? METODOS_SERVIDOR.pagina : true;
-  if (API && (modo === 'pagina' || (modo === 'pagina_e_reserva' && paginaPronta && !suapReserva)))
-    return `<div class="login-form">
-        <p class="lg-err" id="lgerr" role="alert" hidden></p>
-        <button class="btn primary big" type="button" data-act="suapoauth"><span>${pagina}</span></button>
-        ${modo === 'pagina_e_reserva' ? `<p class="lg-nota">A senha é digitada no próprio ${LOGIN.nome}. Se a página não abrir, a entrada com matrícula e senha aparece aqui.</p>` : ''}
-      </div>`;
+  /* A matrícula e a senha só aparecem quando a página do SUAP (OAuth) não está cadastrada ou não respondeu. */
   const reserva =
-    API && modo === 'pagina_e_reserva'
-      ? `<p class="lg-nota">${paginaPronta ? `A página do ${LOGIN.nome} não respondeu.` : `A página do ${LOGIN.nome} não está disponível neste evento.`} Entre com a matrícula e a senha.</p>`
+    API && suapReserva
+      ? `<p class="lg-nota">A página do ${LOGIN.nome} não respondeu. Entre com a matrícula e a senha.</p>`
       : '';
   /* Outras instituições com SUAP (login.outras): a pessoa escolhe de onde é antes da matrícula. */
   const outras = LOGIN.outras || [];
@@ -2052,7 +2039,8 @@ function suapFields() {
         <label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" placeholder="A mesma senha do ${LOGIN.nome}" required><button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button></div></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Entrar com o ${LOGIN.nome}</span><i class="spin"></i></button>
-        ${API ? (modo === 'senha' || (modo === 'pagina_e_reserva' && !paginaPronta) ? '' : `<button class="btn ghost" type="button" data-act="suapoauth">${modo === 'pagina_e_reserva' ? 'Tentar a página de novo' : pagina}</button>`) : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+${API ? '' : '<button class="btn ghost" type="button" id="lgdemo" data-act="demo" hidden>Entrar com dados de exemplo</button>'}
+        ${voltarBtn()}
       </form>`;
 }
 /* Uma forma de entrar aparece se está ligada na marca e, com servidor, se o servidor diz que está pronta. Sem servidor
@@ -2060,24 +2048,46 @@ function suapFields() {
 const pronto = (m) => !!METODOS[m] && (!API || !METODOS_SERVIDOR || !!METODOS_SERVIDOR[m]);
 const NOME_EXTERNO = { microsoft: 'Microsoft', sigaa: 'SIGAA', cafe: 'CAFe' };
 const nomeExterno = (m) => METODOS_SERVIDOR?.nomes?.[m] || LOGIN.provedores?.[m]?.nome || NOME_EXTERNO[m];
-const microsoftBtn = () =>
-  pronto('microsoft')
-    ? `<button class="btn ghost big lg-ms" type="button" data-act="externo" data-v="microsoft"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#F25022" d="M1 1h7.5v7.5H1z"/><path fill="#7FBA00" d="M9.5 1H17v7.5H9.5z"/><path fill="#00A4EF" d="M1 9.5h7.5V17H1z"/><path fill="#FFB900" d="M9.5 9.5H17V17H9.5z"/></svg><span>Entrar com a Microsoft</span></button>`
+const LOGO_CONTA = {
+  google:
+    '<svg viewBox="0 0 18 18" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>',
+  microsoft:
+    '<svg viewBox="0 0 18 18" width="19" height="19" aria-hidden="true"><path fill="#F25022" d="M1 1h7.5v7.5H1z"/><path fill="#7FBA00" d="M9.5 1H17v7.5H9.5z"/><path fill="#00A4EF" d="M1 9.5h7.5V17H1z"/><path fill="#FFB900" d="M9.5 9.5H17V17H9.5z"/></svg>',
+};
+/* As outras formas de entrar, em grade, embaixo do botão da instituição. O e-mail abre os campos na própria tela. */
+function outrasContas() {
+  const externas = ['google', 'microsoft', 'sigaa', 'cafe'].filter(pronto).map((m) => {
+    const nome = m === 'google' ? 'Google' : esc(nomeExterno(m));
+    const act = m === 'google' ? 'data-act="googleoauth"' : `data-act="externo" data-v="${m}"`;
+    return `<button class="lg-conta" type="button" ${act} aria-label="Entrar com ${nome}">${LOGO_CONTA[m] || ic('id')}<span>${nome}</span></button>`;
+  });
+  if (METODOS.email || comFormulario())
+    externas.push(
+      `<button class="lg-conta" type="button" data-act="lgmode" data-v="guest">${ic('mail')}<span>E-mail</span></button>`,
+    );
+  return externas;
+}
+/* A primeira tela: a conta da instituição em destaque e o resto embaixo. */
+function lgOpcoes() {
+  const contas = outrasContas();
+  const suap = METODOS.instituicao
+    ? `<button class="btn primary big lg-suap" type="button" data-act="suapoauth">${/suap/i.test(LOGIN.nome) ? '<img src="assets/suap-logo.svg" alt="">' : ''}<span>Entrar com ${esc(LOGIN.nome)}</span></button>`
     : '';
-/* Integrações institucionais (SIGAA, CAFe): cada evento liga as que usa. */
-const institucionaisBtns = () =>
-  ['sigaa', 'cafe']
-    .filter(pronto)
-    .map(
-      (m) =>
-        `<button class="btn ghost big lg-inst" type="button" data-act="externo" data-v="${m}">${ic('id')}<span>${m === 'cafe' ? `Entrar pela ${esc(nomeExterno(m))}, com a minha instituição` : `Entrar pelo ${esc(nomeExterno(m))}${LOGIN.provedores?.[m]?.sigla ? ` da ${esc(LOGIN.provedores[m].sigla)}` : ''}`}</span></button>`,
-    )
-    .join('');
-/* Entrada com o Google (login.metodos.google), no lado de quem vem de fora. */
-const googleBtn = () =>
-  pronto('google')
-    ? `<button class="btn ghost big lg-google" type="button" data-act="googleoauth"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg><span>Entrar com o Google</span></button>`
-    : '';
+  return `<div class="login-form">
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        ${suap}${suap && contas.length ? '<p class="lx-or">ou</p>' : ''}
+        ${contas.length ? `<div class="lg-contas">${contas.join('')}</div>` : ''}
+        ${comFormulario() ? '<div class="lg-pe"><a href="./inscricao?como=formulario">Criar conta</a></div>' : ''}
+      </div>`;
+}
+/* Só o e-mail ligado: não há o que escolher, os campos já aparecem. */
+const soEmail = () => !METODOS.instituicao && outrasContas().length < 2 && (METODOS.email || comFormulario());
+const voltarBtn = () =>
+  window.ETAL_DEMO || soEmail()
+    ? ''
+    : `<div class="lg-pe"><button type="button" data-act="lgmode">${ic('back')}Outras formas de entrar</button></div>`;
+const lgCampos = (mode) =>
+  mode === 'guest' || soEmail() ? guestFields() : mode === 'suap' || window.ETAL_DEMO ? suapFields() : lgOpcoes();
 /* Quem é de fora cria a conta no cadastro do evento, com e-mail e senha, e depois entra por aqui. */
 const comFormulario = () => !!METODOS_SERVIDOR?.formulario;
 const comSenha = () => !!API && !!METODOS_SERVIDOR && (comFormulario() || METODOS.email);
@@ -2097,13 +2107,9 @@ function senhaForm() {
       </form>`;
 }
 function guestFields() {
-  const contas = googleBtn() + microsoftBtn() + institucionaisBtns();
-  if (comSenha() && S.lgSenha !== 'criar')
-    return `${senhaForm()}${contas ? `<p class="lx-or">ou</p><div class="lg-contas">${contas}</div>` : ''}`;
+  if (comSenha() && S.lgSenha !== 'criar') return senhaForm() + voltarBtn();
   const saved = guestSaved();
-  if (!METODOS.email)
-    return `<div class="login-form">${contas}<p class="lg-err" id="lgerr" role="alert" hidden></p></div>`;
-  return `${contas ? `<div class="lg-contas">${contas}</div><p class="lx-or">ou</p>` : ''}${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
+  return `${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
       <form class="login-form guest-form" data-form="guest" novalidate>
         <label class="field" for="gname"><span>Nome completo</span><input id="gname" autocomplete="name" placeholder="Como vai aparecer no crachá" required></label>
         <label class="field" for="gmail"><span>E-mail</span><input id="gmail" type="email" inputmode="email" autocomplete="email" placeholder="Para receber o certificado" required></label>
@@ -2118,7 +2124,7 @@ function guestFields() {
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Criar conta</span><i class="spin"></i></button>
         ${comSenha() ? '<div class="lg-pe"><button type="button" data-act="lgsenha">Já tenho conta</button></div>' : ''}
-      </form>`;
+      </form>${voltarBtn()}`;
 }
 /* Frente do crachá. Sem perfil, é o cartão em branco que vai se preenchendo enquanto a pessoa digita. */
 const bxClip =
@@ -2137,7 +2143,7 @@ function badgeFace(p) {
       <div class="bx-body">
         ${
           blank
-            ? `<b class="bx-name ph" data-live="name">Seu nome</b><span class="bx-sub" data-live="sub">${S.lgMode === 'guest' ? 'Visitante' : 'Matrícula do SUAP'}</span>`
+            ? `<b class="bx-name ph" data-live="name">Seu nome</b><span class="bx-sub" data-live="sub">${S.lgMode === 'suap' ? 'Matrícula do SUAP' : 'Participante'}</span>`
             : `<b class="bx-name">${esc(p.name)}</b>${officialName(p) !== p.name ? `<small class="bx-real">${ic('lock')}${esc(officialName(p))}</small>` : ''}<span class="bx-sub">${esc(p.course || '')}</span><small class="bx-sub2">${esc([p.year, p.campus].filter(Boolean).join(' · '))}</small>`
         }
         <div class="bx-row">${
@@ -2152,10 +2158,8 @@ function badgeFace(p) {
 const yardText = `${M.app.palavra} · ${M.app.complemento} · `.toUpperCase().repeat(16);
 
 Screens.login = () => {
-  /* Lado "de fora" existe com e-mail ou Google; lado da instituição, com o SUAP. Só um ligado: sem as abas. */
-  const fora = METODOS.email || comFormulario() || ['google', 'microsoft', 'sigaa', 'cafe'].some(pronto);
-  const guest = (S.lgMode === 'guest' && fora) || !METODOS.instituicao;
-  const abas = METODOS.instituicao && fora;
+  if (suapReserva && !S.lgMode && METODOS.instituicao) S.lgMode = 'suap';
+  const guest = S.lgMode === 'guest' || soEmail();
   return {
     chrome: false,
     mount: (el) => mountBadgeLogin(el),
@@ -2168,15 +2172,7 @@ Screens.login = () => {
         <p class="lx-pull" aria-hidden="true"><span class="lx-arrow">${ic('chev')}</span><span class="t1">Puxe o crachá para baixo</span><span class="t2">Solte para abrir</span></p>
         <div class="lx-bottom">
           <div class="lx-start">
-            ${
-              abas
-                ? `<div class="lx-seg" role="tablist" aria-label="Como você vai entrar">
-              <button type="button" role="tab" data-act="lgmode" data-v="suap" aria-selected="${!guest}">${METODOS_SERVIDOR?.suap ? `Sou do ${esc(METODOS_SERVIDOR.suap)}` : LOGIN.membros}</button>
-              <button type="button" role="tab" data-act="lgmode" data-v="guest" aria-selected="${guest}">${LOGIN.visitantes}</button>
-            </div>`
-                : ''
-            }
-            <div class="lx-form">${guest ? guestFields() : suapFields()}</div>
+            <div class="lx-form">${lgCampos(S.lgMode)}</div>
           </div>
           <div class="lx-done" role="status">
             <h2 class="lx-q" data-live="hello">Tudo certo!</h2>
@@ -7137,16 +7133,13 @@ function lgSwap(mode) {
   const lg = $('.login');
   if (!lg) return;
   lg.classList.toggle('guest-mode', mode === 'guest');
-  lg.querySelectorAll('[data-act="lgmode"]').forEach((b) =>
-    b.setAttribute('aria-selected', String(b.dataset.v === (mode || 'suap'))),
-  );
   const box = $('.lx-form', lg);
-  box.innerHTML = mode === 'guest' ? guestFields() : suapFields();
+  box.innerHTML = lgCampos(mode);
   box.classList.remove('swap');
   void box.offsetWidth;
   box.classList.add('swap');
   $('[data-live="name"]', lg).textContent = 'Seu nome';
-  $('[data-live="sub"]', lg).textContent = mode === 'guest' ? 'Visitante' : 'Matrícula do SUAP';
+  $('[data-live="sub"]', lg).textContent = mode === 'suap' ? 'Matrícula do SUAP' : 'Participante';
   lg.querySelectorAll('.typed').forEach((n) => n.classList.remove('typed'));
   lgPhys?.kick(0, 0, 0.5, 900);
 }
@@ -8115,7 +8108,9 @@ ACOES['community-delete'] = (el, e, a) => {
 /* app/25-acoes-entrada.js · ações de entrada.
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
+/* A página do SUAP (OAuth) é a entrada. Sem ela cadastrada, a matrícula e a senha abrem aqui mesmo. */
 ACOES['suapoauth'] = (el, e, a) => {
+  if (!API || LOGIN.modo === 'senha' || suapReserva || METODOS_SERVIDOR?.pagina === false) return lgSwap('suap');
   el.classList.add('loading');
   location.href = API.url('/api/auth/suap');
 };
@@ -8142,7 +8137,8 @@ ACOES['ligarsuap'] = (el) => {
 };
 
 ACOES['lgmode'] = (el, e, a) => {
-  if ((el.dataset.v === 'guest') !== (S.lgMode === 'guest')) lgSwap(el.dataset.v === 'guest' ? 'guest' : null);
+  suapReserva = false;
+  lgSwap(el.dataset.v || null);
 };
 
 /* Entrar, criar conta ou pedir outra senha, sem perder o e-mail já digitado. */
@@ -9764,6 +9760,7 @@ function previaMostrar({ atividade, tela, inscricao, metodos }) {
   if (metodos) {
     Object.keys(METODOS).forEach((m) => (METODOS[m] = !!metodos[m]));
     METODOS_SERVIDOR = { ...METODOS_SERVIDOR, ...metodos };
+    S.lgMode = null;
   }
   S.tab = tela === 'agenda' ? 'agenda' : 'home';
   S.stacks.agenda = [{ s: 'agenda' }];

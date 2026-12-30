@@ -20,6 +20,7 @@ function previaMostrar({ atividade, tela, inscricao, metodos }) {
   if (metodos) {
     Object.keys(METODOS).forEach((m) => (METODOS[m] = !!metodos[m]));
     METODOS_SERVIDOR = { ...METODOS_SERVIDOR, ...metodos };
+    S.lgMode = null;
   }
   S.tab = tela === 'agenda' ? 'agenda' : 'home';
   S.stacks.agenda = [{ s: 'agenda' }];
