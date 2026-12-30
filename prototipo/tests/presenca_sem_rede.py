@@ -14,6 +14,7 @@ do Playwright para o navegador. Os casos:
 import json
 import sqlite3
 import sys
+from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
@@ -57,8 +58,7 @@ def main():
 
             def ler(token):
                 """Abre o app como se viesse do link do QR (o app registra a leitura depois de entrar)."""
-                pg.evaluate("(t) => sessionStorage.setItem('etal-qr', t)", token)
-                pg.reload()
+                pg.goto(base + '/?' + urlencode({'qr': token}))
                 pg.wait_for_timeout(2200)
 
             def abrir_atividade(id_):
