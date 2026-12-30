@@ -3253,6 +3253,16 @@ svg.swap {
   border: 1px solid var(--line, #e2e7f0);
 }
 
+.lg-email > summary {
+  list-style: none;
+}
+.lg-email > summary::-webkit-details-marker {
+  display: none;
+}
+.lg-email[open] > summary {
+  margin-bottom: 16px;
+}
+
 /* ===== estilos/09-agenda-atividade-e-telas.css ===== */
 /* estilos/09-agenda-atividade-e-telas.css · agenda, atividade e telas do perfil.
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque

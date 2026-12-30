@@ -16,7 +16,7 @@ from .. import credenciais, marca, passe, professor, simulacao, suap_portal
 from ._ligacao import Buscar, eventos
 from ..config import config
 from ..db import sessao
-from ..evento_atual import prefixo
+from ..evento_atual import atual, prefixo
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
 from ..suap_fila import vez_no_suap
 from ..modelos import LinkAcesso, Pessoa
@@ -340,7 +340,9 @@ def metodos(db: Session = Depends(sessao)):
     prontas = {n: p['ligada'] and p['pronta'] for n, p in entradas.items()}
     # Na apresentação, o SUAP segue pedindo matrícula e senha (simulacao.senha_de_teste).
     pagina = prontas.pop('suap') and not entradas['suap']['simulada']
-    return {'instituicao': m['instituicao'], 'pagina': pagina,
+    e = atual.get()
+    formulario = bool(e and e.situacao == 'publicado' and e.inscricao.get('modo', 'app') == 'app' and marca.aceita_formulario(e))
+    return {'instituicao': m['instituicao'], 'pagina': pagina, 'formulario': formulario,
             'suap': (entradas['suap']['outra'] or {}).get('sigla'), 'email': m['email'], **prontas,
             'nomes': {n: entradas[n]['nome'] for n in ('microsoft', 'sigaa', 'cafe')},
             'outras': [{'sigla': o['sigla'], 'nome': o.get('nome') or o['sigla']} for o in marca.outras()]}

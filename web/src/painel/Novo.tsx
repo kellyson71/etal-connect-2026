@@ -83,7 +83,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
     if (logo) try { icone = (await ev.post<{ url: string }>('/org/configuracoes/logo', { dados: logo })).url; } catch { falhou.push('a logo'); }
     const i = entra.instituicao;
     try {
-      await ev.put('/org/configuracoes', { app: { cor, ...(icone ? { icone } : {}) }, login: { ...(i ? { instituicao: i.sigla } : {}), metodos: { instituicao: i?.sistema === 'suap', sigaa: i?.sistema === 'sigaa', cafe: i?.sistema === 'cafe', google: entra.google, microsoft: entra.microsoft, email: entra.email } } });
+      await ev.put('/org/configuracoes', { app: { cor, ...(icone ? { icone } : {}) }, login: { ...(i ? { instituicao: i.sigla } : {}), metodos: { instituicao: i?.sistema === 'suap', sigaa: i?.sistema === 'sigaa', cafe: i?.sistema === 'cafe', google: entra.google, microsoft: entra.microsoft, email: entra.email, formulario: entra.formulario } } });
     } catch { falhou.push('as formas de entrar'); }
     try {
       const f = await ev.get<FormInscricao>('/org/inscricao');

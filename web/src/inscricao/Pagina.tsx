@@ -1,5 +1,5 @@
 /* Inscrição pública do evento. Dá para escolher e responder antes de entrar; o rascunho fica no aparelho até confirmar. */
-import { CalendarDays, Check, ChevronRight, MapPin } from 'lucide-react';
+import { CalendarDays, Check, ChevronRight, ClipboardList, MapPin, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Confetti, type ConfettiRef } from '@/components/bits/Confetti';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 
 type Respostas = Record<string, unknown>;
 type Dados = {
-  evento: Omit<Evento, 'papel'> & { papel: Evento['papel'] | 'participante' | null }; atividades: Atividade[]; inscricao: FormInscricao & { semLogin?: boolean; ocupadas: number; situacao: 'antes' | 'aberta' | 'fechada' | 'esgotada' | 'espera' | 'externa' | 'livre' };
+  evento: Omit<Evento, 'papel'> & { papel: Evento['papel'] | 'participante' | null }; atividades: Atividade[]; inscricao: FormInscricao & { semLogin?: boolean; comConta?: boolean; ocupadas: number; situacao: 'antes' | 'aberta' | 'fechada' | 'esgotada' | 'espera' | 'externa' | 'livre' };
   meusDados?: DadosDaPessoa | null;
   minhaInscricao: { situacao: 'confirmada' | 'espera' | 'cancelada'; atividades: string[] } | null;
 };
@@ -75,7 +75,9 @@ function Formulario({ d, eu, reler, pronto }: { d: Dados; eu: { nome: string } |
   const [ruim, setRuim] = useState('');
   const [indo, setIndo] = useState(false);
   const [entrar, setEntrar] = useState(false);
-  const semLogin = !!i.semLogin && !eu;
+  const [deFora, setDeFora] = useState(() => new URLSearchParams(location.search).get('como') === 'formulario');
+  const escolhe = !!i.semLogin && !!i.comConta && !eu;
+  const semLogin = !!i.semLogin && !eu && (deFora || !i.comConta);
   // Com login, o que a conta já tem não é pedido de novo. Sem login, a própria pessoa conta quem é.
   const pedidos = (Object.keys(i.campos || {}) as (keyof Campos)[]).filter((k) => i.campos![k] && (semLogin || (eu && d.meusDados && !d.meusDados[k])));
   useEffect(() => guardar(r), [r]);
@@ -107,6 +109,8 @@ function Formulario({ d, eu, reler, pronto }: { d: Dados; eu: { nome: string } |
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_290px] lg:gap-10">
       <form noValidate onSubmit={(x) => { x.preventDefault(); enviar(); }} className="grid gap-6">
         {espera && <p className="rounded-2xl bg-[#fdeccd] px-5 py-4 text-[#5a3100]">Vagas esgotadas. Entre na lista de espera.</p>}
+        {escolhe && <div role="radiogroup" aria-label="Como você vai se inscrever" className="placa grid grid-cols-2 gap-2 p-2">
+          {([[false, 'Tenho conta', UserRound], [true, 'Sou de fora', ClipboardList]] as const).map(([v, t, Ic]) => <button key={t} type="button" role="radio" aria-checked={deFora === v} onClick={() => { setDeFora(v); setErro(''); }} className="flex h-16 items-center justify-center gap-3 rounded-2xl text-lg font-semibold outline-ring transition-colors hover:bg-secondary/60 focus-visible:outline-3 aria-checked:bg-ev aria-checked:text-ev-tinta max-sm:text-base"><Ic aria-hidden className="size-5.5" />{t}</button>)}</div>}
         {as.length > 0 && <section className="placa p-5 sm:p-8"><h2 className="text-2xl sm:text-3xl">O que você quer fazer?</h2>
           {dias.map((dia) => <div key={dia} className="mt-7"><h3 className="mb-3 font-sans text-base font-semibold text-muted-foreground first-letter:uppercase">{dataLonga(dia)}</h3><div className="grid gap-2.5">{as.filter((a) => a.date === dia).map((a) => <Opcao key={a.id} a={a} escolhida={r.atividades.includes(a.id)} choca={escolhidas.find((b) => bate(a, b) && grupo(a) !== grupo(b))} troca={() => troca(a)}>
             {(a.inscricao!.perguntas || []).map((p) => <Resposta key={p.id} p={p} id={`${a.id}-${p.id}`} ruim={ruim === `${a.id}-${p.id}`} valor={r.porAtividade[a.id]?.[p.id]} mudar={(v) => setR((x) => ({ ...x, porAtividade: { ...x.porAtividade, [a.id]: { ...x.porAtividade[a.id], [p.id]: v } } }))} />)}</Opcao>)}</div></div>)}</section>}
@@ -119,7 +123,8 @@ function Formulario({ d, eu, reler, pronto }: { d: Dados; eu: { nome: string } |
       </form>
       <aside className="sticky top-6 -mt-24 max-lg:hidden"><Cracha nome={e.sigla} pessoa={eu?.nome || r.nome || 'Seu nome'} linha={escolhidas.length ? conta(escolhidas.length, 'atividade escolhida', 'atividades escolhidas') : periodo(e.inicio, e.fim)} /></aside>
       <Dialog open={entrar} onOpenChange={setEntrar}><DialogContent className="max-h-[92dvh] overflow-y-auto"><DialogHeader><DialogTitle className="text-2xl">Quem é você?</DialogTitle><DialogDescription className="sr-only">Entre para confirmar. O que você marcou continua aqui.</DialogDescription></DialogHeader>
-        <FormasDeEntrar ev={ev} comEmail volta="inscricao" entrou={async () => { await reler(); setEntrar(false); }} /></DialogContent></Dialog>
+        <FormasDeEntrar ev={ev} comEmail volta="inscricao" entrou={async () => { await reler(); setEntrar(false); }} />
+        {escolhe && <Button type="button" variant="ghost" className="h-12 rounded-full text-base" onClick={() => { setDeFora(true); setEntrar(false); setTimeout(() => irPara('p-nome'), 250); }}><ClipboardList />Não tenho conta, preencher o formulário</Button>}</DialogContent></Dialog>
     </div>
   );
 }

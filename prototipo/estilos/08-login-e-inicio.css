@@ -628,3 +628,13 @@
   color: #1f2f57;
   border: 1px solid var(--line, #e2e7f0);
 }
+
+.lg-email > summary {
+  list-style: none;
+}
+.lg-email > summary::-webkit-details-marker {
+  display: none;
+}
+.lg-email[open] > summary {
+  margin-bottom: 16px;
+}

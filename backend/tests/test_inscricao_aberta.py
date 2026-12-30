@@ -60,6 +60,22 @@ def test_so_publicado_no_app_sem_nenhum_metodo(feira):
     assert c.get(ORG + '/inscritos').json()['total'] == 0
 
 
+def test_formulario_junto_com_login(feira):
+    c, p = feira, TestClient(app)
+    ligar = lambda **m: c.put(ORG + '/configuracoes', json={'login': {'metodos': {**METODOS, **m}}})
+    assert ligar(instituicao=True, formulario=True).json()['emUso']['login']['metodos']['formulario'] is True
+    i = p.get(BASE + '/pagina').json()['inscricao']
+    assert (i['semLogin'], i['comConta']) == (True, True)
+    assert p.get(BASE + '/auth/metodos').json()['formulario'] is True
+    assert p.post(ABERTA, json={'nome': 'Bia'}).status_code == 200
+    ligar(instituicao=True, formulario=False)
+    assert TestClient(app).post(ABERTA, json={'nome': 'Caio'}).status_code == 409
+    assert p.get(BASE + '/auth/metodos').json()['formulario'] is False
+    ligar(formulario=False)
+    i = p.get(BASE + '/pagina').json()['inscricao']
+    assert (i['semLogin'], i['comConta']) == (True, False)
+
+
 def test_identidade_nao_se_liga_a_equipe_nem_a_conta_existente(feira):
     c, p = feira, TestClient(app)
     outra = criar(c, 'outra')

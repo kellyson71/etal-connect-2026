@@ -1,6 +1,6 @@
 /* Quem entra, em Novo evento: em cima, o que a pessoa preenche; embaixo, as contas que ela já tem, se o evento quiser usar.
    Sem nenhuma conta ligada, o evento é aberto e só pede o formulário. */
-import { Building2, Check, Plus, X } from 'lucide-react';
+import { Building2, Check, ClipboardList, Plus, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,12 +9,13 @@ import { LogoConta, type Conta } from '@/lib/contas';
 import { CAMPOS } from '@/lib/formulario';
 import { cn } from '@/lib/utils';
 import { Instituicoes, LogoInstituicao, PELO, SISTEMA, sugerida } from './Instituicoes';
+import { Chave } from './pecas';
 import { PRONTAS, novaPergunta } from './Perguntas';
 import { Celular, TelaInscricao } from './Telas';
 
 type Inst = Entradas['instituicoes'][number];
-export type Entra = { instituicao: Inst | null; google: boolean; microsoft: boolean; email: boolean; campos: Campo[]; perguntas: Pergunta[] };
-export const ABERTO: Entra = { instituicao: null, google: false, microsoft: false, email: false, campos: ['email', 'telefone', 'idade'], perguntas: [] };
+export type Entra = { instituicao: Inst | null; google: boolean; microsoft: boolean; email: boolean; /** Com contas ligadas, quem é de fora ainda se inscreve só com o formulário. */ formulario: boolean; campos: Campo[]; perguntas: Pergunta[] };
+export const ABERTO: Entra = { instituicao: null, google: false, microsoft: false, email: false, formulario: true, campos: ['email', 'telefone', 'idade'], perguntas: [] };
 const CURTO: Record<string, string> = { 'Tamanho da camiseta': 'Camiseta', 'Tem alguma restrição alimentar?': 'Restrição alimentar', 'Precisa de algum recurso de acessibilidade?': 'Acessibilidade' };
 const OUTRAS: [Conta & ('google' | 'microsoft' | 'email'), string][] = [['google', 'Google'], ['microsoft', 'Microsoft'], ['email', 'E-mail']];
 /** O que cada sistema já entrega: a pessoa não digita de novo. */
@@ -60,6 +61,7 @@ export function QuemEntra({ valor, mudar, local }: { valor: Entra; mudar: (e: En
           <Ficha on={false} clicar={() => setOutra(true)} logo={<Building2 aria-hidden className="size-8 text-muted-foreground" />} nota={d ? `${lista.length} na lista` : undefined}>Outra</Ficha>
           {OUTRAS.map(([k, t]) => <Ficha key={k} on={valor[k]} clicar={() => mudar({ ...valor, [k]: !valor[k] })} logo={<LogoConta de={k} />}>{t}</Ficha>)}
         </div>
+        {(inst || OUTRAS.some(([k]) => valor[k])) && <div className="mt-3 px-1"><Chave titulo="Quem é de fora só preenche o formulário" Ic={ClipboardList} ligado={valor.formulario} mudar={(formulario) => mudar({ ...valor, formulario })} /></div>}
       </section>
       <Dialog open={outra} onOpenChange={setOutra}><DialogContent className="rounded-[2rem] sm:max-w-xl"><DialogHeader><DialogTitle className="text-2xl">Qual instituição?</DialogTitle><DialogDescription className="sr-only">Escolha de onde são as contas</DialogDescription></DialogHeader><Instituicoes lista={lista} valor={inst?.sigla || null} mudar={(s) => { escolher(lista.find((i) => i.sigla === s) || null); setOutra(false); }} className={cn('h-[min(26rem,60dvh)] shadow-[inset_0_0_0_1px_#d5dae3]')} /></DialogContent></Dialog>
     </div>
@@ -73,5 +75,6 @@ export function CelularDeQuemEntra({ valor: v, e, className }: { valor: Entra; e
   return <Celular chaves={[...v.campos, ...v.perguntas.map((p) => p.id)]} className={className}>
     <TelaInscricao e={e} campos={campos} perguntas={v.perguntas} comNome={!contas.length} contas={contas.length ? <div className="grid gap-2.5">
       {i && <span className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoInstituicao i={i} className="h-8 max-w-14" />Sou do {i.sigla}</span>}
-      {OUTRAS.filter(([k]) => v[k]).map(([k, t]) => <span key={k} className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoConta de={k} />{t}</span>)}</div> : undefined} /></Celular>;
+      {OUTRAS.filter(([k]) => v[k]).map(([k, t]) => <span key={k} className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoConta de={k} />{t}</span>)}
+      {v.formulario && <span className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><ClipboardList aria-hidden className="size-6" />Sou de fora</span>}</div> : undefined} /></Celular>;
 }

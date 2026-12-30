@@ -60,6 +60,7 @@ class Metodos(_Base):
     microsoft: bool | None = None
     sigaa: bool | None = None
     cafe: bool | None = None
+    formulario: bool | None = Field(default=None, description='Inscrição só com o formulário, sem conta, junto com os logins ligados.')
 
 
 class Login(_Base):

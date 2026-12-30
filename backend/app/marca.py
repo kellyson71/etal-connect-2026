@@ -130,7 +130,13 @@ def metodos() -> dict:
 
 def sem_login(e) -> bool:
     """Um método ligado continua contando mesmo se faltar a credencial."""
-    return not any((PADRAO_METODOS | do_evento(e)['login'].get('metodos', {})).values())
+    ligados = PADRAO_METODOS | do_evento(e)['login'].get('metodos', {})
+    return not any(ligados[m] for m in PADRAO_METODOS)
+
+
+def aceita_formulario(e) -> bool:
+    """Quem é de fora se inscreve só com o formulário: login.metodos.formulario, ou quando não há login nenhum."""
+    return sem_login(e) or bool(do_evento(e)['login'].get('metodos', {}).get('formulario'))
 
 
 def entrada_da_plataforma() -> bool:

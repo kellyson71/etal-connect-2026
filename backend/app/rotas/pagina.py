@@ -108,7 +108,8 @@ def pagina(request: Request, db: Session = Depends(sessao)):
                                and not inscricoes.impedimento(a, ficha, hora))
         atividades.append(item)
     return dict(evento=eventos.formato(db, e, p, publico=True), atividades=atividades,
-                inscricao=dict(c, ocupadas=ocupadas, situacao=situacao, semLogin=marca.sem_login(e)),
+                inscricao=dict(c, ocupadas=ocupadas, situacao=situacao, semLogin=marca.aceita_formulario(e),
+                               comConta=not marca.sem_login(e)),
                 meusDados=da_conta(p) if p else None,
                 minhaInscricao=_minha(db, p.participacao()) if p else None)
 
@@ -155,7 +156,7 @@ def _reservar(db, e, p, n):
 def aberta(n: PedidoAberto, request: Request, response: Response, db: Session = Depends(sessao)):
     """Cria a inscrição sem login e entrega o link pessoal de volta."""
     e = travar(db)
-    if e.situacao != 'publicado' or e.inscricao.get('modo', 'app') != 'app' or not marca.sem_login(e):
+    if e.situacao != 'publicado' or e.inscricao.get('modo', 'app') != 'app' or not marca.aceita_formulario(e):
         raise HTTPException(409, 'A inscrição sem login não está disponível neste evento.')
     contar('inscricao-aberta', ip_de(request), 60, janela=3600, msg='Muitas inscrições nesta rede. Tente mais tarde.')
     base = f'{passe.principal(request)}/e/{e.slug}/api/inscricao/voltar?t='

@@ -1,5 +1,5 @@
 /* Login do evento: quais contas valem e as credenciais da instituição, quando ela tem as próprias. */
-import { KeyRound, MoreHorizontal, PlugZap, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { ClipboardList, KeyRound, MoreHorizontal, PencilLine, PlugZap, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -7,12 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { api, mensagem, useDados, type Api, type Entradas } from '@/lib/api';
+import { api, mensagem, useDados, type Api, type Entradas, type FormInscricao } from '@/lib/api';
 import { LogoConta, type Conta } from '@/lib/contas';
+import { PAINEL } from '@/lib/rota';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
 import { Salvar, Titulo, type Config } from './Ajustes';
-import { Instituicoes } from './Instituicoes';
+import { Instituicoes, LogoInstituicao } from './Instituicoes';
 import { Abrindo, BotaoCopiar, Campo, Falhou, entrada } from './pecas';
 
 type Integracao = { id: string; nome: string; situacao: string; detalhe: string; quemResolve: string };
@@ -46,16 +47,18 @@ export function Credenciais({ c, nome, ev, raiz, doPerfil, fechar, mudou }: { c:
 export function Entrada() {
   const { ev, evento: e } = useEvento();
   const { dados, erro, recarregar } = useDados(async () => {
-    const [g, i, c, t, m] = await Promise.all([ev.get<Config>('/org/configuracoes'), ev.get<Integracao[]>('/org/integracoes'), e.papel === 'dono' ? ev.get<Credencial[]>('/org/credenciais') : [], api.get<Entradas>('/plataforma/entradas'), e.papel === 'dono' ? api.get<Credencial[]>('/plataforma/conta/chaves') : []]);
-    return { g, i, c, t, m };
+    const [g, i, c, t, m, f] = await Promise.all([ev.get<Config>('/org/configuracoes'), ev.get<Integracao[]>('/org/integracoes'), e.papel === 'dono' ? ev.get<Credencial[]>('/org/credenciais') : [], api.get<Entradas>('/plataforma/entradas'), e.papel === 'dono' ? api.get<Credencial[]>('/plataforma/conta/chaves') : [], ev.get<FormInscricao>('/org/inscricao')]);
+    return { g, i, c, t, m, f };
   }, [ev, e.papel]);
   const [mud, setMud] = useState<Record<string, boolean>>({});
   const [inst, setInst] = useState<string | null>(null);
+  const [trocar, setTrocar] = useState(false);
   const [chave, setChave] = useState<Integracao | null>(null);
   const [teste, setTeste] = useState<Record<string, { ok: boolean; detalhe: string } | 'indo'>>({});
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!dados) return <Abrindo />;
-  const on = dados.g.emUso.login?.metodos || {};
+  const on: Record<string, boolean> = { formulario: false, ...dados.g.emUso.login?.metodos };
+  const noApp = dados.f.modo === 'app';
   const usa = dados.i.filter((x) => metodo(x.id) in on);
   const padrao = dados.t.instituicoes.find((x) => x.padrao)?.sigla || null;
   const salva = (dados.g.ajustes.login?.instituicao as string) || padrao;
@@ -63,27 +66,36 @@ export function Entrada() {
   const liga = (k: string) => mud[k] ?? on[k];
   const testar = async (id: string) => { setTeste((t) => ({ ...t, [id]: 'indo' })); try { const r = await ev.post<{ ok: boolean; detalhe: string }>(`/org/integracoes/${id}/testar`); setTeste((t) => ({ ...t, [id]: r })); } catch (x) { setTeste((t) => ({ ...t, [id]: { ok: false, detalhe: mensagem(x) } })); } };
   const usarMinha = async (x: Integracao) => { try { await ev.post(`/org/credenciais/${x.id}/da-conta`); await recarregar(); toast.success(`${x.nome} ligado com a sua chave`); } catch (y) { toast.error(mensagem(y)); } };
+  const temLogin = usa.some((x) => liga(metodo(x.id)) && (x.situacao === 'pronta' || x.situacao === 'desligada'));
+  const nome = (x: Integracao) => x.nome.replace(/ \((entrada|SMTP)\)$/, '');
   const cred = chave && dados.c.find((x) => x.provedor === chave.id);
   return <>
     <Titulo t="Como as pessoas entram" />
     <Salvar sujo={(inst !== null && inst !== salva) || Object.entries(mud).some(([k, v]) => v !== on[k])} salvar={async () => { const aj = dados.g.ajustes; await ev.put('/org/configuracoes', { ...aj, login: { ...aj.login, ...(inst ? { instituicao: inst } : {}), metodos: { ...aj.login?.metodos, ...mud } } }); await recarregar(); setMud({}); setInst(null); }}>
-      <ul className="grid gap-2.5">{usa.map((x) => {
+      <ul className="grid gap-2.5">
+        <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-3 transition-colors max-sm:gap-x-2', noApp && (liga('formulario') || !temLogin) ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
+          <span className="grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#d5dae3]"><ClipboardList aria-hidden className="size-6" /></span>
+          <span className="min-w-20 flex-1 leading-tight"><b className="block font-semibold">Formulário</b><span className="text-[15px] text-muted-foreground">{noApp ? 'Para quem é de fora, sem conta' : dados.f.modo === 'externa' ? 'A inscrição está em outro site' : 'A entrada está livre'}</span></span>
+          {noApp && <Switch checked={liga('formulario') || !temLogin} disabled={!temLogin} onCheckedChange={(v) => setMud({ ...mud, formulario: v })} aria-label="Formulário" className="mx-2 scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b] max-sm:mx-1.5" />}
+          <Button asChild variant="ghost" size="icon" className="size-11 rounded-full hover:bg-white/70"><a href={`${PAINEL}/${e.slug}/inscricao`} aria-label="Editar o formulário" title="Editar o formulário"><PencilLine /></a></Button></li>
+        {usa.map((x) => {
         const k = metodo(x.id), t = teste[x.id], pronta = x.situacao === 'pronta' || x.situacao === 'desligada', c = dados.c.find((y) => y.provedor === x.id);
         return <li key={x.id} className={cn('rounded-2xl p-3 transition-colors', liga(k) && pronta ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2"><Logo id={x.id} /><b className="min-w-20 flex-1 font-semibold">{x.nome}{x.id === 'suap' && atual ? ` ${atual}` : ''}</b>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2"><Logo id={x.id} /><b className="min-w-20 flex-1 font-semibold">{nome(x)}</b>
             {!pronta && c && <Button type="button" className="h-10 rounded-full" onClick={() => setChave(x)}><KeyRound />Colocar credenciais</Button>}
-            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-label={x.nome} className="mx-2 scale-125 max-sm:mx-1.5 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}
-            {((pronta && liga(k)) || c) && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={`Mais opções de ${x.nome}`} className="size-11 rounded-full hover:bg-white/70"><MoreHorizontal /></Button></DropdownMenuTrigger>
+            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-label={nome(x)} className="mx-2 scale-125 max-sm:mx-1.5 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}
+            {((pronta && liga(k)) || c) && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={`Mais opções de ${nome(x)}`} className="size-11 rounded-full hover:bg-white/70"><MoreHorizontal /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 {pronta && liga(k) && <DropdownMenuItem disabled={t === 'indo'} onSelect={() => testar(x.id)}><PlugZap />Testar</DropdownMenuItem>}
                 {c && dados.m.some((y) => y.provedor === x.id && y.configurada) && <DropdownMenuItem onSelect={() => usarMinha(x)}><UserRound />Usar a do meu perfil</DropdownMenuItem>}
                 {c && <DropdownMenuItem onSelect={() => setChave(x)}><KeyRound />{c.configurada ? 'Trocar credenciais' : 'Colocar credenciais'}</DropdownMenuItem>}
               </DropdownMenuContent></DropdownMenu>}</div>
           <p role="status" className={cn('px-1 pt-2 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t === 'indo' ? 'Testando…' : t ? t.detalhe : ''}</p>
-          {x.id === 'suap' && pronta && liga(k) && <Instituicoes lista={dados.t.instituicoes.filter((i) => i.sistema === 'suap')} valor={atual} mudar={(s) => s && setInst(s)} className="mt-2 max-h-72 shadow-sm" />}</li>; })}</ul>
-      {!usa.some((x) => liga(metodo(x.id)) && (x.situacao === 'pronta' || x.situacao === 'desligada')) && <p className="rounded-2xl bg-secondary px-5 py-4 font-medium">Sem login: a pessoa só preenche o formulário.</p>}
+          {x.id === 'suap' && pronta && liga(k) && atual && <div className="mt-2 flex items-center gap-3 rounded-xl bg-white p-2 pl-4"><LogoInstituicao i={{ sigla: atual }} className="h-8 max-w-14" /><b className="flex-1 font-semibold">{atual}</b><Button type="button" variant="ghost" className="h-10 rounded-full" onClick={() => setTrocar(true)}>Trocar</Button></div>}</li>; })}</ul>
     </Salvar>
+    <Dialog open={trocar} onOpenChange={setTrocar}><DialogContent className="rounded-[2rem] sm:max-w-xl"><DialogHeader><DialogTitle className="text-2xl">De qual instituto?</DialogTitle><DialogDescription className="text-base">Cada um tem o próprio SUAP.</DialogDescription></DialogHeader>
+      <Instituicoes lista={dados.t.instituicoes.filter((i) => i.sistema === 'suap')} valor={atual} mudar={(s) => { if (s) setInst(s); setTrocar(false); }} className="h-[min(26rem,60dvh)] shadow-[inset_0_0_0_1px_#d5dae3]" /></DialogContent></Dialog>
     <Dialog open={!!cred} onOpenChange={(v) => !v && setChave(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] sm:max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-3 text-2xl">{chave && <Logo id={chave.id} />}Credenciais</DialogTitle><DialogDescription className="sr-only">Dados que a instituição ou o provedor entrega para liberar o login</DialogDescription></DialogHeader>
-      {cred && <Credenciais key={cred.provedor} c={cred} nome={chave!.nome} ev={ev} raiz="/org/credenciais" doPerfil={dados.m.some((x) => x.provedor === cred.provedor && x.configurada)} fechar={() => setChave(null)} mudou={recarregar} />}</DialogContent></Dialog>
+      {cred && <Credenciais key={cred.provedor} c={cred} nome={nome(chave!)} ev={ev} raiz="/org/credenciais" doPerfil={dados.m.some((x) => x.provedor === cred.provedor && x.configurada)} fechar={() => setChave(null)} mudou={recarregar} />}</DialogContent></Dialog>
   </>;
 }
