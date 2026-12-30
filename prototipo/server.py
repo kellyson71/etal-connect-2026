@@ -37,8 +37,12 @@ PLATAFORMA = os.getenv('PLATAFORMA', '').strip().lower()
 if PLATAFORMA:
     HOSTS.add(f'{PLATAFORMA}:{PORT}')
 # <evento>.localhost abre o evento na raiz, como o endereço grátis no ar (com ETAL_DOMINIO_BASE=localhost na API).
-SUBDOMINIO = re.compile(rf'^[a-z0-9-]{{3,40}}\.localhost:{PORT}$')
+# BASE=<nome> (com REDE) faz o mesmo para os outros aparelhos: 192-168-0-6.sslip.io aponta para 192.168.0.6.
+BASE = os.environ.get('BASE', '').strip().lower()
+SUBDOMINIO = re.compile(rf'^[a-z0-9-]{{3,40}}\.({"|".join(re.escape(b) for b in ("localhost", BASE) if b)}):{PORT}$')
 EVENTO = re.compile(r'^/e/[a-z0-9-]{3,40}(?=/|$)')
+# <site>/<evento> leva a /e/<evento>/. Só vale para o que não é página nem arquivo do site.
+CURTO = re.compile(r'^/([a-z0-9-]{3,40})(?:/(inscricao)?)?$')
 ROTA_API = re.compile(r'^(/e/[a-z0-9-]{3,40})?/(api|q)/')
 SALTO = {'connection', 'transfer-encoding', 'keep-alive', 'upgrade', 'proxy-authenticate', 'proxy-authorization',
          'trailer', 'te'}
@@ -223,6 +227,12 @@ class Handler(BaseHTTPRequestHandler):
             montar_se_preciso()
         if (rel in PUBLIC or is_asset or is_map) and file.is_file():
             return self._send(200, file.read_bytes(), TYPES[file.suffix])
+        curto = CURTO.match(caminho)
+        if API and curto and not SUBDOMINIO.match(host):
+            self.send_response(302)
+            self.send_header('Location', f'/e/{curto[1]}/{curto[2] or ""}{sep}{consulta}')
+            self.end_headers()
+            return
         self._json(404, {'erro': 'Não encontrado.'})
 
     def do_POST(self):

@@ -9,7 +9,9 @@
     "api/index.py": { "includeFiles": "backend/{alembic.ini,app/**,seed/**,migracoes/**}", "maxDuration": 30 }
   },
   "redirects": [
-    { "source": "/e/:slug([a-z0-9-]{3,40})", "destination": "/e/:slug/", "permanent": true }
+    { "source": "/e/:slug([a-z0-9-]{3,40})", "destination": "/e/:slug/", "permanent": true },
+    { "source": "/:slug((?!(?:painel|inscricao|apresentacao|professor|homologacao|telao|demo|demo-admin|mapa3d|assets|vendor|web|api|app|perfil|convite|novo)(?:/|$))[a-z0-9-]{3,40})", "destination": "/e/:slug/", "permanent": false },
+    { "source": "/:slug((?!(?:painel|inscricao|apresentacao|professor|homologacao|telao|demo|demo-admin|mapa3d|assets|vendor|web|api|app|perfil|convite|novo)(?:/|$))[a-z0-9-]{3,40})/inscricao", "destination": "/e/:slug/inscricao", "permanent": false }
   ],
   "rewrites": [
     { "source": "/", "destination": "/api/raiz" },

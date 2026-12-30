@@ -37,13 +37,11 @@ ACOES['compartilhar'] = (el) => {
 
 ACOES['copy'] = (el, e, a) => {
   const txt = el.dataset.text;
-  const ok = () => {
+  copiarTexto(txt).then((foi) => {
+    if (!foi) return toast(txt);
     el.querySelector('span').textContent = 'Copiado';
     el.classList.add('done');
-  };
-  const manual = () => window.prompt('Copie o link da atividade', txt);
-  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok, manual);
-  else manual();
+  });
 };
 
 ACOES['toast'] = (el, e, a) => {

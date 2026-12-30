@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Check, ChevronLeft, Contact, IdCard, Link2, Lock, Mail, Phone } from 'lucide-react';
 import { Iphone } from '@/components/ui/iphone';
-import { PESSOAS } from '@/apresentacao/dados';
-import { corVars, type Etiqueta, type Pergunta } from '@/lib/api';
+import { corVars, fotoDaConta, type Etiqueta, type Pergunta } from '@/lib/api';
 import { corDeTela } from '@/lib/cor';
 import { urlDaLogo } from '@/lib/marca';
 import { useEvento } from './App';
@@ -38,9 +37,11 @@ function Resposta({ q, valores }: { q: Pergunta; valores: string[] }) {
 
 export type Selecao = { id: string; opcao: string };
 export function PreviaPerfil({ p, escolha, suap, arte }: { p: PerfilDoApp; escolha: Selecao | null; suap: boolean; arte: boolean }) {
-  const { evento } = useEvento();
+  const { evento, eu } = useEvento();
   const rolo = useRef<HTMLDivElement>(null);
-  const pessoa = PESSOAS[0];
+  // O cartão de quem está no painel, como ela mesma vai se ver no app.
+  const nome = eu?.nome || 'Seu nome', foto = fotoDaConta(eu);
+  const iniciais = nome.split(' ').filter(Boolean).filter((_, i, l) => !i || i === l.length - 1).map((x) => x[0]).join('').toUpperCase();
   const etiquetas: Etiqueta[] = [];
   const interesses: string[] = [];
   const passos = p.perguntas.map((q) => {
@@ -67,10 +68,10 @@ export function PreviaPerfil({ p, escolha, suap, arte }: { p: PerfilDoApp; escol
         <div className="ct-hello"><small>Leva 1 minuto</small><h2>{p.titulo || 'Monte seu perfil'}</h2>{p.texto && <p>{p.texto}</p>}</div>
         <div className="ct-preview"><div className="ct-card"><i className="ct-glow" />
           <div className="ct-top">
-            <span className="av has-photo"><img src={pessoa.foto} alt="" /></span>
-            <div><b>{pessoa.nome}{bolsista && <img className="nadic-selo" src={nadic} alt="Bolsista do NADIC" />}</b>
+            <span className={foto ? 'av has-photo' : 'av'}>{foto ? <img src={foto} alt="" /> : iniciais}</span>
+            <div><b>{nome}{bolsista && <img className="nadic-selo" src={nadic} alt="Bolsista do NADIC" />}</b>
               {!!etiquetas.length && <span className="ct-etiquetas">{etiquetas.map((e,i) => <Selo key={i} e={e} />)}</span>}
-              <small>Informática</small></div>
+              {(eu?.curso || eu?.instituicao) && <small>{eu.curso || eu.instituicao}</small>}</div>
             {bolsista && <span className="ct-nadic"><img src={nadic} alt="NADIC" />Bolsista</span>}
           </div>
           <p className="ct-real"><Lock aria-hidden className="i" />{suap ? 'Nome confirmado pelo SUAP' : 'Cadastro de visitante confirmado'}</p>

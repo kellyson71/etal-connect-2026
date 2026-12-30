@@ -1,6 +1,6 @@
 /* Ajustes: cada coisa num lugar só. Uma parte por vez, com o próprio botão de salvar. */
 import { PAINEL, irPara } from '@/lib/rota';
-import { Blocks, CalendarDays, Eye, Globe, IdCard, KeyRound, Palette, Trash2, UsersRound, type LucideIcon } from 'lucide-react';
+import { Blocks, CalendarDays, Eye, Globe, IdCard, KeyRound, Palette, Trash2, UsersRound, type LucideIcon, MapPinned, Upload } from 'lucide-react';
 import { useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
@@ -133,6 +133,11 @@ const RECURSOS = [
   ['mapa', 'Mapa do lugar', 'planta', 'Abrir'],
   ['suap', 'Presenças no SUAP', 'suap', 'Configurar'],
 ] as const;
+/* Por enquanto só existe uma planta pronta. Anexar a de outro lugar fica para depois. */
+const Plantas = () => <ul aria-label="Mapas disponíveis" className="mb-4 grid gap-2 text-[15px]">
+  <li className="flex min-h-13 items-center gap-3 rounded-2xl bg-white px-4 font-semibold"><MapPinned aria-hidden className="size-5 shrink-0 text-(--ev-forte)" /><span className="min-w-0 flex-1 py-2.5 leading-snug">IFRN Pau dos Ferros<span className="block text-sm font-normal text-muted-foreground">Único mapa por enquanto</span></span></li>
+  <li className="flex min-h-13 items-center gap-3 rounded-2xl border border-dashed border-input px-4 text-muted-foreground"><Upload aria-hidden className="size-5 shrink-0" /><span className="min-w-0 flex-1 py-2.5 leading-snug">Anexar o mapa de outro lugar</span><span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-sm font-medium">Em breve</span></li>
+</ul>;
 function Recursos() {
   const { evento: e, ev } = useEvento();
   const { dados: g, erro, recarregar } = useConfig();
@@ -157,6 +162,7 @@ function Recursos() {
             </button>
             <div className="px-4 [overflow-wrap:anywhere]">
               <Chave titulo={t} ligado={ligado} mudar={(v) => setMud({ ...mud, [k]: v })} extra={on[k] ? <Button asChild variant="outline" size="sm" className="rounded-full bg-white"><a target="_blank" rel="noopener" href={ferramenta(e, sec)}>{bt}</a></Button> : undefined} />
+              {k === 'mapa' && <Plantas />}
             </div>
           </li>;
         })}

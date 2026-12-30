@@ -6,10 +6,8 @@ ACOES['mat-abrir'] = (el, e, a) => {
 };
 
 ACOES['mv-clone'] = (el, e, a) => {
-  navigator.clipboard?.writeText(`git clone ${el.dataset.url}`).then(
-    () => toast('Comando copiado'),
-    () => toast(`git clone ${el.dataset.url}`),
-  );
+  const comando = `git clone ${el.dataset.url}`;
+  copiarTexto(comando).then((foi) => toast(foi ? 'Comando copiado' : comando));
 };
 
 ACOES['lermais'] = (el, e, a) => {

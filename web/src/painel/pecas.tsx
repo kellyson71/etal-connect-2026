@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { mensagem, type ErroApi, type Evento } from '@/lib/api';
 import { dataLonga, dias, hoje, periodo } from '@/lib/datas';
+import { copiarTexto } from '@/lib/copiar';
 import { cn } from '@/lib/utils';
 
 export const entrada = 'h-11 bg-white text-base md:text-base';
@@ -195,13 +196,15 @@ export const Anel = ({ valor, de, pct, className }: { valor: number; de: number;
 );
 
 export async function copiar(texto: string, aviso = 'Link copiado') {
-  try { await navigator.clipboard.writeText(texto); toast.success(aviso); } catch { toast.error(`Não deu para copiar. Selecione e copie: ${texto}`); }
+  const foi = await copiarTexto(texto);
+  if (foi) toast.success(aviso); else toast.error(`Não deu para copiar. Selecione e copie: ${texto}`);
+  return foi;
 }
 export function BotaoCopiar({ texto, children, className, ...p }: { texto: string; children?: ReactNode; className?: string } & Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
   const [ok, setOk] = useState(false);
   return (
     <Button type="button" variant="outline" aria-label={children ? undefined : 'Copiar'} className={className} {...p}
-      onClick={() => { copiar(texto, 'Copiado'); setOk(true); setTimeout(() => setOk(false), 1600); }}>
+      onClick={async () => { if (!(await copiar(texto, 'Copiado'))) return; setOk(true); setTimeout(() => setOk(false), 1600); }}>
       {ok ? <Check /> : <Copy />}{children}
     </Button>
   );

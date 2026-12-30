@@ -65,16 +65,11 @@ ACOES['retrosalvar'] = async (botao) => {
 };
 ACOES['retroshare'] = (el, e, a) => {
   const text = retro.text;
-  const done = () => toast('Texto copiado para compartilhar');
   if (navigator.share) {
     navigator.share({ title: `Meu ${EVT}`, text }).catch(() => {});
     return;
   }
-  try {
-    navigator.clipboard.writeText(text).then(done, done);
-  } catch (_) {
-    done();
-  }
+  copiarTexto(text).then((foi) => toast(foi ? 'Texto copiado para compartilhar' : 'Não deu para copiar o texto'));
 };
 
 /* Compartilha a imagem da colmeia; onde o navegador não compartilha arquivos, a imagem é baixada. */

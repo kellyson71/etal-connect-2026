@@ -68,7 +68,7 @@ const cfgDe = (s) => (CFG[s] ||= { metodos: { instituicao: true, email: true, go
 
 const faltas = (e) => (e.modalidade !== 'presencial' && !e.linkOnline ? [{ campo: 'linkOnline', texto: 'Informe o link para participar pela internet.' }] : []);
 const fase = (e) => (e.situacao === 'rascunho' ? 'rascunho' : e.situacao === 'encerrado' || e.fim < H ? 'depois' : e.inicio <= H ? 'aovivo' : 'antes');
-const sai = (e) => ({ ...e, fase: fase(e), url: e.dominio ? `https://${e.dominio}` : `https://connect.exemplo.br/e/${e.slug}/`, urlCaminho: `/e/${e.slug}/`, faltas: faltas(e), numeros: { inscritos: P[e.slug].filter((p) => p.situacao !== 'cancelada').length, credenciados: P[e.slug].filter((p) => p.credenciadoEm).length, atividades: A[e.slug].length } });
+const sai = (e) => ({ ...e, fase: fase(e), link: e.link || 'subdominio', url: e.dominio ? `https://${e.dominio}` : e.link === 'caminho' || e.padrao ? `https://connect.exemplo.br/${e.slug}/` : `https://${e.slug}.connect.exemplo.br/`, urlCaminho: `/e/${e.slug}/`, faltas: faltas(e), numeros: { inscritos: P[e.slug].filter((p) => p.situacao !== 'cancelada').length, credenciados: P[e.slug].filter((p) => p.credenciadoEm).length, atividades: A[e.slug].length } });
 const achar = (s) => E.find((e) => e.slug === s) || erro(404, 'Evento não encontrado.');
 
 function rotaEvento(slug, c, m, b, q) {

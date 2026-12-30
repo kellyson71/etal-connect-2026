@@ -8,7 +8,7 @@ export type Evento = {
   slug: string; nome: string; sigla: string; resumo: string; descricao: string; inicio: string; fim: string; horaInicio: string | null; horaFim: string | null; fuso: string; padrao: boolean;
   local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; logo: string | null; lugar?: Lugar | null;
   situacao: 'rascunho' | 'publicado' | 'encerrado'; fase: 'rascunho' | 'antes' | 'aovivo' | 'depois'; papel: 'dono' | 'organizacao' | 'monitor';
-  url: string; urlCaminho: string; dominio: string | null; publicacaoPedidaEm: string | null;
+  url: string; urlCaminho: string; link?: 'subdominio' | 'caminho'; dominio: string | null; publicacaoPedidaEm: string | null;
   faltas: { campo: string; texto: string }[]; numeros: { inscritos: number; credenciados: number; atividades: number };
 };
 export type Etiqueta = { opcao: string; texto: string; cor: string; logo?: string };

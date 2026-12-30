@@ -406,6 +406,33 @@ const remSaved = () => {
 /* Ações dos elementos com data-act: cada assunto registra as suas aqui (arquivos 25-acoes-*.js). */
 const ACOES = Object.create(null);
 
+/* Copia o texto e diz se deu certo. Fora do HTTPS o navegador não libera a área de transferência: copia pela seleção. */
+async function copiarTexto(texto) {
+  if (window.isSecureContext && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch (_) {
+      /* sem permissão: tenta pela seleção */
+    }
+  }
+  const campo = document.createElement('textarea');
+  campo.value = texto;
+  campo.readOnly = true;
+  campo.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.append(campo);
+  campo.focus({ preventScroll: true });
+  campo.select();
+  let foi = false;
+  try {
+    foi = document.execCommand('copy');
+  } catch (_) {
+    /* o navegador recusou */
+  }
+  campo.remove();
+  return foi;
+}
+
 /* ===== app/01-personalizacao.js ===== */
 /* app/01-personalizacao.js · temas, cores e preferências da interface (etal-ui).
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
@@ -7732,10 +7759,8 @@ ACOES['mat-abrir'] = (el, e, a) => {
 };
 
 ACOES['mv-clone'] = (el, e, a) => {
-  navigator.clipboard?.writeText(`git clone ${el.dataset.url}`).then(
-    () => toast('Comando copiado'),
-    () => toast(`git clone ${el.dataset.url}`),
-  );
+  const comando = `git clone ${el.dataset.url}`;
+  copiarTexto(comando).then((foi) => toast(foi ? 'Comando copiado' : comando));
 };
 
 ACOES['lermais'] = (el, e, a) => {
@@ -8533,13 +8558,11 @@ ACOES['compartilhar'] = (el) => {
 
 ACOES['copy'] = (el, e, a) => {
   const txt = el.dataset.text;
-  const ok = () => {
+  copiarTexto(txt).then((foi) => {
+    if (!foi) return toast(txt);
     el.querySelector('span').textContent = 'Copiado';
     el.classList.add('done');
-  };
-  const manual = () => window.prompt('Copie o link da atividade', txt);
-  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok, manual);
-  else manual();
+  });
 };
 
 ACOES['toast'] = (el, e, a) => {
@@ -8753,16 +8776,11 @@ ACOES['retrosalvar'] = async (botao) => {
 };
 ACOES['retroshare'] = (el, e, a) => {
   const text = retro.text;
-  const done = () => toast('Texto copiado para compartilhar');
   if (navigator.share) {
     navigator.share({ title: `Meu ${EVT}`, text }).catch(() => {});
     return;
   }
-  try {
-    navigator.clipboard.writeText(text).then(done, done);
-  } catch (_) {
-    done();
-  }
+  copiarTexto(text).then((foi) => toast(foi ? 'Texto copiado para compartilhar' : 'Não deu para copiar o texto'));
 };
 
 /* Compartilha a imagem da colmeia; onde o navegador não compartilha arquivos, a imagem é baixada. */

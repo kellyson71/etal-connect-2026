@@ -34,6 +34,12 @@
 		host {$PLATAFORMA:plataforma.invalid}
 		path /
 	}
+	# <site>/<evento> leva a /e/<evento>/. Os nomes daqui são os RESERVADOS da API (rotas/eventos.py).
+	@curto {
+		host {$PLATAFORMA:plataforma.invalid}
+		path_regexp curto ^/([a-z0-9-]{3,40})(/(inscricao)?)?$
+		not path_regexp ^/(painel|inscricao|apresentacao|professor|homologacao|telao|demo|demo-admin|mapa3d|assets|vendor|web|api|app|perfil|convite|novo)(/|$)
+	}
 	# A API recebe o caminho original. Só os arquivos compartilham a mesma raiz.
 	route {
 		reverse_proxy @api api:8000 {
@@ -43,6 +49,7 @@
 			rewrite * {path}/
 			redir {uri} 308
 		}
+		redir @curto /e/{re.curto.1}/{re.curto.3} 302
 		rewrite @apresentacao /apresentacao.html
 		uri path_regexp ^/e/[a-z0-9-]{3,40}/ /
 		@painel path /painel /painel/*

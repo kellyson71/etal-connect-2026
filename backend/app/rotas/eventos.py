@@ -24,7 +24,9 @@ from .conta import resumo
 from .org import HORA, _slug, id_atividade
 
 rota = APIRouter(prefix='/api', tags=['plataforma'])
-RESERVADOS = {'convite', 'novo', 'perfil'}
+# Endereços do próprio site: <site>/<slug> também abre o evento (deploy/Caddyfile, vercel.json e prototipo/server.py).
+RESERVADOS = {'api', 'app', 'apresentacao', 'assets', 'convite', 'demo', 'demo-admin', 'homologacao', 'inscricao',
+              'mapa3d', 'novo', 'painel', 'perfil', 'professor', 'telao', 'vendor', 'web'}
 SLUG = r'[a-z0-9-]{3,40}'
 NOME = Field(min_length=3, max_length=200)
 
@@ -62,6 +64,7 @@ class Novo(Edicao):
 
 class Mudanca(Edicao):
     slug: str | None = Field(None, max_length=40, description='O nome no endereço. Só quem criou o evento muda.')
+    link: Literal['subdominio', 'caminho'] | None = Field(None, description='Qual endereço divulgar: feira.site ou site/feira. Os dois abrem.')
 
 
 class Copia(Campos):
@@ -90,8 +93,8 @@ def _editar(e, dados):
             else:
                 app.pop(campo, None)
             e.ajustes = {**(e.ajustes or {}), 'app': app}
-        elif chave == 'lugar':
-            e.ajustes = {k: v for k, v in (e.ajustes or {}).items() if k != 'lugar'} | ({'lugar': valor} if valor else {})
+        elif chave in ('lugar', 'link'):
+            e.ajustes = {k: v for k, v in (e.ajustes or {}).items() if k != chave} | ({chave: valor} if valor else {})
         elif valor is None and chave not in ('horaInicio', 'horaFim'):
             raise HTTPException(422, f'Informe o campo {chave}.')
         else:
@@ -189,10 +192,12 @@ def formato(db, e, p, publico=False):
     with no_evento(e):
         m = marca.marca()['evento']
         caminho = f'{config().url_publica.rstrip("/")}/e/{e.slug}/'
-        url = caminho
+        site = config().url_publica.rstrip('/')
+        link = 'caminho' if not config().dominio_base else (e.ajustes or {}).get('link', 'subdominio')
+        url = f'{site}/{e.slug}/' if (e.ajustes or {}).get('link') == 'caminho' and not e.padrao else caminho
         if e.dominio and e.dominio_situacao == 'conferido':
             url = f'https://{e.dominio}/'
-        elif config().dominio_base and e.situacao == 'publicado':
+        elif config().dominio_base and link == 'subdominio' and e.situacao == 'publicado':
             url = dominios.endereco_gratis(e.slug)
         numeros = db.execute(select(func.count().filter(Participacao.situacao == 'confirmada'),
                                     func.count(Participacao.credenciado_em))).one()
@@ -200,7 +205,7 @@ def formato(db, e, p, publico=False):
                     inicio=e.inicio, fim=e.fim, horaInicio=e.hora_inicio, horaFim=e.hora_fim, fuso=e.fuso,
                     local=e.local, cidade=e.cidade, modalidade=e.modalidade, linkOnline=e.link_online,
                     situacao=e.situacao, fase=_fase(e), padrao=e.padrao, cor=m['cor'], logo=m['logo'], lugar=(e.ajustes or {}).get('lugar'),
-                    url=url, urlCaminho=caminho, dominio=e.dominio if not publico or e.dominio_situacao == 'conferido' else None,
+                    url=url, urlCaminho=caminho, link=link, dominio=e.dominio if not publico or e.dominio_situacao == 'conferido' else None,
                     publicacaoPedidaEm=None if publico else e.publicacao_pedida_em, papel=p.papel if p else None,
                     numeros=dict(inscritos=numeros[0], credenciados=numeros[1],
                                  atividades=db.scalar(select(func.count()).select_from(Atividade))),

@@ -224,3 +224,33 @@ def test_raiz_ja_mostra_o_ip_e_registro_antigo_aparece(painel):
     r = c.post(CAMINHO + '/conferir').json()
     assert r['destino'] == ALVO and r['provedor'] is None
     assert (r['registros'][0]['tipo'], r['registros'][0]['situacao'], r['registros'][0]['encontrado']) == ('CNAME', 'diferente', ['203.0.113.9'])
+
+
+def test_endereco_gratis_na_rede_local_usa_http_e_a_porta(monkeypatch):
+    from app import dominios
+    from app.config import config
+    monkeypatch.setattr(config(), 'dominio_base', '192-168-0-6.sslip.io')
+    monkeypatch.setattr(config(), 'url_publica', 'http://192.168.0.6:8790')
+    assert dominios.endereco_gratis('ecop') == 'http://ecop.192-168-0-6.sslip.io:8790/'
+    monkeypatch.setattr(config(), 'url_publica', 'https://connect.exemplo.br')
+    monkeypatch.setattr(config(), 'dominio_base', 'connect.exemplo.br')
+    assert dominios.endereco_gratis('ecop') == 'https://ecop.connect.exemplo.br/'
+
+
+def test_dono_escolhe_entre_subdominio_e_link_do_site(app_cliente, monkeypatch):
+    from app.config import config
+    from conftest import entrar
+    from test_eventos import criar
+    monkeypatch.setattr(config(), 'organizacao', 'dona')
+    monkeypatch.setattr(config(), 'dominio_base', 'exemplo.org')
+    monkeypatch.setattr(config(), 'url_publica', 'https://exemplo.org')
+    entrar(app_cliente, 'Dora', matricula='dona')
+    criar(app_cliente, 'feira')
+    e = app_cliente.get('/api/eventos/feira').json()
+    assert e['link'] == 'subdominio' and e['url'] == 'https://feira.exemplo.org/'
+    assert app_cliente.patch('/api/eventos/feira', json={'link': 'caminho'}).json()['url'] == 'https://exemplo.org/feira/'
+    app_cliente.put('/e/feira/api/org/configuracoes', json={'modulos': {'mapa': True}})  # outra tela não apaga a escolha
+    e = app_cliente.get('/api/eventos/feira').json()
+    assert e['link'] == 'caminho' and e['urlCaminho'] == 'https://exemplo.org/e/feira/'
+    assert app_cliente.patch('/api/eventos/feira', json={'slug': 'painel'}).status_code == 422
+    assert app_cliente.patch('/api/eventos/feira', json={'slug': 'feira-nova'}).json()['url'] == 'https://exemplo.org/feira-nova/'

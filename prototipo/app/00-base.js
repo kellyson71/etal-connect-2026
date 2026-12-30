@@ -399,3 +399,30 @@ const remSaved = () => {
 
 /* Ações dos elementos com data-act: cada assunto registra as suas aqui (arquivos 25-acoes-*.js). */
 const ACOES = Object.create(null);
+
+/* Copia o texto e diz se deu certo. Fora do HTTPS o navegador não libera a área de transferência: copia pela seleção. */
+async function copiarTexto(texto) {
+  if (window.isSecureContext && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch (_) {
+      /* sem permissão: tenta pela seleção */
+    }
+  }
+  const campo = document.createElement('textarea');
+  campo.value = texto;
+  campo.readOnly = true;
+  campo.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.append(campo);
+  campo.focus({ preventScroll: true });
+  campo.select();
+  let foi = false;
+  try {
+    foi = document.execCommand('copy');
+  } catch (_) {
+    /* o navegador recusou */
+  }
+  campo.remove();
+  return foi;
+}

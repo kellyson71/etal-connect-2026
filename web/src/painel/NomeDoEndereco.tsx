@@ -1,4 +1,4 @@
-/* O nome que a pessoa escolhe no endereço grátis: feira.site.com.br, ou site/e/feira quando não há domínio para isso. */
+/* O nome que a pessoa escolhe no endereço grátis: feira.site.com.br, ou site/feira quando não há domínio para isso. */
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -45,7 +45,7 @@ export function NomeDoEndereco({
 }: {
   valor: string;
   mudar: (v: string) => void;
-  /** Domínio dos endereços grátis. Sem ele, o evento abre em /e/<nome>. */
+  /** Domínio dos endereços grátis. Sem ele, o evento abre em <site>/<nome>. */
   base: string | null;
   livre: Livre;
   desligado?: boolean;
@@ -62,7 +62,7 @@ export function NomeDoEndereco({
         )}
       >
         <label className="flex min-w-0 flex-1 items-center">
-          {!base && <span className={fixo}>{location.host}/e/</span>}
+          {!base && <span className={fixo}>{location.host}/</span>}
           <input
             aria-label="Nome no endereço"
             value={valor}
@@ -74,7 +74,7 @@ export function NomeDoEndereco({
             placeholder="seu-evento"
             className={cn(
               'h-13 min-w-0 bg-transparent font-semibold outline-none',
-              base ? 'field-sizing-content max-w-full min-w-8' : 'flex-1',
+              base ? 'field-sizing-content max-w-full min-w-8 shrink-0' : 'flex-1',
             )}
           />
           {base && <span className="min-w-0 truncate text-muted-foreground">.{base}</span>}

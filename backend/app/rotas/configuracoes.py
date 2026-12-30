@@ -193,7 +193,7 @@ def ler(db: Session = Depends(sessao)):
     """A marca do arquivo, os ajustes salvos e o resultado, campo a campo."""
     c = db.get(Evento, evento_id())
     # O painel devolve estes campos no PUT. O ponto no mapa é da edição do evento e a presença tem a rota dela.
-    ajustes = {k: v for k, v in c.ajustes.items() if k not in ('lugar', 'presenca')}
+    ajustes = {k: v for k, v in c.ajustes.items() if k not in ('lugar', 'link', 'presenca')}
     return {'arquivo': _resumo(marca.base() if c.padrao else marca.do_evento(c)), 'ajustes': ajustes, 'emUso': _resumo(marca.marca()),
             'atualizadoEm': c.atualizado_em.isoformat() if c else None}
 
@@ -214,8 +214,8 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
         dados['cracha'] = c.ajustes['cracha']
     if 'perfil' not in a.model_fields_set and 'perfil' in c.ajustes:  # o painel anterior não conhece esta parte
         dados['perfil'] = c.ajustes['perfil']
-    if 'lugar' in c.ajustes:  # o ponto no mapa é dos dados do evento, não desta tela
-        dados['lugar'] = c.ajustes['lugar']
+    # o ponto no mapa e o link divulgado são dos dados do evento, não desta tela
+    dados.update({k: c.ajustes[k] for k in ('lugar', 'link') if k in c.ajustes})
     if 'presenca' in c.ajustes:
         dados['presenca'] = c.ajustes['presenca']
     c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id

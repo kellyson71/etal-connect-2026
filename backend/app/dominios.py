@@ -61,8 +61,10 @@ def alvo() -> str:
 
 
 def base_local() -> bool:
-    """No computador de quem desenvolve, ETAL_DOMINIO_BASE=localhost abre os eventos em <nome>.localhost:<porta>."""
-    return config().dominio_base.strip('.').lower() == 'localhost'
+    """Site servido sem HTTPS, no computador de quem desenvolve ou na rede dele: o endereço do evento usa http e a mesma
+    porta. Só neste computador, ETAL_DOMINIO_BASE=localhost; na rede, um nome que aponte para o IP dele, como
+    192-168-0-6.sslip.io."""
+    return config().dominio_base.strip('.').lower() == 'localhost' or urlsplit(config().url_publica).scheme == 'http'
 
 
 def base_visivel() -> str:
