@@ -27,7 +27,7 @@ def foto(p: Pessoa) -> str | None:
 
 def resumo(p: Pessoa) -> dict:
     return {'id': p.id, 'nome': formatos.nome_de(p), 'email': p.email, 'foto': foto(p), 'matricula': p.matricula,
-            'curso': p.curso, 'instituicao': p.instituicao, 'cidade': p.cidade, 'daInstituicao': p.tipo == 'suap'}
+            'curso': p.curso, 'instituicao': p.instituicao, 'cidade': p.cidade, 'cor': p.cor, 'daInstituicao': p.tipo == 'suap'}
 
 
 class Perfil(Campos):
@@ -35,6 +35,7 @@ class Perfil(Campos):
     curso: str = Field('', max_length=200)
     instituicao: str = Field('', max_length=200)
     cidade: str = Field('', max_length=120)
+    cor: str | None = Field(None, pattern=r'^#[0-9a-fA-F]{6}$', description='Cor da capa; ausente mantém.')
     foto: str | None = Field(None, max_length=2_000_000, description='Imagem nova; vazio tira; ausente mantém.')
 
 
@@ -59,6 +60,8 @@ async def salvar(d: Perfil, p: Pessoa = Depends(pessoa_atual), db: Session = Dep
         p.foto_exibida = DE_PERFIL + fid
     elif d.foto == '':
         p.foto_exibida = None
+    if d.cor:
+        p.cor = d.cor.lower()
     p.nome_exibido = None if nome == p.nome else nome
     if p.tipo != 'suap':
         p.curso, p.instituicao, p.cidade = d.curso.strip() or None, d.instituicao.strip() or None, d.cidade.strip() or None

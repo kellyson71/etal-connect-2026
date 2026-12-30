@@ -41,7 +41,7 @@ export type FormInscricao = {
   espera: boolean; aprovacao: boolean; perguntas: Pergunta[]; mensagem: string;
 };
 export type Plataforma = { nome: string; dominioBase: string | null; podeCriar: boolean; podePublicar: boolean; administra: boolean; pessoa: Conta | null };
-export type Conta = { id: number; nome: string; email: string | null; foto: string | null; matricula: string | null; curso: string | null; instituicao: string | null; cidade: string | null; daInstituicao: boolean };
+export type Conta = { id: number; nome: string; email: string | null; foto: string | null; matricula: string | null; curso: string | null; instituicao: string | null; cidade: string | null; cor?: string | null; daInstituicao: boolean };
 /** Endereço da foto da conta, que mora na API da plataforma. */
 export const fotoDaConta = (c?: { foto: string | null } | null) => (!c?.foto ? '' : c.foto.startsWith('/api/') ? base + c.foto : new URL(c.foto, document.baseURI).href);
 

@@ -116,6 +116,8 @@ class Pessoa(Base):
     # nome e foto que a pessoa escolheu no app ("Editar nome e foto"); o login do SUAP atualiza nome e foto_url, não estes
     nome_exibido: Mapped[str | None] = mapped_column(String(80), nullable=True)
     foto_exibida: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # cor da capa do perfil no painel
+    cor: Mapped[str | None] = mapped_column(String(7), nullable=True)
     # o convite "Monte seu perfil" já foi mostrado (preenchido ou pulado): não volta em outro aparelho
     convite_perfil_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     origem_cafe: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)

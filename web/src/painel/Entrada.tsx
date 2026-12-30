@@ -1,9 +1,10 @@
 /* Login do evento: quais contas valem e as credenciais da instituição, quando ela tem as próprias. */
-import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { KeyRound, MoreHorizontal, PlugZap, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { api, mensagem, useDados, type Api, type Entradas } from '@/lib/api';
@@ -18,7 +19,6 @@ type Integracao = { id: string; nome: string; situacao: string; detalhe: string;
 type Provedor = 'suap' | 'sigaa' | 'cafe' | 'google' | 'microsoft';
 export type Credencial = { provedor: Provedor; configurada: boolean; clientId: string | null; atualizadaEm: string | null; retorno: string };
 const metodo = (id: string) => (id === 'suap' ? 'instituicao' : id);
-const COM_CHAVE: string[] = ['suap', 'sigaa', 'cafe', 'google', 'microsoft'];
 const EXTRAS: Partial<Record<Provedor, [string, string][]>> = { sigaa: [['apiKey', 'Chave da API']], cafe: [['autorizar', 'Endereço de autorização'], ['token', 'Endereço do token'], ['perfil', 'Endereço do perfil']] };
 
 export function Logo({ id }: { id: string }) {
@@ -62,6 +62,7 @@ export function Entrada() {
   const atual = inst ?? salva;
   const liga = (k: string) => mud[k] ?? on[k];
   const testar = async (id: string) => { setTeste((t) => ({ ...t, [id]: 'indo' })); try { const r = await ev.post<{ ok: boolean; detalhe: string }>(`/org/integracoes/${id}/testar`); setTeste((t) => ({ ...t, [id]: r })); } catch (x) { setTeste((t) => ({ ...t, [id]: { ok: false, detalhe: mensagem(x) } })); } };
+  const usarMinha = async (x: Integracao) => { try { await ev.post(`/org/credenciais/${x.id}/da-conta`); await recarregar(); toast.success(`${x.nome} ligado com a sua chave`); } catch (y) { toast.error(mensagem(y)); } };
   const cred = chave && dados.c.find((x) => x.provedor === chave.id);
   return <>
     <Titulo t="Como as pessoas entram" />
@@ -69,11 +70,16 @@ export function Entrada() {
       <ul className="grid gap-2.5">{usa.map((x) => {
         const k = metodo(x.id), t = teste[x.id], pronta = x.situacao === 'pronta' || x.situacao === 'desligada', c = dados.c.find((y) => y.provedor === x.id);
         return <li key={x.id} className={cn('rounded-2xl p-3 transition-colors', liga(k) && pronta ? 'bg-[color-mix(in_srgb,var(--ev)_9%,white)]' : 'bg-secondary/50')}>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Logo id={x.id} /><b className="min-w-24 flex-1 font-semibold">{x.nome}{x.id === 'suap' && atual ? ` ${atual}` : ''}</b>
-            {pronta && liga(k) && <Button type="button" variant="ghost" size="sm" disabled={t === 'indo'} onClick={() => testar(x.id)}>{t === 'indo' ? 'Testando…' : 'Testar'}</Button>}
-            {COM_CHAVE.includes(x.id) && c && <Button type="button" variant={pronta ? 'ghost' : 'default'} className={cn('h-10 rounded-full', pronta && 'text-muted-foreground')} onClick={() => setChave(x)}><KeyRound />{c.configurada ? 'Credenciais' : pronta ? 'Usar as minhas' : 'Colocar credenciais'}</Button>}
-            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-label={x.nome} className="mx-2 scale-125 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}</div>
-          <p role="status" className={cn('px-1 pt-2 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t && t !== 'indo' ? t.detalhe : ''}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2"><Logo id={x.id} /><b className="min-w-20 flex-1 font-semibold">{x.nome}{x.id === 'suap' && atual ? ` ${atual}` : ''}</b>
+            {!pronta && c && <Button type="button" className="h-10 rounded-full" onClick={() => setChave(x)}><KeyRound />Colocar credenciais</Button>}
+            {pronta && <Switch checked={!!liga(k)} onCheckedChange={(v) => setMud({ ...mud, [k]: v })} aria-label={x.nome} className="mx-2 scale-125 max-sm:mx-1.5 data-[state=checked]:bg-[#17653f] data-[state=unchecked]:bg-[#7c879b]" />}
+            {((pronta && liga(k)) || c) && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={`Mais opções de ${x.nome}`} className="size-11 rounded-full hover:bg-white/70"><MoreHorizontal /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                {pronta && liga(k) && <DropdownMenuItem disabled={t === 'indo'} onSelect={() => testar(x.id)}><PlugZap />Testar</DropdownMenuItem>}
+                {c && dados.m.some((y) => y.provedor === x.id && y.configurada) && <DropdownMenuItem onSelect={() => usarMinha(x)}><UserRound />Usar a do meu perfil</DropdownMenuItem>}
+                {c && <DropdownMenuItem onSelect={() => setChave(x)}><KeyRound />{c.configurada ? 'Trocar credenciais' : 'Colocar credenciais'}</DropdownMenuItem>}
+              </DropdownMenuContent></DropdownMenu>}</div>
+          <p role="status" className={cn('px-1 pt-2 text-[15px] font-medium empty:hidden', t && t !== 'indo' && (t.ok ? 'text-[#17653f]' : 'text-destructive'))}>{t === 'indo' ? 'Testando…' : t ? t.detalhe : ''}</p>
           {x.id === 'suap' && pronta && liga(k) && <Instituicoes lista={dados.t.instituicoes.filter((i) => i.sistema === 'suap')} valor={atual} mudar={(s) => s && setInst(s)} className="mt-2 max-h-72 shadow-sm" />}</li>; })}</ul>
       {!usa.some((x) => liga(metodo(x.id)) && (x.situacao === 'pronta' || x.situacao === 'desligada')) && <p className="rounded-2xl bg-secondary px-5 py-4 font-medium">Sem login: a pessoa só preenche o formulário.</p>}
     </Salvar>

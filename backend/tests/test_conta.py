@@ -30,6 +30,9 @@ def test_perfil_da_conta_com_foto(app_cliente):
     assert c.put(CONTA, json=dados).json()['foto'] == foto
     pessoa = c.get('/api/plataforma').json()['pessoa']
     assert (pessoa['nome'], pessoa['curso'], pessoa['foto']) == ('Lia S.', 'Informática', foto)
+    assert c.put(CONTA, json=dados | {'cor': '#A3155F'}).json()['cor'] == '#a3155f'
+    assert c.put(CONTA, json=dados).json()['cor'] == '#a3155f'
+    assert c.put(CONTA, json=dados | {'cor': 'azul'}).status_code == 422
     assert c.put(CONTA, json=dados | {'foto': ''}).json()['foto'] is None
     assert c.get(foto).status_code == 404
 
