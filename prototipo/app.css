@@ -2594,6 +2594,12 @@ svg.swap {
   height: 25px;
   flex: none;
 }
+/* A logo do evento é uma imagem quadrada; só os hexágonos do ETAL são altos e estreitos. */
+img.mark.mark.mark {
+  width: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
 .wm {
   align-items: center;
   gap: 5px;
@@ -3237,15 +3243,44 @@ svg.swap {
 }
 /* A conta da instituição em destaque; as outras em grade, embaixo */
 .login .lg-suap {
-  gap: 12px;
-  padding-block: 11px;
-  font-size: 17px;
+  position: relative;
+  overflow: hidden;
+  min-height: 58px;
+  padding-block: 0;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 22px -12px var(--navy);
 }
-.lg-suap img {
-  height: 38px;
-  padding: 5px 9px;
-  border-radius: calc(10px * var(--rk, 1));
-  background: #fff;
+.suap-nome {
+  height: 1.42em;
+  margin-left: 0.14em;
+  vertical-align: -0.65em;
+  overflow: visible;
+  stroke: currentColor;
+  stroke-width: 110;
+}
+/* Um brilho passa uma vez quando a tela abre (Glare Hover, React Bits) */
+.lg-suap::after {
+  content: '';
+  position: absolute;
+  inset: -60% auto -60% 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+  transform: translateX(-160%) rotate(18deg);
+  animation: lg-brilho 1.1s 0.9s var(--ease) both;
+  pointer-events: none;
+}
+@keyframes lg-brilho {
+  to {
+    transform: translateX(420%) rotate(18deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-suap::after {
+    display: none;
+  }
 }
 .lg-contas {
   display: grid;
@@ -3258,20 +3293,31 @@ svg.swap {
   justify-content: center;
   gap: 10px;
   min-width: 0;
-  min-height: 52px;
+  min-height: 54px;
   padding: 8px 12px;
-  border: 1px solid var(--line, #e2e7f0);
-  border-radius: calc(15px * var(--rk, 1));
+  border: 1px solid #d5dce8;
+  border-radius: calc(16px * var(--rk, 1));
   background: #fff;
   color: #1f2f57;
-  font: 600 15.5px var(--ui);
+  font: 600 16px var(--ui);
+  box-shadow: 0 1px 2px rgba(20, 36, 83, 0.06);
+  transition:
+    transform 0.15s var(--ease),
+    background 0.2s;
+}
+.lg-conta:hover {
+  background: #f5f7fb;
+}
+.lg-conta:active {
+  transform: scale(0.97);
 }
 .lg-conta:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 .lg-conta .i {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
+  color: var(--muted);
 }
 
 .lg-pe {
@@ -7484,11 +7530,20 @@ button.teacher {
   font: 700 14px var(--display);
 }
 .lx-or {
-  margin: 12px 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
+}
+.lx-or::before,
+.lx-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #d5dce8;
 }
 .lx-done {
   display: none;

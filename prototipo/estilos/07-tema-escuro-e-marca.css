@@ -60,6 +60,12 @@
   height: 25px;
   flex: none;
 }
+/* A logo do evento é uma imagem quadrada; só os hexágonos do ETAL são altos e estreitos. */
+img.mark.mark.mark {
+  width: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
 .wm {
   align-items: center;
   gap: 5px;
