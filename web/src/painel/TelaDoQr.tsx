@@ -98,14 +98,17 @@ function Trocar({ s, sel, mudar, className }: { s: Sala; sel: string | null; mud
     return [...g];
   }, [s]);
   const item = 'min-h-16 cursor-pointer gap-3 rounded-2xl px-2.5 py-2 text-base data-[selected=true]:bg-secondary aria-[current]:bg-[color-mix(in_srgb,var(--ev)_15%,white)]!';
+  /* A lista abre já na atividade que está na tela. */
+  const valorDe = (a?: AtividadeCurta) => (a ? `${a.title} ${a.room || ''} ${quemApresenta(a)} ${a.id}` : 'credenciamento recepção chegada').trim();
+  const aberta = grupos.flatMap(([, as]) => as).find((a) => a.id === sel);
   return (
-    <Command label="Trocar o QR" className={cn('h-full bg-transparent text-[#141b2b] [&_[data-slot=command-input-wrapper]]:h-14 [&_[data-slot=command-input-wrapper]]:px-4', className)}>
+    <Command label="Trocar o QR" defaultValue={valorDe(aberta)} className={cn('h-full bg-transparent text-[#141b2b] [&_[data-slot=command-input-wrapper]]:h-14 [&_[data-slot=command-input-wrapper]]:px-4', className)}>
       <CommandInput placeholder="Buscar atividade ou sala" className="h-14 text-base" />
       <CommandList className="max-h-none flex-1 p-2">
         <CommandEmpty>Nada com esse nome.</CommandEmpty>
-        <CommandGroup className="p-0"><CommandItem value="credenciamento recepção chegada" aria-current={sel === null || undefined} onSelect={() => mudar(null)} className={item}><span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-2xl bg-ev text-ev-tinta"><TicketCheck className="size-6 text-current!" /></span><b className="font-semibold">Credenciamento</b></CommandItem></CommandGroup>
+        <CommandGroup className="p-0"><CommandItem value={valorDe()} aria-current={sel === null || undefined} onSelect={() => mudar(null)} className={item}><span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-2xl bg-ev text-ev-tinta"><TicketCheck className="size-6 text-current!" /></span><b className="font-semibold">Credenciamento</b></CommandItem></CommandGroup>
         {grupos.map(([t, as]) => <CommandGroup key={t} heading={t} className="p-0 pt-3 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:text-sm [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:first-letter:uppercase">
-          {as.map((a) => <CommandItem key={a.id} value={`${a.title} ${a.room || ''} ${quemApresenta(a)} ${a.id}`} aria-current={sel === a.id || undefined} onSelect={() => mudar(a.id)} className={item}>
+          {as.map((a) => <CommandItem key={a.id} value={valorDe(a)} aria-current={sel === a.id || undefined} onSelect={() => mudar(a.id)} className={item}>
             <FotoDaAtividade a={a} slug={s.evento.slug} /><span className="min-w-0 flex-1"><b className="line-clamp-2 leading-snug font-semibold">{a.title}</b><span className="block truncate text-[15px] text-muted-foreground tabular-nums">{[a.time, a.room].filter(Boolean).join(' · ')}</span></span></CommandItem>)}
         </CommandGroup>)}
       </CommandList>
