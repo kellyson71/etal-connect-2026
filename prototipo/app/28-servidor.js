@@ -203,11 +203,24 @@ setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
 function abrirQrDeEntrada() {
   if (!API) return false;
-  const token = sessionStorage.getItem('etal-qr');
-  if (!token) return false;
-  sessionStorage.removeItem('etal-qr');
+  let q = null;
+  try {
+    q = JSON.parse(localStorage.getItem('etal-qr'));
+  } catch (_) {
+    /* sem QR guardado */
+  }
+  localStorage.removeItem('etal-qr');
+  if (!q || Date.now() - q.em > 36e5) return false;
+  const token = q.token;
   setTimeout(() => apiQr(token), 600);
   return true;
+}
+/* O QR venceu ou não é do evento: é só escanear o que está na tela agora. */
+function qrInvalido(texto = 'QR Code inválido, escaneie novamente.') {
+  openOverlay(
+    `<div class="org-card qr-invalido" role="alertdialog" aria-label="QR Code inválido"><span class="qi-ic">${ic('qr')}</span><h2>${esc(texto)}</h2><button class="btn primary big" data-act="closeov">Entendi</button></div>`,
+    'manual',
+  );
 }
 async function apiQr(token) {
   openOverlay(Overlays.scan('ler'), 'scan');
@@ -250,7 +263,10 @@ async function apiScan(hit) {
       scanSheet(pendenteResult(q));
       return;
     }
-    closeOverlay(() => toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message));
+    closeOverlay(() => {
+      if ([400, 409].includes(x.status)) qrInvalido(x.message);
+      else toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message);
+    });
     return;
   }
   const first = !S.credAt;
@@ -728,7 +744,8 @@ async function apiStart() {
   const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
 
-  if (qr) sessionStorage.setItem('etal-qr', qr);
+  if (qr === 'invalido') setTimeout(qrInvalido, 900);
+  else if (qr) localStorage.setItem('etal-qr', JSON.stringify({ token: qr, em: Date.now() }));
   if (abrir) sessionStorage.setItem('etal-abrir', abrir);
   if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {

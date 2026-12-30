@@ -1143,7 +1143,12 @@ window.DATA.nadic = window.MARCA.grupo
 /* Colmeia de conquistas: cada favo depende de algo feito no app. */
 window.DATA.combs = [
   /* Todas dá para conseguir nos dois dias e ficam registradas no servidor (10-colmeia.js, combEarned). */
-  { id: 'cred', title: 'Chegou ao ETAL', how: 'Leia o QR da recepção', icon: 'id' },
+  {
+    id: 'cred',
+    title: `Chegou ao ${window.MARCA?.evento?.sigla || 'evento'}`,
+    how: 'Leia o QR da recepção',
+    icon: 'id',
+  },
   { id: 'minicurso', title: 'Fez um minicurso', how: 'Registre presença em qualquer minicurso', icon: 'laptop' },
   {
     id: 'agentes-de-ia',

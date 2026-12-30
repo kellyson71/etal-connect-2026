@@ -2,6 +2,11 @@
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
+  if (API && leCracha()) {
+    const id = oqItens[+el.dataset.i]?.id;
+    location.assign(`telao.html${id ? `?atividade=${encodeURIComponent(id)}` : ''}`);
+    return;
+  }
   openOverlay(
     `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-acoes">${M.presenca?.monitorLe !== false ? `<button class="btn primary" data-act="oq-monitor">${ic('qr')}Ler QR do crachá</button>` : ''}${API ? '<button class="btn soft" data-act="oq-manual">Digitar matrícula</button>' : ''}</div><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',

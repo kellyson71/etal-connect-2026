@@ -8,6 +8,7 @@ import PillNav from '@/components/bits/PillNav';
 import { corDeTela } from '@/lib/cor';
 import { Marca, urlDaLogo } from '@/lib/marca';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Simbolo } from '@/components/Simbolo';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
@@ -28,6 +29,7 @@ const Inscricao = lazy(() => import('./Inscricao').then((m) => ({ default: m.Ins
 const Pessoas = lazy(() => import('./Pessoas').then((m) => ({ default: m.Pessoas })));
 const Programacao = lazy(() => import('./Programacao').then((m) => ({ default: m.Programacao })));
 const Resumo = lazy(() => import('./Resumo').then((m) => ({ default: m.Resumo })));
+const TelaDoQr = lazy(() => import('./TelaDoQr').then((m) => ({ default: m.TelaDoQr })));
 const Conta = lazy(() => import('./Conta').then((m) => ({ default: m.Conta })));
 const Novo = lazy(() => import('./Novo').then((m) => ({ default: m.Novo })));
 
@@ -88,7 +90,7 @@ function Topo({ p, voltar, sobre, titulo, semFoto, children }: { p: Plataforma; 
     <header className={cn('sticky top-3 z-30 mx-auto flex h-16 max-w-[1320px] items-center gap-2 rounded-full pr-2 pl-3 transition-colors duration-300', claro ? 'vidro text-foreground' : 'vidro-cor text-ev-tinta')}>
       {children || <>
         {voltar ? <Button asChild variant="ghost" className={cn('rounded-full px-3 text-base', hover)}><a href={PAINEL}><ChevronLeft />Meus eventos</a></Button>
-          : <><a href={PAINEL} aria-label={p.nome} title={p.nome} className="grid size-10 shrink-0 place-items-center rounded-full bg-white outline-ring focus-visible:outline-3"><Simbolo /></a>{titulo && <h1 className="ml-1 truncate text-xl tracking-tight">{titulo}</h1>}</>}
+          : <><a href={PAINEL} aria-label={p.nome} title={p.nome} className="grid size-10 shrink-0 place-items-center rounded-full bg-white outline-ring focus-visible:outline-3"><Simbolo className="size-6 text-[#22386f]" /></a>{titulo && <h1 className="ml-1 truncate text-xl tracking-tight">{titulo}</h1>}</>}
         <span className="ml-auto" />
         {!voltar && p.podeCriar && <Button asChild className={cn('h-12 rounded-full px-5 text-base max-sm:size-12 max-sm:p-0', !claro && 'bg-white text-[#141b2b] hover:bg-white/90')}><a href={`${PAINEL}/novo`}><Plus /><span className="max-sm:sr-only">Criar evento</span></a></Button>}
       </>}
@@ -96,9 +98,6 @@ function Topo({ p, voltar, sobre, titulo, semFoto, children }: { p: Plataforma; 
     </header>
   );
 }
-/* O símbolo da plataforma: um crachá. */
-const Simbolo = () => <svg viewBox="0 0 24 24" aria-hidden className="size-6 text-[#141b2b]"><path fill="currentColor" d="M10 1h4v4h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h3zm2 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-5 10h10a5 5 0 0 0-10 0z" fillRule="evenodd" /></svg>;
-
 export type Acao = 'publicar' | 'encerrar' | 'reabrir' | 'despublicar';
 const PERGUNTA: Partial<Record<Acao, [string, string, string]>> = {
   encerrar: ['Encerrar o evento?', 'A inscrição fecha. A página continua no ar e você pode reabrir quando quiser.', 'Encerrar'],
@@ -231,7 +230,7 @@ export function App() {
   if (!p) return <div className="p-6"><Abrindo /></div>;
   return (
     <TooltipProvider delayDuration={300}>
-      {!p.pessoa ? <Entrar q={q} /> : slug === 'perfil' ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Conta p={p} recarregar={recarregar} Casca={Casca} /></Suspense> : slug === 'convite' ? <Convite token={area} p={p} Casca={Casca} /> : !slug || (novo && !p.podeCriar) ? <MeusEventos p={p} Casca={Casca} /> : novo ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Novo p={p} q={q} Casca={Casca} /></Suspense> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
+      {!p.pessoa ? <Entrar q={q} /> : slug === 'perfil' ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Conta p={p} recarregar={recarregar} Casca={Casca} /></Suspense> : slug === 'convite' ? <Convite token={area} p={p} Casca={Casca} /> : slug && area === 'qr' ? <Suspense fallback={null}><TelaDoQr key={slug} slug={slug} q={q} /></Suspense> : !slug || (novo && !p.podeCriar) ? <MeusEventos p={p} Casca={Casca} /> : novo ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Novo p={p} q={q} Casca={Casca} /></Suspense> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
       <AvisoDeSaida />
       <Toaster position="bottom-center" richColors mobileOffset={{ bottom: 104 }} />
     </TooltipProvider>

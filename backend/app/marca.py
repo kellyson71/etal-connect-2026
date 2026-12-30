@@ -73,7 +73,7 @@ def do_evento(e) -> dict:
     periodo = e.inicio.strftime('%d/%m/%Y')
     if e.fim != e.inicio:
         periodo += ' a ' + e.fim.strftime('%d/%m/%Y')
-    m['evento'] = dict(m['evento'], nome=e.nome, sigla=e.sigla, ano=e.inicio.year, periodo=periodo,
+    m['evento'] = dict(m['evento'], slug=e.slug, nome=e.nome, sigla=e.sigla, ano=e.inicio.year, periodo=periodo,
                        inicio=e.inicio.isoformat(), fim=e.fim.isoformat(), local=e.local, cidade=e.cidade,
                        cor=m['app']['cor'], logo=m['app'].get('icone') or m['evento'].get('logo', ''))
     return m

@@ -9,6 +9,8 @@ export const EVENTOS = [
   { nome: 'ETAL', conta: 'suap', logo: imagem('etal.webp'), data: '26 a 28 nov', cor: '#23397a', cores: ['#2c4899', '#142453'], fita: '#58a82a', onde: 'IFRN · Pau dos Ferros' },
   { nome: 'Go!RN', conta: 'microsoft', logo: imagem('gorn.svg'), data: '18 e 19 set', cor: '#a3155f', cores: ['#fb37a2', '#fbc752'], fita: '#17111c', onde: 'Centro de Convenções de Natal' },
   { nome: 'ECOP', conta: 'sigaa', logo: imagem('ecop.webp'), data: '18 a 20 mai', cor: '#4a1fd6', cores: ['#6316ef', '#169fee'], fita: '#0f1b4d', onde: 'UFERSA · Pau dos Ferros' },
+  { nome: 'Python Nordeste', conta: 'google', logo: imagem('python-nordeste.svg'), data: '13 a 15 ago', cor: '#2b3692', cores: ['#3a48b8', '#1d2566'], fita: '#f7aa1c', onde: 'Estácio Via Corpvs · Fortaleza' },
+  { nome: 'FLISOL', conta: 'cafe', logo: imagem('flisol.webp'), data: '18 abr', cor: '#c2570c', cores: ['#cf5f10', '#8f3205'], fita: '#1b1b1f', onde: 'IFRN · Natal-Central' },
 ] as const;
 
 /* Quem deu minicurso no ETAL, com foto autorizada para a divulgação. Instituição, e-mail e matrícula são de exemplo. */

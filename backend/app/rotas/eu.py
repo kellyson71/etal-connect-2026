@@ -2,7 +2,7 @@
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from urllib.parse import quote
 from pydantic import BaseModel, Field
@@ -18,7 +18,7 @@ from ..db import sessao
 from ..formularios import travar
 from ..limite import contar, limitar
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Pessoa, Presenca, TurmasProfessor
-from ..seguranca import agora, conferir_qr, fuso, ler_qr, pessoa_atual, token_cracha
+from ..seguranca import agora, conferir_qr, fuso, ler_qr, pessoa_atual, qr_aberto, regras_qr, token_cracha
 
 rota = APIRouter(prefix='/api', tags=['participante'])
 # Minicurso e oficina têm vaga limitada e a inscrição é no SUAP: quem está inscrito vem da lista de inscritos da página
@@ -72,7 +72,7 @@ def eu(p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
             # o painel do professor também abre para a organização (todos os participantes, por curso)
             'teacher': p.organiza or db.get(TurmasProfessor, p.id) is not None,
             # vai no QR do crachá quando o monitor pode registrar a presença lendo esse QR (marca.json, presenca.monitorLe)
-            'qrPresenca': token_cracha(p.id) if config().monitor_le else None,
+            'qrPresenca': token_cracha(p.id) if regras_qr().monitor_le else None,
             # o evento pede a matrícula uma vez a quem entrou sem ela (login.pedirMatricula)
             'pedirMatricula': _pede_matricula(p)}
 
@@ -166,7 +166,7 @@ def _credenciamento_aberto(db: Session, quando: datetime) -> None:
 
 
 @rota.post('/presenca', dependencies=[Depends(limitar('presenca-ip'))])
-def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
+def presenca(l: Leitura, request: Request, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(sessao)):
     """QR do evento: credencia. QR de uma atividade: credencia (se preciso) e registra a presença nela.
     Ler de novo não duplica."""
     contar('presenca', str(p.id), 30, msg='Muitas leituras seguidas. Espere um minuto.')
@@ -177,7 +177,7 @@ def presenca(l: Leitura, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
         raise HTTPException(400, 'A hora da leitura não confere com o relógio do servidor.')
     quando = lido or t
     c = config()
-    conferir_qr(dados, quando)
+    conferir_qr(dados, quando, None if lido else qr_aberto(request, l.qr))
     if lido and 'j' in dados and c.sem_internet == 'recusar':
         raise HTTPException(409, 'Sem internet a leitura não vale. Leia o QR da tela de novo com internet.')
     novo_cred = p.credenciado_em is None

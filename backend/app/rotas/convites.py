@@ -1,6 +1,8 @@
 """Convites reutilizáveis para a equipe de um evento."""
+import hashlib
+import hmac
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -8,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import formatos, marca, passe
+from ..config import config
 from ..db import sessao
 from ..evento_atual import PADRAO, evento_id, no_evento, prefixo
 from ..formularios import Campos, travar
@@ -28,8 +31,17 @@ def _agora():
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 
+def _token_do_dia(c):
+    # Sai do segredo e do convite: a organização copia o mesmo link quantas vezes quiser, e no banco só fica o hash.
+    return hmac.new(config().segredo.encode(), f'convite-do-dia:{c.evento_id}:{c.id}'.encode(), hashlib.sha256).hexdigest()
+
+
+def _do_dia(c):
+    return c.papel == 'monitor' and hmac.compare_digest(c.token_hash, hash_token(_token_do_dia(c)))
+
+
 def _resumo(c):
-    return dict(id=c.id, papel=c.papel, expiraEm=c.expira_em.replace(tzinfo=timezone.utc))
+    return dict(id=c.id, papel=c.papel, doDia=_do_dia(c), expiraEm=c.expira_em.replace(tzinfo=timezone.utc))
 
 
 @org.post('', status_code=201)
@@ -43,6 +55,22 @@ def criar(n: NovoConvite, request: Request, response: Response, eu: Pessoa = Dep
     db.commit()
     response.headers['Cache-Control'] = 'no-store'
     return dict(_resumo(c), url=url)
+
+
+@org.post('/dia')
+def link_do_dia(request: Request, response: Response, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
+    """O link que dá acesso ao Dia do evento. É sempre o mesmo até a organização desligar ou o evento acabar."""
+    e = travar(db)
+    c = next((x for x in db.scalars(select(Convite).where(Convite.papel == 'monitor', Convite.expira_em > _agora())) if _do_dia(x)), None)
+    if not c:
+        fim = datetime.combine(e.fim, time.max).replace(microsecond=0) + timedelta(days=1)
+        c = Convite(papel='monitor', token_hash=secrets.token_hex(32), criado_por=eu.id, expira_em=max(_agora() + timedelta(days=7), fim))
+        db.add(c)
+        db.flush()
+        c.token_hash = hash_token(_token_do_dia(c))
+    db.commit()
+    response.headers['Cache-Control'] = 'no-store'
+    return dict(_resumo(c), url=f'{passe.principal(request)}/painel/convite/{_token_do_dia(c)}')
 
 
 @org.get('')

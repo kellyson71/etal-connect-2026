@@ -98,13 +98,16 @@ class Config(BaseSettings):
     # Prazo adicional para enviar leituras offline após a meia-noite.
     tolerancia_envio_min: int = 60
     # QR da presença (marca.json, presenca): 'muda' (o QR na tela troca a cada `qr_passo` s e uma foto dele perde a
-    # validade), 'fixo' (o QR impresso de sempre) ou 'os_dois'. sem_internet: o que fazer com a leitura guardada sem
+    # validade), 'fixo' (o QR impresso de sempre), 'os_dois' ou 'cracha' (a equipe lê o crachá de cada pessoa). Cada
+    # evento muda isto no painel (seguranca.regras_qr). sem_internet: o que fazer com a leitura guardada sem
     # internet e enviada depois: 'contar' (conta direto; só vai para Revisar se chegou mais de `atraso_revisar_min`
     # minutos depois de lida, porque a hora vem do relógio do celular), 'revisar' (conta e sempre vai para Revisar),
     # 'aceitar' (conta sem revisão) ou 'recusar'. monitor_le: monitores e organização também registram a presença
     # lendo o QR do crachá do participante.
     qr_modo: str = marca().get('presenca', {}).get('qr', 'muda')
     qr_passo: int = marca().get('presenca', {}).get('passo', 15)
+    # Minutos que o QR aberto pela câmera ainda vale enquanto a pessoa entra na conta.
+    qr_carencia: int = marca().get('presenca', {}).get('carencia', 5)
     sem_internet: str = marca().get('presenca', {}).get('semInternet', 'contar')
     atraso_revisar_min: int = marca().get('presenca', {}).get('atrasoRevisar', 120)
     monitor_le: bool = marca().get('presenca', {}).get('monitorLe', True)

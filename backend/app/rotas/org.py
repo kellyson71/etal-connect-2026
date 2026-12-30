@@ -29,7 +29,7 @@ from ..db import sessao
 from ..evento_atual import PADRAO, evento_id, prefixo
 from ..modelos import Participacao
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Aviso, Configuracao, MembroEquipe, NumeroSala, Pessoa, Presenca, Publicacao
-from ..seguranca import agora, equipe_do_dia, papel_na_equipe, janela_qr, organizacao, publica, qr_agora, token_qr
+from ..seguranca import agora, equipe_do_dia, papel_na_equipe, janela_qr, organizacao, publica, qr_agora, regras_qr, token_qr
 
 from .configuracoes import IMAGEM
 
@@ -385,11 +385,13 @@ def _equipe(db: Session) -> dict:
     def linha(ident: str, m: MembroEquipe | None = None) -> dict:
         p = pessoas.get(ident)
         return {'id': ident, 'fixo': ident in fixos, 'papel': m.papel if m else 'organizacao', 'nome': p.nome if p else None,
+                'foto': formatos.foto_de(p) if p else None,
                 'adicionado_em': m.adicionado_em.isoformat() if m else None}
 
     donos = db.scalars(select(Pessoa).join(Participacao).where(Participacao.papel == 'dono')).all()
     chaves = {x.lower() for p in donos for x in (p.matricula, p.email) if x}
-    return {'membros': [{'id': p.matricula or p.email or str(p.id), 'fixo': True, 'papel': 'dono', 'nome': p.nome, 'adicionado_em': None}
+    return {'membros': [{'id': p.matricula or p.email or str(p.id), 'fixo': True, 'papel': 'dono', 'nome': p.nome, 'foto': formatos.foto_de(p),
+                         'adicionado_em': None}
                         for p in donos] + [linha(m.identificador, m) for m in extras if m.identificador not in fixos | chaves]
             + [linha(i) for i in sorted(fixos - chaves)]}
 
@@ -556,7 +558,7 @@ def credenciados_csv(db: Session = Depends(sessao)):
 def qrs(request: Request, db: Session = Depends(sessao)):
     """Página para imprimir: um QR do credenciamento e um por atividade com sala."""
     base = publica(request)
-    if config().qr_modo == 'muda':
+    if regras_qr().modo in ('muda', 'cracha'):
         return (f'<!doctype html><meta charset="utf-8"><title>QRs do {escape(marca.evento())}</title>'
                 '<style>body{font:18px system-ui;margin:0;display:grid;place-items:center;min-height:95vh;text-align:center}'
                 'a{color:#22386f}</style><main><h1>Neste evento o QR muda na tela</h1>'
@@ -603,11 +605,17 @@ def dados_telao(request: Request, atividade: str | None, db: Session) -> dict:
     if a and a.tipo.lower() == 'credenciamento':
         a = None
     import time as _t
-    c, base = config(), publica(request)
+    r, base = regras_qr(), publica(request)
     j0 = janela_qr(agora())
-    qrs = [{'janela': j, 'url': f'{base}/q/{token_qr(a.id if a else None, j)}'} for j in range(j0, j0 + TELAO_MIN * 60 // c.qr_passo + 1)]
+    aid = a.id if a else None
+    if r.modo == 'cracha':
+        qrs = []
+    elif r.modo == 'fixo':
+        qrs = [{'janela': None, 'url': f'{base}/q/{token_qr(aid)}'}]
+    else:
+        qrs = [{'janela': j, 'url': f'{base}/q/{token_qr(aid, j)}'} for j in range(j0, j0 + TELAO_MIN * 60 // r.passo + 1)]
     return {'activity': a.id if a else None, 'title': a.titulo if a else f'Credenciamento no {marca.evento()}',
-            'where': (a.sala or '') if a else 'Recepção', 'passo': c.qr_passo, 'modo': c.qr_modo,
+            'where': (a.sala or '') if a else 'Recepção', 'passo': r.passo, 'modo': r.modo, 'carencia': r.carencia,
             'agora': int(_t.time() * 1000), 'qrs': qrs}
 
 

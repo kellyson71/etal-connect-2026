@@ -192,8 +192,8 @@ def logo(fid: str, db: Session = Depends(sessao)):
 def ler(db: Session = Depends(sessao)):
     """A marca do arquivo, os ajustes salvos e o resultado, campo a campo."""
     c = db.get(Evento, evento_id())
-    # O painel devolve estes campos no PUT. O ponto no mapa pertence à edição do evento.
-    ajustes = {k: v for k, v in c.ajustes.items() if k != 'lugar'}
+    # O painel devolve estes campos no PUT. O ponto no mapa é da edição do evento e a presença tem a rota dela.
+    ajustes = {k: v for k, v in c.ajustes.items() if k not in ('lugar', 'presenca')}
     return {'arquivo': _resumo(marca.base() if c.padrao else marca.do_evento(c)), 'ajustes': ajustes, 'emUso': _resumo(marca.marca()),
             'atualizadoEm': c.atualizado_em.isoformat() if c else None}
 
@@ -216,6 +216,8 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
         dados['perfil'] = c.ajustes['perfil']
     if 'lugar' in c.ajustes:  # o ponto no mapa é dos dados do evento, não desta tela
         dados['lugar'] = c.ajustes['lugar']
+    if 'presenca' in c.ajustes:
+        dados['presenca'] = c.ajustes['presenca']
     c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id
     db.add(c)
     db.commit()
@@ -223,6 +225,25 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
     if c.padrao:
         marca.usar_ajustes(dados)
     return ler(db)
+
+
+class RegrasDaPresenca(_Base):
+    qr: Literal['muda', 'fixo', 'cracha'] = Field(description='muda: o QR troca na tela; fixo: um QR só; cracha: a equipe lê o crachá.')
+    passo: int = Field(15, ge=10, le=300, description='Segundos entre um QR e o próximo.')
+    carencia: int = Field(5, ge=1, le=60, description='Minutos para entrar na conta depois de escanear.')
+
+
+@rota.put('/presenca', summary='Como a presença funciona no evento')
+def salvar_presenca(r: RegrasDaPresenca, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
+    """Vale na hora: as telas de QR abertas passam a usar o modo novo na próxima troca."""
+    c = travar(db)
+    dados = {**c.ajustes, 'presenca': r.model_dump()}
+    c.ajustes, c.atualizado_em, c.atualizado_por = dados, agora(), eu.id
+    db.commit()
+    atual.get().ajustes = dados
+    if c.padrao:
+        marca.usar_ajustes(dados)
+    return r
 
 
 class Logo(_Base):

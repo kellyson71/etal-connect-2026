@@ -12307,6 +12307,33 @@ a.org-cta {
   color: var(--muted);
 }
 
+.qr-invalido {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.qr-invalido h2 {
+  margin: 0;
+  text-wrap: balance;
+}
+.qr-invalido .btn {
+  width: 100%;
+}
+.qi-ic {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--red, #b42318) 12%, transparent);
+  color: var(--red, #b42318);
+}
+.qi-ic .i {
+  width: 34px;
+  height: 34px;
+}
+
 /* ===== estilos/24-comunidade.css ===== */
 /* estilos/24-comunidade.css · publicações, fotos e perfil.
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque

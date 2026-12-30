@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 
 from .config import config
+from .seguranca import regras_qr
 from .suap_inscricoes import COM_INSCRICAO
 
 TURNOS = {'07:30': ('07:00', '11:30'), '13:00': ('12:30', '16:30')}  # janela de leitura dos minicursos, pelo início
@@ -93,7 +94,7 @@ def classificar(itens: list, previas: set[str] | None = None, posts: dict | None
             p['sinais'].append(('fora-do-horario', 15 if p['mini'] else 8,
                                 f'QR lido às {_hm(pr.em)}, {quando} do horário ({a.inicio}–{a.fim})'))
         via = getattr(pr, 'via', None)
-        if via in ('qr-adiado', 'qr-tarde') and config().qr_modo == 'muda' and config().sem_internet == 'revisar':
+        if via in ('qr-adiado', 'qr-tarde') and regras_qr().modo == 'muda' and config().sem_internet == 'revisar':
             # QR que muda lido sem internet: a hora vem do aparelho, então a organização confere antes de valer.
             p['sinais'].append(('sem-internet', 5, f'QR lido sem internet às {_hm(pr.em)} e enviado depois'))
         elif via == 'qr-tarde' and config().sem_internet == 'contar':

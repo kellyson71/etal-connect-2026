@@ -37,8 +37,10 @@ export function tom(t: string) {
   return `hsl(${h} 56% 33%)`;
 }
 
+export const iconeDoTipo = (t: string) => tipos.get(t)?.[1] || Tag;
+
 function Sinal({ tipo }: { tipo: string }) {
-  const Icone = tipos.get(tipo)?.[1] || Tag;
+  const Icone = iconeDoTipo(tipo);
   return (
     <span className="grid size-7 shrink-0 place-items-center rounded-[9px] text-white" style={{ backgroundColor: tom(tipo) }}>
       <Icone aria-hidden className="size-4 text-white" />

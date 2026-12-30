@@ -1,5 +1,5 @@
 /* Dia do evento: o que se usa em pé, com pressa. Receber gente, mostrar o QR, avisar, e papel se a internet cair. */
-import { Check, Megaphone, Printer, QrCode, Send, type LucideIcon } from 'lucide-react';
+import { Check, Megaphone, Printer, QrCode, Send, UserPlus, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -8,10 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input';
 import { ListasPapel } from './ListasPapel';
 import { Textarea } from '@/components/ui/textarea';
-import { programacao, EXEMPLO, mensagem, useDados, type Atividade, type Evento, type Inscrito } from '@/lib/api';
-import { conta, diaDe, hoje, mesCurto, quando } from '@/lib/datas';
+import { programacao, mensagem, useDados, type Atividade, type Evento, type Inscrito } from '@/lib/api';
+import { conta, dataLonga, hoje, quando } from '@/lib/datas';
 import { cn } from '@/lib/utils';
+import { PAINEL } from '@/lib/rota';
 import { useEvento } from './App';
+import { CompartilharODia } from './CompartilharODia';
+import { FotoDaAtividade } from './FotoDaAtividade';
 import { Abrindo, Busca, Confirmar, Escolha, Falhou, entrada } from './pecas';
 
 type Aviso = { id: number; title: string; text: string; at: string };
@@ -57,18 +60,19 @@ function Receber() {
   );
 }
 
-const telao = (e: Evento, a?: Atividade) => `${EXEMPLO ? '' : e.urlCaminho}telao.html${a ? `?atividade=${encodeURIComponent(a.id)}` : ''}`;
-function Qr({ a }: { a: Atividade }) {
+const telaDoQr = (e: Evento, a?: Atividade) => `${PAINEL}/${e.slug}/qr${a ? `?atividade=${encodeURIComponent(a.id)}` : ''}`;
+/* A linha toda abre o QR da atividade. O rosto de quem apresenta diz qual é antes de ler o título. */
+const Sessoes = ({ t, as, viva }: { t: string; as: Atividade[]; viva?: boolean }) => {
   const { evento: e } = useEvento();
-  return <Button asChild variant="ghost" size="icon" className="size-11 rounded-full bg-white shadow-sm"><a target="_blank" rel="noopener" href={telao(e, a)} aria-label={`Abrir QR de ${a.title}`}><QrCode className="size-5" /></a></Button>;
-}
-const Sessoes = ({ as, t }: { as: Atividade[]; t: string }) => <ol>{as.map((a) => { const ja = a.date === hoje() && a.time <= t; return (
-  <li key={a.id} className={cn('grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#141b2b14] py-3.5 last:border-0', ja && 'placa mb-2 border-0 px-5')}>
-    <span className="tabular-nums"><b className="block font-titulo text-xl">{a.time}</b><span className="text-sm text-muted-foreground">{ja ? `até ${a.end}` : a.date === hoje() ? '' : `${diaDe(a.date)} ${mesCurto(a.date)}`}</span></span>
-    <span className="min-w-0"><b className="block text-[17px] leading-snug font-semibold">{a.title}</b><span className="text-[15px] text-muted-foreground">{a.room || 'Sem local'}</span></span><Qr a={a} /></li>); })}</ol>;
+  return <section aria-label={t}><h2 className="mb-2 px-1 text-lg first-letter:uppercase">{t}</h2><ul className={cn('grid gap-2', viva && 'lg:grid-cols-2')}>{as.map((a) => (
+    <li key={a.id}><a href={telaDoQr(e, a)} className={cn('group flex items-center gap-4 rounded-3xl p-3 pr-4 outline-ring transition-colors focus-visible:outline-3', viva ? 'bg-ev text-ev-tinta hover:bg-ev/90' : 'bg-white/60 hover:bg-white')}>
+      <FotoDaAtividade a={a} slug={e.slug} className={cn('size-15 text-lg', viva && 'size-18')} />
+      <span className="min-w-0 flex-1"><b className={cn('line-clamp-2 leading-snug font-semibold', viva ? 'text-xl' : 'text-[17px]')}>{a.title}</b><span className={cn('block truncate text-[15px] tabular-nums', !viva && 'text-muted-foreground')}>{[viva ? `até ${a.end}` : a.time, a.room].filter(Boolean).join(' · ')}</span></span>
+      <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-full transition-colors', viva ? 'bg-white text-[#141b2b]' : 'bg-white group-hover:bg-ev group-hover:text-ev-tinta')}><QrCode className="size-5" /></span><span className="sr-only">Abrir o QR</span></a></li>))}</ul></section>;
+};
 
 /* As três coisas que se faz de vez em quando no dia: um toque para abrir, nada ocupando a tela antes disso. */
-const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white/60 px-4 font-medium outline-ring transition-colors hover:bg-white focus-visible:outline-3 max-sm:h-22 max-sm:flex-col max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-1 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
+const ACAO = 'text-center flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-white/60 px-4 font-medium outline-ring transition-colors hover:bg-white focus-visible:outline-3 max-sm:h-20 max-sm:flex-col max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-1 max-sm:text-sm [&>svg]:size-6 [&>svg]:text-(--ev-forte)';
 const Acao = ({ Ic, children, ...p }: { Ic: LucideIcon; children: ReactNode } & ComponentProps<'button'>) => <button type="button" {...p} className={ACAO}><Ic aria-hidden />{children}</button>;
 
 function Avisar({ as, avisos, novo }: { as: Atividade[]; avisos: Aviso[]; novo: () => Promise<void> }) {
@@ -105,16 +109,18 @@ export function Dia() {
   const h = hoje();
   const t = new Date().toTimeString().slice(0, 5);
   const agora = as.filter((a) => a.date === h && a.time <= t && t < a.end);
-  const depois = as.filter((a) => a.date > h || (a.date === h && a.time > t)).slice(0, 5);
+  const depois = as.filter((a) => a.date > h || (a.date === h && a.time > t)).slice(0, 8);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Receber />
-      <div className="flex gap-3">
-        <a target="_blank" rel="noopener" href={telao(e)} className={ACAO}><QrCode aria-hidden />QR de chegada</a>
+      <div className="flex gap-3 max-sm:grid max-sm:grid-cols-2">
+        <a href={telaDoQr(e)} className={ACAO}><QrCode aria-hidden />QR de chegada</a>
         {e.papel !== 'monitor' && <><Avisar as={as} avisos={avisos} novo={recarregar} />
-          <ListasPapel as={as}><Acao Ic={Printer}>Listas em papel</Acao></ListasPapel></>}
+          <ListasPapel as={as}><Acao Ic={Printer}>Listas em papel</Acao></ListasPapel>
+          <CompartilharODia><Acao Ic={UserPlus}>Compartilhar</Acao></CompartilharODia></>}
       </div>
-      {agora.length + depois.length > 0 && <section aria-label="Agora e a seguir" className="mt-2"><Sessoes as={[...agora, ...depois]} t={t} /></section>}
+      {agora.length > 0 && <Sessoes t="Agora" as={agora} viva />}
+      {[...new Set(depois.map((a) => a.date))].map((d) => <Sessoes key={d} t={d === h ? 'A seguir' : dataLonga(d)} as={depois.filter((a) => a.date === d)} />)}
     </div>
   );
 }

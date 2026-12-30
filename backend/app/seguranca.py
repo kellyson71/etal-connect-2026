@@ -1,7 +1,8 @@
 """Sessão em cookie assinado e QR codes assinados (não dá para inventar um QR válido)."""
 import hashlib
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException, Request, Response
@@ -239,6 +240,18 @@ def eh_organizacao(matricula: str | None, email: str | None, db: Session | None 
     return db is not None and db.scalar(select(MembroEquipe.identificador).where(MembroEquipe.identificador.in_(chaves), MembroEquipe.papel == 'organizacao')) is not None
 
 
+QR_INVALIDO = 'QR Code inválido, escaneie novamente.'
+COOKIE_QR = 'etal_qr_aberto'
+
+
+def regras_qr() -> SimpleNamespace:
+    """Como a presença funciona neste evento: o que a organização escolheu no painel, por cima do padrão do servidor."""
+    c, p = config(), marca.ajustes().get('presenca') or {}
+    modo = p.get('qr', c.qr_modo)
+    return SimpleNamespace(modo=modo, passo=p.get('passo', c.qr_passo), carencia=p.get('carencia', c.qr_carencia),
+                           monitor_le=c.monitor_le or modo == 'cracha')
+
+
 def token_qr(atividade_id: str | None, janela: int | None = None) -> str:
     """QR de uma atividade, ou do credenciamento no evento (atividade_id=None).
 
@@ -249,34 +262,63 @@ def token_qr(atividade_id: str | None, janela: int | None = None) -> str:
 
 def janela_qr(quando: datetime) -> int:
     """Janela do QR que muda que contém `quando` (hora local do campus, sem fuso, como agora())."""
-    return int(quando.replace(tzinfo=ZoneInfo(fuso())).timestamp()) // config().qr_passo
+    return int(quando.replace(tzinfo=ZoneInfo(fuso())).timestamp()) // regras_qr().passo
 
 
 def qr_agora(atividade_id: str | None) -> str:
     """QR para mostrar agora: o fixo, ou o da janela de agora quando o QR muda (vence em segundos)."""
-    return token_qr(atividade_id, janela_qr(agora()) if config().qr_modo == 'muda' else None)
+    return token_qr(atividade_id, janela_qr(agora()) if regras_qr().modo == 'muda' else None)
 
 
-def conferir_qr(dados: dict, quando: datetime) -> None:
-    """Confere se o QR ainda vale em `quando`: o fixo, se o modo aceita QR fixo; o que muda, se é da janela de agora."""
-    modo = config().qr_modo
+def conferir_qr(dados: dict, quando: datetime, aberto: datetime | None = None) -> None:
+    """Confere se o QR ainda vale em `quando`: o fixo, se o modo aceita QR fixo; o que muda, se é da janela de agora.
+    `aberto` é quando este aparelho abriu o QR pela câmera: o tempo de entrar na conta não vence a leitura."""
+    r = regras_qr()
+    if r.modo == 'cracha':
+        raise HTTPException(409, 'Mostre o seu crachá para a equipe.')
     if 'j' not in dados:
-        if modo == 'muda':
-            raise HTTPException(409, 'Este QR não vale mais. Leia o QR que está na tela da sala.')
+        if r.modo == 'muda':
+            raise HTTPException(409, QR_INVALIDO)
         return
-    if not isinstance(dados['j'], int) or abs(janela_qr(quando) - dados['j']) > 1:
-        raise HTTPException(409, 'Este QR já trocou. Leia o QR que está na tela agora.')
+    if not isinstance(dados['j'], int):
+        raise HTTPException(409, QR_INVALIDO)
+    if aberto and timedelta(0) <= quando - aberto <= timedelta(minutes=r.carencia):
+        quando = aberto
+    if abs(janela_qr(quando) - dados['j']) > 1:
+        raise HTTPException(409, QR_INVALIDO)
+
+
+def _abertos() -> URLSafeSerializer:
+    return URLSafeSerializer(config().segredo, salt='qr-aberto')
+
+
+def lembrar_qr(resp: Response, token: str) -> None:
+    """Guarda no aparelho a hora em que o QR foi aberto. Assinado e fora do endereço: não dá para mandar a outra pessoa."""
+    resp.set_cookie(COOKIE_QR, _abertos().dumps({'t': hash_token(token), 'em': agora().isoformat()}),
+                    max_age=regras_qr().carencia * 60, httponly=True, samesite='lax', secure=config().cookie_seguro)
+
+
+def qr_aberto(request: Request, token: str) -> datetime | None:
+    try:
+        d = _abertos().loads(request.cookies.get(COOKIE_QR) or '')
+        return datetime.fromisoformat(d['em']) if d['t'] == hash_token(_so_token(token)) else None
+    except (BadSignature, KeyError, TypeError, ValueError):
+        return None
+
+
+def _so_token(texto: str) -> str:
+    return texto.strip().rsplit('/q/', 1)[-1].split('?')[0]
 
 
 def ler_qr(texto: str) -> dict:
     """Aceita o token puro ou a URL impressa (…/q/<token>)."""
-    token = texto.strip().rsplit('/q/', 1)[-1].split('?')[0]
+    token = _so_token(texto)
     try:
         dados = _qrs().loads(token)
     except BadSignature:
-        raise HTTPException(400, f'QR não reconhecido. Use um QR do {marca.evento()}.')
+        raise HTTPException(400, QR_INVALIDO)
     if not isinstance(dados, dict) or 'a' not in dados:
-        raise HTTPException(400, f'QR não reconhecido. Use um QR do {marca.evento()}.')
+        raise HTTPException(400, QR_INVALIDO)
     return dados
 
 

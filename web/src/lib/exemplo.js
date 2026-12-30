@@ -138,6 +138,11 @@ function rotaEvento(slug, c, m, b, q) {
     EQ[slug] = EQ[slug].filter((x) => x.id !== decodeURIComponent(id));
     return { membros: EQ[slug] };
   }
+  if (c === '/org/convites/dia') {
+    let x = CV[slug]?.find((k) => k.doDia);
+    if (!x) (CV[slug] ||= []).push((x = { id: 'dia', papel: 'monitor', doDia: true, expiraEm: new Date(Date.now() + 6048e5).toISOString() }));
+    return { ...x, url: `https://connect.exemplo.br/painel/convite/dia-${slug}` };
+  }
   if (c === '/org/convites') {
     CV[slug] ??= [];
     if (m !== 'POST') return CV[slug].map(({ url, ...x }) => x);
@@ -148,6 +153,13 @@ function rotaEvento(slug, c, m, b, q) {
   if (c.startsWith('/org/convites/')) { CV[slug] = CV[slug].filter((x) => String(x.id) !== id); return {}; }
   if (c === '/marca') return { ajustes: { cracha: cfgDe(slug).cracha } };
   if (c === '/org/perfil') return { preencheram: 0 };
+  const regras = (cfgDe(slug).presenca ||= { qr: 'muda', passo: 15, carencia: 5 });
+  if (c === '/sala') return { evento: { nome: e.nome, sigla: e.sigla, cor: e.cor, logo: e.logo, slug }, regras: { ...regras }, monitorLe: true, podeMudar: true, equipe: true, atividades: as };
+  if (c === '/sala/telao') {
+    const j = Math.floor(Date.now() / 1000 / regras.passo);
+    return { modo: regras.qr, passo: regras.passo, agora: Date.now(), qrs: Array.from({ length: 40 }, (_, i) => ({ janela: j + i, url: `https://connect.exemplo.br/e/${slug}/q/exemplo-${q.get('atividade') || 'chegada'}-${j + i}` })) };
+  }
+  if (c === '/org/configuracoes/presenca') return Object.assign(regras, b);
   if (c === '/org/configuracoes') {
     const perfil = { pedir: true, titulo: 'Monte seu perfil', texto: '', perguntas: [
       { id: 'areas', tipo: 'varias', rotulo: 'O que te interessa?', ajuda: 'Toque em quantos quiser', obrigatoria: false, opcoes: ['Palestras', 'Oficinas', 'Pesquisa', 'Tecnologia', 'Cultura', 'Esportes'] },

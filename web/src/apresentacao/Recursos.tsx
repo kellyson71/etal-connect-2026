@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScro
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import CircularGallery from '@/components/bits/CircularGallery';
 import { useFrentes, type Arte } from '@/components/CrachaVivo';
+import ShapeGrid from '@/components/bits/ShapeGrid';
 import { FundoVivo } from '@/components/FundoVivo';
 import { Iphone } from '@/components/ui/iphone';
 import { PALETA } from '@/lib/cor';
@@ -61,7 +62,8 @@ export function Final() {
   const [meio, setMeio] = useState(0);
   const criar = (e: FormEvent) => { e.preventDefault(); location.href = `painel/novo${nome.trim() ? `?nome=${encodeURIComponent(nome.trim())}` : ''}`; };
   return (
-    <section className="ceu relative overflow-hidden pt-24 pb-10 text-center text-[#141b2b]">
+    <section className="ceu relative isolate overflow-hidden pt-24 pb-10 text-center text-[#141b2b]">
+      <div aria-hidden className="absolute inset-0 -z-10"><ShapeGrid shape="tile" cellSize={58} direction="diagonal" speed={0.12} lineColor="#23397a17" hoverColor="#23397a" hoverFillColor="#7f9bdc" fillOpacity={0.3} trail={0.7} glow={0} fade={0.4} backgroundColor="transparent" className="absolute! inset-0" /></div>
       <div className="px-(--margem)"><h2 className={cn(GRANDE, 'mx-auto max-w-[14ch]')}>Qual é o seu evento?</h2>
         <form onSubmit={criar} className="mx-auto mt-9 flex h-18 w-[min(36rem,100%)] items-center rounded-full bg-white p-2 pl-7 shadow-[0_30px_60px_-30px_#23397a99] focus-within:outline-4 focus-within:outline-[#23397a]">
           <input aria-label="Nome do evento" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} placeholder={PAREDE[meio % PAREDE.length][0]} className="h-full w-0 min-w-0 flex-1 bg-transparent text-xl font-semibold outline-none placeholder:font-normal placeholder:text-[#6b7689]" />

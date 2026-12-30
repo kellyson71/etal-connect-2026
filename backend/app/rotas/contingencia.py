@@ -12,12 +12,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import formatos, marca
-from ..config import config
 from ..dados_inscricao import campos, visiveis
 from ..db import sessao
 from ..evento_atual import prefixo
 from ..modelos import Agenda, Atividade, Inscricao, Participacao, Pessoa, Presenca
-from ..seguranca import agora, equipe_do_dia, ler_cracha, organizacao
+from ..seguranca import agora, equipe_do_dia, ler_cracha, organizacao, regras_qr
 
 rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(equipe_do_dia)])
 
@@ -237,7 +236,7 @@ class LeituraCracha(BaseModel):
 def presenca_lida(l: LeituraCracha, db: Session = Depends(sessao)):
     """O monitor lê o QR do crachá do participante (marca.json, presenca.monitorLe): credencia e, se for de uma
     atividade, registra a presença (via 'monitor'). Volta o nome e a foto, para o monitor conferir quem está na frente."""
-    if not config().monitor_le:
+    if not regras_qr().monitor_le:
         raise HTTPException(409, 'Neste evento o monitor não registra presença pelo QR do crachá.')
     a = db.get(Atividade, l.atividade) if l.atividade else None
     if l.atividade and not a:

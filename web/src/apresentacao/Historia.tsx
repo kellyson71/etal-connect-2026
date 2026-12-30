@@ -8,7 +8,10 @@ import PillNav from '@/components/bits/PillNav';
 import SplitText from '@/components/bits/SplitText';
 import { baixar, CrachaVivo, type Arte } from '@/components/CrachaVivo';
 import { Iphone } from '@/components/ui/iphone';
+import DotGrid from '@/components/bits/DotGrid';
+import ShapeGrid from '@/components/bits/ShapeGrid';
 import { FundoVivo } from '@/components/FundoVivo';
+import { Simbolo } from '@/components/Simbolo';
 import { cn } from '@/lib/utils';
 import { CONTAS, EVENTOS, imagem, PESSOAS, PLATAFORMA, type Conta } from './dados';
 import { Logo } from './pecas';
@@ -79,10 +82,14 @@ export function Historia() {
   const escura = cena >= 2;
   useEffect(() => { PESSOAS.forEach((x) => baixar(x.foto)); EVENTOS.forEach((x) => baixar(x.logo)); }, []);
   return (
-    <section ref={trilho} aria-label="Como funciona" style={{ height: `${(PASSOS + 1) * 100}vh` }} className="relative">
+    <section ref={trilho} aria-label="Como funciona" style={{ height: `${PASSOS * 78 + 100}vh` }} className="relative">
       <div className={cn('ceu sticky top-0 isolate h-svh overflow-hidden transition-colors duration-500', escura ? 'text-white' : 'text-[#141b2b]')}>
+        {/* Pontos na abertura: abrem caminho para o mouse. Somem quando a cor do evento entra. */}
+        <div aria-hidden className={cn('absolute inset-0 -z-10 transition-opacity duration-500 [mask-image:radial-gradient(120%_100%_at_50%_0%,#000_30%,transparent_92%)]', escura && 'opacity-0')}><DotGrid dotSize={4} gap={26} baseColor="#b3c4e4" activeColor="#23397a" proximity={150} shockRadius={260} shockStrength={3} glow={0} swell={0.9} paused={escura} intro={!parado} /></div>
         <motion.div aria-hidden initial={false} animate={{ clipPath: `circle(${escura ? 130 : 0}% at 72% 48%)` }} transition={{ duration: parado ? 0 : 1, ease: [0.65, 0, 0.35, 1] }} className="absolute inset-0 -z-10"><FundoVivo cor={e.cor} className="z-0!" /></motion.div>
-        <motion.div aria-hidden initial={false} animate={{ clipPath: `circle(${cena === 3 ? 130 : 0}% at 27% 48%)` }} transition={{ duration: parado ? 0 : 1, ease: [0.65, 0, 0.35, 1] }} className="noite absolute inset-0 -z-10" />
+        <motion.div aria-hidden initial={false} animate={{ clipPath: `circle(${cena === 3 ? 130 : 0}% at 27% 48%)` }} transition={{ duration: parado ? 0 : 1, ease: [0.65, 0, 0.35, 1] }} className="noite absolute inset-0 -z-10">
+          {/* Na porta, a grade é feita de quadrados, como os módulos de um QR. */}
+          {cena === 3 && <ShapeGrid shape="tile" cellSize={46} direction="none" speed={0} lineColor="#ffffff12" hoverColor="#8fb0ee" hoverFillColor="#5f86d8" fillOpacity={0.35} trail={0.6} glow={0} twinkle={parado ? 0 : 0.35} fade={0.35} backgroundColor="transparent" className="absolute! inset-0" />}</motion.div>
 
         <span role="status" className="sr-only">{cena !== 3 && quem && `Crachá de ${quem.nome} para ${e.nome}`}</span>
         <motion.div initial={false} animate={{ y: cena === 3 ? '-115%' : '0%' }} transition={{ duration: parado ? 0 : 0.8, ease: [0.65, 0, 0.35, 1] }}
@@ -100,7 +107,7 @@ export function Historia() {
         </motion.div>}</AnimatePresence>
 
         <header className="relative z-20 mx-auto flex h-24 max-w-[1400px] items-center justify-between px-(--margem)">
-          <a href="./" className="font-titulo text-2xl font-bold">{PLATAFORMA}</a>
+          <a href="./" className="flex items-center gap-2.5 font-titulo text-2xl font-bold"><Simbolo className="size-8" />{PLATAFORMA}</a>
           <div className="flex min-w-0 flex-1 justify-end max-md:hidden"><PillNav items={[{ label: 'Recursos', href: '#recursos' }, { label: 'Ver o ETAL', href: '/e/etal/' }, { label: 'Entrar', href: 'painel' }]} activeHref="" theme="light" size="lg" indicator="none" itemStyle="plain" hoverEffect="fill" highlightColor="#141b2b" textColor="#141b2b" barColor="#ffffff" ariaLabel="Principal" /></div>
           <a href="painel" className="flex h-12 items-center rounded-full bg-white px-6 text-lg font-semibold text-[#141b2b] shadow-sm md:hidden">Entrar</a>
         </header>
@@ -111,11 +118,11 @@ export function Historia() {
             {cena === 1 && <Texto key="1" lado="d"><Titulo>Entrou, já está inscrito.</Titulo><div className="mt-7"><Contas conta={conta} escolher={setEscolha} claro /></div><ul className="mt-7 flex flex-wrap gap-x-7 gap-y-2 text-xl max-lg:justify-center max-sm:text-lg">{(c?.traz || []).map((t, i) => <motion.li key={conta + t} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.07, type: 'spring', duration: 0.5, bounce: 0.2 }} className="flex items-center gap-2 font-semibold"><Check aria-hidden className="size-5 text-[#3f8a17]" strokeWidth={3.5} />{t}</motion.li>)}</ul></Texto>}
             {cena === 2 && <Texto key="2" lado="e">
               <Titulo>Com a cara do seu evento.</Titulo>
-              <div role="group" aria-label="Exemplos de evento" className="mt-8 flex gap-3 max-lg:justify-center">
+              <div role="group" aria-label="Exemplos de evento" className="mt-8 flex flex-wrap gap-3 max-lg:justify-center max-sm:gap-2">
                 {EVENTOS.map((x, i) => (
                   <button key={x.nome} type="button" aria-label={x.nome} aria-pressed={i === ev} onClick={() => irAoEvento(i)}
                     style={{ background: `linear-gradient(135deg, ${x.cores[0]}, ${x.cores[1]})` }}
-                    className={cn('grid h-20 w-36 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl p-3.5 transition-[scale,box-shadow] duration-300 motion-safe:hover:scale-104 focus-visible:outline-offset-8! max-sm:h-15 max-sm:w-26 max-sm:p-2.5', i === ev ? 'shadow-[0_0_0_4px_#fff,0_22px_40px_-18px_#000]' : 'shadow-[0_0_0_1.5px_#ffffff59]')}>
+                    className={cn('grid h-20 w-36 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl p-3.5 transition-[scale,box-shadow] duration-300 motion-safe:hover:scale-104 focus-visible:outline-offset-8! max-sm:h-12 max-sm:w-[3.7rem] max-sm:rounded-2xl max-sm:p-2', i === ev ? 'shadow-[0_0_0_4px_#fff,0_22px_40px_-18px_#000]' : 'shadow-[0_0_0_1.5px_#ffffff59]')}>
                     <img src={x.logo} alt="" className="size-full min-h-0 min-w-0 object-contain" />
                   </button>
                 ))}

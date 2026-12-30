@@ -1,7 +1,7 @@
 """Aplicação FastAPI. Em produção, o Caddy serve o app (prototipo/) e encaminha /api e /q para cá."""
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,7 +14,7 @@ from .monitor import Monitor
 from .evento_atual import ResolverEvento
 from .rotas import (auth, configuracoes, conta, contingencia, convites, credenciais, dominios, entrada_externa, eu, eventos, homologacao, inscricoes,
                     integracoes, jogos, org, org_suap, pagina, passe, perfil, pessoas, professor, publicacoes, publico, sala, suap)
-from .seguranca import publica
+from .seguranca import agora, conferir_qr, lembrar_qr, ler_qr, publica, regras_qr
 
 
 @asynccontextmanager
@@ -60,5 +60,14 @@ for r in (eventos.rota, convites.org, convites.rota, credenciais.rota, credencia
 
 @app.get('/q/{token}', include_in_schema=False)
 def qr_aberto_na_camera(token: str, request: Request):
-    """QR lido pela câmera do celular, fora do app: abre o app, que registra a presença."""
-    return RedirectResponse(f'{publica(request)}/?qr={token}', 302)
+    """QR lido pela câmera do celular, fora do app: abre o app, que registra a presença. Quem ainda não entrou tem a
+    carência do evento para entrar na conta sem precisar escanear de novo."""
+    try:
+        dados = ler_qr(token)
+        if regras_qr().modo != 'cracha':
+            conferir_qr(dados, agora())
+    except HTTPException:
+        return RedirectResponse(f'{publica(request)}/?qr=invalido', 302)
+    resp = RedirectResponse(f'{publica(request)}/?qr={token}', 302)
+    lembrar_qr(resp, token)
+    return resp

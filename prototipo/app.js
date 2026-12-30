@@ -2454,6 +2454,8 @@ function lgFilled(prof) {
     lgPhys.kick(0, 0, 1.3, 1400);
   }
   setTimeout(() => $('[data-act="lgenter"]', lg)?.focus({ preventScroll: true }), 700);
+  /* Quem chegou pelo QR da porta já é credenciado: mostra o crachá e entra sem pedir outro toque. */
+  if (API && localStorage.getItem('etal-qr')) setTimeout(lgOpenApp, 1100);
 }
 /* A tela de entrada desce e o app aparece por trás. */
 function lgOpenApp() {
@@ -4535,6 +4537,8 @@ function oqTela(i) {
 /* QR que muda (marca.json, presenca.qr = "muda"): em tela cheia, o QR troca sozinho pela janela do relógio do servidor,
    com os QRs dos próximos minutos que a API entrega de uma vez (/api/org/telao). */
 const QR_MUDA = (M.presenca || {}).qr === 'muda';
+/* Neste modo ninguém escaneia a tela: a equipe lê o crachá de cada pessoa (telao.html abre a câmera). */
+const leCracha = () => (M.presenca || {}).qr === 'cracha';
 let oqTimer = 0;
 async function oqMudar(q) {
   clearInterval(oqTimer);
@@ -4619,11 +4623,7 @@ Screens.orgQrs = () => {
   if (!orgDe() && !D.person.org) return semAcesso();
   return {
     html: `${header('QR Codes das salas')}<div class="pad stack oq">
-        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${
-          QR_MUDA
-            ? `O QR muda a cada ${M.presenca.passo} s e foto dele não vale. Toque num QR para mostrar em tela cheia, ou <a href="telao.html" target="_blank" rel="noopener">abra a tela de QR</a> no telão ou no computador da sala.`
-            : 'QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.'
-        }</span></p>
+        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${leCracha() ? 'A equipe lê o crachá de cada pessoa.' : 'Toque num QR para mostrar em tela cheia.'} <a href="telao.html" target="_blank" rel="noopener">${leCracha() ? 'Abrir a câmera' : 'Abrir no telão'}</a></span></p>
         <label class="oq-busca st" ${st(1)}>${ic('search')}<input type="search" placeholder="Buscar atividade ou sala" aria-label="Buscar QR"></label>
         <div class="oq-lista st" ${st(2)}><p class="oq-vazio">Carregando os QR Codes…</p></div>
         <button class="btn soft st" ${st(3)} data-act="oq-baixar-todos">${ic('download')}Baixar todas as imagens</button>
@@ -8526,6 +8526,11 @@ ACOES['toast'] = (el, e, a) => {
    Parte do app.js: os arquivos de prototipo/app/ rodam juntos, na ordem dos números, no mesmo escopo
    (scripts/app/montar-app.mjs). */
 ACOES['oq-abrir'] = (el, e, a) => {
+  if (API && leCracha()) {
+    const id = oqItens[+el.dataset.i]?.id;
+    location.assign(`telao.html${id ? `?atividade=${encodeURIComponent(id)}` : ''}`);
+    return;
+  }
   openOverlay(
     `<div class="oq-full" role="dialog" aria-label="QR Code em tela cheia"><span class="oq-n"></span><button class="oq-x" data-act="closeov" aria-label="Fechar">${ic('x')}</button><div class="oq-qr"></div><b class="oq-t"></b><small class="oq-w"></small><div class="oq-acoes">${M.presenca?.monitorLe !== false ? `<button class="btn primary" data-act="oq-monitor">${ic('qr')}Ler QR do crachá</button>` : ''}${API ? '<button class="btn soft" data-act="oq-manual">Digitar matrícula</button>' : ''}</div><div class="oq-nav"><button data-act="oq-ant" aria-label="Anterior">${ic('back')}</button><button class="oq-baixar" data-act="oq-baixar">${ic('download')}Baixar imagem</button><button data-act="oq-prox" aria-label="Próximo">${ic('chev')}</button></div></div>`,
     'qrfull',
@@ -9925,11 +9930,24 @@ setInterval(() => pendentes().length && enviarPendentes(), 30000);
 
 function abrirQrDeEntrada() {
   if (!API) return false;
-  const token = sessionStorage.getItem('etal-qr');
-  if (!token) return false;
-  sessionStorage.removeItem('etal-qr');
+  let q = null;
+  try {
+    q = JSON.parse(localStorage.getItem('etal-qr'));
+  } catch (_) {
+    /* sem QR guardado */
+  }
+  localStorage.removeItem('etal-qr');
+  if (!q || Date.now() - q.em > 36e5) return false;
+  const token = q.token;
   setTimeout(() => apiQr(token), 600);
   return true;
+}
+/* O QR venceu ou não é do evento: é só escanear o que está na tela agora. */
+function qrInvalido(texto = 'QR Code inválido, escaneie novamente.') {
+  openOverlay(
+    `<div class="org-card qr-invalido" role="alertdialog" aria-label="QR Code inválido"><span class="qi-ic">${ic('qr')}</span><h2>${esc(texto)}</h2><button class="btn primary big" data-act="closeov">Entendi</button></div>`,
+    'manual',
+  );
 }
 async function apiQr(token) {
   openOverlay(Overlays.scan('ler'), 'scan');
@@ -9972,7 +9990,10 @@ async function apiScan(hit) {
       scanSheet(pendenteResult(q));
       return;
     }
-    closeOverlay(() => toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message));
+    closeOverlay(() => {
+      if ([400, 409].includes(x.status)) qrInvalido(x.message);
+      else toast(falhaDeRede(x) ? `Sem internet, e esse QR não é do ${EVT}.` : x.message);
+    });
     return;
   }
   const first = !S.credAt;
@@ -10450,7 +10471,8 @@ async function apiStart() {
   const inscrever = qs0.get('inscrever');
   if (voltar) guardarDestino(voltar);
 
-  if (qr) sessionStorage.setItem('etal-qr', qr);
+  if (qr === 'invalido') setTimeout(qrInvalido, 900);
+  else if (qr) localStorage.setItem('etal-qr', JSON.stringify({ token: qr, em: Date.now() }));
   if (abrir) sessionStorage.setItem('etal-abrir', abrir);
   if (inscrever) sessionStorage.setItem('etal-inscrever', inscrever);
   try {

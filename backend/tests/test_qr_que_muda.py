@@ -52,7 +52,7 @@ def test_foto_do_qr_chega_vencida(muda):
     velho = token_qr(aid, janela_qr(agora() - timedelta(minutes=2)))
     r = muda.post('/api/presenca', json={'qr': velho})
     assert r.status_code == 409
-    assert 'trocou' in r.json()['detail']
+    assert r.json()['detail'] == 'QR Code inválido, escaneie novamente.'
 
 
 def test_qr_fixo_nao_vale_quando_o_qr_muda(muda):

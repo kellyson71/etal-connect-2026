@@ -485,6 +485,8 @@ function lgFilled(prof) {
     lgPhys.kick(0, 0, 1.3, 1400);
   }
   setTimeout(() => $('[data-act="lgenter"]', lg)?.focus({ preventScroll: true }), 700);
+  /* Quem chegou pelo QR da porta já é credenciado: mostra o crachá e entra sem pedir outro toque. */
+  if (API && localStorage.getItem('etal-qr')) setTimeout(lgOpenApp, 1100);
 }
 /* A tela de entrada desce e o app aparece por trás. */
 function lgOpenApp() {

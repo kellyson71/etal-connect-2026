@@ -65,6 +65,8 @@ function oqTela(i) {
 /* QR que muda (marca.json, presenca.qr = "muda"): em tela cheia, o QR troca sozinho pela janela do relógio do servidor,
    com os QRs dos próximos minutos que a API entrega de uma vez (/api/org/telao). */
 const QR_MUDA = (M.presenca || {}).qr === 'muda';
+/* Neste modo ninguém escaneia a tela: a equipe lê o crachá de cada pessoa (telao.html abre a câmera). */
+const leCracha = () => (M.presenca || {}).qr === 'cracha';
 let oqTimer = 0;
 async function oqMudar(q) {
   clearInterval(oqTimer);
@@ -149,11 +151,7 @@ Screens.orgQrs = () => {
   if (!orgDe() && !D.person.org) return semAcesso();
   return {
     html: `${header('QR Codes das salas')}<div class="pad stack oq">
-        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${
-          QR_MUDA
-            ? `O QR muda a cada ${M.presenca.passo} s e foto dele não vale. Toque num QR para mostrar em tela cheia, ou <a href="telao.html" target="_blank" rel="noopener">abra a tela de QR</a> no telão ou no computador da sala.`
-            : 'QR rasgado ou que não lê? Toque nele para abrir em tela cheia e mostre para a câmera do participante.'
-        }</span></p>
+        <p class="oq-nota st" ${st(0)}>${ic('info')}<span>${leCracha() ? 'A equipe lê o crachá de cada pessoa.' : 'Toque num QR para mostrar em tela cheia.'} <a href="telao.html" target="_blank" rel="noopener">${leCracha() ? 'Abrir a câmera' : 'Abrir no telão'}</a></span></p>
         <label class="oq-busca st" ${st(1)}>${ic('search')}<input type="search" placeholder="Buscar atividade ou sala" aria-label="Buscar QR"></label>
         <div class="oq-lista st" ${st(2)}><p class="oq-vazio">Carregando os QR Codes…</p></div>
         <button class="btn soft st" ${st(3)} data-act="oq-baixar-todos">${ic('download')}Baixar todas as imagens</button>
