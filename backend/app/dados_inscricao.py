@@ -91,9 +91,9 @@ def da_conta(p):
                 curso=p.curso, instituicao=p.instituicao)
 
 
-def complementos(e, p, dados):
+def complementos(e, p, dados, formulario=False):
     if 'campos' not in e.inscricao:
-        if p.tipo == 'avulsa':
+        if formulario:
             return {k: v for k, v in dados.model_dump().items() if PADRAO[k] and v}
         return {}
     conta = da_conta(p)

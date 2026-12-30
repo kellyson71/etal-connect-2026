@@ -82,22 +82,36 @@ const googleBtn = () =>
   pronto('google')
     ? `<button class="btn ghost big lg-google" type="button" data-act="googleoauth"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg><span>Entrar com o Google</span></button>`
     : '';
-/* Quem não tem conta nenhuma se inscreve pelo formulário do evento. */
+/* Quem é de fora cria a conta no cadastro do evento, com e-mail e senha, e depois entra por aqui. */
 const comFormulario = () => !!METODOS_SERVIDOR?.formulario;
-const formularioBtn = () =>
-  comFormulario()
-    ? `<a class="btn primary big" href="./inscricao?como=formulario">${ic('pencil')}<span>Preencher o formulário</span></a>`
-    : '';
+const comSenha = () => !!API && !!METODOS_SERVIDOR && (comFormulario() || METODOS.email);
+const olhoDaSenha = () =>
+  `<button type="button" class="iconbtn sm" data-act="togglepwd" aria-label="Mostrar senha">${ic('eye')}</button>`;
+function senhaForm() {
+  const esqueci = S.lgSenha === 'esqueci';
+  const criar = comFormulario()
+    ? '<a href="./inscricao?como=formulario">Criar conta</a>'
+    : '<button type="button" data-act="lgsenha" data-v="criar">Criar conta</button>';
+  return `<form class="login-form" data-form="senha" novalidate>
+        <label class="field" for="semail"><span>E-mail</span><input id="semail" type="email" inputmode="email" autocomplete="username" required></label>
+        ${esqueci ? '' : `<label class="field" for="pwd"><span>Senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="current-password" required>${olhoDaSenha()}</div></label>`}
+        <p class="lg-err" id="lgerr" role="alert" hidden></p>
+        <button class="btn primary big" type="submit"><span>${esqueci ? 'Receber o link' : 'Entrar'}</span><i class="spin"></i></button>
+        <div class="lg-pe">${esqueci ? '<button type="button" data-act="lgsenha">Voltar</button>' : `${criar}<button type="button" data-act="lgsenha" data-v="esqueci">Esqueci a senha</button>`}</div>
+      </form>`;
+}
 function guestFields() {
+  const contas = googleBtn() + microsoftBtn() + institucionaisBtns();
+  if (comSenha() && S.lgSenha !== 'criar')
+    return `${senhaForm()}${contas ? `<p class="lx-or">ou</p><div class="lg-contas">${contas}</div>` : ''}`;
   const saved = guestSaved();
-  const contas = formularioBtn() + googleBtn() + microsoftBtn() + institucionaisBtns();
   if (!METODOS.email)
     return `<div class="login-form">${contas}<p class="lg-err" id="lgerr" role="alert" hidden></p></div>`;
-  return `${contas ? `<div class="lg-contas">${contas}</div><p class="lx-or">${comFormulario() ? 'ou' : 'ou entre com um link no seu e-mail'}</p>` : ''}${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
-      ${comFormulario() ? '<details class="lg-email"><summary class="btn ghost big">Entrar com e-mail</summary>' : ''}
+  return `${contas ? `<div class="lg-contas">${contas}</div><p class="lx-or">ou</p>` : ''}${saved ? `<button class="lx-resume" type="button" data-act="guestresume"><span class="lx-ic">${esc(saved.initials)}</span><span><b>Continuar como ${esc(saved.first)}</b><small>Conta de visitante neste aparelho</small></span>${ic('chev')}</button><p class="lx-or">ou crie outra conta</p>` : ''}
       <form class="login-form guest-form" data-form="guest" novalidate>
         <label class="field" for="gname"><span>Nome completo</span><input id="gname" autocomplete="name" placeholder="Como vai aparecer no crachá" required></label>
         <label class="field" for="gmail"><span>E-mail</span><input id="gmail" type="email" inputmode="email" autocomplete="email" placeholder="Para receber o certificado" required></label>
+        ${comSenha() ? `<label class="field" for="pwd"><span>Crie uma senha</span><div class="pwd"><input id="pwd" type="password" autocomplete="new-password" placeholder="8 caracteres ou mais" required>${olhoDaSenha()}</div></label>` : ''}
         <fieldset class="g-kind"><legend>Você é</legend>${GUEST_KINDS.map(([v, t], i) => `<label><input type="radio" name="gkind" value="${v}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}</fieldset>
         <div class="g-two">
           <label class="field" for="ginst"><span>Instituição</span><input id="ginst" autocomplete="organization" placeholder="Opcional"></label>
@@ -107,7 +121,8 @@ function guestFields() {
         <label class="g-ok"><input type="checkbox" id="gok" required><span>Concordo que o ${EVT} use estes dados só para o credenciamento e os certificados.</span></label>
         <p class="lg-err" id="lgerr" role="alert" hidden></p>
         <button class="btn primary big" type="submit"><span>Criar conta</span><i class="spin"></i></button>
-      </form>${comFormulario() ? '</details>' : ''}`;
+        ${comSenha() ? '<div class="lg-pe"><button type="button" data-act="lgsenha">Já tenho conta</button></div>' : ''}
+      </form>`;
 }
 /* Frente do crachá. Sem perfil, é o cartão em branco que vai se preenchendo enquanto a pessoa digita. */
 const bxClip =

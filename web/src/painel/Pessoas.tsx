@@ -1,5 +1,5 @@
 /* Pessoas: uma lista só, de inscritos a credenciados. A ficha abre ao lado. */
-import { Check, ChevronDown, Download } from 'lucide-react';
+import { Check, ChevronDown, Download, KeyRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { programacao, mensagem, useDados, type Atividade, type FormInscricao, type Inscrito } from '@/lib/api';
 import { conta, quando } from '@/lib/datas';
@@ -15,7 +16,7 @@ import { CAMPOS } from '@/lib/formulario';
 import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
-import { Abrindo, Busca, Confirmar, Falhou } from './pecas';
+import { Abrindo, BotaoCopiar, Busca, Confirmar, Falhou } from './pecas';
 
 const SIT: Record<string, string> = { confirmada: 'Confirmada', espera: 'Na espera', cancelada: 'Cancelada' };
 const FILTROS: [string, string][] = [['', 'Todas'], ['espera', 'Na espera'], ['credenciada', 'Já chegaram'], ['cancelada', 'Canceladas']];
@@ -85,6 +86,8 @@ function Pessoa({ p, i, as, fechar, mudou }: { p: Inscrito; i: FormInscricao; as
   const { ev } = useEvento();
   const [indo, setIndo] = useState(false);
   const [cancelar, setCancelar] = useState(false);
+  const [link, setLink] = useState('');
+  const novaSenha = async () => { setIndo(true); try { setLink((await ev.post<{ url: string }>(`/org/inscritos/${p.pessoa.id}/senha`)).url); } catch (y) { toast.error(mensagem(y)); } finally { setIndo(false); } };
   const x = p.pessoa;
   const feito = (msg: string) => { toast.success(msg); mudou(); fechar(); };
   const fazer = async (f: () => Promise<unknown>, msg: string) => { setIndo(true); try { await f(); feito(msg); } catch (y) { toast.error(mensagem(y)); setIndo(false); } };
@@ -100,10 +103,13 @@ function Pessoa({ p, i, as, fechar, mudou }: { p: Inscrito; i: FormInscricao; as
           {!p.credenciadoEm && p.situacao !== 'cancelada' && <Button disabled={indo} onClick={() => fazer(() => ev.post(`/org/credenciar/${x.id}`), 'Chegada registrada')}>Registrar chegada</Button>}
           {['espera', 'cancelada'].includes(p.situacao || '') && <Button variant="outline" disabled={indo} onClick={() => fazer(() => situar('confirmada'), 'Inscrição confirmada')}>Confirmar inscrição</Button>}
           {p.situacao && p.situacao !== 'cancelada' && <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setCancelar(true)}>Cancelar inscrição</Button>}
+          {p.trocaSenha && <Button variant="ghost" disabled={indo} onClick={novaSenha}><KeyRound />Esqueceu a senha</Button>}
         </div>
         <Lista l={dados} />
         {respostas.length > 0 && <section><h3 className="mb-2.5 text-lg">Respostas</h3><Lista l={respostas.map((k) => [k.rotulo, texto(p.respostas[k.id])])} /></section>}
         {p.atividades.length > 0 && <section><h3 className="mb-1 text-lg">Atividades</h3><ul>{p.atividades.map((a) => <li key={a} className="border-t py-2.5 first:border-0">{as.find((y) => y.id === a)?.title || 'Atividade apagada'}</li>)}</ul></section>}
+        <Dialog open={!!link} onOpenChange={(v) => !v && setLink('')}><DialogContent className="rounded-3xl sm:max-w-md"><DialogHeader><DialogTitle className="text-xl">Link para criar outra senha</DialogTitle><DialogDescription className="text-base">Mande só para {x.nome}. Vale por um dia e uma vez.</DialogDescription></DialogHeader>
+          <div className="flex items-center gap-2 rounded-xl bg-secondary p-1.5 pl-4"><code className="min-w-0 flex-1 truncate text-sm">{link}</code><BotaoCopiar texto={link} variant="ghost" size="icon" /></div></DialogContent></Dialog>
         <Confirmar aberto={cancelar} fechar={() => setCancelar(false)} titulo={`Cancelar a inscrição de ${x.nome}?`} acao="Cancelar inscrição" perigo fazer={async () => { await situar('cancelada'); feito('Inscrição cancelada'); }}>A vaga abre para a próxima pessoa da lista de espera.</Confirmar>
       </SheetContent>
     </Sheet>

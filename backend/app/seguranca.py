@@ -61,11 +61,16 @@ def ler_cracha(texto: str) -> int:
     return dados['p']
 
 
+def _versao_da_senha(p: Pessoa) -> str | None:
+    """Muda junto com a senha: trocar a senha fecha as sessões abertas com a antiga."""
+    return hash_token(p.senha_hash)[:12] if p.senha_hash else None
+
+
 def abrir_sessao(resp: Response, pessoa: Pessoa) -> None:
     resp.delete_cookie('etal_suap_portal', path='/api')
     identidade = pessoa.id
     if pessoa.tipo == 'visitante':
-        identidade = {'visitante': pessoa.id, 'confirmado': pessoa.email_confirmado}
+        identidade = {'visitante': pessoa.id, 'confirmado': pessoa.email_confirmado, 'senha': _versao_da_senha(pessoa)}
     resp.set_cookie(COOKIE, _sessoes().dumps(identidade), max_age=DURACAO, httponly=True,
                     secure=config().cookie_seguro, samesite='lax', path='/')
 
@@ -96,8 +101,12 @@ def pessoa_inscrita(db, token):
                             Participacao.situacao.in_(['confirmada', 'espera'])))
 
 
-def fechar_sessao(resp: Response) -> None:
+def fechar_inscricao(resp: Response) -> None:
     resp.delete_cookie(_cookie_inscricao(), path=prefixo() or '/')
+
+
+def fechar_sessao(resp: Response) -> None:
+    fechar_inscricao(resp)
     resp.delete_cookie(COOKIE, path='/')
 
 
@@ -116,7 +125,8 @@ def pessoa_da_sessao(request: Request, db: Session) -> Pessoa | None:
     if isinstance(identidade, dict):
         p = db.get(Pessoa, identidade['visitante'])
         # A confirmação posterior não promove sessões abertas sem prova do e-mail.
-        return p if p and p.tipo == 'visitante' and p.email_confirmado == identidade.get('confirmado', False) else None
+        return p if (p and p.tipo == 'visitante' and p.email_confirmado == identidade.get('confirmado', False)
+                     and _versao_da_senha(p) == identidade.get('senha')) else None
     p = db.get(Pessoa, identidade)
     if p:
         from .simulacao import permitir
@@ -144,8 +154,9 @@ def registrar_entrada(db: Session, p: Pessoa, email: str | None = None, organiza
     """Só o endereço comprovado pelo provedor ou pelo link recebe convites."""
     from .simulacao import permitir
     permitir(p, entrada_real=True)
-    if email and p.email == email:
+    if email and p.email == email and not p.email_confirmado:
         p.email_confirmado = True
+        p.senha_hash = None  # foi criada sem provar o e-mail: pode não ser do dono do endereço
     db.flush()
     parte = p.participacao(True)
     if parte.papel != 'dono':

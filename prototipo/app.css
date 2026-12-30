@@ -3253,14 +3253,26 @@ svg.swap {
   border: 1px solid var(--line, #e2e7f0);
 }
 
-.lg-email > summary {
-  list-style: none;
+.lg-pe {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
-.lg-email > summary::-webkit-details-marker {
-  display: none;
+.lg-pe > :only-child {
+  margin: 0 auto;
 }
-.lg-email[open] > summary {
-  margin-bottom: 16px;
+.lg-pe a,
+.lg-pe button {
+  min-height: 44px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  color: #1f2f57;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 /* ===== estilos/09-agenda-atividade-e-telas.css ===== */

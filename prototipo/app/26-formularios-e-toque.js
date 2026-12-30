@@ -391,6 +391,43 @@ document.addEventListener('submit', async (e) => {
     toast('Sala trocada e inscritos avisados');
     return;
   }
+  const sf = e.target.closest('[data-form="senha"]');
+  if (sf) {
+    e.preventDefault();
+    const err = $('#lgerr');
+    const btn = $('button[type="submit"]', sf);
+    const say = (m, el) => {
+      err.textContent = m;
+      err.hidden = false;
+      el?.focus();
+      lgShake();
+    };
+    const email = $('#semail').value.trim();
+    const senha = $('#pwd')?.value;
+    err.hidden = true;
+    err.classList.remove('ok');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say('Confira o e-mail.', $('#semail'));
+    if (senha === '') return say('Escreva a senha.', $('#pwd'));
+    btn.classList.add('loading');
+    try {
+      if (senha === undefined) {
+        await API.post('/api/auth/senha/esqueci', { email });
+        err.classList.add('ok');
+        err.hidden = false;
+        err.innerHTML = `Se <b>${esc(email)}</b> tem conta, o link para criar outra senha chega em instantes.`;
+        return;
+      }
+      await API.post('/api/auth/senha', { email, senha });
+      apiState(await API.get('/api/eu'));
+      medir('login', { metodo: 'senha' });
+      lgFilled(D.person);
+    } catch (x) {
+      say(x.message);
+    } finally {
+      btn.classList.remove('loading');
+    }
+    return;
+  }
   const gf = e.target.closest('[data-form="guest"]');
   if (gf) {
     e.preventDefault();
@@ -414,6 +451,8 @@ document.addEventListener('submit', async (e) => {
       return say('Escreva o nome e o sobrenome, como devem sair no crachá.', $('#gname'));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))
       return say('Confira o e-mail: é por ele que chega o certificado.', $('#gmail'));
+    const senha = $('#pwd', gf)?.value;
+    if (senha !== undefined && senha.length < 8) return say('A senha precisa de pelo menos 8 caracteres.', $('#pwd'));
     if (!v.city) return say('Informe a sua cidade.', $('#gcity'));
     if (!$('#gok').checked) return say('Para criar a conta, é preciso concordar com o uso dos dados.', $('#gok'));
     if (API) {
@@ -426,6 +465,7 @@ document.addEventListener('submit', async (e) => {
           email: v.email,
           instituicao: v.inst || null,
           cidade: v.city,
+          senha: senha || null,
         });
         if (j.entrou) {
           /* Servidor sem e-mail: a conta de visitante já abriu a sessão. */

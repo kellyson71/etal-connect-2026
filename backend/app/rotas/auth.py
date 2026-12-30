@@ -12,7 +12,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import credenciais, marca, passe, professor, simulacao, suap_portal
+from .. import credenciais, marca, passe, professor, senhas, simulacao, suap_portal
 from ._ligacao import Buscar, eventos
 from ..config import config
 from ..db import sessao
@@ -20,7 +20,7 @@ from ..evento_atual import atual, prefixo
 from ..limite import anotar, barrar_se_passou, contar, ip_de, limitar
 from ..suap_fila import vez_no_suap
 from ..modelos import LinkAcesso, Pessoa
-from ..seguranca import abrir_sessao, agora, registrar_entrada, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
+from ..seguranca import abrir_sessao, agora, registrar_entrada, fechar_inscricao, fechar_sessao, hash_token, novo_token, pessoa_atual, publica
 
 rota = APIRouter(prefix='/api/auth', tags=['entrada'])
 rota.include_router(simulacao.rota)
@@ -208,9 +208,10 @@ class Visitante(BaseModel):
     email: EmailStr = Field(description='Endereço para receber o link de entrada.', examples=['visitante@example.com'])
     instituicao: str | None = Field(default=None, max_length=200)
     cidade: str | None = Field(default=None, max_length=120)
+    senha: str | None = senhas.campo(None)
 
 
-def _enviar_link(email: str, nome: str, url: str) -> bool:
+def _enviar_link(email: str, nome: str, url: str, para: str = '') -> bool:
     c = config()
     if not c.smtp_host:
         return False
@@ -218,7 +219,7 @@ def _enviar_link(email: str, nome: str, url: str) -> bool:
     msg['Subject'] = f'Seu acesso ao {marca.app()}'
     msg['From'] = c.smtp_remetente or c.smtp_usuario
     msg['To'] = email
-    msg.set_content(f'Olá, {nome.split()[0]}!\n\nToque no link para entrar no {marca.app()} (vale por 30 minutos):\n{url}\n\nSe não foi você, ignore este e-mail.')
+    msg.set_content(f'Olá, {nome.split()[0]}!\n\nToque no link para {para or 'entrar'} no {marca.app()} (vale por 30 minutos):\n{url}\n\nSe não foi você, ignore este e-mail.')
     with smtplib.SMTP(c.smtp_host, c.smtp_porta, timeout=20) as s:
         s.starttls()
         if c.smtp_usuario:
@@ -232,6 +233,12 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
     """Com SMTP, manda um link de entrada para o e-mail. Sem SMTP, o visitante entra direto, sem confirmar o e-mail:
     por isso essa entrada nunca dá acesso à organização nem a uma conta do SUAP com o mesmo e-mail."""
     _ligado('email')
+    if v.senha:
+        contar('conta-nova', ip_de(request), 60, janela=3600, msg='Muitas contas novas nesta rede. Tente mais tarde.')
+        p = senhas.criar_ou_entrar(db, request, v.nome, v.email, v.senha, instituicao=v.instituicao, cidade=v.cidade)
+        db.add(p)
+        _entrou(db, response, p)
+        return {'enviado': False, 'entrou': True}
     if simulacao.ativa():
         return simulacao.email(db, v, response)
     email = v.email.lower()
@@ -255,6 +262,64 @@ def visitante(v: Visitante, request: Request, response: Response, db: Session = 
     url = f'{publica(request)}/api/auth/link?t={t}'
     _enviar_link(email, p.nome, url)
     return {'enviado': True}
+
+
+def _entrou(db: Session, response: Response, p: Pessoa) -> None:
+    """Entra no lugar da inscrição sem conta que estivesse aberta neste aparelho."""
+    registrar_entrada(db, p)
+    fechar_inscricao(response)
+    abrir_sessao(response, p)
+
+
+class EntradaComSenha(BaseModel):
+    email: EmailStr = Field(description='E-mail usado no cadastro.', examples=['visitante@example.com'])
+    senha: str = Field(min_length=1, max_length=200, description='Senha criada no cadastro.', json_schema_extra={'format': 'password'})
+
+
+@rota.post('/senha', dependencies=[Depends(limitar('senha-ip'))])
+def entrar_com_senha(c: EntradaComSenha, request: Request, response: Response, db: Session = Depends(sessao)):
+    """Entrada com o e-mail e a senha criados no cadastro. A conta vale em todos os eventos da plataforma."""
+    if not marca.aceita_senha():
+        raise HTTPException(403, 'Esta forma de entrar está desligada neste evento.')
+    p = senhas.conferir(db, request, c.email, c.senha)
+    if not p:
+        raise HTTPException(401, 'E-mail ou senha incorreta.')
+    _entrou(db, response, p)
+    return {'ok': True}
+
+
+class EsqueciSenha(BaseModel):
+    email: EmailStr = Field(description='E-mail da conta.', examples=['visitante@example.com'])
+
+
+@rota.post('/senha/esqueci', status_code=202, dependencies=[Depends(limitar('senha-ip'))])
+def esqueci_senha(c: EsqueciSenha, request: Request, db: Session = Depends(sessao)):
+    """Manda o link para criar outra senha. A resposta é a mesma quando o e-mail não tem conta."""
+    if not config().smtp_host:
+        raise HTTPException(409, 'Fale com a organização do evento. Ela manda um link para você criar outra senha.')
+    email = c.email.lower()
+    contar('visitante', email, 3, janela=600, msg='Já mandamos o link para este e-mail. Confira a caixa de entrada e o spam.')
+    p = senhas.por_email(db, email)
+    if p and (p.tipo == 'visitante' or p.senha_hash):
+        _enviar_link(email, p.nome, f'{publica(request)}/inscricao?senha={senhas.link(p, 30, True)}', 'criar outra senha')
+    return {'enviado': True}
+
+
+class NovaSenha(BaseModel):
+    t: str = Field(min_length=1, max_length=600, description='Código do link recebido.')
+    senha: str = senhas.campo()
+
+
+@rota.post('/senha/nova', dependencies=[Depends(limitar('senha-ip'))])
+def nova_senha(n: NovaSenha, response: Response, db: Session = Depends(sessao)):
+    """Troca a senha com o link, fecha as sessões antigas e entra."""
+    p, comprova = senhas.abrir_link(db, n.t)
+    registrar_entrada(db, p, p.email if comprova else None)
+    p.senha_hash = senhas.gerar(n.senha)
+    db.commit()
+    fechar_inscricao(response)
+    abrir_sessao(response, p)
+    return {'ok': True}
 
 
 @rota.get('/link')
@@ -342,7 +407,7 @@ def metodos(db: Session = Depends(sessao)):
     pagina = prontas.pop('suap') and not entradas['suap']['simulada']
     e = atual.get()
     formulario = bool(e and e.situacao == 'publicado' and marca.inscreve_aqui(e) and marca.aceita_formulario(e))
-    return {'instituicao': m['instituicao'], 'pagina': pagina, 'formulario': formulario,
+    return {'instituicao': m['instituicao'], 'pagina': pagina, 'formulario': formulario, 'senha': marca.aceita_senha(),
             'suap': (entradas['suap']['outra'] or {}).get('sigla'), 'email': m['email'], **prontas,
             'nomes': {n: entradas[n]['nome'] for n in ('microsoft', 'sigaa', 'cafe')},
             'outras': [{'sigla': o['sigla'], 'nome': o.get('nome') or o['sigla']} for o in marca.outras()]}

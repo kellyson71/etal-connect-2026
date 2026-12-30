@@ -31,6 +31,15 @@ ACOES['lgmode'] = (el, e, a) => {
   if ((el.dataset.v === 'guest') !== (S.lgMode === 'guest')) lgSwap(el.dataset.v === 'guest' ? 'guest' : null);
 };
 
+/* Entrar, criar conta ou pedir outra senha, sem perder o e-mail já digitado. */
+ACOES['lgsenha'] = (el) => {
+  const email = ($('#semail') || $('#gmail'))?.value;
+  S.lgSenha = el.dataset.v || null;
+  lgSwap(S.lgMode);
+  const campo = $('#semail') || $('#gmail');
+  if (campo && email) campo.value = email;
+};
+
 ACOES['lgenter'] = (el, e, a) => {
   lgOpenApp();
 };

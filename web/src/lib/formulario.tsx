@@ -10,6 +10,8 @@ import { conta } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 
 export const CAMPOS: [Campo, string][] = [['email', 'E-mail'], ['telefone', 'Telefone'], ['idade', 'Idade'], ['nascimento', 'Data de nascimento'], ['nacionalidade', 'Nacionalidade'], ['cidade', 'Cidade'], ['genero', 'Gênero'], ['escolaridade', 'Escolaridade'], ['matricula', 'Matrícula'], ['curso', 'Curso'], ['instituicao', 'Instituição']];
+/** O que o cadastro pergunta além da conta, que já traz nome, e-mail e senha. */
+export const EXTRAS = CAMPOS.filter(([k]) => k !== 'email');
 const LISTAS: Partial<Record<Campo, string[]>> = { genero: ['Feminino', 'Masculino', 'Não binário', 'Outro', 'Prefiro não dizer'], escolaridade: ['Ensino fundamental', 'Ensino médio', 'Ensino técnico', 'Ensino superior', 'Pós-graduação'] };
 const hojeIso = () => new Date().toLocaleDateString('sv');
 /** O que está errado neste campo, ou vazio se está certo. O servidor confere de novo. */
@@ -23,9 +25,8 @@ export function erroDoCampo(k: Campo, v: string) {
 }
 const campo = 'h-12 bg-white text-base md:text-base';
 /** Só o que o evento pede e a conta ainda não tem. */
-export function DadosPedidos({ lista, valor, mudar, nome, mudarNome }: { lista: Campo[]; valor: DadosDaPessoa; mudar: (d: DadosDaPessoa) => void; nome?: string; mudarNome?: (n: string) => void }) {
+export function DadosPedidos({ lista, valor, mudar }: { lista: Campo[]; valor: DadosDaPessoa; mudar: (d: DadosDaPessoa) => void }) {
   return <div className="@container"><div className="grid grid-cols-[minmax(0,1fr)] gap-4 @md:grid-cols-[repeat(2,minmax(0,1fr))]">
-    {mudarNome && <label className="block @md:col-span-2"><span className="mb-1.5 block text-[17px] font-semibold">Seu nome</span><Input id="p-nome" autoComplete="name" maxLength={120} value={nome} onChange={(x) => mudarNome(x.target.value)} className={campo} /></label>}
     {CAMPOS.filter(([k]) => lista.includes(k)).map(([k, t]) => {
       const v = String(valor[k] ?? ''), id = `d-${k}`, troca = (x: string) => mudar({ ...valor, [k]: x });
       return <div key={k} data-campo={k} className="min-w-0 animate-in duration-300 fade-in slide-in-from-bottom-3 motion-reduce:animate-none"><label htmlFor={id} className="mb-1.5 block text-[17px] font-semibold">{t}</label>

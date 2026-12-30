@@ -122,6 +122,8 @@ class Pessoa(Base):
     convite_perfil_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     origem_cafe: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     email_confirmado: Mapped[bool] = mapped_column(default=False)
+    # conta criada com e-mail e senha no cadastro do evento (senhas.py)
+    senha_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # aluno | servidor (pelo domínio do e-mail, login.vinculos, ou pela federação CAFe); vazio = visitante
     vinculo: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # matrícula digitada no primeiro acesso, quando o evento pede (login.pedirMatricula); não é conferida no SUAP

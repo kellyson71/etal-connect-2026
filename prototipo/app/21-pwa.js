@@ -120,6 +120,7 @@ function applyProfile(p) {
 }
 /* Troca entre IFRN e visitante sem refazer o crachá. */
 function lgSwap(mode) {
+  if (mode !== S.lgMode) S.lgSenha = null;
   S.lgMode = mode;
   const lg = $('.login');
   if (!lg) return;

@@ -9,17 +9,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import AliasChoices, Field
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import formatos, marca, passe
+from .. import formatos, marca, passe, senhas
 from ..dados_inscricao import CamposInscricao, DadosInscricao, busca, campos, complementos, da_conta, visiveis
 from ..db import sessao
 from ..evento_atual import atual, prefixo
 from ..formularios import Campos, Formulario, prazo, travar, validar
 from ..limite import contar, ip_de, limitar
 from ..modelos import AcessoInscricao, Agenda, Atividade, Inscricao, Participacao, Pessoa
-from ..seguranca import (DURACAO, abrir_inscricao, agora, equipe_do_dia, hash_token, novo_token, organizacao,
-                         pessoa_atual, pessoa_da_sessao, pessoa_inscrita, token_inscricao)
+from ..seguranca import (DURACAO, abrir_inscricao, abrir_sessao, agora, equipe_do_dia, fechar_inscricao, hash_token, novo_token, organizacao,
+                         pessoa_atual, pessoa_da_sessao, pessoa_inscrita, publica, token_inscricao)
 from . import eventos, inscricoes
 from .org import _csv
 
@@ -53,6 +54,7 @@ class Pedido(Campos):
 
 class PedidoAberto(Pedido):
     nome: str = Field(min_length=1, max_length=200)
+    senha: str | None = senhas.campo(None)
     idempotencia: str | None = Field(None, min_length=1, max_length=128,
                                     validation_alias=AliasChoices('idempotencia', 'chaveIdempotencia'))
 
@@ -130,8 +132,9 @@ def inscrever(n: Pedido, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
     return _minha(db, parte)
 
 
-def entrar_no_evento(db, e, p, n):
-    """Inscreve a pessoa no evento, sob a trava de quem chama. As atividades ficam por conta de quem chama."""
+def entrar_no_evento(db, e, p, n, formulario=False):
+    """Inscreve a pessoa no evento, sob a trava de quem chama. As atividades ficam por conta de quem chama.
+    formulario: a pessoa veio pelo cadastro do evento, que pede os dados mesmo na inscrição direto no app."""
     c = _regras(e)
     if e.situacao != 'publicado' or not marca.inscreve_aqui(e):
         raise HTTPException(409, 'Este evento não recebe inscrições pelo app.')
@@ -141,11 +144,11 @@ def entrar_no_evento(db, e, p, n):
     parte = db.get(Participacao, p.id, populate_existing=True)
     if parte.situacao in ('confirmada', 'espera'):
         raise HTTPException(409, 'Você já se inscreveu neste evento.')
-    if c['modo'] == 'agenda' and p.tipo != 'avulsa':
+    if c['modo'] == 'agenda' and not formulario:
         # Quem entrou com a conta já trouxe os dados: o formulário é só de quem é de fora.
         parte.dados, parte.respostas = {}, {}
     else:
-        parte.dados = complementos(e, p, n.dados)
+        parte.dados = complementos(e, p, n.dados, formulario)
         parte.respostas = validar(c, n.respostas)
     cheia = c['vagas'] and _ocupadas(db) >= c['vagas']
     if cheia and not c['espera']:
@@ -155,9 +158,9 @@ def entrar_no_evento(db, e, p, n):
     return parte
 
 
-def _reservar(db, e, p, n):
+def _reservar(db, e, p, n, formulario=False):
     """Reserva o evento e as atividades sob a mesma trava, com ou sem login."""
-    parte = entrar_no_evento(db, e, p, n)
+    parte = entrar_no_evento(db, e, p, n, formulario)
     grupos = set()
     if n.formularios.keys() - set(n.atividades):
         raise HTTPException(422, 'Escolha as atividades dos formulários enviados.')
@@ -169,13 +172,47 @@ def _reservar(db, e, p, n):
     return parte
 
 
-@rota.post('/inscricao/aberta')
-def aberta(n: PedidoAberto, request: Request, response: Response, db: Session = Depends(sessao)):
-    """Cria a inscrição sem login e entrega o link pessoal de volta."""
-    e = travar(db)
+def _aceita_cadastro(e):
     if e.situacao != 'publicado' or not marca.inscreve_aqui(e) or not marca.aceita_formulario(e):
         raise HTTPException(409, 'A inscrição sem login não está disponível neste evento.')
+
+
+def _conta_do_cadastro(db, request, n):
+    """Fora da trava do evento: o resumo da senha é lento de propósito."""
+    _aceita_cadastro(atual.get())
+    if not n.dados.email:
+        raise HTTPException(422, 'Falta informar: e-mail')
+    return senhas.criar_ou_entrar(db, request, n.nome, n.dados.email, n.senha)
+
+
+def _cadastrar(db, e, p, n, response):
+    db.add(p)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, senhas.JA_TEM) from None
+    parte = p.participacao(True)
+    parte.papel = parte.papel or 'participante'
+    db.flush()
+    if parte.situacao not in ('confirmada', 'espera'):  # reenviar o cadastro só entra de novo
+        parte = _reservar(db, e, p, n, True)
+    db.commit()
+    fechar_inscricao(response)
+    abrir_sessao(response, p)
+    return _minha(db, parte)
+
+
+@rota.post('/inscricao/aberta')
+def aberta(n: PedidoAberto, request: Request, response: Response, db: Session = Depends(sessao)):
+    """Cadastro do evento. Com senha, cria a conta (ou entra na que já existe) e inscreve. Sem senha, a inscrição vale só
+    neste evento e volta pelo link pessoal."""
+    conta = _conta_do_cadastro(db, request, n) if n.senha else None
+    e = travar(db)
+    _aceita_cadastro(e)
     contar('inscricao-aberta', ip_de(request), 60, janela=3600, msg='Muitas inscrições nesta rede. Tente mais tarde.')
+    if conta:
+        return _cadastrar(db, e, conta, n, response)
     base = f'{passe.principal(request)}/e/{e.slug}/api/inscricao/voltar?t='
     response.headers.update(passe.CABECALHOS)
     chave = pedido = None
@@ -193,7 +230,7 @@ def aberta(n: PedidoAberto, request: Request, response: Response, db: Session = 
     p = Pessoa(tipo='avulsa', nome=n.nome, papel='participante')
     db.add(p)
     db.flush()
-    parte = _reservar(db, e, p, n)
+    parte = _reservar(db, e, p, n, True)
     token, resumo = novo_token()
     validade = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=DURACAO)
     db.add(AcessoInscricao(pessoa_id=p.id, token_hash=resumo, expira_em=validade,
@@ -337,7 +374,7 @@ def listar(q: str = '', situacao: Filtro | None = None, atividade: str = '', tod
         atividades[pid].append(aid)
     itens = [dict(pessoa=visiveis(p, parte, eu.organiza), foto=formatos.foto_de(p) if eu.organiza else None,
                   situacao=parte.situacao, respostas=parte.respostas if eu.organiza else {}, inscritoEm=parte.inscrito_em,
-                  credenciadoEm=parte.credenciado_em, atividades=atividades[p.id]) for parte, p in linhas]
+                  credenciadoEm=parte.credenciado_em, trocaSenha=_senha_pela_organizacao(p, parte), atividades=atividades[p.id]) for parte, p in linhas]
     return {'total': total, 'itens': itens}
 
 
@@ -376,6 +413,25 @@ def detalhe(pessoa_id: int, db: Session = Depends(sessao)):
     if not parte or not parte.situacao:
         raise HTTPException(404, 'Inscrição não encontrada neste evento.')
     return dict(_minha(db, parte), pessoa=visiveis(db.get(Pessoa, pessoa_id), parte), credenciadoEm=parte.credenciado_em)
+
+
+def _senha_pela_organizacao(p, parte) -> bool:
+    """Só a conta criada no cadastro, de quem participa. Quem já comprovou o e-mail troca a senha por ele."""
+    return bool(p.tipo == 'visitante' and p.senha_hash and not p.email_confirmado and parte.papel == 'participante')
+
+
+@org.post('/inscritos/{pessoa_id}/senha')
+def link_de_senha(pessoa_id: int, request: Request, db: Session = Depends(sessao)):
+    """Link de um dia para a pessoa criar outra senha, quando ela esqueceu. A organização não vê nem escolhe a senha."""
+    parte = db.get(Participacao, pessoa_id)
+    p = db.get(Pessoa, pessoa_id) if parte else None
+    if not p:
+        raise HTTPException(404, 'Pessoa não encontrada neste evento.')
+    # A conta é da pessoa, não do evento: se ela usa em outro, quem organiza este não pode mexer nela.
+    eventos_dela = len(db.connection().scalars(select(Participacao.evento_id).where(Participacao.pessoa_id == p.id)).all())
+    if not _senha_pela_organizacao(p, parte) or eventos_dela > 1:
+        raise HTTPException(409, 'Só a própria pessoa pode trocar a senha desta conta, pelo e-mail dela.')
+    return {'url': f'{publica(request)}/inscricao?senha={senhas.link(p, 24 * 60, False)}'}
 
 
 @org.patch('/inscritos/{pessoa_id}')

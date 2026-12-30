@@ -144,6 +144,11 @@ def aceita_formulario(e) -> bool:
     return sem_login(e) or bool(do_evento(e)['login'].get('metodos', {}).get('formulario'))
 
 
+def aceita_senha() -> bool:
+    """Quem se cadastrou no evento, ou por e-mail, volta com e-mail e senha."""
+    return aceita_formulario(atual.get()) or metodos_de_entrada()['email']
+
+
 def entrada_da_plataforma() -> bool:
     """Na raiz, mantém a entrada da equipe se o evento padrão desligou tudo."""
     e = atual.get()

@@ -30,7 +30,7 @@ export function vagasDaAtividade(a: Atividade): Atividade {
 }
 export type Inscrito = {
   pessoa: { id: number; nome: string; email: string | null; matricula: string | null; curso: string | null; instituicao: string | null } & Partial<Record<Campo, string | number | null>>;
-  foto?: string | null; situacao: string | null; inscritoEm: string | null; credenciadoEm: string | null; atividades: string[]; respostas: Record<string, unknown>;
+  foto?: string | null; situacao: string | null; inscritoEm: string | null; credenciadoEm: string | null; trocaSenha?: boolean; atividades: string[]; respostas: Record<string, unknown>;
 };
 export type Campo = 'email' | 'telefone' | 'idade' | 'nascimento' | 'nacionalidade' | 'cidade' | 'genero' | 'escolaridade' | 'matricula' | 'curso' | 'instituicao';
 export type Campos = Record<Campo, boolean>;

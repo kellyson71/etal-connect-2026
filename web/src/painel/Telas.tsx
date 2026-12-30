@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { FundoVivo } from '@/components/FundoVivo';
 import { Iphone } from '@/components/ui/iphone';
 import { corVars, type Atividade, type Campo, type FormInscricao, type Pergunta } from '@/lib/api';
+import { CriarConta } from '@/lib/conta';
 import { DadosPedidos, Opcao, Resposta } from '@/lib/formulario';
 import { Marca } from '@/lib/marca';
 import { cn } from '@/lib/utils';
@@ -44,9 +45,10 @@ export function TelaInscricao({ e, modo = 'app', campos, perguntas, atividades =
       {modo === 'app' && <>
         {atividades.length > 0 && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">O que você quer fazer?</b><div className="grid gap-2.5">{atividades.slice(0, 3).map((a, i) => <Opcao key={a.id} a={a} escolhida={!i} troca={nada}>{null}</Opcao>)}</div></div>}
         {contas && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">Quem é você?</b>{contas}</div>}
-        {(comNome || campos.length > 0) && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">{contas ? 'Só falta' : 'Seus dados'}</b><DadosPedidos lista={campos} valor={{}} mudar={nada} {...(comNome ? { nome: '', mudarNome: nada } : {})} /></div>}
+        {comNome && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">Crie sua conta</b><CriarConta valor={{ nome: '', email: '', senha: '' }} mudar={nada} /></div>}
+        {campos.some((k) => k !== 'email') && <div className="placa p-5"><b className="mb-4 block font-titulo text-2xl font-semibold">{contas ? 'Só falta' : 'Seus dados'}</b><DadosPedidos lista={campos.filter((k) => k !== 'email')} valor={{}} mudar={nada} /></div>}
         {perguntas.length > 0 && <div className="placa grid grid-cols-[minmax(0,1fr)] gap-6 p-5"><b className="font-titulo text-2xl font-semibold">Sobre você</b>{perguntas.map((p) => <Resposta key={p.id} p={{ ...p, rotulo: p.rotulo || 'Sua pergunta' }} id={`previa-${p.id}`} valor={undefined} mudar={nada} ruim={false} />)}</div>}
       </>}
-      {modo !== 'agenda' && <span className="flex h-15 items-center justify-center rounded-full bg-ev text-lg font-semibold text-ev-tinta shadow-lg">{modo === 'livre' ? 'Fazer meu crachá' : modo === 'externa' ? 'Ir para a inscrição' : 'Confirmar inscrição'}</span>}</div>
+      {modo !== 'agenda' && <span className="flex h-15 items-center justify-center rounded-full bg-ev text-lg font-semibold text-ev-tinta shadow-lg">{modo === 'livre' ? 'Fazer meu crachá' : modo === 'externa' ? 'Ir para a inscrição' : comNome ? 'Criar conta e me inscrever' : 'Confirmar inscrição'}</span>}</div>
   </div>;
 }

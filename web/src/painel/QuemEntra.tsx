@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api, useDados, type Campo, type Entradas, type Pergunta } from '@/lib/api';
 import { LogoConta, type Conta } from '@/lib/contas';
-import { CAMPOS } from '@/lib/formulario';
+import { CAMPOS, EXTRAS } from '@/lib/formulario';
+import { Conta as ContaDaPessoa } from './Cadastro';
 import { cn } from '@/lib/utils';
 import { Instituicoes, LogoInstituicao, PELO, SISTEMA, sugerida } from './Instituicoes';
 import { Chave } from './pecas';
@@ -14,8 +15,8 @@ import { PRONTAS, novaPergunta } from './Perguntas';
 import { Celular, TelaInscricao } from './Telas';
 
 type Inst = Entradas['instituicoes'][number];
-export type Entra = { instituicao: Inst | null; google: boolean; microsoft: boolean; email: boolean; /** Com contas ligadas, quem é de fora ainda se inscreve só com o formulário. */ formulario: boolean; campos: Campo[]; perguntas: Pergunta[] };
-export const ABERTO: Entra = { instituicao: null, google: false, microsoft: false, email: false, formulario: true, campos: ['email', 'telefone', 'idade'], perguntas: [] };
+export type Entra = { instituicao: Inst | null; google: boolean; microsoft: boolean; email: boolean; /** Com contas ligadas, quem é de fora ainda cria a própria conta. */ formulario: boolean; campos: Campo[]; perguntas: Pergunta[] };
+export const ABERTO: Entra = { instituicao: null, google: false, microsoft: false, email: false, formulario: true, campos: ['telefone', 'idade'], perguntas: [] };
 const CURTO: Record<string, string> = { 'Tamanho da camiseta': 'Camiseta', 'Tem alguma restrição alimentar?': 'Restrição alimentar', 'Precisa de algum recurso de acessibilidade?': 'Acessibilidade' };
 const OUTRAS: [Conta & ('google' | 'microsoft' | 'email'), string][] = [['google', 'Google'], ['microsoft', 'Microsoft'], ['email', 'E-mail']];
 
@@ -43,12 +44,14 @@ export function QuemEntra({ valor, mudar, local }: { valor: Entra; mudar: (e: En
   return (
     <div className="grid content-start gap-4">
       {(!temConta || valor.formulario) && <section aria-labelledby="qe-form" className="rounded-3xl bg-white p-4 shadow-sm sm:p-5">
-        <h2 id="qe-form" className="mb-3 px-1 text-xl">{temConta ? 'Quem é de fora preenche' : 'O que a pessoa preenche'}</h2>
-        <ul className="grid gap-2 sm:grid-cols-2"><Linha rotulo="Nome" />
-          {CAMPOS.filter(([k]) => valor.campos.includes(k)).map(([k, t]) => <Linha key={k} rotulo={t} tirar={() => mudar({ ...valor, campos: valor.campos.filter((x) => x !== k) })} />)}
+        <h2 id="qe-form" className="sr-only">{temConta ? 'Cadastro de quem é de fora' : 'Cadastro'}</h2>
+        <ContaDaPessoa />
+        <h3 className="mt-5 mb-3 text-lg">Pergunte também</h3>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {EXTRAS.filter(([k]) => valor.campos.includes(k)).map(([k, t]) => <Linha key={k} rotulo={t} tirar={() => mudar({ ...valor, campos: valor.campos.filter((x) => x !== k) })} />)}
           {valor.perguntas.map((p) => <Linha key={p.id} rotulo={p.rotulo} tirar={() => mudar({ ...valor, perguntas: valor.perguntas.filter((x) => x.id !== p.id) })} />)}
           <li className="flex h-13 items-center rounded-2xl border-2 border-dashed border-input pr-1.5 pl-4.5 focus-within:border-(--ev)"><input aria-label="Outra pergunta" value={nova} maxLength={200} placeholder="Outra pergunta" onChange={(x) => setNova(x.target.value)} onBlur={juntar} onKeyDown={(x) => { if (x.key === 'Enter') { x.preventDefault(); juntar(); } }} className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />{nova.trim() && <Button type="button" size="icon" aria-label="Juntar pergunta" className="size-9 rounded-full" onClick={juntar}><Plus /></Button>}</li></ul>
-        <div className="mt-3 flex flex-wrap gap-2 empty:hidden">{CAMPOS.filter(([k]) => !valor.campos.includes(k)).map(([k, t]) => <button key={k} type="button" onClick={() => mudar({ ...valor, campos: [...valor.campos, k] })} className="flex h-10 items-center gap-1.5 rounded-full bg-secondary/60 px-4 text-[15px] font-medium outline-ring hover:bg-secondary focus-visible:outline-3"><Plus aria-hidden className="size-4" />{t}</button>)}
+        <div className="mt-3 flex flex-wrap gap-2 empty:hidden">{EXTRAS.filter(([k]) => !valor.campos.includes(k)).map(([k, t]) => <button key={k} type="button" onClick={() => mudar({ ...valor, campos: [...valor.campos, k] })} className="flex h-10 items-center gap-1.5 rounded-full bg-secondary/60 px-4 text-[15px] font-medium outline-ring hover:bg-secondary focus-visible:outline-3"><Plus aria-hidden className="size-4" />{t}</button>)}
           {PRONTAS.filter(([t]) => !valor.perguntas.some((p) => p.rotulo === t)).slice(0, 3).map(([t, k, o]) => <button key={t} type="button" onClick={() => mudar({ ...valor, perguntas: [...valor.perguntas, novaPergunta(t, k, o)] })} className="flex h-10 items-center gap-1.5 rounded-full bg-secondary/60 px-4 text-[15px] font-medium outline-ring hover:bg-secondary focus-visible:outline-3"><Plus aria-hidden className="size-4" />{CURTO[t] || t}</button>)}</div>
       </section>}
       <section aria-labelledby="qe-conta" className="rounded-3xl bg-white p-4 shadow-sm sm:p-5">
@@ -59,7 +62,7 @@ export function QuemEntra({ valor, mudar, local }: { valor: Entra; mudar: (e: En
           <Ficha on={false} clicar={() => setOutra(true)} logo={<Building2 aria-hidden className="size-8 text-muted-foreground" />} nota={d ? `${lista.length} na lista` : undefined}>Outra</Ficha>
           {OUTRAS.map(([k, t]) => <Ficha key={k} on={valor[k]} clicar={() => mudar({ ...valor, [k]: !valor[k] })} logo={<LogoConta de={k} />}>{t}</Ficha>)}
         </div>
-        {temConta && <div className="mt-3 px-1"><Chave titulo="Quem é de fora só preenche o formulário" Ic={ClipboardList} ligado={valor.formulario} mudar={(formulario) => mudar({ ...valor, formulario })} /></div>}
+        {temConta && <div className="mt-3 px-1"><Chave titulo="Quem é de fora cria uma conta aqui" Ic={ClipboardList} ligado={valor.formulario} mudar={(formulario) => mudar({ ...valor, formulario })} /></div>}
       </section>
       <Dialog open={outra} onOpenChange={setOutra}><DialogContent className="rounded-[2rem] sm:max-w-xl"><DialogHeader><DialogTitle className="text-2xl">Qual instituição?</DialogTitle><DialogDescription className="sr-only">Escolha de onde são as contas</DialogDescription></DialogHeader><Instituicoes lista={lista} valor={inst?.sigla || null} mudar={(s) => { escolher(lista.find((i) => i.sigla === s) || null); setOutra(false); }} className={cn('h-[min(26rem,60dvh)] shadow-[inset_0_0_0_1px_#d5dae3]')} /></DialogContent></Dialog>
     </div>
@@ -74,5 +77,5 @@ export function CelularDeQuemEntra({ valor: v, e, className }: { valor: Entra; e
     <TelaInscricao e={e} campos={campos} perguntas={contas.length ? [] : v.perguntas} comNome={!contas.length} contas={contas.length ? <div className="grid gap-2.5">
       {i && <span className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoInstituicao i={i} className="h-8 max-w-14" />Sou do {i.sigla}</span>}
       {OUTRAS.filter(([k]) => v[k]).map(([k, t]) => <span key={k} className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><LogoConta de={k} />{t}</span>)}
-      {v.formulario && <span className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><ClipboardList aria-hidden className="size-6" />Sou de fora</span>}</div> : undefined} /></Celular>;
+      {v.formulario && <span className="flex h-15 items-center gap-4 rounded-2xl bg-secondary/60 px-5 text-[17px] font-semibold"><ClipboardList aria-hidden className="size-6" />Criar conta</span>}</div> : undefined} /></Celular>;
 }
