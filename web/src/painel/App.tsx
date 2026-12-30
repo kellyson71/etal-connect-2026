@@ -1,7 +1,7 @@
 /* Casca do painel: a barra de cima, as áreas do evento e a troca de telas. */
 import { PAINEL, aoSairSujo, guarda, useRota } from '@/lib/rota';
 import { CalendarRange, Check, ChevronDown, ChevronLeft, ExternalLink, LayoutDashboard, LogOut, MoreHorizontal, UserRound, PencilLine, Plus, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import PillNav from '@/components/bits/PillNav';
 import { corDeTela } from '@/lib/cor';
@@ -13,6 +13,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { EXEMPLO, api, corVars, doEvento, fotoDaConta, enderecoCurto, mensagem, useDados, type Api, type Evento, type Plataforma } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useVoo } from '@/lib/voo';
 import { iniciaisDe } from '@/lib/arteCracha';
 import { atualizarCracha } from '@/lib/arquivosCracha';
 import { Compartilhar, Convite } from './Compartilhar';
@@ -57,8 +58,20 @@ export function useCorDaPagina(cor?: string | null) {
   }, [cor]);
 }
 
+/* Sua foto na barra. No perfil ela sai daqui e vai para o destaque. */
+function ContaNaBarra({ p, claro, hover }: { p: Plataforma; claro: boolean; hover: string }) {
+  const foto = useRef<HTMLSpanElement>(null);
+  useVoo(foto);
+  return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Conta de ${p.pessoa?.nome || ''}`} className={cn('size-12 shrink-0 rounded-full', hover)}><span ref={foto} className={cn('grid size-10 place-items-center overflow-hidden rounded-full font-semibold', claro ? 'bg-foreground text-background' : 'bg-white/90 text-[#141b2b]')}>{p.pessoa?.foto ? <img src={fotoDaConta(p.pessoa)} alt="" className="size-full object-cover" /> : iniciaisDe(p.pessoa?.nome || '')}</span></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56"><p className="truncate px-2 py-1.5 font-semibold">{p.pessoa?.nome}</p>{EXEMPLO && <p className="px-2 pb-1.5 text-sm font-medium text-[#8a4b00]">Exemplo, nada é salvo</p>}<DropdownMenuItem asChild><a href={`${PAINEL}/perfil`}><UserRound />Seu perfil</a></DropdownMenuItem><DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
+      </DropdownMenu>
+  );
+}
+
 /* A barra acompanha a rolagem. Por cima da capa colorida ela é vidro na cor do evento; fora dela, vidro claro. */
-function Topo({ p, voltar, sobre, titulo, children }: { p: Plataforma; voltar?: boolean; sobre?: boolean; titulo?: string; children?: ReactNode }) {
+function Topo({ p, voltar, sobre, titulo, semFoto, children }: { p: Plataforma; semFoto?: boolean; voltar?: boolean; sobre?: boolean; titulo?: string; children?: ReactNode }) {
   const [desceu, setDesceu] = useState(false);
   useEffect(() => { const f = () => setDesceu(scrollY > (sobre ? 480 : 8)); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, [sobre]);
   const claro = !sobre || desceu;
@@ -71,10 +84,7 @@ function Topo({ p, voltar, sobre, titulo, children }: { p: Plataforma; voltar?: 
         <span className="ml-auto" />
         {!voltar && p.podeCriar && <Button asChild className={cn('h-12 rounded-full px-5 text-base max-sm:size-12 max-sm:p-0', !claro && 'bg-white text-[#141b2b] hover:bg-white/90')}><a href={`${PAINEL}/novo`}><Plus /><span className="max-sm:sr-only">Criar evento</span></a></Button>}
       </>}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Conta de ${p.pessoa?.nome || ''}`} className={cn('size-12 shrink-0 rounded-full', hover)}><span className={cn('grid size-10 place-items-center overflow-hidden rounded-full font-semibold', claro ? 'bg-foreground text-background' : 'bg-white/90 text-[#141b2b]')}>{p.pessoa?.foto ? <img src={fotoDaConta(p.pessoa)} alt="" className="size-full object-cover" /> : iniciaisDe(p.pessoa?.nome || '')}</span></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56"><p className="truncate px-2 py-1.5 font-semibold">{p.pessoa?.nome}</p>{EXEMPLO && <p className="px-2 pb-1.5 text-sm font-medium text-[#8a4b00]">Exemplo, nada é salvo</p>}<DropdownMenuItem asChild><a href={`${PAINEL}/perfil`}><UserRound />Seu perfil</a></DropdownMenuItem><DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
-      </DropdownMenu>
+      {!semFoto && <ContaNaBarra p={p} claro={claro} hover={hover} />}
     </header>
   );
 }
@@ -163,12 +173,12 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
 }
 
 /* Luz da cor do evento atrás de tudo: é ela que o vidro desfoca. */
-type PropsCasca = { p: Plataforma; voltar?: boolean; sobre?: boolean; titulo?: string; topo?: ReactNode; children: ReactNode };
-function Casca({ p, voltar, sobre, titulo, topo, children }: PropsCasca) {
+type PropsCasca = { p: Plataforma; voltar?: boolean; sobre?: boolean; titulo?: string; semFoto?: boolean; topo?: ReactNode; children: ReactNode };
+function Casca({ p, voltar, sobre, titulo, semFoto, topo, children }: PropsCasca) {
   return (
     <div className="relative isolate min-h-dvh overflow-x-clip px-4 pt-3 sm:px-6">
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(70rem_44rem_at_-10%_-10%,color-mix(in_srgb,var(--ev)_26%,transparent),transparent_70%),radial-gradient(60rem_44rem_at_112%_30%,color-mix(in_srgb,var(--ev)_18%,transparent),transparent_72%),radial-gradient(60rem_40rem_at_30%_118%,color-mix(in_srgb,var(--ev)_14%,transparent),transparent_70%)]" />
-      <Topo p={p} voltar={voltar} sobre={sobre} titulo={titulo}>{topo}</Topo>{children}
+      <Topo p={p} voltar={voltar} sobre={sobre} titulo={titulo} semFoto={semFoto}>{topo}</Topo>{children}
     </div>
   );
 }

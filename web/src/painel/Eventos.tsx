@@ -30,7 +30,7 @@ const arteDe = (e: Evento): Arte => ({
   campos: [['Onde', e.local || (e.modalidade === 'online' ? 'On-line' : '')], ['Inscritos', String(e.numeros.inscritos)], ['Atividades', String(e.numeros.atividades)]],
 });
 
-export function useLargo() {
+function useLargo() {
   const [v, setV] = useState(() => matchMedia('(min-width: 1024px)').matches);
   useEffect(() => { const m = matchMedia('(min-width: 1024px)'); const f = () => setV(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   return v;

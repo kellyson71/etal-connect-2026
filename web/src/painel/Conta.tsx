@@ -1,8 +1,8 @@
-/* Seu perfil: a sua capa, na sua cor, com o seu crachá. As credenciais ficam nos três pontinhos. */
+/* Seu perfil: a sua capa, na sua cor, com a sua foto em destaque. As credenciais ficam nos três pontinhos. */
 import { Camera, Check, ChevronLeft, ChevronRight, KeyRound, LogOut, MoreHorizontal, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
-import { CrachaVivo, type Arte } from '@/components/CrachaVivo';
 import { FundoVivo } from '@/components/FundoVivo';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,10 +14,10 @@ import { corDeTela, PALETA } from '@/lib/cor';
 import { conta, periodo } from '@/lib/datas';
 import { Marca, urlDaLogo } from '@/lib/marca';
 import { PAINEL } from '@/lib/rota';
+import { useVoo } from '@/lib/voo';
 import { useCorDaPagina } from './App';
 import { Salvar } from './Ajustes';
 import { Credenciais, Logo, type Credencial } from './Entrada';
-import { useLargo } from './Eventos';
 import { Cores } from './Identidade';
 import { Abrindo, Campo, Falhou, entrada } from './pecas';
 
@@ -55,7 +55,7 @@ function SeusEventos({ eventos }: { eventos: Evento[] }) {
       <span style={corVars(e.cor)} className="rounded-full bg-[color-mix(in_srgb,var(--ev)_12%,white)] px-3 py-1 text-sm font-semibold text-(--ev-forte)">{PAPEL[e.papel]}</span></a></li>))}</ul></section>;
 }
 
-export function Conta({ p, recarregar, Casca }: { p: Plataforma; recarregar: () => Promise<void>; Casca: ComponentType<{ p: Plataforma; voltar?: boolean; sobre?: boolean; children: ReactNode }> }) {
+export function Conta({ p, recarregar, Casca }: { p: Plataforma; recarregar: () => Promise<void>; Casca: ComponentType<{ p: Plataforma; voltar?: boolean; sobre?: boolean; semFoto?: boolean; children: ReactNode }> }) {
   const eu = p.pessoa!;
   const ler = (d: Dados) => ({ nome: d.nome, curso: d.curso || '', instituicao: d.instituicao || '', cidade: d.cidade || '', cor: corDeTela(d.cor || PALETA[0].cor) });
   const [salvo, setSalvo] = useState(() => ler(eu));
@@ -64,16 +64,17 @@ export function Conta({ p, recarregar, Casca }: { p: Plataforma; recarregar: () 
   const [erro, setErro] = useState('');
   const [chaves, setChaves] = useState(false);
   const { dados: eventos } = useDados(() => api.get<Evento[]>('/eventos'), []);
-  const largo = useLargo();
+  const destaque = useRef<HTMLSpanElement>(null);
+  const parado = useReducedMotion();
+  useVoo(destaque, true);
   const vista = foto ?? fotoDaConta(eu);
   useCorDaPagina(f.cor);
   useEffect(() => { document.title = 'Seu perfil'; }, []);
-  const arte = useMemo<Arte>(() => ({ modelo: 'limpo', cor: f.cor, evento: f.instituicao || p.nome, data: f.cidade, pessoa: f.nome || 'Seu nome', retrato: null, campos: [['', f.curso]], foto: vista || undefined, qr: location.origin }), [f, vista, p.nome]);
   const recebidas = eventos?.reduce((n, e) => n + e.numeros.credenciados, 0) || 0;
   const sair = async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } };
   const campo = (k: 'nome' | 'curso' | 'instituicao' | 'cidade', t: string, max: number, fixo = false) => <Campo rotulo={t}><Input value={f[k]} maxLength={max} readOnly={fixo} onChange={(x) => setF({ ...f, [k]: x.target.value })} className={`${entrada} read-only:bg-secondary/60`} /></Campo>;
   return (
-    <Casca p={p} voltar sobre><main id="conteudo" className="pb-32">
+    <Casca p={p} voltar sobre semFoto><main id="conteudo" className="pb-32">
       <Salvar sujo={foto !== null || JSON.stringify(f) !== JSON.stringify(salvo)} salvar={async () => {
         if (!f.nome.trim()) throw new Error('Escreva seu nome.');
         const n = await api.put<Dados>('/plataforma/conta', { ...f, ...(foto !== null ? { foto } : {}) });
@@ -81,22 +82,21 @@ export function Conta({ p, recarregar, Casca }: { p: Plataforma; recarregar: () 
       }}>
         <section style={corVars(f.cor)} className="relative isolate -mx-4 -mt-22 overflow-hidden rounded-b-[36px] bg-ev px-4 pt-22 text-ev-tinta sm:-mx-6 sm:rounded-b-[48px] sm:px-6">
           <FundoVivo cor={f.cor} />
-          {largo && <div role="img" aria-label="Seu crachá" className="absolute inset-0"><CrachaVivo arte={arte} anchor="right" size={0.72} strapLength={0.3} strapWidth={0.8} breeze={0} damping={0.7} className="absolute! inset-0" /></div>}
-          <div className="pointer-events-none relative mx-auto flex max-w-[1320px] flex-col justify-center gap-8 pt-8 pb-10 lg:min-h-[540px] [&>*]:pointer-events-auto [&>*]:w-fit [&>*]:max-w-full lg:[&>*]:max-w-[58%]">
-            <div className="flex items-center gap-7 max-sm:flex-col max-sm:items-start max-sm:gap-5">
-              <label className="group relative size-36 shrink-0 cursor-pointer rounded-full shadow-[0_0_0_5px_#fff,0_24px_44px_-18px_#000a] outline-offset-8 outline-white focus-within:outline-3 sm:size-44">
-                {vista ? <img src={vista} alt="Sua foto" className="size-full rounded-full object-cover" /> : <span className="grid size-full place-items-center rounded-full bg-white font-titulo text-5xl font-semibold text-(--ev-forte)">{iniciaisDe(f.nome)}</span>}
-                <span className="absolute right-0 bottom-0 grid size-12 place-items-center rounded-full bg-white text-[#141b2b] shadow-md transition-transform group-hover:scale-110"><Camera aria-hidden className="size-5" /></span>
-                <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Trocar foto" className="absolute inset-0 cursor-pointer opacity-0" onChange={async (x) => { const a = x.target.files?.[0]; x.target.value = ''; if (!a) return; setErro(''); try { setFoto(await quadrada(a)); } catch (y) { setErro(mensagem(y)); } }} /></label>
-              <div className="min-w-0"><h1 className="text-[clamp(2.4rem,4.6vw,4.2rem)] leading-[0.98] tracking-[-0.04em] [overflow-wrap:anywhere]">{f.nome || 'Seu nome'}</h1>
-                <p className="mt-3 text-lg sm:text-xl">{[f.curso, f.instituicao].filter(Boolean).join(', ')}</p></div>
-            </div>
-            <p role="alert" className="rounded-full bg-white px-4 py-2 font-medium text-destructive empty:hidden">{erro}</p>
-            <div className="flex items-center gap-2 sm:gap-3">
+          <div className="relative mx-auto flex max-w-[1320px] flex-col gap-7 pt-8 pb-10 lg:min-h-[540px] lg:flex-row-reverse lg:items-center lg:justify-between lg:gap-16 lg:pr-14">
+            <label className="group relative size-52 shrink-0 cursor-pointer rounded-full outline-offset-8 outline-white focus-within:outline-3 lg:size-[380px]">
+              <span ref={destaque} className="block size-full rounded-full shadow-[0_0_0_6px_#fff,0_40px_70px_-30px_#000b]">{vista ? <img src={vista} alt="Sua foto" className="size-full rounded-full object-cover" /> : <span className="grid size-full place-items-center rounded-full bg-white font-titulo text-6xl font-semibold text-(--ev-forte) lg:text-9xl">{iniciaisDe(f.nome)}</span>}</span>
+              <motion.span initial={parado ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 22, delay: parado ? 0 : 0.72 }} className="pointer-events-none absolute right-1 bottom-1 grid size-13 place-items-center rounded-full bg-white text-[#141b2b] shadow-md lg:right-6 lg:bottom-6 lg:size-16"><Camera aria-hidden className="size-5 lg:size-6" /></motion.span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Trocar foto" className="absolute inset-0 cursor-pointer opacity-0" onChange={async (x) => { const a = x.target.files?.[0]; x.target.value = ''; if (!a) return; setErro(''); try { setFoto(await quadrada(a)); } catch (y) { setErro(mensagem(y)); } }} /></label>
+            <motion.div initial={parado ? false : { opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.25, ease: [0.2, 0.8, 0.2, 1] }} className="min-w-0">
+              <h1 className="text-[clamp(2.6rem,6vw,5.6rem)] leading-[0.96] tracking-[-0.045em] [overflow-wrap:anywhere]">{f.nome || 'Seu nome'}</h1>
+              <p className="mt-4 text-lg sm:text-xl">{[f.curso, f.instituicao].filter(Boolean).join(', ')}</p>
+              <p role="alert" className="mt-5 w-fit rounded-full bg-white px-4 py-2 font-medium text-destructive empty:hidden">{erro}</p>
+              <div className="mt-8 flex items-center gap-2 sm:gap-3">
               {!!eventos?.length && <p className="vidro-cor flex h-14 min-w-0 items-center gap-5 rounded-full px-6 text-lg whitespace-nowrap max-sm:gap-3 max-sm:px-4 max-sm:text-base"><span><b className="font-titulo text-2xl font-semibold tabular-nums">{eventos.length}</b> {eventos.length === 1 ? 'evento' : 'eventos'}</span>{recebidas > 0 && <span><b className="font-titulo text-2xl font-semibold tabular-nums">{recebidas}</b> {recebidas === 1 ? 'pessoa' : 'pessoas'}</span>}</p>}
               <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="Mais opções do perfil" className="vidro-cor size-14 shrink-0 rounded-full text-inherit hover:bg-white/30 hover:text-inherit"><MoreHorizontal className="size-6" /></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-60"><DropdownMenuItem onSelect={() => setChaves(true)}><KeyRound />Suas credenciais</DropdownMenuItem>{vista && <DropdownMenuItem onSelect={() => setFoto('')}><Trash2 />Tirar foto</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem onSelect={sair}><LogOut />Sair da conta</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-            </div>
+                <DropdownMenuContent align="start" collisionPadding={16} className="w-60"><DropdownMenuItem onSelect={() => setChaves(true)}><KeyRound />Suas credenciais</DropdownMenuItem>{vista && <DropdownMenuItem onSelect={() => setFoto('')}><Trash2 />Tirar foto</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem onSelect={sair}><LogOut />Sair da conta</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+              </div>
+            </motion.div>
           </div>
         </section>
         <div className="mx-auto mt-5 grid w-full max-w-[1320px] items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
