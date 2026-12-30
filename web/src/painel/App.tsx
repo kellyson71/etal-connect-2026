@@ -1,6 +1,6 @@
 /* Casca do painel: a barra de cima, as áreas do evento e a troca de telas. */
 import { PAINEL, aoSairSujo, guarda, useRota } from '@/lib/rota';
-import { CalendarRange, Check, ChevronDown, ChevronLeft, ExternalLink, LayoutDashboard, LogOut, MoreHorizontal, PencilLine, Plus, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
+import { CalendarRange, Check, ChevronDown, ChevronLeft, ExternalLink, LayoutDashboard, LogOut, MoreHorizontal, UserRound, PencilLine, Plus, QrCode, Settings2, TicketCheck, Users } from 'lucide-react';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import PillNav from '@/components/bits/PillNav';
@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { EXEMPLO, api, corVars, doEvento, enderecoCurto, mensagem, useDados, type Api, type Evento, type Plataforma } from '@/lib/api';
+import { EXEMPLO, api, corVars, doEvento, fotoDaConta, enderecoCurto, mensagem, useDados, type Api, type Evento, type Plataforma } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { iniciaisDe } from '@/lib/arteCracha';
+import { atualizarCracha } from '@/lib/arquivosCracha';
 import { Compartilhar, Convite } from './Compartilhar';
 import { Entrar } from './Entrar';
 import { MeusEventos } from './Eventos';
@@ -24,6 +26,7 @@ const Inscricao = lazy(() => import('./Inscricao').then((m) => ({ default: m.Ins
 const Pessoas = lazy(() => import('./Pessoas').then((m) => ({ default: m.Pessoas })));
 const Programacao = lazy(() => import('./Programacao').then((m) => ({ default: m.Programacao })));
 const Resumo = lazy(() => import('./Resumo').then((m) => ({ default: m.Resumo })));
+const Conta = lazy(() => import('./Conta').then((m) => ({ default: m.Conta })));
 const Novo = lazy(() => import('./Novo').then((m) => ({ default: m.Novo })));
 
 const AREAS = [
@@ -35,7 +38,7 @@ const AREAS = [
   ['ajustes', 'Ajustes', Settings2, Ajustes],
 ] as const;
 
-type Contexto = { evento: Evento; podePublicar: boolean; ev: Api; q: URLSearchParams; recarregar: () => Promise<void>; mudarEstado: (a: Acao) => void };
+type Contexto = { eu: Plataforma['pessoa'];  evento: Evento; podePublicar: boolean; ev: Api; q: URLSearchParams; recarregar: () => Promise<void>; mudarEstado: (a: Acao) => void };
 const Ctx = createContext<Contexto | null>(null);
 export const useEvento = () => useContext(Ctx)!;
 
@@ -69,8 +72,8 @@ function Topo({ p, voltar, sobre, titulo, children }: { p: Plataforma; voltar?: 
         {!voltar && p.podeCriar && <Button asChild className={cn('h-12 rounded-full px-5 text-base max-sm:size-12 max-sm:p-0', !claro && 'bg-white text-[#141b2b] hover:bg-white/90')}><a href={`${PAINEL}/novo`}><Plus /><span className="max-sm:sr-only">Criar evento</span></a></Button>}
       </>}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Conta de ${p.pessoa?.nome || ''}`} className={cn('size-12 shrink-0 rounded-full', hover)}><span className={cn('grid size-10 place-items-center rounded-full font-semibold', claro ? 'bg-foreground text-background' : 'bg-white/90 text-[#141b2b]')}>{p.pessoa?.nome.slice(0, 1)}</span></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56"><p className="truncate px-2 py-1.5 font-semibold">{p.pessoa?.nome}</p>{EXEMPLO && <p className="px-2 pb-1.5 text-sm font-medium text-[#8a4b00]">Exemplo, nada é salvo</p>}<DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Conta de ${p.pessoa?.nome || ''}`} className={cn('size-12 shrink-0 rounded-full', hover)}><span className={cn('grid size-10 place-items-center overflow-hidden rounded-full font-semibold', claro ? 'bg-foreground text-background' : 'bg-white/90 text-[#141b2b]')}>{p.pessoa?.foto ? <img src={fotoDaConta(p.pessoa)} alt="" className="size-full object-cover" /> : iniciaisDe(p.pessoa?.nome || '')}</span></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56"><p className="truncate px-2 py-1.5 font-semibold">{p.pessoa?.nome}</p>{EXEMPLO && <p className="px-2 pb-1.5 text-sm font-medium text-[#8a4b00]">Exemplo, nada é salvo</p>}<DropdownMenuItem asChild><a href={`${PAINEL}/perfil`}><UserRound />Seu perfil</a></DropdownMenuItem><DropdownMenuItem onSelect={async () => { try { await api.post('/auth/sair'); location.href = './'; } catch (x) { toast.error(mensagem(x)); } }}><LogOut />Sair</DropdownMenuItem></DropdownMenuContent>
       </DropdownMenu>
     </header>
   );
@@ -122,8 +125,9 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
   const fazer = useCallback(async (a: Acao) => {
     const n = await api.post<Evento>(`/eventos/${slug}/${a}`);
     setDados(n);
+    if (a === 'publicar') atualizarCracha(ev, n).catch(() => null);
     toast.success(a === 'publicar' ? (n.situacao === 'publicado' ? 'No ar. Já pode divulgar o link.' : 'Pedido enviado. A administração vai conferir.') : a === 'encerrar' ? 'Evento encerrado' : a === 'reabrir' ? 'Evento reaberto' : 'Fora do ar');
-  }, [slug, setDados]);
+  }, [slug, ev, setDados]);
   const mudar = (a: Acao) => (PERGUNTA[a] ? setPergunta(a) : fazer(a).catch((x) => toast.error(mensagem(x))));
   const real = AREAS.find(([k]) => k === (e?.papel === 'monitor' ? 'dia' : area)) || AREAS[0];
   useCorDaPagina(e?.cor);
@@ -135,7 +139,7 @@ function Gerenciar({ slug, area, q, p }: { slug: string; area: string; q: URLSea
   const areas = e.papel === 'monitor' ? AREAS.filter(([k]) => k === 'dia') : AREAS;
   const [titulo, texto, botao] = (pergunta && PERGUNTA[pergunta]) || ['', '', ''];
   return (
-    <Ctx value={{ evento: e, podePublicar: p.podePublicar, ev, q, recarregar, mudarEstado: mudar }}>
+    <Ctx value={{ eu: p.pessoa, evento: e, podePublicar: p.podePublicar, ev, q, recarregar, mudarEstado: mudar }}>
       <Casca p={p} voltar topo={<DoEvento e={e} mudar={mudar} />}>
         <div className="mx-auto mt-5 max-w-[1320px]">
           {areas.length > 1 && <div className="mb-8 max-lg:hidden"><PillNav items={areas.map(([k, t, Ic]) => ({ label: t, href: `${PAINEL}/${slug}/${k}`, icon: <Ic aria-hidden /> }))} activeHref={`${PAINEL}/${slug}/${real[0]}`} theme="light" size="lg" itemStyle="plain" hoverEffect="glide" indicator="pill" highlightColor={corDeTela(e.cor)} highlightTextColor="#ffffff" textColor="#141b2b" barColor="rgb(255 255 255 / 0.62)" collapse="never" ariaLabel="Áreas do evento" /></div>}
@@ -191,7 +195,7 @@ export function App() {
   if (!p) return <div className="p-6"><Abrindo /></div>;
   return (
     <TooltipProvider delayDuration={300}>
-      {!p.pessoa ? <Entrar q={q} /> : slug === 'convite' ? <Convite token={area} p={p} Casca={Casca} /> : !slug || (novo && !p.podeCriar) ? <MeusEventos p={p} Casca={Casca} /> : novo ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Novo p={p} q={q} Casca={Casca} /></Suspense> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
+      {!p.pessoa ? <Entrar q={q} /> : slug === 'perfil' ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Conta p={p} recarregar={recarregar} Casca={Casca} /></Suspense> : slug === 'convite' ? <Convite token={area} p={p} Casca={Casca} /> : !slug || (novo && !p.podeCriar) ? <MeusEventos p={p} Casca={Casca} /> : novo ? <Suspense fallback={<div className="p-6"><Abrindo /></div>}><Novo p={p} q={q} Casca={Casca} /></Suspense> : <Gerenciar key={slug} slug={slug} area={area} q={q} p={p} />}
       <AvisoDeSaida />
       <Toaster position="bottom-center" richColors mobileOffset={{ bottom: 104 }} />
     </TooltipProvider>

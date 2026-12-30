@@ -16042,7 +16042,7 @@ a.org-cta {
 .cracha .ct-etiquetas {
   justify-content: center;
 }
-/* As reservas ficam dentro das caixas do modelo de 1024 por 1440, mesmo sem foto ou QR. */
+/* O lugar de cada coisa vem do painel, em porcentagem da arte. */
 .cr-arte {
   position: relative;
   aspect-ratio: 1024 / 1440;
@@ -16055,57 +16055,49 @@ a.org-cta {
   width: 100%;
   height: 100%;
 }
-.cr-arte .bx-photo {
-  top: 19.167%;
-  width: 32.422%;
-  height: auto;
-  aspect-ratio: 1;
-  margin-left: -16.211%;
-}
-.cr-arte .bx-av {
-  background: var(--navy);
-}
-.cr-identidade {
+.cr-furo {
   position: absolute;
-  top: 44.167%;
-  left: 6.25%;
-  width: 87.5%;
-  height: 16.945%;
-  padding: 1% 4%;
+  left: 39.16%;
+  top: 4.24%;
+  width: 21.68%;
+  height: 3.33%;
+  border-radius: 9cqw;
+  background: #dfe5f0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.cr-foto {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+}
+.cr-foto .bx-av {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: var(--navy);
+  font-size: 12cqw;
+}
+.cr-foto .bx-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cr-texto {
+  position: absolute;
   display: grid;
   align-content: center;
-  gap: 2px;
-  background: white;
-  border-radius: 3.5cqw;
-  color: #141b2b;
-  text-align: center;
-}
-.cr-identidade .cr-nome {
-  font-size: 6.2cqw;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.cr-identidade .cr-sub {
-  font-size: 4.3cqw;
-  color: #4a5468;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.06;
+  font-weight: 700;
 }
 .cr-arte .cr-qr {
   position: absolute;
-  left: 28.90625%;
-  top: 64.444%;
-  width: 42.1875%;
-  height: auto;
-  aspect-ratio: 1;
   margin: 0;
   border: 0;
   padding: 0;
-  border-radius: 3.5cqw;
+  border-radius: 3cqw;
+  background: #fff;
   overflow: hidden;
 }
 .cr-dados {

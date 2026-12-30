@@ -2,6 +2,7 @@
    conhecer o painel. Pessoas e números são inventados. */
 import { hoje, somaDias } from './datas.js';
 
+const CONTA = { id: 1, nome: 'Helena Marques', email: 'helena@exemplo.br', foto: null, matricula: null, curso: 'Organização', instituicao: 'IFRN', cidade: 'Pau dos Ferros', daInstituicao: false };
 const H = hoje();
 const erro = (status, texto) => {
   throw Object.assign(new Error(texto), { status });
@@ -209,7 +210,10 @@ export async function responder(url, m, b) {
   const c = u.pathname;
   const doEv = c.match(/^\/e\/([^/]+)\/api(\/.*)$/);
   if (doEv) return structuredClone(rotaEvento(doEv[1], doEv[2], m, b, u.searchParams));
-  if (c === '/api/plataforma') return { nome: 'Connect', dominioBase: 'connect.exemplo.br', podeCriar: true, podePublicar: true, administra: false, pessoa: { nome: 'Helena Marques', foto: null } };
+  if (c === '/api/plataforma') return { nome: 'Connect', dominioBase: 'connect.exemplo.br', podeCriar: true, podePublicar: true, administra: false, pessoa: CONTA };
+  if (c === '/api/plataforma/conta') return Object.assign(CONTA, b);
+  if (c === '/api/plataforma/conta/chaves') return ['suap', 'sigaa', 'cafe', 'google', 'microsoft'].map((provedor) => ({ provedor, configurada: false, clientId: null, atualizadaEm: null, retorno: `https://connect.exemplo.br/api/auth/externo/${provedor}/volta` }));
+  if (c.startsWith('/api/plataforma/conta/chaves/')) return {};
   if (c === '/api/plataforma/entradas') return { google: true, microsoft: true, instituicoes: [['IFRN', 'Rio Grande do Norte', 'RN'], ['IFAL', 'Alagoas', 'AL'], ['IFB', 'Brasília', 'DF'], ['IFMA', 'Maranhão', 'MA'], ['IFMG', 'Minas Gerais', 'MG'], ['IFPE', 'Pernambuco', 'PE'], ['IFPI', 'Piauí', 'PI'], ['IFS', 'Sergipe', 'SE'], ['IFTO', 'Tocantins', 'TO']].map(([sigla, n, uf]) => ({ sigla, nome: `Instituto Federal de ${n}`, uf, sistema: 'suap', pronta: true, padrao: sigla === 'IFRN' })).concat({ sigla: 'UFRN', nome: 'Universidade Federal do Rio Grande do Norte', uf: 'RN', sistema: 'sigaa', pronta: false, padrao: false }, { sigla: 'UERN', nome: 'Universidade do Estado do Rio Grande do Norte', uf: 'RN', sistema: 'cafe', pronta: false, padrao: false }, { sigla: 'UFERSA', nome: 'Universidade Federal Rural do Semi-Árido', uf: 'RN', sistema: 'cafe', pronta: false, padrao: false }) };
   if (c.startsWith('/api/convites/')) return c.endsWith('/aceitar') ? {} : { evento: { nome: E[0].nome, cor: E[0].cor, slug: E[0].slug, logo: null }, papel: 'organizacao', quem: 'Helena Marques' };
   if (c === '/api/eventos/endereco') {

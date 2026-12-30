@@ -317,7 +317,7 @@ def listar(q: str = '', situacao: Filtro | None = None, atividade: str = '', tod
     ids = [p.id for _, p in linhas]
     for pid, aid in db.execute(select(Inscricao.pessoa_id, Inscricao.atividade_id).where(Inscricao.pessoa_id.in_(ids))):
         atividades[pid].append(aid)
-    itens = [dict(pessoa=visiveis(p, parte, eu.organiza),
+    itens = [dict(pessoa=visiveis(p, parte, eu.organiza), foto=formatos.foto_de(p) if eu.organiza else None,
                   situacao=parte.situacao, respostas=parte.respostas if eu.organiza else {}, inscritoEm=parte.inscrito_em,
                   credenciadoEm=parte.credenciado_em, atividades=atividades[p.id]) for parte, p in linhas]
     return {'total': total, 'itens': itens}

@@ -49,6 +49,13 @@ const CARD_NADIC = ['bolsista', 'ex', 'nao'];
 const nadicOriginal = !!GRUPO && !CARD_PERGUNTAS.find((q) => q.id === 'nadic')?.etiquetas?.length;
 const imagemDoEvento = (src) => (/^\/api\/marca\/logo\/[a-f0-9]{32}$/.test(src) ? esc(assetUrl(src)) : '');
 const arteDoCracha = imagemDoEvento(M.cracha?.arte);
+/* Onde fica cada coisa na arte, na folha de 1024 por 1440: as mesmas posições do painel e do PDF da gráfica. */
+const LUGARES_CRACHA = M.cracha?.posicoes || {
+  foto: { x: 512, y: 500, l: 340, forma: 'redonda' },
+  nome: { x: 512, y: 790, l: 860, a: 130, cor: '#141b2b', lado: 'centro' },
+  linha: { x: 512, y: 898, l: 860, a: 54, cor: '#4a5468', lado: 'centro' },
+  qr: { x: 512, y: 1140, l: 280 },
+};
 function etiquetaDoCartao(e) {
   const cor = /^#[a-f0-9]{6}$/i.test(e.cor) ? e.cor : '#22386f';
   const [r, g, b] = [1, 3, 5].map((i) => {

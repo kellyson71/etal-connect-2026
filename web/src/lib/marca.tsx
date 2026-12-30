@@ -21,7 +21,7 @@ export function desenharSimbolo(ctx: CanvasRenderingContext2D, nome: string, cor
   ctx.fillStyle = p.fundo; ctx.fillRect(x, y, lado, lado); ctx.fillStyle = p.traco;
   for (const i of p.itens) { ctx.save(); ctx.globalAlpha = i.op; ctx.translate(x + i.x * k, y + i.y * k); ctx.scale(k, k); ctx.fill(new Path2D(i.d)); ctx.restore(); }
 }
-/* Logo quadrada e sem transparência nos cantos já tem fundo próprio: ocupa o espaço todo, sem moldura branca. */
+/* Logo quadrada com fundo próprio, mesmo de cantos arredondados, ocupa o espaço todo, sem moldura branca. */
 const cheias = new Map<string, boolean>();
 export function temFundo(i: HTMLImageElement) {
   const ja = cheias.get(i.src);
@@ -31,7 +31,7 @@ export function temFundo(i: HTMLImageElement) {
     if (i.naturalWidth && Math.abs(i.naturalWidth / i.naturalHeight - 1) < 0.02) {
       const c = document.createElement('canvas'); c.width = c.height = 16;
       const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(i, 0, 0, 16, 16);
-      r = [[0, 0], [15, 0], [0, 15], [15, 15]].every(([a, b]) => x.getImageData(a, b, 1, 1).data[3] > 235);
+      r = [[7, 0], [0, 7], [15, 7], [7, 15]].every(([a, b]) => x.getImageData(a, b, 1, 1).data[3] > 160);
     }
   } catch { /* imagem de outro site: não dá para ler */ }
   cheias.set(i.src, r);
@@ -42,5 +42,5 @@ export function temFundo(i: HTMLImageElement) {
 export const urlDaLogo = (logo: string | null | undefined, slug: string) => (!logo ? '' : logo.startsWith('/api/') && !EXEMPLO ? doEvento(slug).url(logo.slice(4)) : logo);
 export function Marca({ nome, cor, logo, className }: { nome: string; cor: string; logo?: string; className?: string }) {
   const [cheia, setCheia] = useState(false);
-  return <span className={cn('grid shrink-0 place-items-center overflow-hidden rounded-[23%] bg-white shadow-sm', className)}><img src={logo || simbolo(nome, corDeTela(cor))} alt="" onLoad={(x) => setCheia(!!logo && temFundo(x.currentTarget))} className={cn('size-full object-contain', logo && !cheia && 'p-[9%]')} /></span>;
+  return <span className={cn('grid shrink-0 place-items-center overflow-hidden rounded-[23%] shadow-sm', cheia ? 'bg-transparent' : 'bg-white', className)}><img src={logo || simbolo(nome, corDeTela(cor))} alt="" onLoad={(x) => setCheia(!!logo && temFundo(x.currentTarget))} className={cn('size-full object-contain', logo && !cheia && 'p-[9%]')} /></span>;
 }

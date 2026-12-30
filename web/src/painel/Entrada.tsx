@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { api, mensagem, useDados, type Entradas } from '@/lib/api';
+import { api, mensagem, useDados, type Api, type Entradas } from '@/lib/api';
 import { LogoConta, type Conta } from '@/lib/contas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
@@ -16,28 +16,29 @@ import { Abrindo, BotaoCopiar, Campo, Falhou, entrada } from './pecas';
 
 type Integracao = { id: string; nome: string; situacao: string; detalhe: string; quemResolve: string };
 type Provedor = 'suap' | 'sigaa' | 'cafe' | 'google' | 'microsoft';
-type Credencial = { provedor: Provedor; configurada: boolean; clientId: string | null; atualizadaEm: string | null; retorno: string };
+export type Credencial = { provedor: Provedor; configurada: boolean; clientId: string | null; atualizadaEm: string | null; retorno: string };
 const metodo = (id: string) => (id === 'suap' ? 'instituicao' : id);
 const COM_CHAVE: string[] = ['suap', 'sigaa', 'cafe', 'google', 'microsoft'];
 const EXTRAS: Partial<Record<Provedor, [string, string][]>> = { sigaa: [['apiKey', 'Chave da API']], cafe: [['autorizar', 'Endereço de autorização'], ['token', 'Endereço do token'], ['perfil', 'Endereço do perfil']] };
 
-function Logo({ id }: { id: string }) {
+export function Logo({ id }: { id: string }) {
   return <span className="grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#d5dae3]">{['suap', 'google', 'microsoft', 'email'].includes(id) ? <LogoConta de={id as Conta} /> : <b className="text-sm font-bold">{id === 'cafe' ? 'CAFe' : 'SIGAA'}</b>}</span>;
 }
 
-function Credenciais({ c, nome, fechar, mudou }: { c: Credencial; nome: string; fechar: () => void; mudou: () => Promise<unknown> }) {
-  const { ev } = useEvento();
+/** `raiz`: onde a chave mora, no evento ou no perfil de quem entrou. */
+export function Credenciais({ c, nome, ev, raiz, doPerfil, fechar, mudou }: { c: Credencial; nome: string; ev: Api; raiz: string; doPerfil?: boolean; fechar: () => void; mudou: () => Promise<unknown> }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const fazer = async (f: () => Promise<unknown>, aviso: string) => { setIndo(true); setErro(''); try { await f(); await mudou(); toast.success(aviso); fechar(); } catch (x) { setErro(mensagem(x)); setIndo(false); } };
   const campo = (k: string, t: string, segredo?: boolean) => <Campo key={k} rotulo={t}><Input name={k} required type={segredo ? 'password' : 'text'} autoComplete="off" spellCheck={false} maxLength={2000} className={entrada} /></Campo>;
   return (
-    <form className="grid gap-4" onSubmit={(x: FormEvent<HTMLFormElement>) => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.currentTarget)); fazer(() => ev.put(`/org/credenciais/${c.provedor}`, d), `${nome} ligado`); }}>
+    <form className="grid gap-4" onSubmit={(x: FormEvent<HTMLFormElement>) => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.currentTarget)); fazer(() => ev.put(`${raiz}/${c.provedor}`, d), `Chave do ${nome} guardada`); }}>
+      {doPerfil && <Button type="button" disabled={indo} className="h-13 rounded-full bg-ev text-base text-ev-tinta hover:bg-ev/90" onClick={() => fazer(() => ev.post(`${raiz}/${c.provedor}/da-conta`), `${nome} ligado`)}><KeyRound />Usar a do meu perfil</Button>}
       <div><span className="mb-1.5 block text-[15px] font-semibold">Cadastre este endereço de retorno</span><div className="flex items-center gap-2 rounded-xl bg-secondary p-1.5 pl-4"><code className="min-w-0 flex-1 truncate text-sm">{c.retorno}</code><BotaoCopiar texto={c.retorno} variant="ghost" size="icon" /></div></div>
       {campo('clientId', 'ID do cliente')}{campo('clientSecret', 'Segredo do cliente', true)}{EXTRAS[c.provedor]?.map(([k, t]) => campo(k, t, k === 'apiKey'))}
       <p className="flex items-center gap-2 text-[15px] text-muted-foreground"><ShieldCheck aria-hidden className="size-5 shrink-0" />Fica cifrado e não aparece de novo.</p>
       <p role="alert" className="font-medium text-destructive empty:hidden">{erro}</p>
-      <div className="flex gap-2"><Button disabled={indo} className="h-12 flex-1 rounded-full text-base">{c.configurada ? 'Trocar' : 'Ligar'}</Button>{c.configurada && <Button type="button" variant="ghost" disabled={indo} className="h-12 rounded-full text-destructive hover:text-destructive" onClick={() => fazer(() => ev.del(`/org/credenciais/${c.provedor}`), 'Credenciais apagadas')}><Trash2 />Apagar</Button>}</div>
+      <div className="flex gap-2"><Button disabled={indo} className="h-12 flex-1 rounded-full text-base">{c.configurada ? 'Trocar' : 'Ligar'}</Button>{c.configurada && <Button type="button" variant="ghost" disabled={indo} className="h-12 rounded-full text-destructive hover:text-destructive" onClick={() => fazer(() => ev.del(`${raiz}/${c.provedor}`), 'Credenciais apagadas')}><Trash2 />Apagar</Button>}</div>
     </form>
   );
 }
@@ -45,8 +46,8 @@ function Credenciais({ c, nome, fechar, mudou }: { c: Credencial; nome: string; 
 export function Entrada() {
   const { ev, evento: e } = useEvento();
   const { dados, erro, recarregar } = useDados(async () => {
-    const [g, i, c, t] = await Promise.all([ev.get<Config>('/org/configuracoes'), ev.get<Integracao[]>('/org/integracoes'), e.papel === 'dono' ? ev.get<Credencial[]>('/org/credenciais') : [], api.get<Entradas>('/plataforma/entradas')]);
-    return { g, i, c, t };
+    const [g, i, c, t, m] = await Promise.all([ev.get<Config>('/org/configuracoes'), ev.get<Integracao[]>('/org/integracoes'), e.papel === 'dono' ? ev.get<Credencial[]>('/org/credenciais') : [], api.get<Entradas>('/plataforma/entradas'), e.papel === 'dono' ? api.get<Credencial[]>('/plataforma/conta/chaves') : []]);
+    return { g, i, c, t, m };
   }, [ev, e.papel]);
   const [mud, setMud] = useState<Record<string, boolean>>({});
   const [inst, setInst] = useState<string | null>(null);
@@ -77,6 +78,6 @@ export function Entrada() {
       {!usa.some((x) => liga(metodo(x.id)) && (x.situacao === 'pronta' || x.situacao === 'desligada')) && <p className="rounded-2xl bg-secondary px-5 py-4 font-medium">Sem login: a pessoa só preenche o formulário.</p>}
     </Salvar>
     <Dialog open={!!cred} onOpenChange={(v) => !v && setChave(null)}><DialogContent className="max-h-[94dvh] overflow-y-auto rounded-[2rem] sm:max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-3 text-2xl">{chave && <Logo id={chave.id} />}Credenciais</DialogTitle><DialogDescription className="sr-only">Dados que a instituição ou o provedor entrega para liberar o login</DialogDescription></DialogHeader>
-      {cred && <Credenciais key={cred.provedor} c={cred} nome={chave!.nome} fechar={() => setChave(null)} mudou={recarregar} />}</DialogContent></Dialog>
+      {cred && <Credenciais key={cred.provedor} c={cred} nome={chave!.nome} ev={ev} raiz="/org/credenciais" doPerfil={dados.m.some((x) => x.provedor === cred.provedor && x.configurada)} fechar={() => setChave(null)} mudou={recarregar} />}</DialogContent></Dialog>
   </>;
 }

@@ -1,5 +1,5 @@
 /* O crachá de verdade, pendurado no cordão (Lanyard, do React Bits). A arte é desenhada aqui, com os dados do evento. */
-import { L, A, foto as posicao, codigo, nome, reservas, identificar, tela as novaTela } from '@/lib/arteCracha';
+import { L, A, POSICOES, preencher, tela as novaTela, type Modelo, type Posicoes } from '@/lib/arteCracha';
 import QRCode from 'qrcode';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import seda from '@/assets/seda.webp';
@@ -9,7 +9,7 @@ import { desenharSimbolo, temFundo } from '@/lib/marca';
 import { desenharRetrato } from '@/lib/retrato';
 
 const Lanyard = lazy(() => import('@/components/bits/Lanyard'));
-export type Arte = { fundo?: string; cor: string; evento: string; data: string; pessoa: string; retrato: number | null; campos?: readonly (readonly [string, string])[]; marca?: string; semente?: string; qr?: string; /** Linha pequena acima do nome do evento. */ acima?: string; papel?: string; fita?: string; vazio?: string; /** Endereço da foto da pessoa; sem ela, entra o retrato desenhado. */ foto?: string; /** Logo no lugar do nome do evento, no topo. */ logo?: string; /** Degradê do topo, quando a marca tem um. */ cores?: readonly [string, string]; /** A face mostra só o QR, grande. */ soQr?: boolean };
+export type Arte = { /** Sem modelo, vale o desenho da entrada do app. */ modelo?: Modelo; posicoes?: Posicoes | null; fundo?: string; cor: string; evento: string; data: string; pessoa: string; retrato: number | null; campos?: readonly (readonly [string, string])[]; marca?: string; semente?: string; qr?: string; /** Linha pequena acima do nome do evento. */ acima?: string; papel?: string; fita?: string; vazio?: string; /** Endereço da foto da pessoa; sem ela, entra o retrato desenhado. */ foto?: string; /** Logo no lugar do nome do evento, no topo. */ logo?: string; /** Degradê do topo, quando a marca tem um. */ cores?: readonly [string, string]; /** A face mostra só o QR, grande. */ soQr?: boolean };
 
 const TITULO = '"Geologica Variable"', TEXTO = '"Onest Variable"';
 
@@ -64,33 +64,64 @@ function pintarMarca(ctx: CanvasRenderingContext2D, cor: string, alto: number, c
 /* O crachá da entrada do app: marca no topo, a foto na emenda, o nome, a faixa do QR e o rodapé.
    `marca` presente (mesmo vazia) faz o crachá do evento, com a logo no lugar da foto. Sem pessoa, fica em branco. */
 const TOPO = 590;
-function desenharFrente(tela: HTMLCanvasElement, { cor, evento, data, pessoa, retrato, campos = [], marca, semente, qr: destino, acima, papel, vazio, foto, logo: topo, cores, fundo }: Arte, imprimir = false) {
-  const ctx = tela.getContext('2d')!, t = tinta(cores ? cores[0] : cor), doEvento = marca !== undefined, branco = !doEvento && !pessoa;
-  ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L, A);
-  const imagem = fundo && logos.get(fundo);
-  if (imagem) {
-    ctx.drawImage(imagem, 0, 0, L, A);
-    reservas(ctx);
-    if (!imprimir) {
-      const { x, y, raio } = posicao;
-      const rosto = logos.get(foto || marca || '');
-      const r = raio - 13;
-      ctx.save();
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-      if (rosto) {
-        const k = (marca ? Math.min : Math.max)(2*r/rosto.width, 2*r/rosto.height);
-        ctx.drawImage(rosto, x-rosto.width*k/2, y-rosto.height*k/2, rosto.width*k, rosto.height*k);
-      } else desenharRetrato(ctx, retrato, x-r, y-r, r*2);
-      ctx.restore();
-      ctx.translate(nome.x, nome.y);
-      identificar(ctx, pessoa || evento, doEvento ? data : campos[0]?.[1] || '');
-      ctx.translate(-nome.x, -nome.y);
-      ctx.fillStyle = '#141b2b';
-      if (destino) qr(ctx, destino, codigo.x+52, codigo.y+52, codigo.lado-104);
-    }
-    ctx.restore();
+/* A logo cabendo na caixa, ou o nome do evento quando não há logo. */
+function marcaEm(ctx: CanvasRenderingContext2D, a: Arte, x: number, y: number, l: number, h: number, esquerda?: boolean) {
+  const i = a.logo ? logos.get(a.logo) : null;
+  if (i) { const k = Math.min(l / i.width, h / i.height); ctx.drawImage(i, esquerda ? x : x + (l - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); return; }
+  ctx.textAlign = esquerda ? 'left' : 'center'; ctx.letterSpacing = '-2px';
+  escrever(ctx, a.evento, esquerda ? x : x + l / 2, y + h * 0.2, l, h * 0.72, 1, TITULO, 34); ctx.letterSpacing = '0px';
+}
+/* O fundo de cada modelo pronto, sem os dados da pessoa. */
+function pintarModelo(ctx: CanvasRenderingContext2D, modelo: Modelo, a: Arte) {
+  const { cor, cores, data, acima } = a, t = tinta(cores ? cores[0] : cor), papel = (a.papel || 'Participante').toLocaleUpperCase('pt-BR');
+  const rodape = (x: number, y: number, c: string, tam = 38) => { ctx.fillStyle = c; ctx.textAlign = 'left'; ctx.font = `700 ${tam}px ${TITULO}`; ctx.letterSpacing = '7px'; ctx.fillText(papel, x, y); ctx.letterSpacing = '0px'; };
+  if (modelo === 'proprio') { const i = a.fundo && logos.get(a.fundo); if (i) ctx.drawImage(i, 0, 0, L, A); return; }
+  if (modelo === 'classico') {
+    pintarMarca(ctx, cor, TOPO, cores); ctx.fillStyle = t; marcaEm(ctx, a, 162, 172, 700, 208);
+    ctx.save(); ctx.shadowColor = 'rgba(15,28,64,.32)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 20; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(L / 2, TOPO, 182, 0, 7); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#f0f3f9'; ctx.beginPath(); ctx.roundRect(66, 1038, L - 132, 248, 46); ctx.fill();
+    const onde = acima || '';
+    ctx.textAlign = 'left';
+    [['Quando', data], ...(onde ? [['Onde', onde]] : [])].forEach(([k, v], i, l) => { const y = l.length > 1 ? 1066 + i * 98 : 1114; ctx.fillStyle = '#5d6980'; ctx.font = `500 30px ${TEXTO}`; ctx.fillText(k, 330, y + 28); ctx.fillStyle = '#141b2b'; escrever(ctx, v, 330, y + 38, 600, 44, 1, TEXTO, 26); });
+    ctx.fillStyle = mistura(cor, 255, 0.86); ctx.fillRect(0, 1326, L, A - 1326);
+    return rodape(66, 1398, t === '#ffffff' ? corValida(cor) : '#141b2b');
+  }
+  if (modelo === 'limpo') {
+    ctx.save(); ctx.translate(0, 1220); pintarMarca(ctx, cor, 220, cores); ctx.restore();
+    ctx.strokeStyle = mistura(cor, 255, 0.8); ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(L / 2, 370, 218, 0, 7); ctx.stroke();
+    ctx.fillStyle = t; marcaEm(ctx, a, 72, 1256, 440, 148, true);
+    ctx.fillStyle = t; ctx.textAlign = 'right'; ctx.font = `600 40px ${TEXTO}`; ctx.fillText(data, L - 72, 1344);
     return;
   }
+  pintarMarca(ctx, cor, A, cores);
+  if (modelo === 'cheio') {
+    ctx.fillStyle = t; marcaEm(ctx, a, 72, 164, 560, 156, true);
+    ctx.fillStyle = t; ctx.textAlign = 'left'; ctx.font = `600 40px ${TEXTO}`; ctx.fillText(data, 72, 1294);
+    return rodape(72, 1366, t);
+  }
+  ctx.fillStyle = t; marcaEm(ctx, a, 74, 1292, 380, 96, true);
+}
+function desenharModelo(ctx: CanvasRenderingContext2D, modelo: Modelo, a: Arte, imprimir: boolean) {
+  pintarModelo(ctx, modelo, a);
+  if (imprimir) return;
+  const p = a.posicoes || POSICOES[modelo], doEvento = a.marca !== undefined;
+  preencher(ctx, p, { nome: a.pessoa || a.evento, linha: doEvento ? a.data : a.campos?.[0]?.[1] || '', foto: logos.get(a.foto || a.marca || ''), inteira: doEvento, cor: corValida(a.cor) });
+  if (p.qr) {
+    const { x, y, l } = p.qr;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(x - l / 2, y - l / 2, l, l, l * 0.1); ctx.fill();
+    ctx.fillStyle = '#141b2b'; qr(ctx, a.qr || `cracha:${a.evento}`, x - l * 0.4, y - l * 0.4, l * 0.8);
+  }
+}
+/** Desenha o crachá numa tela já preparada; usada pelo editor de posições. */
+export function pintarCracha(tela: HTMLCanvasElement, arte: Arte) { desenharFrente(tela, { ...arte, cor: corDeTela(arte.cor) }); }
+export const prepararArte = (a: Arte) => Promise.all([fontes(), baixar(seda), baixar(a.marca), baixar(a.foto), baixar(a.logo), baixar(a.fundo)]);
+export const imagemPronta = (src?: string) => (src ? logos.get(src) : null);
+function desenharFrente(tela: HTMLCanvasElement, crua: Arte, imprimir = false) {
+  const { cor, evento, data, pessoa, retrato, campos = [], marca, semente, qr: destino, acima, papel, vazio, foto, logo: topo, cores } = crua;
+  const ctx = tela.getContext('2d')!, t = tinta(cores ? cores[0] : cor), doEvento = marca !== undefined, branco = !doEvento && !pessoa;
+  ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L, A);
+  const modelo = crua.modelo || (crua.fundo ? 'proprio' : imprimir ? 'classico' : null);
+  if (modelo) { desenharModelo(ctx, modelo, crua, imprimir); ctx.restore(); return; }
   pintarMarca(ctx, cor, TOPO, cores);
   ctx.textAlign = 'center'; ctx.fillStyle = t;
   const alto = acima || (doEvento ? '' : data);
@@ -105,15 +136,6 @@ function desenharFrente(tela: HTMLCanvasElement, { cor, evento, data, pessoa, re
   ctx.letterSpacing = '0px';
   const R = 182, cx = L / 2, cy = TOPO;
   ctx.save(); ctx.shadowColor = 'rgba(15,28,64,.32)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 20; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); ctx.restore();
-  if (imprimir) {
-    ctx.fillStyle = mistura(cor, 255, 0.86);
-    ctx.fillRect(0, 1350, L, 90);
-    ctx.fillStyle = cor;
-    ctx.font = `700 36px ${TITULO}`;
-    ctx.fillText('PARTICIPANTE', cx, 1408);
-    ctx.restore();
-    return;
-  }
   const r = R - 17;
   if (branco) {
     ctx.fillStyle = '#f1f4f9'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
@@ -158,7 +180,7 @@ function desenharVerso(tela: HTMLCanvasElement, { cor, evento, qr: destino, logo
 let temFontes = false;
 const fontes = () => Promise.all([document.fonts.load(`700 90px ${TITULO}`), document.fonts.load(`500 40px ${TEXTO}`), document.fonts.load(`600 40px ${TEXTO}`)]).catch(() => null).then(() => { temFontes = true; });
 export async function fundoParaGrafica(arte: Arte) {
-  await Promise.all([fontes(), baixar(seda), baixar(arte.logo), baixar(arte.fundo)]);
+  await prepararArte(arte);
   if (arte.fundo && !logos.get(arte.fundo)) throw new Error('Não foi possível abrir a arte do crachá.');
   const frente = novaTela();
   desenharFrente(frente, { ...arte, cor: corDeTela(arte.cor) }, true);

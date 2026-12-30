@@ -161,6 +161,29 @@ function abrirPerfilPendente() {
   push('pessoa', { id });
   return true;
 }
+const lugarNoCracha = ({ x, y, l, a = l }) =>
+  `left:${(x - l / 2) / 10.24}%;top:${(y - a / 2) / 14.4}%;width:${l / 10.24}%;height:${a / 14.4}%`;
+/* A maior letra que cabe na caixa, como no painel. */
+function textoNoCracha(classe, texto, c, vezes) {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const medir = (t, s) => {
+    ctx.font = `700 ${s}px ${getComputedStyle(document.body).fontFamily}`;
+    return ctx.measureText(t).width * 1.04;
+  };
+  let tam = Math.min(c.a * 0.92, 170);
+  for (; tam > 24; tam -= 2) {
+    const linhas = [''];
+    for (const p of String(texto).trim().split(/\s+/)) {
+      const i = linhas.length - 1;
+      const junta = `${linhas[i]} ${p}`.trim();
+      if (linhas[i] && linhas.length < vezes && medir(junta, tam) > c.l) linhas.push(p);
+      else linhas[i] = junta;
+    }
+    if (linhas.every((l) => medir(l, tam) <= c.l) && linhas.length * tam * 1.06 <= c.a) break;
+  }
+  const cor = /^#[a-f0-9]{6}$/i.test(c.cor) ? c.cor : '#141b2b';
+  return `<span class="cr-texto ${classe}" style="${lugarNoCracha(c)};color:${cor};font-size:${tam / 10.24}cqw;text-align:${c.lado === 'esquerda' ? 'left' : 'center'}"><span>${esc(texto)}</span></span>`;
+}
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
   if (p !== D.person && c.publish === false) c = {};
   const av = p.photo
@@ -182,11 +205,16 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p),
     : detalhes.etiquetas;
   const rodape = legenda ? `<small class="cr-leg">${legenda}</small>` : '';
   if (arteDoCracha) {
+    const { foto, nome: nm, linha, qr } = LUGARES_CRACHA;
+    const sub = p.course || p.role || (isGuest(p) ? 'Visitante' : '');
+    const raio = foto && { redonda: '50%', quadrada: '13%' }[foto.forma];
     return `<div class="cracha cr-proprio"><div class="cr-arte">
       <img class="cr-fundo" src="${arteDoCracha}" alt="">
-      <span class="bx-photo">${av}</span>
-      <div class="cr-identidade">${nome}</div>
-      <span class="cr-qr">${qrHtml || ic('contact')}</span>
+      <i class="cr-furo"></i>
+      ${foto ? `<span class="cr-foto" style="${lugarNoCracha(foto)};border-radius:${raio || 0}">${av}</span>` : ''}
+      ${nm ? textoNoCracha('cr-nome', p.name, nm, 2) : ''}
+      ${linha ? textoNoCracha('cr-sub', sub, linha, 1) : ''}
+      ${qr ? `<span class="cr-qr" style="${lugarNoCracha(qr)}">${qrHtml || ic('contact')}</span>` : ''}
     </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
   }
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">

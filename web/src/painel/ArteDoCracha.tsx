@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FileDown, ImageUp, PencilRuler, RotateCcw } from 'lucide-react';
+import { FileDown, ImageUp, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Arte } from '@/components/CrachaVivo';
+import { useFrentes, type Arte } from '@/components/CrachaVivo';
+import type { Modelo } from '@/lib/arteCracha';
 import { mensagem } from '@/lib/api';
 import { baixarModelo, exportar, lerArte } from '@/lib/arquivosCracha';
 import { useEvento } from './App';
 
-export function ArteDoCracha({ arte, mudar, enviando }: { arte: Arte; mudar: (url: string) => void; enviando: (valor: boolean) => void }) {
+const MODELOS: [Modelo, string][] = [['classico', 'Clássico'], ['cheio', 'Cor inteira'], ['limpo', 'Claro'], ['retrato', 'Foto grande']];
+type Props = { arte: Arte; modelo: Modelo; minha: string; escolher: (m: Modelo) => void; enviada: (url: string) => void; enviando: (valor: boolean) => void };
+
+export function ArteDoCracha({ arte, modelo, minha, escolher, enviada, enviando }: Props) {
   const { ev, evento } = useEvento();
   const [erro, setErro] = useState('');
   const [etapa, setEtapa] = useState('');
   const [gerando, setGerando] = useState(false);
-  const controle = useRef<AbortController | null>(null);
+  const controle = useRef<AbortController | null>(null), arquivo = useRef<HTMLInputElement>(null);
   useEffect(() => () => controle.current?.abort(), []);
+  const frentes = useFrentes([...MODELOS.map(([m]) => ({ ...arte, modelo: m, posicoes: null, fundo: '' })), ...(minha ? [{ ...arte, modelo: 'proprio' as const, fundo: minha }] : [])], 260);
   const fazer = async (acao: (sinal: AbortSignal) => Promise<void>, grafica = false) => {
     const c = new AbortController();
     controle.current = c;
@@ -21,35 +26,34 @@ export function ArteDoCracha({ arte, mudar, enviando }: { arte: Arte; mudar: (ur
     catch (x) { if (!c.signal.aborted) setErro(mensagem(x)); }
     finally { setGerando(false); setEtapa(''); }
   };
-  const enviar = async (arquivo: File) => {
+  const enviar = async (f: File) => {
     enviando(true);
     await fazer(async () => {
       setEtapa('Lendo a arte');
-      const dados = await lerArte(arquivo);
+      const dados = await lerArte(f);
       setEtapa('Enviando a arte');
-      mudar((await ev.post<{ url: string }>('/org/configuracoes/imagem', { dados })).url);
+      enviada((await ev.post<{ url: string }>('/org/configuracoes/imagem', { dados })).url);
     });
     enviando(false);
   };
   const pdf = (todos: boolean) => fazer((sinal) => exportar(ev, evento, arte, todos, setEtapa, sinal), true);
-  const icone = 'grid size-10 shrink-0 place-items-center rounded-full bg-white text-(--ev-forte) shadow-sm';
-  return <section className="border-t pt-4">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
-      <h3 className="text-xl">Arte do crachá</h3>
-      {arte.fundo && <Button type="button" variant="ghost" disabled={!!etapa} onClick={() => mudar('')}><RotateCcw />Voltar ao padrão</Button>}
-    </div>
+  const cartao = 'group grid gap-2 rounded-2xl p-1.5 text-center text-[15px] font-semibold outline-ring transition-colors hover:bg-secondary/60 focus-visible:outline-3 aria-checked:bg-[color-mix(in_srgb,var(--ev)_12%,white)]';
+  const folha = 'aspect-[1024/1440] w-full rounded-xl shadow-[0_10px_22px_-14px_#0f1c4099,0_0_0_1px_#0f1c4014] transition-transform duration-300 group-aria-checked:shadow-[0_0_0_3px_var(--ev)] motion-safe:group-hover:-translate-y-0.5';
+  return <section>
+    <h3 id="modelos" className="mb-3 text-[15px] font-semibold">Crachá</h3>
     <fieldset disabled={!!etapa} className="min-w-0">
-      <ol className="grid gap-3 rounded-3xl bg-secondary/60 p-4 text-[15px] font-semibold">
-        <li className="flex flex-wrap items-center gap-2"><span className={icone}><Download aria-hidden size={19} /></span>Baixar modelo
-          <span className="ml-auto flex gap-1">{(['png','pdf'] as const).map((tipo) => <Button type="button" key={tipo} variant="outline" aria-label={`Baixar modelo em ${tipo.toUpperCase()}`} className="rounded-full bg-white px-3" onClick={() => fazer(() => baixarModelo(tipo))}>{tipo.toUpperCase()}</Button>)}</span></li>
-        <li className="flex items-center gap-2"><span className={icone}><PencilRuler aria-hidden size={19} /></span>Desenhar<span className="ml-auto text-sm font-medium text-muted-foreground">1024 × 1440 px</span></li>
-        <li className="flex flex-wrap items-center gap-2">
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-ev px-4 text-ev-tinta outline-ring focus-within:outline-3"><ImageUp aria-hidden size={19} />Enviar arte<input className="sr-only" type="file" accept="image/png,image/jpeg,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviar(f); }} /></label>
-          <span className="ml-auto text-sm font-medium text-muted-foreground">PNG, JPG ou 1ª página do PDF</span>
-        </li>
-      </ol>
-      <h3 className="mt-5 text-lg">PDF para a gráfica</h3>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div role="radiogroup" aria-labelledby="modelos" className="grid grid-cols-5 gap-1.5 max-sm:grid-cols-3">
+        {MODELOS.map(([m, t], i) => <button key={m} type="button" role="radio" aria-checked={modelo === m} onClick={() => escolher(m)} className={cartao}>{frentes[i] ? <img src={frentes[i]} alt="" className={folha} /> : <span className={`${folha} bg-secondary`} />}{t}</button>)}
+        <button type="button" role="radio" aria-checked={modelo === 'proprio'} onClick={() => (minha ? escolher('proprio') : arquivo.current?.click())} className={cartao}>
+          {minha && frentes[4] ? <img src={frentes[4]} alt="" className={folha} /> : <span className="grid aspect-[1024/1440] w-full place-items-center rounded-xl border-2 border-dashed border-[#a9b4c8] text-(--ev-forte)"><ImageUp aria-hidden className="size-7" /></span>}O seu</button>
+      </div>
+      <input ref={arquivo} className="sr-only" tabIndex={-1} aria-label="Enviar a arte do crachá" type="file" accept="image/png,image/jpeg,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviar(f); }} />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {([['png', 'Recorte em PNG'], ['pdf', 'Em PDF']] as const).map(([tipo, t]) => <Button type="button" key={tipo} variant="outline" className="h-11 rounded-full bg-white" onClick={() => fazer(() => baixarModelo(tipo))}><Scissors />{t}</Button>)}
+        {minha && <Button type="button" variant="outline" className="h-11 rounded-full bg-white" onClick={() => arquivo.current?.click()}><ImageUp />Trocar a arte</Button>}
+      </div>
+      <h3 className="mt-6 mb-2 text-[15px] font-semibold">PDF para a gráfica</h3>
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="h-11 rounded-full bg-white" onClick={() => pdf(false)}><FileDown />Em branco</Button>
         <Button type="button" variant="outline" className="h-11 rounded-full bg-white" onClick={() => pdf(true)}><FileDown />Inscritos confirmados</Button>
       </div>

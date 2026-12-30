@@ -1,10 +1,10 @@
 /* Só entra no navegador ao pedir o arquivo da gráfica. A mesma imagem de fundo serve para todas as páginas. */
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
-import { A, L, padrao, proprio } from './arteCracha';
+import { A, FURO, L, type Caixa } from './arteCracha';
 
-export type Folha = { nome: Uint8Array; iniciais: string; url: string };
-export type Lote = { fundo: Uint8Array; personalizado: boolean; folhas: Folha[] };
+export type Folha = { partes: { dados: Uint8Array; x: number; y: number; l: number; a: number }[]; url: string };
+export type Lote = { fundo: Uint8Array; qr: Caixa | null; folhas: Folha[] };
 
 const mm = 90 / L, altura = mm * A, margem = 8, sangria = 3;
 const pos = (px: number) => margem + px * mm;
@@ -23,11 +23,12 @@ function cortes(doc: jsPDF) {
     doc.line(x+4*dx, y, x+7*dx, y);
     doc.line(x, y+4*dy, x, y+7*dy);
   }
+  // O furo do cordão.
+  doc.setDrawColor(150).roundedRect(pos(FURO.x-FURO.l/2), pos(FURO.y-FURO.a/2), FURO.l*mm, FURO.a*mm, FURO.a*mm/2, FURO.a*mm/2);
 }
 
-function gerar({ fundo, personalizado, folhas }: Lote) {
+function gerar({ fundo, qr, folhas }: Lote) {
   const doc = new jsPDF({ unit: 'mm', format: [larguraTotal, alturaTotal], compress: true, floatPrecision: 5 });
-  const { foto, nome, codigo } = personalizado ? proprio : padrao;
   const inicio = margem - sangria;
   for (let i = 0; i < Math.max(1, folhas.length); i++) {
     if (i) doc.addPage();
@@ -35,10 +36,10 @@ function gerar({ fundo, personalizado, folhas }: Lote) {
     cortes(doc);
     const folha = folhas[i];
     if (!folha) continue;
-    doc.addImage(folha.nome, 'JPEG', pos(nome.x+36), pos(nome.y), (nome.largura-72)*mm, nome.altura*mm, 'nome'+i);
-    doc.setFillColor(233, 238, 246).circle(pos(foto.x), pos(foto.y), (foto.raio-14)*mm, 'F');
-    doc.setFont('helvetica', 'bold').setFontSize(26).setTextColor(31,47,87);
-    doc.text(folha.iniciais, pos(foto.x), pos(foto.y), { align: 'center', baseline: 'middle' });
+    folha.partes.forEach((p, n) => doc.addImage(p.dados, 'JPEG', pos(p.x), pos(p.y), p.l*mm, p.a*mm, `p${i}-${n}`));
+    if (qr) {
+    const codigo = { x: qr.x-qr.l/2, y: qr.y-qr.l/2, lado: qr.l };
+    doc.setFillColor(255, 255, 255).roundedRect(pos(codigo.x), pos(codigo.y), qr.l*mm, qr.l*mm, qr.l*mm*0.06, qr.l*mm*0.06, 'F');
     // QR vetorial, com quatro módulos livres nas bordas.
     const m = QRCode.create(folha.url, { errorCorrectionLevel: 'M' }).modules;
     const u = codigo.lado * mm / (m.size + 8);
@@ -48,6 +49,7 @@ function gerar({ fundo, personalizado, folhas }: Lote) {
       const primeiro = x++;
       while (x < m.size && m.get(y, x)) x++;
       doc.rect(pos(codigo.x)+(4+primeiro)*u, pos(codigo.y)+(4+y)*u, (x-primeiro)*u, u, 'F');
+    }
     }
     if (i % 5 === 0 || i+1 === folhas.length) self.postMessage({ feitas: i+1 });
   }

@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { EXEMPLO, api, ferramenta, mensagem, useDados, corVars, type Pergunta } from '@/lib/api';
-import { periodo } from '@/lib/datas';
+import { EXEMPLO, api, ferramenta, fotoDaConta, mensagem, useDados, corVars, type Evento, type Pergunta } from '@/lib/api';
 import { CrachaVivo, type Arte } from '@/components/CrachaVivo';
-import { PESSOAS } from '@/apresentacao/dados';
+import { arteDoEvento, atualizarCracha, pintarFundo } from '@/lib/arquivosCracha';
+import { POSICOES, type CrachaSalvo, type Modelo, type Posicoes } from '@/lib/arteCracha';
+import { corDeTela } from '@/lib/cor';
+import { EditorDoCracha } from './EditorDoCracha';
 import { ArteDoCracha } from './ArteDoCracha';
 import { urlDaLogo } from '@/lib/marca';
 import { cn } from '@/lib/utils';
@@ -25,7 +27,7 @@ import { Local } from './Local';
 import { Cores, EscolherLogo } from './Identidade';
 import { Abrindo, BarraSalvar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
 
-type Ajuste = { cracha?: { arte?: string } | null; app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
+type Ajuste = { cracha?: CrachaSalvo | null; app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
 export type PerfilDoApp = { pedir: boolean; titulo: string; texto: string; perguntas: Pergunta[] };
 export type Config = { ajustes: Ajuste; arquivo: { perfil: PerfilDoApp }; emUso: { login?: { metodos?: Record<string, boolean> }; modulos?: Record<string, boolean>; perfil: PerfilDoApp } };
 
@@ -42,7 +44,7 @@ export function Salvar({ sujo, salvar, children }: { sujo: boolean; salvar: () =
 }
 
 function Basico() {
-  const { evento: e, recarregar } = useEvento();
+  const { evento: e, ev, recarregar } = useEvento();
   const ler = () => ({ nome: e.nome, sigla: e.sigla, modalidade: e.modalidade as string, inicio: e.inicio, fim: e.fim, horaInicio: e.horaInicio ?? '', horaFim: e.horaFim ?? '', local: e.local, cidade: e.cidade, lugar: e.lugar ?? null, linkOnline: e.linkOnline, resumo: e.resumo, descricao: e.descricao });
   const [salvo, setSalvo] = useState(ler);
   const [f, setF] = useState(salvo);
@@ -51,7 +53,7 @@ function Basico() {
   const texto = (k: 'nome' | 'sigla' | 'local' | 'cidade' | 'linkOnline' | 'resumo', max: number, extra: React.ComponentProps<typeof Input> = {}) => <Input value={f[k]} maxLength={max} onChange={(x) => p({ [k]: x.target.value })} className={entrada} {...extra} />;
   return <>
     <Titulo t="Nome, data e local" />
-    <Salvar sujo={JSON.stringify(f) !== JSON.stringify(salvo)} salvar={async () => { if (f.nome.trim().length < 3) throw new Error('O nome precisa de pelo menos 3 letras.'); await api.patch(`/eventos/${e.slug}`, { ...f, horaInicio: f.horaInicio || null, horaFim: f.horaFim || null }); setSalvo(f); await recarregar(); }}>
+    <Salvar sujo={JSON.stringify(f) !== JSON.stringify(salvo)} salvar={async () => { if (f.nome.trim().length < 3) throw new Error('O nome precisa de pelo menos 3 letras.'); const n = await api.patch<Evento>(`/eventos/${e.slug}`, { ...f, horaInicio: f.horaInicio || null, horaFim: f.horaFim || null }); setSalvo(f); atualizarCracha(ev, n).catch(() => null); await recarregar(); }}>
       <div className="grid gap-x-8 gap-y-5 xl:grid-cols-2"><div className="grid content-start gap-5">
       <Campo rotulo="Nome">{texto('nome', 120)}</Campo>
       <div className="grid gap-4 sm:grid-cols-2"><Campo rotulo="Nome curto">{texto('sigla', 20)}</Campo><div><span className="mb-1.5 block text-[15px] font-semibold">Formato</span><Escolha rotulo="Formato" valor={f.modalidade} mudar={(modalidade) => p({ modalidade })} opcoes={[['presencial', 'Presencial'], ['online', 'On-line'], ['hibrido', 'Presencial e on-line']]} /></div></div>
@@ -69,11 +71,12 @@ function Basico() {
 const useConfig = () => { const { ev } = useEvento(); return useDados(() => ev.get<Config>('/org/configuracoes'), [ev]); };
 
 function Aparencia() {
-  const { evento: e, ev, recarregar } = useEvento();
+  const { evento: e, ev, eu, recarregar } = useEvento();
   const { dados: g, erro, recarregar: ler } = useConfig();
   const [cor, setCor] = useState(e.cor);
   const [logo, setLogo] = useState<string | null>(null);
-  const [arte, setArte] = useState<string | null>(null);
+  const [novo, setNovo] = useState<{ modelo?: Modelo; minha?: NonNullable<CrachaSalvo['minha']> }>({});
+  const [ver, setVer] = useState(false);
   const [enviandoArte, setEnviandoArte] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
   const [falha, setFalha] = useState('');
@@ -86,28 +89,37 @@ function Aparencia() {
     catch (x) { setFalha(mensagem(x)); }
     finally { setEnviandoLogo(false); }
   };
-  const salva = g.ajustes.cracha?.arte || '';
-  const fundo = arte ?? salva;
+  const c = g.ajustes.cracha;
+  const salvo: Modelo = c?.modelo || (c?.arte ? 'proprio' : 'classico');
+  const modelo = novo.modelo ?? salvo;
+  const minha = novo.minha ?? c?.minha ?? (salvo === 'proprio' && c?.arte ? { arte: c.arte, posicoes: c.posicoes } : null);
+  const meu = modelo === 'proprio' && minha;
   const frente: Arte = {
-    evento: e.sigla, cor, data: periodo(e.inicio, e.fim, false), logo: urlDaLogo(atual, e.slug),
-    pessoa: PESSOAS[0].nome, foto: PESSOAS[0].foto, retrato: null, campos: [['Curso', 'Informática']],
-    qr: e.url, fundo: urlDaLogo(fundo, e.slug),
+    ...arteDoEvento(e, cor, atual), modelo, fundo: meu ? urlDaLogo(minha.arte, e.slug) : '', posicoes: meu ? minha.posicoes || POSICOES.proprio : null,
+    pessoa: eu?.nome || '', foto: fotoDaConta(eu), campos: [['Curso', eu?.curso || eu?.instituicao || 'Organização']],
   };
+  const posicionar = (posicoes: Posicoes) => minha && setNovo({ modelo: 'proprio', minha: { arte: minha.arte, posicoes } });
+  const mexeu = !!novo.modelo && novo.modelo !== salvo || !!novo.minha;
   return <>
     <Titulo t="Aparência" />
     <div style={corVars(cor)} className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_42%]!">
-      <Salvar sujo={cor !== e.cor || logo !== null || fundo !== salva} salvar={async () => {
+      <Salvar sujo={cor !== e.cor || logo !== null || mexeu} salvar={async () => {
         if (enviandoLogo || enviandoArte) throw new Error('Aguarde o envio da imagem.');
-        await ev.put('/org/configuracoes', { ...g.ajustes, cracha: fundo ? { arte: fundo } : null, app: { ...g.ajustes.app, cor, ...(logo ? { icone: logo } : {}) } });
+        const cracha: CrachaSalvo | null = meu ? { modelo, arte: minha.arte, posicoes: frente.posicoes, minha: { arte: minha.arte, posicoes: frente.posicoes } }
+          : c || mexeu ? { modelo, arte: await pintarFundo(ev, frente), posicoes: POSICOES[modelo], ...(minha ? { minha } : {}) } : null;
+        await ev.put('/org/configuracoes', { ...g.ajustes, cracha, app: { ...g.ajustes.app, cor, ...(logo ? { icone: logo } : {}) } });
         if (EXEMPLO) await api.patch(`/eventos/${e.slug}`, { cor });
-        await recarregar(); await ler(); setLogo(null); setArte(null);
+        await recarregar(); await ler(); setLogo(null); setNovo({});
       }}>
         <div><span className="mb-2.5 block text-[15px] font-semibold">Cor do evento</span><Cores cor={cor} mudar={setCor} /></div>
         <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><fieldset disabled={enviandoLogo} className="min-w-0 [&_.rounded-3xl]:max-sm:flex-wrap"><EscolherLogo nome={e.nome} cor={cor} logo={frente.logo || ''} escolher={escolher} /></fieldset><p role="alert" className="mt-1 font-medium text-destructive empty:hidden">{falha}</p></div>
-        <ArteDoCracha arte={frente} mudar={setArte} enviando={setEnviandoArte} />
+        <ArteDoCracha arte={frente} modelo={modelo} minha={minha ? urlDaLogo(minha.arte, e.slug) : ''} escolher={(m) => { setNovo((x) => ({ ...x, modelo: m })); setVer(false); }}
+          enviada={(url) => { setNovo({ modelo: 'proprio', minha: { arte: url, posicoes: minha?.posicoes || POSICOES.proprio } }); setVer(false); }} enviando={setEnviandoArte} />
       </Salvar>
-      <div role="img" aria-label={`Crachá de ${frente.pessoa}, ${e.sigla}, ${fundo ? 'com arte própria' : 'modelo padrão'}`} className="relative h-[390px] overflow-hidden rounded-[2rem] bg-[color-mix(in_srgb,var(--ev)_14%,white)] max-md:row-start-1 md:sticky md:top-24 md:h-[min(640px,74dvh)]">
-        <CrachaVivo arte={frente} size={0.73} strapLength={0.24} breeze={0} damping={0.7} className="absolute! inset-0" />
+      <div className="relative h-[430px] overflow-hidden rounded-[2rem] bg-[color-mix(in_srgb,var(--ev)_14%,white)] max-md:row-start-1 max-md:data-[editor]:h-[560px] md:sticky md:top-24 md:h-[min(700px,80dvh)]" data-editor={meu && !ver ? '' : undefined}>
+        {meu && <div role="group" aria-label="Crachá" className="absolute top-4 left-1/2 z-10 flex -translate-x-1/2 rounded-full bg-white p-1 shadow-sm">{([[false, 'Posicionar'], [true, 'Ver pronto']] as const).map(([v, t]) => <button key={t} type="button" aria-pressed={ver === v} onClick={() => setVer(v)} className="h-10 rounded-full px-4 font-semibold whitespace-nowrap outline-ring focus-visible:outline-3 aria-pressed:bg-foreground aria-pressed:text-background">{t}</button>)}</div>}
+        {meu && !ver ? <div className="absolute inset-0 pt-16"><EditorDoCracha arte={{ ...frente, cor: corDeTela(cor) }} mudar={posicionar} /></div>
+          : <div role="img" aria-label={`Seu crachá no ${e.sigla}`} className="absolute inset-0"><CrachaVivo arte={frente} size={0.73} strapLength={0.24} breeze={0} damping={0.7} className="absolute! inset-0" /></div>}
       </div>
     </div>
   </>;
