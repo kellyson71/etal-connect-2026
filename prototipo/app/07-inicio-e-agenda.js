@@ -49,7 +49,7 @@ function destaqueCard(s) {
       ? `<span class="tag ok">${ic('check')}Inscrito</span>`
       : S.saved.has(s.id)
         ? `<span class="tag salva">${ic('bookmark')}Na sua agenda</span>`
-        : comInscricao(s)
+        : comInscricao(s) && !inscApp(s)
           ? `<span class="tag">Inscrição no SUAP</span>`
           : inscApp(s)
             ? `<span class="tag">Inscrição pelo app</span>`
@@ -59,10 +59,10 @@ function destaqueCard(s) {
     : `<button class="btn primary" data-act="openmap" data-floor="${s.floor}" data-zone="${s.zone}">Como chegar</button>`;
   const segundo = agora
     ? `<button class="btn soft" data-act="scan">${ic('qr')}Presença</button>`
-    : comInscricao(s) && !inscrito(s) && linkInscricao(s)
+    : comInscricao(s) && !inscApp(s) && !inscrito(s) && linkInscricao(s)
       ? `<a class="btn soft" href="${esc(linkInscricao(s))}" target="_blank" rel="noopener">${ic('open')}Inscrever-se</a>`
       : inscAberta(s) && !inscMinha(s)
-        ? `<button class="btn soft" data-go="inscricao" data-id="${s.id}">${ic('id')}Inscrever-se</button>`
+        ? `<button class="btn soft" ${inscDireta() ? 'data-act="insc-ja"' : 'data-go="inscricao"'} data-id="${s.id}">${ic('id')}Inscrever-se</button>`
         : !comInscricao(s) && !S.saved.has(s.id)
           ? `<button class="btn soft" data-act="save" data-id="${s.id}">${ic('bookmark')}Salvar</button>`
           : `<button class="btn soft remind-btn ${S.reminders.has(s.id) ? 'on' : ''}" data-act="remind" data-id="${s.id}" aria-pressed="${S.reminders.has(s.id)}">${ic('alarm')}${S.reminders.has(s.id) ? 'Lembrete ligado' : 'Lembrar'}</button>`;
@@ -195,9 +195,11 @@ Screens.agenda = () => {
        marcador à direita. O tipo aparece no hexágono colorido (as cores são as dos hexágonos do logo do ETAL), não em
        texto; a legenda das cores são os filtros logo acima. Vagas só aparecem quando acabando ou esgotadas. */
   const bm = (s) =>
-    comInscricao(s) || inscrito(s)
-      ? ''
-      : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
+    inscDireta() && inscAberta(s)
+      ? inscNaAgenda(s)
+      : comInscricao(s) || inscrito(s)
+        ? ''
+        : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
   const hexa = (s) =>
     `<span class="ses-hex" role="img" aria-label="${s.type}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18.5 16-9.25v18.5L0 18.5-16 9.25v-18.5Z"/></svg>${ic(iconeDe(s))}</span>`;
   const selo = (s) => {
@@ -254,7 +256,7 @@ Screens.agenda = () => {
   return {
     html: `<header class="apphead"><h1 class="title">${f === 'saved' ? 'Minha agenda' : 'Programação'}</h1><button class="iconbtn" data-act="finder" aria-label="Buscar">${ic('search')}</button></header>
       <div class="pad stack agenda">
-        <div class="days st" style="--i:0;--k:${idx}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
+        <div class="days st" style="--i:0;--k:${idx};--n:${D.days.length}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
         <p class="ag-resumo st" ${st(1)}><b>${dia.long ? dia.long.split(',')[0] : dia.week}</b><span>${list.length} ${list.length === 1 ? 'atividade' : 'atividades'}${agora ? ` · <em>${agora} agora</em>` : ''}${meus ? ` · ${meus} ${meus === 1 ? 'sua' : 'suas'}` : ''}</span></p>
         ${lugar ? `<p class="ag-lugar st" ${st(1)}>${ic('map')}<span>Só no <b>${lugar.nome}</b></span><button data-act="agendaLugar" aria-label="Mostrar todos os lugares">${ic('x')}</button></p>` : ''}
         <div class="chips ag-chips st" ${st(1)}>${filters.map(([k, t]) => `<button class="${k === f ? 'on' : ''} f-${tp(k)}" data-act="filter" data-f="${k}">${TIPOS_G.has(k) ? '<i></i>' : ''}${k === 'saved' ? ic('bookmark') : ''}${t}</button>`).join('')}</div>

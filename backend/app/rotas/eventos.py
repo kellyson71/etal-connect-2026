@@ -222,7 +222,7 @@ def _criar(db, p, dados):
         raise HTTPException(422, 'Use de 3 a 40 letras minúsculas, números ou hífens no endereço.')
     if slug in RESERVADOS:
         raise HTTPException(422, 'Este endereço é reservado. Escolha outro.')
-    e = Evento(slug=slug, criado_por=p.id, fuso=config().fuso, sigla=_curto(dados['nome']), inscricao={'modo': 'app'})
+    e = Evento(slug=slug, criado_por=p.id, fuso=config().fuso, sigla=_curto(dados['nome']), inscricao={'modo': 'agenda'})
     _editar(e, dados)
     db.add(e)
     try:
@@ -342,7 +342,7 @@ def duplicar(slug: str, n: Copia, p: Pessoa = Depends(pessoa_atual), db: Session
             arquivos.gravar(fid, caminho.read_bytes())
         e.inscricao = deepcopy(origem.inscricao)
         if origem.padrao and e.inscricao.get('link') == marca.base()['evento'].get('inscricao'):
-            e.inscricao.update(modo='app', link='')
+            e.inscricao.update(modo='agenda', link='')
         for a, data in zip(atividades, datas):
             campos = {c.name: getattr(a, c.name) for c in Atividade.__table__.columns
                       if c.name not in ('id', 'data', 'evento_id', 'extra')}

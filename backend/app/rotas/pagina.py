@@ -32,7 +32,7 @@ Filtro = Literal['', 'confirmada', 'espera', 'cancelada', 'credenciada']
 
 class InscricaoEvento(Formulario):
     campos: CamposInscricao = Field(default_factory=CamposInscricao)
-    modo: Literal['app', 'externa', 'livre'] = 'app'
+    modo: Literal['agenda', 'app', 'externa', 'livre'] = 'app'
     link: str = Field('', max_length=1000)
     espera: bool = False
     aprovacao: bool = False
@@ -89,7 +89,7 @@ def pagina(request: Request, db: Session = Depends(sessao)):
     situacao = c['modo']
     if e.situacao != 'publicado':
         situacao = 'fechada'
-    elif c['modo'] == 'app':
+    elif marca.inscreve_aqui(e):
         if prazo(c, hora):
             situacao = 'antes' if c['abre'] and hora < datetime.fromisoformat(c['abre']) else 'fechada'
         else:
@@ -123,10 +123,10 @@ def inscrever(n: Pedido, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
     return _minha(db, parte)
 
 
-def _reservar(db, e, p, n):
-    """Reserva o evento e as atividades sob a mesma trava, com ou sem login."""
+def entrar_no_evento(db, e, p, n):
+    """Inscreve a pessoa no evento, sob a trava de quem chama. As atividades ficam por conta de quem chama."""
     c = _config(e)
-    if e.situacao != 'publicado' or c['modo'] != 'app':
+    if e.situacao != 'publicado' or not marca.inscreve_aqui(e):
         raise HTTPException(409, 'Este evento não recebe inscrições pelo app.')
     erro = prazo(c, agora())
     if erro:
@@ -141,6 +141,12 @@ def _reservar(db, e, p, n):
         raise HTTPException(409, 'As vagas do evento se esgotaram.')
     parte.situacao = 'espera' if cheia or c['aprovacao'] else 'confirmada'
     parte.inscrito_em = datetime.now(ZoneInfo(e.fuso)).replace(tzinfo=None)
+    return parte
+
+
+def _reservar(db, e, p, n):
+    """Reserva o evento e as atividades sob a mesma trava, com ou sem login."""
+    parte = entrar_no_evento(db, e, p, n)
     grupos = set()
     if n.formularios.keys() - set(n.atividades):
         raise HTTPException(422, 'Escolha as atividades dos formulários enviados.')
@@ -156,7 +162,7 @@ def _reservar(db, e, p, n):
 def aberta(n: PedidoAberto, request: Request, response: Response, db: Session = Depends(sessao)):
     """Cria a inscrição sem login e entrega o link pessoal de volta."""
     e = travar(db)
-    if e.situacao != 'publicado' or e.inscricao.get('modo', 'app') != 'app' or not marca.aceita_formulario(e):
+    if e.situacao != 'publicado' or not marca.inscreve_aqui(e) or not marca.aceita_formulario(e):
         raise HTTPException(409, 'A inscrição sem login não está disponível neste evento.')
     contar('inscricao-aberta', ip_de(request), 60, janela=3600, msg='Muitas inscrições nesta rede. Tente mais tarde.')
     base = f'{passe.principal(request)}/e/{e.slug}/api/inscricao/voltar?t='

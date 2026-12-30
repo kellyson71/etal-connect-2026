@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import CountUp from '@/components/bits/CountUp';
 import { FundoVivo } from '@/components/FundoVivo';
 import { Button } from '@/components/ui/button';
-import { enderecoCurto, EXEMPLO, useDados, type Atividade, type Inscrito } from '@/lib/api';
+import { enderecoCurto, EXEMPLO, useDados, type Atividade, type Inscrito, inscreveAqui } from '@/lib/api';
 import { conta, dataLonga, diaDe, dias, hoje, mesCurto, periodo, quando, somaDias } from '@/lib/datas';
 import { PAINEL } from '@/lib/rota';
 import { cn } from '@/lib/utils';
@@ -149,8 +149,8 @@ export function Home({ as, i, saldo }: Previa & { saldo: Saldo }) {
     .sort((a, b) => b.taken / b.seats! - a.taken / a.seats!).slice(0, 4);
   const sem = e.modalidade === 'online' ? [] : as.filter((a) => !a.room && a.type !== 'Intervalo');
   const novas = saldo.curva.find((x) => x.dia === h)?.n;
-  const fechada = i.modo === 'app' && ((i.fecha && data >= i.fecha.slice(0, 16)) || (i.vagas && n >= i.vagas && !i.espera));
-  const aindaNaoAbriu = i.modo === 'app' && i.abre && data < i.abre.slice(0, 16);
+  const fechada = inscreveAqui(i.modo) && ((i.fecha && data >= i.fecha.slice(0, 16)) || (i.vagas && n >= i.vagas && !i.espera));
+  const aindaNaoAbriu = inscreveAqui(i.modo) && i.abre && data < i.abre.slice(0, 16);
   const divulgar = antes && !n;
   const pendencias = [
     ...(sem.length ? [{ texto: conta(sem.length, 'atividade', 'atividades') + ' sem local', url: caminho(base, sem[0]), Icone: MapPinOff }] : []),
@@ -194,7 +194,7 @@ export function Home({ as, i, saldo }: Previa & { saldo: Saldo }) {
         {(divulgar || rascunho) && <section className={painel}>{contagem}
           <a href={base + '/inscricao'} className={cn('mt-4 flex items-center gap-3 border-t pt-4 font-medium hover:underline', foco)}><Ticket className="size-5" />
             {i.modo === 'livre' ? 'Entrada livre' : i.modo === 'externa' ? 'Inscrição externa' : i.vagas ? conta(i.vagas, 'vaga', 'vagas') : 'Inscrição sem limite de vagas'}<ChevronRight className="ml-auto size-4" /></a>
-          {i.modo === 'app' && (i.abre || i.fecha) && <p className="mt-2 text-sm text-muted-foreground">{[i.abre && 'Abre ' + quando(i.abre), i.fecha && 'Fecha ' + quando(i.fecha)].filter(Boolean).join(' · ')}</p>}
+          {inscreveAqui(i.modo) && (i.abre || i.fecha) && <p className="mt-2 text-sm text-muted-foreground">{[i.abre && 'Abre ' + quando(i.abre), i.fecha && 'Fecha ' + quando(i.fecha)].filter(Boolean).join(' · ')}</p>}
         </section>}
         {!fim && vagas.length > 0 && <Vagas itens={vagas} />}
         {saldo.ultimas.length > 0 && <section className={painel}>

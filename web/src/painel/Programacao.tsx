@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ferramenta, programacao, useDados, type Atividade } from '@/lib/api';
+import { ferramenta, programacao, useDados, type Atividade, type FormInscricao } from '@/lib/api';
 import { conta, diaDe, hoje, listaDias, semana } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { sairPara } from '@/lib/rota';
@@ -27,6 +27,7 @@ export const vagas = (a: Atividade) =>
 export function Programacao() {
   const { evento: e, ev, q, recarregar: doEvento } = useEvento();
   const { dados, erro, recarregar } = useDados(() => programacao(ev), [ev]);
+  const { dados: inscricao } = useDados(() => ev.get<FormInscricao>('/org/inscricao'), [ev]);
   const botao = useRef<HTMLButtonElement>(null);
   const [dia, setDia] = useState(e.inicio);
   const [aberta, setAberta] = useState<Atividade | Rascunho | null>(null);
@@ -121,6 +122,7 @@ export function Programacao() {
           </p>
         ))}
         <Grade
+          pedeInscricao={inscricao?.modo === 'agenda'}
           previa={previa}
           selecionada={previa?.id}
           as={dados}
@@ -154,6 +156,7 @@ export function Programacao() {
           rascunho={'id' in aberta ? undefined : aberta}
           ds={ds}
           todas={dados}
+          pedeInscricao={inscricao?.modo === 'agenda'}
           fechar={fechar}
           salvo={async (d) => {
             if (d) setDia(d);

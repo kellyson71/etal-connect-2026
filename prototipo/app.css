@@ -1017,7 +1017,7 @@ svg.swap {
 .days {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--n, 3), 1fr);
   gap: 8px;
 }
 .days button {
@@ -1053,7 +1053,7 @@ svg.swap {
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc((100% - 16px) / 3);
+  width: calc((100% - (var(--n, 3) - 1) * 8px) / var(--n, 3));
   border-radius: calc(16px * var(--rk, 1));
   background: var(--navy);
   transform: translateX(calc(var(--k) * (100% + 8px)));
@@ -17206,6 +17206,39 @@ a.org-cta {
 }
 :root[data-theme='dark'] .cp-ctf .cp-hex {
   background: #1d4a52;
+}
+
+/* "Inscrever" no cartão da agenda (inscrição direto no app) */
+.insc-ja {
+  flex: none;
+  align-self: center;
+  min-height: 40px;
+  margin-right: 6px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.insc-ja[aria-busy] {
+  opacity: 0.55;
+}
+.insc-ja.cheio {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  background: none;
+  color: var(--muted);
+}
+.insc-form .field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
 }
 
 /* ===== estilos/99-cadastro-suap.css ===== */

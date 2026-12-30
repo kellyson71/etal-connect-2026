@@ -41,6 +41,7 @@ export function Pagina() {
   if (erro) return <main className="mx-auto max-w-lg px-5 pt-[18vh]"><h1 className="mb-3 text-3xl">{erro.status === 404 ? 'Este evento não existe ou ainda não foi publicado' : 'Não deu para abrir a inscrição'}</h1><p className="mb-6">{erro.status === 404 ? 'Confira o endereço com quem mandou o link.' : erro.message}</p><Button variant="outline" onClick={recarregar}>Tentar de novo</Button></main>;
   if (!d) return <p className="abrindo p-8 text-muted-foreground" role="status">Abrindo…</p>;
   const { evento: e, inscricao: i, minhaInscricao: minha } = d;
+  const abrirApp = <Button asChild size="lg" className="h-12 rounded-xl bg-ev px-7 text-base text-ev-tinta hover:bg-ev/90"><a href="./">Abrir o app</a></Button>;
   const inscrita = minha && minha.situacao !== 'cancelada';
   return (
     <div style={corVars(e.cor)} className="min-h-dvh">
@@ -60,6 +61,7 @@ export function Pagina() {
           : i.situacao === 'antes' ? <Recado t={`A inscrição abre em ${quando(i.abre).replace(', ', ', às ')}`} />
           : i.situacao === 'fechada' ? <Recado t="A inscrição está fechada"><Button asChild variant="outline" className="h-11 bg-white"><a href="./">Ver a programação</a></Button></Recado>
           : i.situacao === 'esgotada' ? <Recado t="As vagas acabaram"><Button asChild variant="outline" className="h-11 bg-white"><a href="./">Ver a programação</a></Button></Recado>
+          : i.modo === 'agenda' && i.comConta && !i.semLogin ? <Recado t="Escolha as atividades na agenda do app">{abrirApp}</Recado>
           : <Formulario d={d} eu={eu.dados} reler={async () => { await Promise.all([eu.recarregar(), recarregar()]); }} pronto={async () => { setAcabou(true); await recarregar(); }} />}
       </main>
     </div>
@@ -75,7 +77,7 @@ function Formulario({ d, eu, reler, pronto }: { d: Dados; eu: { nome: string } |
   const [ruim, setRuim] = useState('');
   const [indo, setIndo] = useState(false);
   const [entrar, setEntrar] = useState(false);
-  const [deFora, setDeFora] = useState(() => new URLSearchParams(location.search).get('como') === 'formulario');
+  const [deFora, setDeFora] = useState(() => i.modo === 'agenda' || new URLSearchParams(location.search).get('como') === 'formulario');
   const escolhe = !!i.semLogin && !!i.comConta && !eu;
   const semLogin = !!i.semLogin && !eu && (deFora || !i.comConta);
   // Com login, o que a conta já tem não é pedido de novo. Sem login, a própria pessoa conta quem é.
@@ -110,7 +112,7 @@ function Formulario({ d, eu, reler, pronto }: { d: Dados; eu: { nome: string } |
       <form noValidate onSubmit={(x) => { x.preventDefault(); enviar(); }} className="grid gap-6">
         {espera && <p className="rounded-2xl bg-[#fdeccd] px-5 py-4 text-[#5a3100]">Vagas esgotadas. Entre na lista de espera.</p>}
         {escolhe && <div role="radiogroup" aria-label="Como você vai se inscrever" className="placa grid grid-cols-2 gap-2 p-2">
-          {([[false, 'Tenho conta', UserRound], [true, 'Sou de fora', ClipboardList]] as const).map(([v, t, Ic]) => <button key={t} type="button" role="radio" aria-checked={deFora === v} onClick={() => { setDeFora(v); setErro(''); }} className="flex h-16 items-center justify-center gap-3 rounded-2xl text-lg font-semibold outline-ring transition-colors hover:bg-secondary/60 focus-visible:outline-3 aria-checked:bg-ev aria-checked:text-ev-tinta max-sm:text-base"><Ic aria-hidden className="size-5.5" />{t}</button>)}</div>}
+          {([[false, 'Tenho conta', UserRound], [true, 'Sou de fora', ClipboardList]] as const).map(([v, t, Ic]) => <button key={t} type="button" role="radio" aria-checked={deFora === v} onClick={() => { if (!v && i.modo === 'agenda') { location.href = './'; return; } setDeFora(v); setErro(''); }} className="flex h-16 items-center justify-center gap-3 rounded-2xl text-lg font-semibold outline-ring transition-colors hover:bg-secondary/60 focus-visible:outline-3 aria-checked:bg-ev aria-checked:text-ev-tinta max-sm:text-base"><Ic aria-hidden className="size-5.5" />{t}</button>)}</div>}
         {as.length > 0 && <section className="placa p-5 sm:p-8"><h2 className="text-2xl sm:text-3xl">O que você quer fazer?</h2>
           {dias.map((dia) => <div key={dia} className="mt-7"><h3 className="mb-3 font-sans text-base font-semibold text-muted-foreground first-letter:uppercase">{dataLonga(dia)}</h3><div className="grid gap-2.5">{as.filter((a) => a.date === dia).map((a) => <Opcao key={a.id} a={a} escolhida={r.atividades.includes(a.id)} choca={escolhidas.find((b) => bate(a, b) && grupo(a) !== grupo(b))} troca={() => troca(a)}>
             {(a.inscricao!.perguntas || []).map((p) => <Resposta key={p.id} p={p} id={`${a.id}-${p.id}`} ruim={ruim === `${a.id}-${p.id}`} valor={r.porAtividade[a.id]?.[p.id]} mudar={(v) => setR((x) => ({ ...x, porAtividade: { ...x.porAtividade, [a.id]: { ...x.porAtividade[a.id], [p.id]: v } } }))} />)}</Opcao>)}</div></div>)}</section>}

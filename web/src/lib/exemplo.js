@@ -50,7 +50,7 @@ const gente = (n) =>
     };
   });
 const P = { 'semana-de-quimica': gente(134), 'robotica-na-escola': [], etal: [] };
-const insc = (o) => ({ modo: 'app', link: '', abre: null, fecha: null, vagas: null, espera: true, aprovacao: false, perguntas: [], mensagem: '', ...o });
+const insc = (o) => ({ modo: 'agenda', link: '', abre: null, fecha: null, vagas: null, espera: true, aprovacao: false, perguntas: [], mensagem: '', ...o });
 const I = {
   'semana-de-quimica': insc({ abre: `${somaDias(H, -14)}T08:00`, fecha: `${somaDias(H, 20)}T23:59`, vagas: 200, perguntas: [
     { id: 'camiseta', rotulo: 'Tamanho da camiseta', ajuda: '', tipo: 'escolha', obrigatoria: true, opcoes: ['P', 'M', 'G', 'GG'] },
@@ -77,7 +77,7 @@ function rotaEvento(slug, c, m, b, q) {
   const id = c.split('/').at(-1);
   if (c === '/programacao') return { sessions: as };
   if (c === '/eu') return { person: { name: 'Helena Marques' } };
-  if (c === '/pagina') return { evento: sai(e), atividades: as, inscricao: { ...I[slug], ocupadas: P[slug].length, situacao: I[slug].modo === 'app' ? 'aberta' : I[slug].modo }, minhaInscricao: MINHA[slug] || null };
+  if (c === '/pagina') return { evento: sai(e), atividades: as, inscricao: { ...I[slug], ocupadas: P[slug].length, situacao: ['agenda', 'app'].includes(I[slug].modo) ? 'aberta' : I[slug].modo }, minhaInscricao: MINHA[slug] || null };
   if (c === '/eu/inscricao') {
     if (m === 'DELETE') MINHA[slug] = null;
     else MINHA[slug] = { situacao: I[slug].aprovacao ? 'espera' : 'confirmada', respostas: b.respostas, atividades: b.atividades, inscritoEm: new Date().toISOString(), conflitos: [] };

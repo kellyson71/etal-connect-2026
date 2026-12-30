@@ -134,6 +134,11 @@ def sem_login(e) -> bool:
     return not any(ligados[m] for m in PADRAO_METODOS)
 
 
+def inscreve_aqui(e) -> bool:
+    """A inscrição é nossa: direto na agenda do app ('agenda') ou por formulário ('app'). Fora disso, outro site ou livre."""
+    return e.inscricao.get('modo', 'app') in ('agenda', 'app')
+
+
 def aceita_formulario(e) -> bool:
     """Quem é de fora se inscreve só com o formulário: login.metodos.formulario, ou quando não há login nenhum."""
     return sem_login(e) or bool(do_evento(e)['login'].get('metodos', {}).get('formulario'))

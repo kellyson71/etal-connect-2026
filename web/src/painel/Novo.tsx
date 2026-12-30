@@ -88,7 +88,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
     try {
       const f = await ev.get<FormInscricao>('/org/inscricao');
       const campos = Object.fromEntries(CAMPOS.map(([k]) => [k, entra.campos.includes(k)])) as Campos;
-      await ev.put('/org/inscricao', { ...f, modo: 'app', campos, perguntas: entra.perguntas });
+      await ev.put('/org/inscricao', { ...f, modo: 'agenda', campos, perguntas: entra.perguntas });
     } catch { falhou.push('o formulário'); }
     if (proprio && dominio) try { await ev.put('/org/dominio', { dominio }); } catch (y) { falhou.push(`o domínio (${mensagem(y)})`); }
     if (falhou.length) toast.error(`O evento foi criado, mas faltou salvar ${falhou.join(' e ')}. Refaça em Ajustes.`, { duration: 9000 });

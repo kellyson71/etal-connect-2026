@@ -341,7 +341,7 @@ def metodos(db: Session = Depends(sessao)):
     # Na apresentação, o SUAP segue pedindo matrícula e senha (simulacao.senha_de_teste).
     pagina = prontas.pop('suap') and not entradas['suap']['simulada']
     e = atual.get()
-    formulario = bool(e and e.situacao == 'publicado' and e.inscricao.get('modo', 'app') == 'app' and marca.aceita_formulario(e))
+    formulario = bool(e and e.situacao == 'publicado' and marca.inscreve_aqui(e) and marca.aceita_formulario(e))
     return {'instituicao': m['instituicao'], 'pagina': pagina, 'formulario': formulario,
             'suap': (entradas['suap']['outra'] or {}).get('sigla'), 'email': m['email'], **prontas,
             'nomes': {n: entradas[n]['nome'] for n in ('microsoft', 'sigaa', 'cafe')},

@@ -2566,7 +2566,7 @@ function destaqueCard(s) {
       ? `<span class="tag ok">${ic('check')}Inscrito</span>`
       : S.saved.has(s.id)
         ? `<span class="tag salva">${ic('bookmark')}Na sua agenda</span>`
-        : comInscricao(s)
+        : comInscricao(s) && !inscApp(s)
           ? `<span class="tag">Inscrição no SUAP</span>`
           : inscApp(s)
             ? `<span class="tag">Inscrição pelo app</span>`
@@ -2576,10 +2576,10 @@ function destaqueCard(s) {
     : `<button class="btn primary" data-act="openmap" data-floor="${s.floor}" data-zone="${s.zone}">Como chegar</button>`;
   const segundo = agora
     ? `<button class="btn soft" data-act="scan">${ic('qr')}Presença</button>`
-    : comInscricao(s) && !inscrito(s) && linkInscricao(s)
+    : comInscricao(s) && !inscApp(s) && !inscrito(s) && linkInscricao(s)
       ? `<a class="btn soft" href="${esc(linkInscricao(s))}" target="_blank" rel="noopener">${ic('open')}Inscrever-se</a>`
       : inscAberta(s) && !inscMinha(s)
-        ? `<button class="btn soft" data-go="inscricao" data-id="${s.id}">${ic('id')}Inscrever-se</button>`
+        ? `<button class="btn soft" ${inscDireta() ? 'data-act="insc-ja"' : 'data-go="inscricao"'} data-id="${s.id}">${ic('id')}Inscrever-se</button>`
         : !comInscricao(s) && !S.saved.has(s.id)
           ? `<button class="btn soft" data-act="save" data-id="${s.id}">${ic('bookmark')}Salvar</button>`
           : `<button class="btn soft remind-btn ${S.reminders.has(s.id) ? 'on' : ''}" data-act="remind" data-id="${s.id}" aria-pressed="${S.reminders.has(s.id)}">${ic('alarm')}${S.reminders.has(s.id) ? 'Lembrete ligado' : 'Lembrar'}</button>`;
@@ -2712,9 +2712,11 @@ Screens.agenda = () => {
        marcador à direita. O tipo aparece no hexágono colorido (as cores são as dos hexágonos do logo do ETAL), não em
        texto; a legenda das cores são os filtros logo acima. Vagas só aparecem quando acabando ou esgotadas. */
   const bm = (s) =>
-    comInscricao(s) || inscrito(s)
-      ? ''
-      : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
+    inscDireta() && inscAberta(s)
+      ? inscNaAgenda(s)
+      : comInscricao(s) || inscrito(s)
+        ? ''
+        : `<button class="bm ${S.saved.has(s.id) ? 'on' : ''}" data-act="save" data-id="${s.id}" aria-label="${S.saved.has(s.id) ? 'Remover dos salvos' : 'Salvar'}">${ic('bookmark')}</button>`;
   const hexa = (s) =>
     `<span class="ses-hex" role="img" aria-label="${s.type}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18.5 16-9.25v18.5L0 18.5-16 9.25v-18.5Z"/></svg>${ic(iconeDe(s))}</span>`;
   const selo = (s) => {
@@ -2771,7 +2773,7 @@ Screens.agenda = () => {
   return {
     html: `<header class="apphead"><h1 class="title">${f === 'saved' ? 'Minha agenda' : 'Programação'}</h1><button class="iconbtn" data-act="finder" aria-label="Buscar">${ic('search')}</button></header>
       <div class="pad stack agenda">
-        <div class="days st" style="--i:0;--k:${idx}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
+        <div class="days st" style="--i:0;--k:${idx};--n:${D.days.length}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
         <p class="ag-resumo st" ${st(1)}><b>${dia.long ? dia.long.split(',')[0] : dia.week}</b><span>${list.length} ${list.length === 1 ? 'atividade' : 'atividades'}${agora ? ` · <em>${agora} agora</em>` : ''}${meus ? ` · ${meus} ${meus === 1 ? 'sua' : 'suas'}` : ''}</span></p>
         ${lugar ? `<p class="ag-lugar st" ${st(1)}>${ic('map')}<span>Só no <b>${lugar.nome}</b></span><button data-act="agendaLugar" aria-label="Mostrar todos os lugares">${ic('x')}</button></p>` : ''}
         <div class="chips ag-chips st" ${st(1)}>${filters.map(([k, t]) => `<button class="${k === f ? 'on' : ''} f-${tp(k)}" data-act="filter" data-f="${k}">${TIPOS_G.has(k) ? '<i></i>' : ''}${k === 'saved' ? ic('bookmark') : ''}${t}</button>`).join('')}</div>
@@ -3145,7 +3147,7 @@ Screens.activity = ({ id }) => {
       : '';
   return {
     mount: mountThumb(s),
-    html: `${header('', { right: comInscricao(s) || inscrito(s) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
+    html: `${header('', { right: comInscricao(s) || inscrito(s) || (inscDireta() && inscAberta(s)) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
       <div class="pad stack detail detalhe-v2">
         <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(icone)}${esc(s.type)}</span>
         <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
@@ -5877,6 +5879,43 @@ Screens.tournament = ({ id }) => {
    inscrições por grupo: atividades do mesmo grupo (os dois turnos da competição de programação) aceitam uma só. */
 const INSC_LOCAL = 'etal-inscricoes';
 S.compInsc = {};
+/* Modo "Direto no app": um toque na agenda inscreve na atividade e, na primeira vez, no evento. Vem de /api/pagina. */
+let inscEvento = null;
+const inscDireta = () => inscEvento?.inscricao.modo === 'agenda';
+const inscNoEvento = () => ['confirmada', 'espera'].includes(inscEvento?.minhaInscricao?.situacao);
+const INSC_DADOS = {
+  email: ['E-mail', 'type="email" autocomplete="email" maxlength="254"'],
+  matricula: ['Matrícula', 'maxlength="40" autocomplete="off"'],
+  curso: ['Curso', 'maxlength="200"'],
+  instituicao: ['Instituição', 'maxlength="200" autocomplete="organization"'],
+  telefone: [
+    'Telefone com DDD',
+    'type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="(84) 99999-9999"',
+  ],
+  idade: ['Idade', 'type="number" inputmode="numeric" min="1" max="120"'],
+  nascimento: ['Data de nascimento', 'type="date" autocomplete="bday"'],
+  nacionalidade: ['Nacionalidade', 'maxlength="80"'],
+  cidade: ['Cidade', 'maxlength="120" autocomplete="address-level2"'],
+  genero: ['Gênero', ['Feminino', 'Masculino', 'Não binário', 'Outro', 'Prefiro não dizer']],
+  escolaridade: [
+    'Escolaridade',
+    ['Ensino fundamental', 'Ensino médio', 'Ensino técnico', 'Ensino superior', 'Pós-graduação'],
+  ],
+};
+/* o que o evento pede e a conta ainda não tem; depois da primeira inscrição, nada */
+const inscFaltam = () =>
+  !inscDireta() || inscNoEvento()
+    ? []
+    : Object.keys(INSC_DADOS).filter((k) => inscEvento.inscricao.campos?.[k] && !inscEvento.meusDados?.[k]);
+const inscPergEvento = () => (inscDireta() && !inscNoEvento() ? inscEvento.inscricao.perguntas || [] : []);
+/* sem nada para responder, o toque já inscreve */
+const inscUmToque = (x) => {
+  const c = inscApp(x);
+  return (
+    inscDireta() &&
+    !(c.campos || c.regulamento || c.perguntas?.length || inscFaltam().length || inscPergEvento().length)
+  );
+};
 const inscApp = (x) => (x && x.inscricao && typeof x.inscricao === 'object' ? x.inscricao : null);
 const inscGrupo = (x) => inscApp(x)?.grupo || x.id;
 const inscIrmas = (x) =>
@@ -5885,7 +5924,14 @@ const inscIrmas = (x) =>
     .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
 /* a inscrição da pessoa no grupo da atividade (em qualquer turno) */
 const inscMinha = (x) => (inscApp(x) && S.compInsc[inscGrupo(x)]) || null;
-const inscAberta = (x) => !!inscApp(x) && !isNow(x) && !acabou(x);
+const inscAberta = (x) =>
+  !!inscApp(x) &&
+  inscApp(x).aberta !== false &&
+  !isNow(x) &&
+  !acabou(x) &&
+  (!inscDireta() ||
+    ['aberta', 'espera'].includes(inscEvento.inscricao.situacao) ||
+    (inscEvento.inscricao.situacao === 'esgotada' && inscNoEvento()));
 /* vagas que restam (null quando a competição não tem limite); `ocupadas` vem da programação do servidor */
 const inscVagas = (x) => {
   const c = inscApp(x);
@@ -5932,7 +5978,8 @@ async function inscCarregar() {
     return;
   }
   try {
-    const r = await API.get('/api/eu/inscricoes');
+    const [r, ev] = await Promise.all([API.get('/api/eu/inscricoes'), API.get('/api/pagina').catch(() => null)]);
+    inscEvento = ev;
     S.compInsc = Object.fromEntries((r.inscricoes || []).map((i) => [i.group, i]));
     if (S.auth && ['activity', 'inscricao', 'agenda', 'home'].includes(top().s)) rerender();
   } catch (_) {
@@ -5978,14 +6025,68 @@ function inscBloco(s) {
     }`;
   if (inscAberta(s) && inscLotada(s))
     return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>Vagas esgotadas</b><small>Todas as vagas deste horário foram preenchidas.${inscIrmas(s).some((y) => y.id !== s.id && inscAberta(y) && !inscLotada(y)) ? ' Ainda há vagas no outro turno.' : ''}</small></span></div>`;
+  if (inscDireta() && inscAberta(s)) return '';
   return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${inscAberta(s) ? `Inscrição pelo app${inscVagas(s) != null ? ` · ${inscVagasTxt(s)}` : ''}` : 'Inscrições encerradas'}</b><small>${inscAberta(s) ? 'Nome e matrícula já vêm do seu login. Responda as perguntas e confirme; dá para mudar até a atividade começar.' : 'A atividade já começou.'}</small></span></div>`;
 }
 
 /* Botão de baixo no detalhe: inscrever-se ou ver a inscrição, enquanto as inscrições estão abertas */
 const inscBotao = (s) =>
-  inscAberta(s) && !(inscLotada(s) && !inscMinha(s))
-    ? `<button class="btn ${inscMinha(s) ? 'soft' : 'primary'} big" data-go="inscricao" data-id="${s.id}">${ic('id')}${!inscMinha(s) ? 'Inscrever-se' : inscMinha(s).role === 'integrante' ? 'Ver inscrição' : 'Ver ou mudar inscrição'}</button>`
-    : '';
+  inscDireta() && inscAberta(s) && inscMinha(s)?.activity === s.id && inscUmToque(s) && inscIrmas(s).length < 2
+    ? `<button class="btn soft big" data-act="insc-cancelar" data-id="${s.id}">Cancelar inscrição</button>`
+    : inscDireta() && inscAberta(s) && !inscMinha(s) && !inscLotada(s)
+      ? `<button class="btn primary big" data-act="insc-ja" data-id="${s.id}">${ic('check')}Inscrever-se</button>`
+      : inscAberta(s) && !(inscLotada(s) && !inscMinha(s))
+        ? `<button class="btn ${inscMinha(s) ? 'soft' : 'primary'} big" data-go="inscricao" data-id="${s.id}">${ic('id')}${!inscMinha(s) ? 'Inscrever-se' : inscMinha(s).role === 'integrante' ? 'Ver inscrição' : 'Ver ou mudar inscrição'}</button>`
+        : '';
+
+/* Na agenda: inscrever direto do cartão. Já inscrito aparece no selo. */
+const inscNaAgenda = (s) =>
+  !inscAberta(s) || inscMinha(s)
+    ? ''
+    : inscLotada(s)
+      ? '<span class="insc-ja cheio">Esgotado</span>'
+      : `<button class="insc-ja" data-act="insc-ja" data-id="${s.id}" aria-label="Inscrever-se em ${esc(s.title)}">Inscrever</button>`;
+
+/* Pergunta do evento ou da atividade, com o mesmo formato que o servidor confere */
+function inscPergunta(p, de) {
+  const n = `${de}:${p.id}`;
+  const req = p.obrigatoria ? 'required' : '';
+  const rot = `${esc(p.rotulo)}${p.obrigatoria ? '' : ' <small>(opcional)</small>'}`;
+  const ops = (tipo, lista) =>
+    `<fieldset class="insc-opcoes"><legend>${rot}</legend>${lista.map(([v, t]) => `<label><input type="${tipo}" name="${esc(n)}" value="${esc(v)}" ${tipo === 'radio' ? req : ''}><span><b>${esc(t)}</b></span></label>`).join('')}</fieldset>`;
+  if (p.tipo === 'escolha' || p.tipo === 'varias')
+    return ops(
+      p.tipo === 'varias' ? 'checkbox' : 'radio',
+      p.opcoes.map((o) => [o, o]),
+    );
+  if (p.tipo === 'sim_nao')
+    return ops('radio', [
+      ['sim', 'Sim'],
+      ['nao', 'Não'],
+    ]);
+  if (p.tipo === 'longo')
+    return `<label class="field"><span>${rot}</span><textarea name="${esc(n)}" rows="3" maxlength="5000" ${req}></textarea></label>`;
+  const tipo = { numero: 'type="number" step="any"', telefone: 'type="tel" inputmode="tel" maxlength="24"' }[p.tipo];
+  return `<label class="field"><span>${rot}</span><input name="${esc(n)}" ${tipo || 'maxlength="500"'} ${req}></label>`;
+}
+function inscRespostas(f, lista, de) {
+  const out = {};
+  (lista || []).forEach((p) => {
+    const els = [...f.elements].filter((el) => el.name === `${de}:${p.id}`);
+    const marcados = els.filter((el) => el.checked).map((el) => el.value);
+    const v =
+      p.tipo === 'varias'
+        ? marcados
+        : p.tipo === 'escolha'
+          ? marcados[0]
+          : p.tipo === 'sim_nao'
+            ? marcados[0] && marcados[0] === 'sim'
+            : els[0]?.value.trim();
+    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) return;
+    out[p.id] = p.tipo === 'numero' ? Number(v) : v;
+  });
+  return out;
+}
 
 const inscCampoTxt = (id, rot, attrs = '') =>
   `<label class="field" for="${id}"><span>${rot}</span><input id="${id}" ${attrs}></label>`;
@@ -6030,6 +6131,18 @@ Screens.inscricao = ({ id }) => {
       : '';
   const form = `<form class="insc-form stack" data-form="inscricao" data-id="${s.id}" novalidate>
       ${turnos}
+      ${inscFaltam()
+        .map((k) => {
+          const [rot, a] = INSC_DADOS[k];
+          return Array.isArray(a)
+            ? sel(`ev-${k}`, rot, a, '')
+            : inscCampoTxt(`insc-ev-${k}`, rot, `name="ev-${k}" ${a} required`);
+        })
+        .join('')}
+      ${inscPergEvento()
+        .map((p) => inscPergunta(p, 'evento'))
+        .join('')}
+      ${(c.perguntas || []).map((p) => inscPergunta(p, 'ativ')).join('')}
       ${campos.includes('curso') ? sel('curso', 'Curso', c.cursos || [], d.curso || inscCursoSuap(c.cursos || [])) : ''}
       ${campos.includes('turno') ? sel('turno', 'Turno em que você estuda', c.turnos || [], d.turno) : ''}
       ${
@@ -6047,7 +6160,7 @@ Screens.inscricao = ({ id }) => {
       }
       ${campos.includes('contato') ? inscCampoTxt('insc-contato', 'WhatsApp ou e-mail para contato', `name="contato" maxlength="120" required value="${esc(d.contato || '')}" placeholder="É por aqui que avisamos quem ganhou"`) : ''}
       ${c.regulamento ? `<a class="insc-regulamento" href="${esc(assetUrl(c.regulamento))}" target="_blank" rel="noopener">${ic('open')}<span><b>Regulamento</b><small>Leia antes de confirmar</small></span></a>` : ''}
-      <label class="insc-aceite"><input type="checkbox" name="aceite" ${i ? 'checked' : ''} required><span>Li o regulamento e aceito as regras</span></label>
+      ${c.campos || c.regulamento ? `<label class="insc-aceite"><input type="checkbox" name="aceite" ${i ? 'checked' : ''} required><span>Li o regulamento e aceito as regras</span></label>` : ''}
       <button class="btn primary big" type="submit">${ic('check')}${i ? 'Salvar mudanças' : 'Confirmar inscrição'}</button>
       ${i ? `<button class="btn soft insc-cancelar" type="button" data-act="insc-cancelar" data-id="${i.activity}">Cancelar inscrição</button>` : ''}
     </form>`;
@@ -6079,6 +6192,58 @@ document.addEventListener('change', (e) => {
     if (el) el.required = equipe;
   });
 });
+
+/* Guarda a inscrição que voltou do servidor e acerta as vagas na tela */
+function inscRegistrar(s, feita) {
+  const grupo = inscGrupo(s);
+  const antes = S.compInsc[grupo];
+  const atividade = feita.activity;
+  S.compInsc[grupo] = feita;
+  if (antes) inscContar(antes.activity, -inscPessoas(antes.data));
+  inscContar(atividade, inscPessoas(feita.data));
+  if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
+  S.saved.add(atividade);
+  if (inscEvento && feita.situacao)
+    inscEvento.minhaInscricao = { ...inscEvento.minhaInscricao, situacao: feita.situacao };
+}
+function inscContar(id, delta) {
+  const x = byId(id);
+  const c = inscApp(x);
+  if (!c) return;
+  c.ocupadas = Math.max(0, (c.ocupadas || 0) + delta);
+  if (inscDireta()) x.taken = Math.max(0, (x.taken || 0) + delta);
+}
+const inscAviso = (feita, primeira) =>
+  primeira && feita.situacao === 'espera'
+    ? inscEvento.inscricao.aprovacao
+      ? 'Pedido enviado, a organização vai confirmar'
+      : 'Você está na lista de espera'
+    : feita.conflitos?.some((par) => par.includes(feita.activity))
+      ? 'Inscrito. Há outra atividade neste horário'
+      : 'Inscrição feita';
+
+ACOES['insc-ja'] = async (el) => {
+  const s = byId(el.dataset.id);
+  if (!s || el.dataset.busy) return;
+  if (!inscUmToque(s)) {
+    push('inscricao', { id: s.id });
+    return;
+  }
+  el.dataset.busy = '1';
+  el.setAttribute('aria-busy', 'true');
+  const primeira = !inscNoEvento();
+  try {
+    const feita = await API.put(`/api/eu/inscricoes/${encodeURIComponent(s.id)}`, {});
+    inscRegistrar(s, feita);
+    medir('inscricao_feita', { competicao: inscGrupo(s), atividade: s.id, modalidade: 'individual' });
+    buzz?.([20, 40, 20]);
+    toast(inscAviso(feita, primeira));
+  } catch (x) {
+    toast(x.message || 'Não foi possível fazer a inscrição.');
+    inscCarregar();
+  }
+  rerender();
+};
 
 document.addEventListener('submit', async (e) => {
   const f = e.target;
@@ -6122,9 +6287,16 @@ document.addEventListener('submit', async (e) => {
         : [],
     contato: v('contato'),
     aceite: !!f.elements.aceite?.checked,
+    respostas: inscRespostas(f, inscApp(s).perguntas, 'ativ'),
   };
+  if (inscDireta() && !inscNoEvento())
+    corpo.evento = {
+      dados: Object.fromEntries(inscFaltam().map((k) => [k, v(`ev-${k}`)])),
+      respostas: inscRespostas(f, inscPergEvento(), 'evento'),
+    };
   const grupo = inscGrupo(s);
   const antes = S.compInsc[grupo];
+  const primeira = inscDireta() && !inscNoEvento();
   let feita;
   f.dataset.busy = '1';
   try {
@@ -6150,15 +6322,7 @@ document.addEventListener('submit', async (e) => {
     toast(x.message || 'Não foi possível fazer a inscrição.');
     return;
   }
-  S.compInsc[grupo] = feita;
-  const conta = (id, delta) => {
-    const c = inscApp(byId(id));
-    if (c) c.ocupadas = Math.max(0, (c.ocupadas || 0) + delta);
-  };
-  if (antes) conta(antes.activity, -inscPessoas(antes.data));
-  conta(atividade, inscPessoas(feita.data));
-  if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
-  S.saved.add(atividade);
+  inscRegistrar(s, feita);
   if (!API) inscGuardarLocal();
   medir(antes ? 'inscricao_alterada' : 'inscricao_feita', {
     competicao: grupo,
@@ -6166,7 +6330,7 @@ document.addEventListener('submit', async (e) => {
     modalidade: modalidade || 'individual',
   });
   buzz?.([20, 40, 20]);
-  toast(antes ? 'Inscrição atualizada' : 'Inscrição feita');
+  toast(antes ? 'Inscrição atualizada' : inscAviso(feita, primeira));
   ACOES.back();
 });
 
@@ -6190,13 +6354,14 @@ ACOES['insc-cancelar'] = async (el) => {
     return;
   }
   const antes = S.compInsc[inscGrupo(s)];
-  if (antes) inscApp(s).ocupadas = Math.max(0, (inscApp(s).ocupadas || 0) - inscPessoas(antes.data));
+  if (antes) inscContar(s.id, -inscPessoas(antes.data));
   delete S.compInsc[inscGrupo(s)];
   S.saved.delete(s.id);
   medir('inscricao_cancelada', { competicao: inscGrupo(s), atividade: s.id });
   if (!API) inscGuardarLocal();
   toast('Inscrição cancelada');
-  ACOES.back();
+  if (top().s === 'inscricao') ACOES.back();
+  else rerender();
 };
 
 /* No início, logo abaixo do crachá: as competições com inscrição aberta em que a pessoa ainda não entrou, no mesmo
@@ -6208,20 +6373,21 @@ function inscBanner() {
     if (inscAberta(x) && !inscMinha(x) && !grupos.has(inscGrupo(x))) grupos.set(inscGrupo(x), x);
   });
   if (!grupos.size) return '';
-  const linhas = [...grupos.values()].map((x) => {
+  const direta = inscDireta();
+  const linhas = [...grupos.values()].slice(0, direta ? 3 : undefined).map((x) => {
     const turnos = inscIrmas(x).filter((y) => inscAberta(y) && !inscLotada(y));
     const alvo = turnos[0] || x;
     const quando = turnos.length
       ? `${dayOf(x.day).week} ${turnos.map((y) => inscHora(y.time)).join(' ou ')}`
       : 'Vagas esgotadas';
     const vagas = turnos.reduce((n, y) => (inscVagas(y) == null ? n : (n ?? 0) + inscVagas(y)), null);
-    return `<li><button class="cp-linha cp-${esc(x.icon || 'desafio')}" data-go="inscricao" data-id="${alvo.id}" ${turnos.length ? '' : 'disabled'}>
+    return `<li><button class="cp-linha cp-${esc(x.icon || 'desafio')}" data-go="${direta ? 'activity' : 'inscricao'}" data-id="${alvo.id}" ${turnos.length ? '' : 'disabled'}>
         <span class="cp-hex" aria-hidden="true">${ic(iconeDe(x))}</span>
         <span class="cp-tx"><b>${esc(x.title.split(' · ')[0])}</b><small>${esc(quando)}${inscApp(x).chamada ? ` · ${esc(inscApp(x).chamada)}` : ''}</small>${vagas != null && turnos.length ? `<em>${vagas} ${vagas === 1 ? 'vaga' : 'vagas'}</em>` : ''}</span>
         <span class="cp-ir">${turnos.length ? 'Inscrever' : ''}</span>
       </button></li>`;
   });
-  return `<section class="competicoes st" ${st(1)} aria-labelledby="cp-tit"><div class="sec"><h2 id="cp-tit">Competições</h2><span>Inscrição pelo app</span></div><ul class="cp-lista">${linhas.join('')}</ul></section>`;
+  return `<section class="competicoes st" ${st(1)} aria-labelledby="cp-tit"><div class="sec"><h2 id="cp-tit">${direta ? 'Inscrições abertas' : 'Competições'}</h2>${direta ? '<button data-act="tab" data-tab="agenda">Ver agenda</button>' : '<span>Inscrição pelo app</span>'}</div><ul class="cp-lista">${linhas.join('')}</ul></section>`;
 }
 
 /* Link do site (?inscrever=<id>): depois do login, o formulário abre direto, por cima do início; ao confirmar ou

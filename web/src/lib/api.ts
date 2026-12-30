@@ -37,7 +37,8 @@ export type Campos = Record<Campo, boolean>;
 export type DadosDaPessoa = Partial<Record<keyof Campos, string | null>>;
 export type FormInscricao = {
   campos?: Campos;
-  modo: 'app' | 'externa' | 'livre'; link: string; abre: string | null; fecha: string | null; vagas: number | null;
+  /** agenda: direto no app; app: por formulário. */
+  modo: 'agenda' | 'app' | 'externa' | 'livre'; link: string; abre: string | null; fecha: string | null; vagas: number | null;
   espera: boolean; aprovacao: boolean; perguntas: Pergunta[]; mensagem: string;
 };
 export type Plataforma = { nome: string; dominioBase: string | null; podeCriar: boolean; podePublicar: boolean; administra: boolean; pessoa: Conta | null };
@@ -123,3 +124,6 @@ export const corVars = (c?: string | null) => ({ '--ev': corDeTela(c), '--ev-tin
 export const enderecoCurto = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 /** Ferramentas que ainda moram no painel anterior, abertas já no evento certo. */
 export const ferramenta = (e: Evento, secao: string) => `${EXEMPLO ? '' : e.urlCaminho}admin.html#${secao}`;
+
+/** A inscrição acontece aqui, na agenda do app ou por formulário. */
+export const inscreveAqui = (modo: FormInscricao['modo']) => modo === 'agenda' || modo === 'app';

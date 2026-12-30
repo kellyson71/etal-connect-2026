@@ -57,7 +57,7 @@ function Rapida({ todas, r, mudar, salas, criar, detalhes, fechar }: { todas: At
 }
 
 const larg = () => (innerWidth < 640 ? 1 : innerWidth < 1100 ? 3 : 5);
-export function Grade({ previa, selecionada, editando, as, ds, dia, abrir, detalhar, salvo, nova }: { previa: Rascunho | null; selecionada?: string; editando: boolean; as: Atividade[]; ds: string[]; dia: string; abrir: (a: Atividade) => void; detalhar: (r: Rascunho) => void; salvo: () => Promise<void>; nova: number }) {
+export function Grade({ pedeInscricao, previa, selecionada, editando, as, ds, dia, abrir, detalhar, salvo, nova }: { pedeInscricao?: boolean; previa: Rascunho | null; selecionada?: string; editando: boolean; as: Atividade[]; ds: string[]; dia: string; abrir: (a: Atividade) => void; detalhar: (r: Rascunho) => void; salvo: () => Promise<void>; nova: number }) {
   const { evento: e, ev } = useEvento();
   const cal = useRef<FullCalendar>(null);
   const [cabem, setCabem] = useState(larg);
@@ -123,7 +123,7 @@ export function Grade({ previa, selecionada, editando, as, ds, dia, abrir, detal
           else document.querySelector<HTMLButtonElement>('#nova-atividade')?.focus({ preventScroll: true });
         }} side={cabem === 1 ? 'bottom' : 'right'} align="start" sideOffset={10} collisionPadding={12} onInteractOutside={(x) => { if ((x.target as Element | null)?.closest?.('.grade')) x.preventDefault(); }} aria-label="Nova atividade" className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto w-[23rem] max-w-[calc(100vw-1.5rem)] rounded-3xl p-4 shadow-2xl">
           {r && <Rapida todas={as} r={r} mudar={(d) => setR((x) => x && { ...x, ...d })} salas={salasDe(todas)} fechar={() => setR(null)} detalhes={() => { detalhar(r); setR(null); }}
-            criar={async () => { await ev.post('/org/atividades', { titulo: r.titulo.trim(), tipo: r.tipo, palestrante: '', data: r.data, inicio: r.inicio, fim: r.fim, sala: r.sala.trim(), descricao: '', vagas: null }); ultimo.current = { tipo: r.tipo, sala: r.sala.trim() }; await salvo(); setR(null); }} />}
+            criar={async () => { const n = await ev.post<{ id: string }>('/org/atividades', { titulo: r.titulo.trim(), tipo: r.tipo, palestrante: '', data: r.data, inicio: r.inicio, fim: r.fim, sala: r.sala.trim(), descricao: '', vagas: null }); if (pedeInscricao && r.tipo !== 'Intervalo' && r.tipo !== 'Credenciamento') await ev.put(`/org/atividades/${n.id}/inscricao`, { aberta: true }); ultimo.current = { tipo: r.tipo, sala: r.sala.trim() }; await salvo(); setR(null); }} />}
         </PopoverContent></Popover>
     </div>
   );

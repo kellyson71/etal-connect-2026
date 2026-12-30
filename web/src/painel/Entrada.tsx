@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { api, mensagem, useDados, type Api, type Entradas, type FormInscricao } from '@/lib/api';
+import { api, inscreveAqui, mensagem, useDados, type Api, type Entradas, type FormInscricao } from '@/lib/api';
 import { LogoConta, type Conta } from '@/lib/contas';
 import { PAINEL } from '@/lib/rota';
 import { cn } from '@/lib/utils';
@@ -58,7 +58,7 @@ export function Entrada() {
   if (erro) return <Falhou erro={erro} denovo={recarregar} />;
   if (!dados) return <Abrindo />;
   const on: Record<string, boolean> = { formulario: false, ...dados.g.emUso.login?.metodos };
-  const noApp = dados.f.modo === 'app';
+  const noApp = inscreveAqui(dados.f.modo);
   const usa = dados.i.filter((x) => metodo(x.id) in on);
   const padrao = dados.t.instituicoes.find((x) => x.padrao)?.sigla || null;
   const salva = (dados.g.ajustes.login?.instituicao as string) || padrao;

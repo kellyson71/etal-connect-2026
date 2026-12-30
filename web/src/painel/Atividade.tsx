@@ -113,10 +113,12 @@ type Props = {
   rascunho?: Rascunho;
   ds: string[];
   todas: Atividade[];
+  /** No modo "Direto no app", atividade nova já nasce pedindo inscrição. */
+  pedeInscricao?: boolean;
   fechar: () => void;
   salvo: (dia?: string) => Promise<void>;
 };
-export function Ficha({ previa, mudarDia, a, rascunho: r, ds, todas, fechar, salvo }: Props) {
+export function Ficha({ previa, mudarDia, a, rascunho: r, ds, todas, pedeInscricao, fechar, salvo }: Props) {
   const { evento: e, ev } = useEvento();
   const parado = useReducedMotion();
   const [id, setId] = useState(a?.id);
@@ -137,7 +139,7 @@ export function Ficha({ previa, mudarDia, a, rascunho: r, ds, todas, fechar, sal
     requisitos: a?.requirements || '',
     aprender: (a?.learn || []).join('\n'),
     materiais: a?.materials || [],
-    aberta: !!a?.inscricao?.aberta,
+    aberta: a ? !!a.inscricao?.aberta : !!pedeInscricao,
     perguntas: a?.inscricao?.perguntas || [],
     escolhidas: outras.filter((x) => a && grupo(x) === grupo(a)).map((x) => x.id),
   }));
@@ -344,7 +346,7 @@ export function Ficha({ previa, mudarDia, a, rascunho: r, ds, todas, fechar, sal
             <div className={cn('grid gap-3', ds.length > 1 && 'grid-cols-[minmax(0,1fr)_7.5rem]')}>
               <div className="min-w-0">
                 <span className={rotulo}>Tipo</span>
-                <TipoAtividade todas={todas} valor={f.tipo} mudar={(v) => p('tipo', v)} />
+                <TipoAtividade todas={todas} valor={f.tipo} mudar={(v) => setF((x) => ({ ...x, tipo: v, ...(!a && pedeInscricao ? { aberta: v !== 'Intervalo' && v !== 'Credenciamento' } : {}) }))} />
               </div>
               {ds.length > 1 && (
                 <div>
