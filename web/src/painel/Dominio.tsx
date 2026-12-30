@@ -1,10 +1,12 @@
 /* Domínio próprio, do nome comprado até o evento abrir nele: onde entrar, o que criar e o que já foi encontrado.
    A página confere sozinha enquanto está aberta. */
-import { ArrowRight, Check, ChevronRight, Copy, ExternalLink, Globe, Lock, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, Globe, Lock, Server, Undo2, Trash2, TriangleAlert } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AnimatedBeam } from '@/components/bits/AnimatedBeam';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { GuiaDns } from './GuiaDns';
 import { Button } from '@/components/ui/button';
 import { corDeTela } from '@/lib/cor';
 import { EXEMPLO, enderecoCurto, mensagem, useDados } from '@/lib/api';
@@ -39,32 +41,58 @@ function Copiavel({ rotulo, valor, className }: { rotulo: string; valor: string;
 }
 
 function Passo({ n, titulo, feito, fim, children, acao }: { n: number; titulo: string; feito?: boolean; fim?: boolean; children: ReactNode; acao?: ReactNode }) {
-  return <li className="relative grid grid-cols-[2.5rem_minmax(0,1fr)]! gap-x-4 pb-9 last:pb-0 sm:gap-x-5">
-    {!fim && <span aria-hidden className={cn('absolute top-11 bottom-1 left-[1.2rem] w-0.5 rounded-full transition-colors', feito ? 'bg-[#17653f]' : 'bg-border')} />}
-    <span className={cn('grid size-10 place-items-center rounded-full font-titulo text-lg font-semibold transition-colors', feito ? 'bg-[#17653f] text-white' : 'bg-ev text-ev-tinta')}>{feito ? <Check aria-label="Feito" className="size-5" /> : n}</span>
+  return <li className="relative grid grid-cols-[2rem_minmax(0,1fr)]! gap-x-2 sm:grid-cols-[2.5rem_minmax(0,1fr)]! pb-9 last:pb-0 sm:gap-x-5">
+    {!fim && <span aria-hidden className={cn('absolute top-11 bottom-1 left-[.95rem] sm:left-[1.2rem] w-0.5 rounded-full transition-colors', feito ? 'bg-[#17653f]' : 'bg-border')} />}
+    <span className={cn('grid size-8 sm:size-10 place-items-center rounded-full font-titulo text-lg font-semibold transition-colors', feito ? 'bg-[#17653f] text-white' : 'bg-ev text-ev-tinta')}>{feito ? <Check aria-label="Feito" className="size-5" /> : n}</span>
     <div className="min-w-0"><div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2"><h3 className="text-xl">{titulo}</h3>{acao}</div>{children}</div></li>;
 }
 
-/* O domínio de um lado, o evento do outro. A luz só corre inteira quando os dois se acham. */
-function Ligacao({ dominio, pronto, procurando }: { dominio: string; pronto: boolean; procurando: boolean }) {
+function Ligacao({ dominio, pronto, rs }: { dominio: string; pronto: boolean; rs: Registro[] }) {
   const { evento: e } = useEvento();
-  const caixa = useRef<HTMLDivElement>(null), de = useRef<HTMLSpanElement>(null), ate = useRef<HTMLSpanElement>(null);
+  const caixa = useRef<HTMLDivElement>(null), de = useRef<HTMLSpanElement>(null);
+  const dns = useRef<HTMLSpanElement>(null), ate = useRef<HTMLSpanElement>(null);
+  const parado = useReducedMotion();
   const cor = corDeTela(e.cor);
-  return <div ref={caixa} className="relative isolate overflow-hidden rounded-3xl bg-[color-mix(in_srgb,var(--ev)_10%,white)] px-5 py-7 sm:px-9">
-    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem]! items-center gap-y-4">
-      <span ref={de} className="z-10 grid size-18 place-items-center rounded-full bg-white text-(--ev-forte) shadow-md">{pronto ? <Lock aria-hidden className="size-7" /> : <Globe aria-hidden className="size-8" />}</span>
-      <span role="status" className="z-10 mx-auto flex items-center max-sm:order-last max-sm:col-span-3 gap-2.5 rounded-full bg-white px-4 py-2 text-center text-[15px] font-semibold shadow-sm">{pronto ? <Check aria-hidden className="size-4.5 text-[#17653f]" /> : <span aria-hidden className="relative flex size-2.5"><span className={cn('absolute inset-0 rounded-full bg-[#d98200]', procurando && 'animate-ping')} /><span className="relative size-2.5 rounded-full bg-[#d98200]" /></span>}{pronto ? 'Funcionando' : 'Falta conectar'}</span>
-      <span ref={ate} className="z-10 col-start-3"><Marca nome={e.nome} cor={e.cor} logo={urlDaLogo(e.logo, e.slug)} className="size-18 rounded-full shadow-md" /></span></div>
-    <AnimatedBeam containerRef={caixa} fromRef={de} toRef={ate} pathColor={pronto ? '#17653f' : cor} pathOpacity={pronto ? 0.7 : 0.18} pathWidth={3} gradientStartColor={pronto ? '#7ce0ad' : cor} gradientStopColor={pronto ? '#17653f' : cor} duration={pronto ? 2.4 : 4.5} />
-    <p className="mt-5 flex flex-wrap justify-between gap-x-4 font-titulo text-lg font-semibold"><span className="[overflow-wrap:anywhere]">{dominio}</span><span className="text-(--ev-forte)">{e.sigla || e.nome}</span></p>
+  const registros = linhas(rs);
+  const achados = registros.filter((r) => r.situacao === 'ok' || (r.valor && r.encontrado?.includes(r.valor))).length;
+  const aceso = pronto || achados > 0;
+  const ponto = 'relative z-10 grid size-14 place-items-center rounded-full bg-white shadow-md transition-colors sm:size-18';
+  const trecho = (a: typeof de, b: typeof de, ligado: boolean, atraso: number) =>
+    <AnimatedBeam key={atraso + '-' + String(ligado) + achados} containerRef={caixa} fromRef={a} toRef={b} pathWidth={4}
+      pathColor={pronto ? '#17653f' : cor} pathOpacity={ligado ? 0.75 : 0.14}
+      gradientStartColor={ligado ? '#94ebc1' : 'transparent'} gradientStopColor={ligado ? '#17653f' : 'transparent'}
+      duration={1.15} delay={atraso} repeat={0} />;
+  return <div className="rounded-3xl bg-[color-mix(in_srgb,var(--ev)_9%,white)] px-4 py-6 sm:px-8">
+    <div ref={caixa} className="relative isolate flex items-center justify-between">
+      <span ref={de} className={cn(ponto, 'text-(--ev-forte)')}>{pronto ? <Lock aria-hidden /> : <Globe aria-hidden />}</span>
+      <span ref={dns} className={cn(ponto, aceso ? 'bg-[#17653f]! text-white' : 'text-muted-foreground')}>
+        <Server aria-hidden className="size-6" />
+        <span className="absolute inset-0 rounded-full">
+          <svg className="size-full -rotate-90" viewBox="0 0 64 64" aria-hidden>
+            <motion.circle cx="32" cy="32" r="30" stroke={aceso ? '#76dcab' : 'transparent'} strokeWidth="3" fill="none"
+              initial={false} animate={{ pathLength: pronto ? 1 : achados / Math.max(1, registros.length) }} transition={{ duration: parado ? 0 : 0.45 }} />
+          </svg>
+        </span>
+      </span>
+      <span ref={ate} className={cn(ponto, !pronto && 'grayscale', pronto && 'ring-4 ring-[#17653f]')}>
+        <Marca nome={e.nome} cor={e.cor} logo={urlDaLogo(e.logo, e.slug)} className="size-full rounded-full" />
+      </span>
+      {trecho(de, dns, aceso, 0)}{trecho(dns, ate, pronto, 0.35)}
+    </div>
+    <div className="mt-3 grid grid-cols-[1fr_auto_1fr]! gap-3 text-sm font-semibold [overflow-wrap:anywhere] sm:text-base">
+      <span>{dominio}</span><span>DNS</span><span className="text-right">{e.sigla || e.nome}</span>
+    </div>
+    <p role="status" className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-center text-sm font-semibold shadow-sm">
+      {pronto ? <><Check className="size-4 text-[#17653f]" />Funcionando</> : registros.length ? `${achados} de ${registros.length} no DNS` : 'Aguardando DNS'}
+    </p>
   </div>;
 }
 
 function Registros({ rs }: { rs: Registro[] }) {
-  return <ul className="grid gap-3">{rs.filter((r) => sobra(r) && r.situacao !== 'ok').map((r) => <li key={r.tipo} data-apagar={r.tipo} className="flex gap-3 rounded-2xl bg-[#fdeccd] p-4 text-[#5a3100]"><Trash2 aria-hidden className="mt-0.5 size-5 shrink-0" /><span className="min-w-0"><b className="font-semibold">Apague o registro {r.tipo} de nome {r.nomeRelativo || r.nome}</b><span className="mt-0.5 block font-mono text-sm [overflow-wrap:anywhere]">{r.encontrado?.join(', ')}</span></span></li>)}
+  return <ul className="grid gap-3 [overflow-wrap:anywhere]">{rs.filter((r) => sobra(r) && r.situacao !== 'ok').map((r) => <li key={r.tipo} data-apagar={r.tipo} className="flex gap-3 rounded-2xl bg-[#fdeccd] p-4 text-[#5a3100]"><Trash2 aria-hidden className="mt-0.5 size-5 shrink-0" /><span className="min-w-0"><b className="font-semibold">Apague o registro {r.tipo} de nome {r.nomeRelativo || r.nome}</b><span className="mt-0.5 block font-mono text-sm [overflow-wrap:anywhere]">{r.encontrado?.join(', ')}</span></span></li>)}
     {linhas(rs).map((r) => { const ok = r.situacao === 'ok', outro = r.situacao === 'diferente'; return (
     <li key={r.tipo + r.curto + r.valor} data-registro={r.tipo} className={cn('registros rounded-2xl border bg-white p-2 transition-colors', ok && 'border-[#17653f]/50 bg-[#f3faf6]', outro && 'border-[#d98200]/60')}>
-      <div className="flex items-center gap-3 px-2 pt-1 pb-2.5"><b className="rounded-lg bg-[#141b2b] px-2.5 py-1 font-mono text-sm font-semibold text-white">{r.tipo}</b><span className="min-w-0 text-[15px] leading-tight">{r.tipo === 'TXT' ? 'Prova que é seu' : 'Leva ao evento'}</span>
+      <div className="flex flex-wrap items-center gap-2 px-2 pt-1 pb-2.5"><b className="rounded-lg bg-[#141b2b] px-2.5 py-1 font-mono text-sm font-semibold text-white">{r.tipo}</b><span className="min-w-0 text-[15px] leading-tight">{r.tipo === 'TXT' ? 'Prova que é seu' : 'Leva ao evento'}</span>
         <span className={cn('ml-auto flex shrink-0 items-center gap-1.5 text-[15px] font-semibold', ok ? 'text-[#17653f]' : outro ? 'text-[#8a4b00]' : 'text-muted-foreground')}>{ok ? <Check aria-hidden className="size-4.5" /> : outro ? <TriangleAlert aria-hidden className="size-4.5" /> : null}{ok ? 'Encontrado' : outro ? 'Diferente' : 'Falta'}</span></div>
       {!ok && <div className="grid gap-2 sm:grid-cols-[minmax(0,0.42fr)_minmax(0,1fr)]!"><Copiavel rotulo="Nome" valor={r.curto} />{r.valor ? <Copiavel rotulo="Valor" valor={r.valor} /> : <p className="flex min-h-14 items-center rounded-xl bg-[#fdeccd] px-3.5 text-[15px] text-[#5a3100]">Aparece aqui quando a plataforma estiver no ar</p>}</div>}
       {outro && !!r.encontrado?.length && <p className="px-2 pt-2.5 pb-1 text-[15px] text-[#6f3c00]">Hoje está em <b className="font-mono font-medium [overflow-wrap:anywhere]">{r.encontrado.join(', ')}</b>. {r.tipo === 'TXT' ? 'Crie mais um com o valor acima.' : 'Apague esse registro e crie o de cima.'}</p>}
@@ -79,18 +107,28 @@ export function Endereco() {
   const [falha, setFalha] = useState('');
   const [indo, setIndo] = useState(false);
   const [tirar, setTirar] = useState(false);
+  const [escolheu, setEscolheu] = useState(false);
+  const [desfazer, setDesfazer] = useState<string | null>(null);
+  const geracao = useRef(0);
+  const conferindo = useRef(false);
   const parado = useReducedMotion();
   const dono = e.papel === 'dono';
   const pronto = d?.situacao === 'conferido';
+  const proprio = !!d?.dominio || escolheu;
   const vigiar = !!d?.dominio && dono && !pronto && d.destino !== null && !EXEMPLO;
-  const conferir = useCallback(async (quieto?: boolean) => {
+  const conferir = useCallback(async (quieto = false) => {
+    if (conferindo.current) return;
+    conferindo.current = true;
+    const vez = geracao.current;
     if (!quieto) { setIndo(true); setFalha(''); }
     try {
       const n = await ev.post<Resposta>('/org/dominio/conferir');
+      if (vez !== geracao.current) return;
       setDados((x) => ({ ...n, provedor: n.provedor || x?.provedor, registros: n.registros?.length ? n.registros : x?.registros }));
       if (n.situacao === 'conferido') { toast.success('Domínio funcionando'); recarregar(); }
-      else if (!quieto) toast(n.registros?.some((r) => r.situacao === 'ok') ? 'Já achamos um. Falta o outro.' : 'Ainda não apareceu. Continuamos conferindo.');
-    } catch (x) { if (!quieto) setFalha(mensagem(x)); } finally { if (!quieto) setIndo(false); }
+      else if (!quieto) toast(n.erro || 'Ainda falta conectar.');
+    } catch (x) { if (!quieto) setFalha(mensagem(x)); }
+    finally { conferindo.current = false; if (!quieto) setIndo(false); }
   }, [ev, recarregar, setDados]);
   useEffect(() => {
     if (!vigiar) return;
@@ -103,36 +141,64 @@ export function Endereco() {
   if (!d) return <Abrindo />;
   const fixo = EXEMPLO ? `https://connect.exemplo.br${e.urlCaminho}` : new URL(e.urlCaminho, location.origin).href;
   const rs = d.registros || [], qual = site || d.provedor || '', S = SITES[qual];
-  const guardar = async () => { setIndo(true); setFalha(''); try { setDados(await ev.put<Resposta>('/org/dominio', { dominio: novo.trim().toLowerCase() })); } catch (x) { setFalha(mensagem(x)); } finally { setIndo(false); } };
+  const guardar = async (dominio: string) => {
+    setIndo(true); setFalha(''); geracao.current++;
+    try {
+      const dados = await ev.put<Resposta>('/org/dominio', { dominio: dominio.trim().toLowerCase() });
+      setDados(dados); setEscolheu(true); setDesfazer(null);
+      if (desfazer && !EXEMPLO) toast('Confira o novo valor do TXT.');
+      await recarregar();
+    } catch (x) { setFalha(mensagem(x)); } finally { setIndo(false); }
+  };
+  const remover = async () => {
+    setIndo(true); setFalha(''); geracao.current++;
+    try {
+      await ev.del('/org/dominio');
+      setDesfazer(pronto ? null : d.dominio);
+      setDados({ dominio: null }); setSite(''); setEscolheu(false); setNovo('');
+      await recarregar();
+    } finally { setIndo(false); }
+  };
+  const escolher = (valor: string) => {
+    if (!valor || indo) return;
+    setFalha('');
+    if (valor === 'proprio') { setDesfazer(null); setEscolheu(true); }
+    else if (!d.dominio) { setDesfazer(''); setEscolheu(false); }
+    else if (pronto) setTirar(true);
+    else remover().catch((x) => setFalha(mensagem(x)));
+  };
   const recado = [`Olá! Para o site do evento ${e.nome} abrir em ${d.dominio}, preciso destes registros no DNS:`, '', ...linhas(rs).filter((r) => r.valor).map((r) => `Tipo: ${r.tipo}\nNome: ${r.curto}  (completo: ${r.tipo === 'TXT' ? `_evento.${d.dominio}` : d.dominio})\nValor: ${r.valor}\nTTL: 3600\n`), 'Se já existir um registro A, AAAA ou CNAME com o mesmo nome, ele precisa sair. O certificado HTTPS é emitido sozinho depois.'].join('\n');
   return <>
     <h2 className="sr-only">Endereço na internet</h2>
-    <div className="flex items-center gap-2 rounded-2xl bg-secondary/70 p-1.5 pl-4"><b className="min-w-0 flex-1 truncate font-medium">{enderecoCurto(fixo)}</b><BotaoCopiar texto={fixo} className="bg-white">Copiar</BotaoCopiar></div>
-    <h3 className="mt-9 mb-3 text-xl">Domínio próprio</h3>
-    {!d.dominio ? (!dono ? <p>Só quem criou o evento pode ligar um domínio próprio.</p> : <form className="rounded-3xl bg-secondary/60 p-4 sm:p-5" onSubmit={(x) => { x.preventDefault(); guardar(); }}>
+    <ToggleGroup type="single" value={proprio ? 'proprio' : 'gratis'} onValueChange={escolher} disabled={indo}
+      aria-label="Endereço na internet" spacing={2} className="mb-5 grid w-full grid-cols-2!">
+      {[['gratis', 'Endereço grátis'], ['proprio', 'Domínio próprio']].map(([k, t]) =>
+        <ToggleGroupItem key={k} value={k} disabled={!dono && !!d.dominio && k === 'gratis'} className="h-13 rounded-2xl! bg-secondary/70 px-1 text-sm data-[state=on]:bg-ev data-[state=on]:text-ev-tinta sm:text-base">{t}</ToggleGroupItem>)}
+    </ToggleGroup>
+    {!proprio ? <>
+      <div className="flex items-center gap-2 rounded-2xl bg-secondary/70 p-2 pl-4"><b className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{enderecoCurto(fixo)}</b><BotaoCopiar texto={fixo} className="bg-white">Copiar</BotaoCopiar></div>
+      {desfazer !== null && <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">Endereço grátis ativado
+        <Button disabled={indo} variant="outline" className="rounded-full" onClick={() => desfazer ? guardar(desfazer) : escolher('proprio')}><Undo2 />Desfazer</Button></div>}
+    </> : !d.dominio ? (!dono ? <p>Só quem criou o evento pode ligar um domínio próprio.</p> : <form className="rounded-3xl bg-secondary/60 p-4 sm:p-5" onSubmit={(x) => { x.preventDefault(); guardar(novo); }}>
       <DominioProprio valor={novo} mudar={setNovo} sugestao={`${e.slug.replace(/-/g, '').slice(0, 24)}.com.br`} />
       <Button size="lg" disabled={indo || !dominioValido(novo.trim())} className="mt-4 h-13 rounded-full px-8 text-base font-semibold">Conectar<ArrowRight /></Button></form>) : <>
-      <Ligacao dominio={d.dominio} pronto={pronto} procurando={vigiar} />
-      {pronto ? <motion.div initial={parado ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-6 flex flex-wrap items-center gap-2.5"><Button asChild size="lg" className="h-12 rounded-full px-6 text-base"><a href={`https://${d.dominio}`} target="_blank" rel="noopener">Abrir {d.dominio}<ExternalLink /></a></Button><BotaoCopiar texto={`https://${d.dominio}`} className="h-12 rounded-full bg-white px-6">Copiar</BotaoCopiar></motion.div>
+      <Ligacao dominio={d.dominio} pronto={pronto} rs={rs} />
+      {pronto ? <motion.div initial={parado ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-6 flex flex-wrap items-center gap-2.5"><Button asChild size="lg" className="h-12 max-w-full rounded-full px-6 text-base"><a href={`https://${d.dominio}`} target="_blank" rel="noopener"><span className="truncate">Abrir {d.dominio}</span><ExternalLink /></a></Button><BotaoCopiar texto={`https://${d.dominio}`} className="h-12 rounded-full bg-white px-6">Copiar</BotaoCopiar></motion.div>
         : <ol className="mt-9">
           <Passo n={1} titulo="Abra o DNS do domínio" feito={rs.some((r) => r.situacao === 'ok')}>
-            <div role="radiogroup" aria-label="Onde o domínio está" className="mb-4 flex flex-wrap gap-2">{Object.entries(SITES).map(([k, x]) => <button key={k} type="button" role="radio" aria-checked={qual === k} onClick={() => setSite(k)} className="flex h-11 items-center gap-2 rounded-full bg-secondary/70 px-4.5 font-medium outline-ring transition-colors hover:bg-secondary focus-visible:outline-3 aria-checked:bg-[#141b2b] aria-checked:text-white">{x.nome}{d.provedor === k && k !== 'outro' && <Check aria-label="É aqui que o domínio está" className="size-4" />}</button>)}</div>
-            {S ? <motion.div key={qual} initial={parado ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl bg-secondary/60 p-4">
-              <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[17px]">{S.caminho.map((c, i) => <li key={c} className="flex items-center gap-1.5">{i > 0 && <ChevronRight aria-hidden className="size-4 text-muted-foreground" />}<b className="font-semibold">{c}</b></li>)}</ol>
-              <p className="mt-2 text-[15px] text-muted-foreground">{S.nota}</p>
-              {S.link && <Button asChild variant="outline" className="mt-3 h-11 rounded-full bg-white px-5"><a href={S.link} target="_blank" rel="noopener noreferrer">Abrir {S.nome}<ExternalLink /></a></Button>}</motion.div>
-              : <p className="text-muted-foreground">Escolha onde o domínio foi comprado.</p>}
+            <div role="group" aria-label="Onde o domínio está" className="mb-4 flex flex-wrap gap-2">{Object.entries(SITES).map(([k, x]) => <button key={k} type="button" aria-pressed={qual === k} onClick={() => setSite(k)} className="flex h-11 items-center gap-2 rounded-full bg-secondary/70 px-4.5 font-medium outline-ring transition-colors hover:bg-secondary focus-visible:outline-3 aria-pressed:bg-[#141b2b] aria-pressed:text-white">{x.nome}{d.provedor === k && k !== 'outro' && <Check aria-label="É aqui que o domínio está" className="size-4" />}</button>)}</div>
+            {S && <GuiaDns key={qual} provedor={qual} site={S} dominio={d.dominio} registros={linhas(rs)} />}
           </Passo>
           <Passo n={2} titulo={linhas(rs).length === 1 ? 'Crie este registro' : `Crie estes ${linhas(rs).length} registros`} feito={rs.length > 0 && rs.every((r) => r.situacao === 'ok')} acao={d.destino !== null && <BotaoCopiar texto={recado} variant="outline" className="h-10 rounded-full bg-white px-4">Copiar para a TI</BotaoCopiar>}>
             <Registros rs={rs} />
             <p className="mt-3 text-[15px] text-muted-foreground">Se pedir TTL, use 3600 ou deixe no automático. Não mexa nos registros de e-mail (MX).</p>
           </Passo>
           <Passo n={3} titulo="Espere conectar" fim>
-            <p className="text-[17px]">Costuma levar minutos, às vezes algumas horas. {vigiar && 'Conferimos a cada 30 segundos enquanto esta página estiver aberta. '}O cadeado (HTTPS) entra sozinho.</p>
+            <p className="text-[17px]">{vigiar ? 'Conferimos a cada 30 segundos.' : d.destino === null ? 'O destino ainda não foi configurado.' : 'O DNS pode levar algumas horas.'}</p>
             {dono && <Button data-conferir disabled={indo} className="mt-4 h-12 rounded-full px-6 text-base" onClick={() => conferir()}>{indo ? 'Conferindo…' : 'Conferir agora'}</Button>}
           </Passo></ol>}
-      {dono && <Button variant="ghost" className="mt-7 -ml-3 text-destructive hover:text-destructive" onClick={() => setTirar(true)}>Parar de usar este domínio</Button>}</>}
-    <p role="alert" className="mt-3 font-medium text-destructive empty:hidden">{falha}</p>
-    <Confirmar aberto={tirar} fechar={() => setTirar(false)} titulo="Parar de usar o domínio?" acao="Parar de usar" perigo fazer={async () => { await ev.del('/org/dominio'); setDados({ dominio: null }); setSite(''); await recarregar(); }}>Links e QRs com <b>{d.dominio}</b> deixam de abrir. O endereço {e.urlCaminho} continua.</Confirmar>
+      </>}
+    <p role="alert" className="mt-3 font-medium text-destructive [overflow-wrap:anywhere] empty:hidden">{falha}</p>
+    <Confirmar aberto={tirar} fechar={() => setTirar(false)} titulo="Parar de usar o domínio?" acao="Parar de usar" perigo fazer={remover}>Links e QRs com <b>{d.dominio}</b> deixam de abrir. O endereço {enderecoCurto(fixo)} continua.</Confirmar>
   </>;
 }
