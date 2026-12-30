@@ -29,6 +29,7 @@ rota = APIRouter(prefix='/api/org/configuracoes', tags=['organização'], depend
 
 LOGO_MAX = 2 * 1024 * 1024
 LOGO_LADO = 512
+FOTO_LADO = 1600
 COR = r'^#[0-9a-fA-F]{6}$'
 # imagem do próprio app, logo enviada pelo painel ou endereço https
 IMAGEM = r'^(assets/[\w./-]+\.(svg|png|jpe?g|webp)|/api/marca/logo/[0-9a-f]{32}|https://[\w.-]+(/[\w./%-]*)?)$'
@@ -140,10 +141,11 @@ def logo(fid: str, db: Session = Depends(sessao)):
     if not cam.exists() or db.get(Arquivo, fid):
         raise HTTPException(404)
     with cam.open('rb') as imagem:
-        png = imagem.read(8) == b'\x89PNG\r\n\x1a\n'
-    if not png:
+        inicio = imagem.read(8)
+    tipo = 'image/png' if inicio == b'\x89PNG\r\n\x1a\n' else 'image/jpeg' if inicio.startswith(b'\xff\xd8\xff') else None
+    if not tipo:
         raise HTTPException(404)
-    return FileResponse(cam, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})
+    return FileResponse(cam, media_type=tipo, headers={'Cache-Control': 'public, max-age=86400'})
 
 
 @rota.get('', summary='Configurações do evento')
@@ -183,8 +185,8 @@ class Logo(_Base):
     dados: str = Field(max_length=3_000_000, description='Imagem em data URL (PNG, JPG ou WebP), até 2 MB.')
 
 
-def _logo_png(dados: str) -> bytes:
-    from PIL import Image, UnidentifiedImageError
+def _refazer(dados: str, foto: bool = False) -> bytes:
+    from PIL import Image, ImageOps, UnidentifiedImageError
     cab, _, b64 = dados.partition(',')
     if not cab.startswith('data:image/') or ';base64' not in cab:
         raise HTTPException(400, 'Envie uma imagem PNG, JPG ou WebP.')
@@ -193,24 +195,39 @@ def _logo_png(dados: str) -> bytes:
     except (binascii.Error, ValueError):
         raise HTTPException(400, 'Imagem corrompida.')
     if len(bruto) > LOGO_MAX:
-        raise HTTPException(413, 'Logo grande demais (até 2 MB).')
+        raise HTTPException(413, 'Imagem grande demais (até 2 MB).')
     try:
         img = Image.open(io.BytesIO(bruto))
         if img.format not in {'JPEG', 'PNG', 'WEBP'}:
             raise HTTPException(400, 'Use PNG, JPG ou WebP.')
-        img = img.convert('RGBA')
+        img = (ImageOps.exif_transpose(img) if foto else img).convert('RGBA')
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise HTTPException(400, 'Não é uma imagem válida.')
-    img.thumbnail((LOGO_LADO, LOGO_LADO))
+    lado = FOTO_LADO if foto else LOGO_LADO
+    img.thumbnail((lado, lado))
     saida = io.BytesIO()
-    img.save(saida, 'PNG', optimize=True)
+    if foto:
+        fundo = Image.new('RGB', img.size, 'white')
+        fundo.paste(img, mask=img.getchannel('A'))
+        fundo.save(saida, 'JPEG', quality=88, optimize=True)
+    else:
+        img.save(saida, 'PNG', optimize=True)
     return saida.getvalue()
 
 
 @rota.post('/logo', summary='Enviar a logo do evento')
 async def enviar_logo(l: Logo):
     """Guarda a logo (refeita em PNG, até 512 px, sem metadados) e devolve o endereço para salvar em app.icone."""
-    png = await run_in_threadpool(_logo_png, l.dados)
+    png = await run_in_threadpool(_refazer, l.dados)
     fid = secrets.token_hex(16)
     await run_in_threadpool(arquivos.gravar, fid, png)
+    return {'url': f'/api/marca/logo/{fid}'}
+
+
+@rota.post('/imagem', summary='Enviar uma foto do evento')
+async def enviar_imagem(l: Logo):
+    """Foto de atividade, de palestrante ou arte do crachá: refeita em JPG, até 1600 px, sem metadados."""
+    jpg = await run_in_threadpool(_refazer, l.dados, True)
+    fid = secrets.token_hex(16)
+    await run_in_threadpool(arquivos.gravar, fid, jpg)
     return {'url': f'/api/marca/logo/{fid}'}

@@ -99,3 +99,19 @@ def test_ajustes_salvos_voltam_quando_a_api_sobe_de_novo(app_cliente):
     with SessionLocal() as db:
         carregar(db)
     assert marca.app() == 'Guardado'
+
+
+def test_foto_do_evento_vira_jpg_e_abre_sem_login(app_cliente):
+    import base64
+    import io
+
+    from PIL import Image
+    entrar(app_cliente, 'Org', org=True)
+    b = io.BytesIO()
+    Image.new('RGBA', (2400, 1200), (10, 90, 200, 0)).save(b, 'PNG')
+    r = app_cliente.post('/api/org/configuracoes/imagem', json={'dados': 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()})
+    assert r.status_code == 200, r.text
+    foto = app_cliente.get(r.json()['url'])
+    assert foto.headers['content-type'] == 'image/jpeg'
+    assert Image.open(io.BytesIO(foto.content)).size == (1600, 800)
+    assert app_cliente.post('/api/org/configuracoes/imagem', json={'dados': 'data:text/plain;base64,YQ=='}).status_code == 400
