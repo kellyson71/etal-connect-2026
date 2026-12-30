@@ -233,7 +233,7 @@ def apagar_atividade(atividade_id: str, db: Session = Depends(sessao)):
     db.delete(a)
     db.commit()
     for i in ids:
-        arquivos.caminho(i).unlink(missing_ok=True)
+        arquivos.apagar(i)
 
 
 class LinhaImportada(NovaAtividade):

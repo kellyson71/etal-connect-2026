@@ -326,7 +326,7 @@ def _apagar(db: Session, x: Publicacao) -> None:
     db.execute(delete(Publicacao).where(Publicacao.pai_id == x.id))
     for f in x.fotos or []:
         try:
-            arquivos.caminho(f['id']).unlink(missing_ok=True)
+            arquivos.apagar(f['id'])
         except ValueError:
             pass
     db.delete(x)

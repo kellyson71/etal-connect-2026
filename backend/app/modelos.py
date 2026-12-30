@@ -452,3 +452,11 @@ class CadastroEventoSuap(ChaveDoEvento, Base):
     email: Mapped[str] = mapped_column(String(254))
     perfil: Mapped[str] = mapped_column(String(32))
     telefone: Mapped[str] = mapped_column(String(11))
+
+
+class ArquivoGuardado(Base):
+    """Conteúdo de um arquivo, quando a hospedagem não tem disco próprio (ETAL_ARQUIVOS_NO_BANCO, em app/arquivos.py).
+    A chave é a pasta (o evento ou "perfis") com o id."""
+    __tablename__ = 'arquivos_guardados'
+    chave: Mapped[str] = mapped_column(String(80), primary_key=True)
+    dados: Mapped[bytes] = mapped_column(LargeBinary)

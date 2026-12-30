@@ -297,7 +297,7 @@ async def salvar_visual(v: Visual, p: Pessoa = Depends(pessoa_atual), db: Sessio
         raise HTTPException(400, 'Foto em formato desconhecido.')
     if antiga and antiga != p.foto_exibida and antiga.startswith('/api/publicacoes/fotos/'):
         try:
-            arquivos.caminho(antiga.rsplit('/', 1)[1], perfil=True).unlink(missing_ok=True)
+            arquivos.apagar(antiga.rsplit('/', 1)[1], perfil=True)
         except ValueError:
             pass
     db.commit()

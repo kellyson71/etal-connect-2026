@@ -83,6 +83,8 @@ class Config(BaseSettings):
 
     # Pasta dos materiais enviados pela organização (app/arquivos.py). Em produção, um volume do Docker.
     arquivos: str = './arquivos'
+    # Guarda também no banco o que vai para a pasta acima. Para hospedagens sem disco próprio, como a Vercel.
+    arquivos_no_banco: bool = False
 
     # Matrículas ou e-mails com acesso ao painel da organização, separados por vírgula.
     organizacao: str = ''

@@ -103,7 +103,7 @@ command.upgrade(Config('alembic.ini'), '0019')
     _rodar(banco, 'from app.db import migrar; migrar(); migrar()')
     with sqlite3.connect(arquivo) as con:
         assert con.execute('PRAGMA foreign_key_check').fetchall() == []
-        assert con.execute('SELECT version_num FROM alembic_version').fetchone() == ('0026',)
+        assert con.execute('SELECT version_num FROM alembic_version').fetchone() == ('0027',)
         for t in tabelas:
             depois = con.execute(f'SELECT * FROM {t}').fetchall()
             assert len(depois) == len(antes[t])

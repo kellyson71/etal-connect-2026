@@ -67,7 +67,7 @@ async def salvar(d: Perfil, p: Pessoa = Depends(pessoa_atual), db: Session = Dep
         p.curso, p.instituicao, p.cidade = d.curso.strip() or None, d.instituicao.strip() or None, d.cidade.strip() or None
     db.commit()
     if antiga and antiga != p.foto_exibida and antiga.startswith(DE_PERFIL):
-        arquivos.caminho(antiga.rsplit('/', 1)[1], perfil=True).unlink(missing_ok=True)
+        arquivos.apagar(antiga.rsplit('/', 1)[1], perfil=True)
     return resumo(p)
 
 
