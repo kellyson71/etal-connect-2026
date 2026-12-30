@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import arquivos, credenciais, dominios, formatos, marca
+from .. import arquivos, credenciais, dominios, formatos, hospedagem, marca
 from ..config import config
 from ..db import sessao
 from ..formularios import Campos, travar
@@ -394,6 +394,8 @@ def excluir(slug: str, p: Pessoa = Depends(pessoa_atual), db: Session = Depends(
         inscritos = db.scalar(select(Participacao.pessoa_id).where(Participacao.situacao.in_(['confirmada', 'espera'])))
         if e.padrao or e.situacao != 'rascunho' or inscritos:
             raise HTTPException(409, 'Só é possível excluir rascunhos sem inscritos.')
+        hospedado = (e.ajustes or {}).get('hospedado')
         db.delete(e)
         db.commit()
+    hospedagem.tirar(hospedado)
     return {'ok': True}
