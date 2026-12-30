@@ -187,7 +187,7 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: #e8eef9;
+  background: var(--marca-suave, #e8eef9);
   display: grid;
   place-items: center;
   color: var(--navy);
@@ -211,7 +211,7 @@
   gap: 4px;
   padding: 11px 18px;
   border-radius: 99px;
-  background: #e8eef9;
+  background: var(--marca-suave, #e8eef9);
   color: var(--navy);
   font-weight: 600;
   font-size: 14px;

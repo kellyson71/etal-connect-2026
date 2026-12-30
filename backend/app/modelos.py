@@ -128,7 +128,7 @@ class Pessoa(Base):
     vinculo: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # matrícula digitada no primeiro acesso, quando o evento pede (login.pedirMatricula); não é conferida no SUAP
     matricula_informada: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    # perfil que a pessoa preenche no app: interesses, linguagens, NADIC, contato e fundo do crachá (formato do app)
+    # perfil que a pessoa preenche no app: interesses, linguagens, NADIC e contato (formato do app)
     cartao: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     _participacoes: Mapped[list[Participacao]] = relationship(lazy='raise', passive_deletes=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

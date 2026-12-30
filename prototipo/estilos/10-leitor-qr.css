@@ -351,7 +351,7 @@
   text-align: center;
 }
 .myqr-card .av {
-  background: #e8eef9;
+  background: var(--marca-suave, #e8eef9);
   color: var(--navy);
   margin-bottom: 10px;
 }

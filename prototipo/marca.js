@@ -10,6 +10,7 @@ window.MARCA = {
     "imagem": "assets/og-etal.jpg",
     "cor": "#22386f",
     "corNome": "Azul do NADIC",
+    "cor2": "#4f9e22",
     "simbolo": "hexagonos",
     "cores": {
       "clara": "#2c4785",

@@ -26,7 +26,8 @@ import { Switch } from '@/components/ui/switch';
 import { Previa, Trecho } from './Previas';
 import logoIf from '@/assets/if.svg';
 import { Local } from './Local';
-import { Cores, EscolherLogo } from './Identidade';
+import { CoresDoEvento, useCoresDaLogo } from './Cores';
+import { EscolherLogo } from './Identidade';
 import { Abrindo, BarraSalvar, Campo, Chave, Confirmar, Escolha, Falhou, Hora, Periodo, entrada } from './pecas';
 
 type Ajuste = { cracha?: CrachaSalvo | null; app?: Record<string, unknown>; login?: { metodos?: Record<string, boolean> } & Record<string, unknown>; modulos?: Record<string, boolean> } & Record<string, unknown>;
@@ -77,15 +78,17 @@ function Aparencia() {
   const { evento: e, ev, eu, recarregar } = useEvento();
   const { dados: g, erro, recarregar: ler } = useConfig();
   const [cor, setCor] = useState(e.cor);
+  const [cor2, setCor2] = useState(e.cor2 || '');
   const [logo, setLogo] = useState<string | null>(null);
   const [novo, setNovo] = useState<{ modelo?: Modelo; minha?: NonNullable<CrachaSalvo['minha']> }>({});
   const [ver, setVer] = useState(false);
   const [enviandoArte, setEnviandoArte] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
   const [falha, setFalha] = useState('');
+  const atual = logo ?? ((g?.ajustes.app?.icone as string) || e.logo);
+  const daLogo = useCoresDaLogo(urlDaLogo(atual, e.slug));
   if (erro) return <Falhou erro={erro} denovo={ler} />;
   if (!g) return <Abrindo />;
-  const atual = logo ?? ((g.ajustes.app?.icone as string) || e.logo);
   const escolher = async (dados: string) => {
     setFalha(''); setEnviandoLogo(true);
     try { setLogo((await ev.post<{ url: string }>('/org/configuracoes/logo', { dados })).url); }
@@ -106,16 +109,16 @@ function Aparencia() {
   return <>
     <Titulo t="Aparência" />
     <div style={corVars(cor)} className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_42%]!">
-      <Salvar sujo={cor !== e.cor || logo !== null || mexeu} salvar={async () => {
+      <Salvar sujo={cor !== e.cor || cor2 !== (e.cor2 || '') || logo !== null || mexeu} salvar={async () => {
         if (enviandoLogo || enviandoArte) throw new Error('Aguarde o envio da imagem.');
         const cracha: CrachaSalvo | null = meu ? { modelo, arte: minha.arte, posicoes: frente.posicoes, minha: { arte: minha.arte, posicoes: frente.posicoes } }
           : c || mexeu ? { modelo, arte: await pintarFundo(ev, frente), posicoes: POSICOES[modelo], ...(minha ? { minha } : {}) } : null;
-        await ev.put('/org/configuracoes', { ...g.ajustes, cracha, app: { ...g.ajustes.app, cor, ...(logo ? { icone: logo } : {}) } });
-        if (EXEMPLO) await api.patch(`/eventos/${e.slug}`, { cor });
+        await ev.put('/org/configuracoes', { ...g.ajustes, cracha, app: { ...g.ajustes.app, cor, cor2, ...(logo === null ? {} : { icone: logo || undefined }) } });
+        if (EXEMPLO) await api.patch(`/eventos/${e.slug}`, { cor, cor2 });
         await recarregar(); await ler(); setLogo(null); setNovo({});
       }}>
-        <div><span className="mb-2.5 block text-[15px] font-semibold">Cor do evento</span><Cores cor={cor} mudar={setCor} /></div>
-        <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><fieldset disabled={enviandoLogo} className="min-w-0 [&_.rounded-3xl]:max-sm:flex-wrap"><EscolherLogo nome={e.nome} cor={cor} logo={frente.logo || ''} escolher={escolher} /></fieldset><p role="alert" className="mt-1 font-medium text-destructive empty:hidden">{falha}</p></div>
+        <div><span className="mb-2 block text-[15px] font-semibold">Logo</span><fieldset disabled={enviandoLogo} className="min-w-0 [&_.rounded-3xl]:max-sm:flex-wrap"><EscolherLogo nome={e.nome} cor={cor} logo={frente.logo || ''} escolher={escolher} tirar={() => setLogo('')} /></fieldset><p role="alert" className="mt-1 font-medium text-destructive empty:hidden">{falha}</p></div>
+        <div><span className="mb-2 block text-[15px] font-semibold">Cores</span><CoresDoEvento cor={cor} cor2={cor2} mudar={setCor} mudar2={setCor2} daLogo={daLogo} /></div>
         <ArteDoCracha arte={frente} modelo={modelo} minha={minha ? urlDaLogo(minha.arte, e.slug) : ''} escolher={(m) => { setNovo((x) => ({ ...x, modelo: m })); setVer(false); }}
           enviada={(url) => { setNovo({ modelo: 'proprio', minha: { arte: url, posicoes: minha?.posicoes || POSICOES.proprio } }); setVer(false); }} enviando={setEnviandoArte} />
       </Salvar>

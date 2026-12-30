@@ -63,7 +63,7 @@ def do_evento(e) -> dict:
     m = base()
     if not e.padrao:
         m = {'app': {'nome': e.nome, 'curto': e.sigla, 'palavra': e.sigla, 'complemento': '',
-                     'descricao': e.resumo, 'cor': '#2353aa', 'icone': '', 'simbolo': ''},
+                     'descricao': e.resumo, 'cor': '#2353aa', 'cor2': '', 'icone': '', 'simbolo': ''},
              'evento': {'edicao': e.sigla or e.nome, 'logo': '', 'sobre': e.descricao,
                         'inscricao': e.inscricao.get('link', ''), 'areas': [], 'edicoes': []},
              'instituicao': {'nome': e.local, 'sigla': e.sigla, 'cidade': e.cidade, 'endereco': e.local,
@@ -76,7 +76,7 @@ def do_evento(e) -> dict:
         periodo += ' a ' + e.fim.strftime('%d/%m/%Y')
     m['evento'] = dict(m['evento'], slug=e.slug, nome=e.nome, sigla=e.sigla, ano=e.inicio.year, periodo=periodo,
                        inicio=e.inicio.isoformat(), fim=e.fim.isoformat(), local=e.local, cidade=e.cidade,
-                       cor=m['app']['cor'], logo=m['app'].get('icone') or m['evento'].get('logo', ''))
+                       cor=m['app']['cor'], cor2=m['app'].get('cor2') or '', logo=m['app'].get('icone') or m['evento'].get('logo', ''))
     return m
 
 

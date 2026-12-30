@@ -596,13 +596,13 @@
   align-items: flex-start;
   padding: 12px 14px;
   border-radius: calc(14px * var(--rk, 1));
-  background: color-mix(in srgb, #65b32e 10%, var(--card));
+  background: color-mix(in srgb, var(--green) 10%, var(--card));
   color: var(--ink-2);
 }
 .levar .i {
   width: 20px;
   height: 20px;
-  color: #2f6f12;
+  color: var(--green-ink);
   flex: none;
   margin-top: 2px;
 }
@@ -800,8 +800,8 @@
   display: grid;
   place-items: center;
   font: 700 12px var(--display);
-  background: color-mix(in srgb, #65b32e 16%, transparent);
-  color: #2f6f12;
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green-ink);
 }
 .detalhe-v2 section.levar {
   display: block;

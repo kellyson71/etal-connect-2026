@@ -11,6 +11,10 @@ O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta 
 - O botão do SUAP usa a palavra da logo na cor do evento, sem a caixa branca, e a logo do evento não sai mais espremida no app.
 - No "Onde", as sugestões de lugar aparecem na hora: universidades, escolas, teatros, centros de eventos e cidades vêm numa lista do próprio painel. Ruas são procuradas no mapa.
 - Na Vercel, o domínio próprio do evento é cadastrado sozinho depois que o DNS está certo, e o painel só diz que funciona quando o endereço abre. Quem entra por ele recebe links com ele.
+- Cada evento escolhe também a cor secundária, em Ajustes, Aparência. Sem escolha, ela acompanha a principal, e o verde do ETAL não aparece mais nos outros eventos.
+- As cores são sugeridas pela logo: o evento novo já nasce com a dela, e qualquer cor clara ou escura demais vira o tom mais próximo que combina. A secundária ganha sugestões que combinam com a principal.
+- Em Aparência dá para tirar a logo e voltar às cores padrão.
+- O "Fundo do crachá" saiu do perfil: o crachá segue sempre a cor do evento, e o nome volta a ser lido no tema escuro.
 - Sem disco próprio, como na Vercel, as imagens e os materiais ficam guardados no banco.
 
 ## 0.25.0 (2026-12-09)

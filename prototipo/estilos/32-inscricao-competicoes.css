@@ -226,8 +226,8 @@
   width: 46px;
   height: 52px;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: #1b2350;
-  color: #ffc857;
+  background: var(--marca-2, #1b2350);
+  color: var(--marca-2-sobre, #ffc857);
 }
 .cp-ctf .cp-hex {
   background: #0f1a3a;
@@ -275,7 +275,7 @@
   gap: 12px;
 }
 :root[data-theme='dark'] .cp-hex {
-  background: #34508f;
+  background: var(--marca-2-noite, #34508f);
 }
 :root[data-theme='dark'] .cp-ctf .cp-hex {
   background: #1d4a52;

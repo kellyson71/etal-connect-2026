@@ -61,6 +61,7 @@ def test_salvar_vazio_volta_ao_arquivo(app_cliente):
 
 @pytest.mark.parametrize('corpo', [
     {'app': {'cor': 'roxo'}},
+    {'app': {'cor2': 'roxo'}},
     {'app': {'icone': 'javascript:alert(1)'}},
     {'app': {'icone': 'http://sem-https.exemplo/logo.png'}},
     {'login': {'metodos': {'senha': True}}},
@@ -115,3 +116,12 @@ def test_foto_do_evento_vira_jpg_e_abre_sem_login(app_cliente):
     assert foto.headers['content-type'] == 'image/jpeg'
     assert Image.open(io.BytesIO(foto.content)).size == (1600, 800)
     assert app_cliente.post('/api/org/configuracoes/imagem', json={'dados': 'data:text/plain;base64,YQ=='}).status_code == 400
+
+
+def test_cor_secundaria_escolhida_ou_igual_a_principal(app_cliente):
+    entrar(app_cliente, 'Org', org=True)
+    for cor2 in ('#8a3b12', ''):
+        r = app_cliente.put('/api/org/configuracoes', json={'app': {'cor': '#444a5a', 'cor2': cor2}})
+        assert r.status_code == 200, r.text
+        assert r.json()['emUso']['app']['cor2'] == cor2
+        assert app_cliente.get('/api/marca').json()['ajustes']['app']['cor2'] == cor2

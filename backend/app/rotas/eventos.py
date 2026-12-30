@@ -204,7 +204,7 @@ def formato(db, e, p, publico=False):
         return dict(slug=e.slug, nome=e.nome, sigla=e.sigla, resumo=e.resumo, descricao=e.descricao,
                     inicio=e.inicio, fim=e.fim, horaInicio=e.hora_inicio, horaFim=e.hora_fim, fuso=e.fuso,
                     local=e.local, cidade=e.cidade, modalidade=e.modalidade, linkOnline=e.link_online,
-                    situacao=e.situacao, fase=_fase(e), padrao=e.padrao, cor=m['cor'], logo=m['logo'], lugar=(e.ajustes or {}).get('lugar'),
+                    situacao=e.situacao, fase=_fase(e), padrao=e.padrao, cor=m['cor'], cor2=m['cor2'], logo=m['logo'], lugar=(e.ajustes or {}).get('lugar'),
                     url=url, urlCaminho=caminho, link=link, dominio=e.dominio if not publico or e.dominio_situacao == 'conferido' else None,
                     publicacaoPedidaEm=None if publico else e.publicacao_pedida_em, papel=p.papel if p else None,
                     numeros=dict(inscritos=numeros[0], credenciados=numeros[1],

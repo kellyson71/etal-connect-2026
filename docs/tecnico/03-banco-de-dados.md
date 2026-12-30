@@ -34,7 +34,7 @@ O modelo está em backend/app/modelos.py, com SQLAlchemy 2. A apresentação mos
 | suap_situacoes | Motivo de cada envio ao SUAP ainda não confirmado: fora do evento, sem inscrição, vagas lotadas | Chave (pessoa_id, alvo), como suap_envios; some quando o envio é confirmado |
 | turmas_professor | Diários do professor lidos do SUAP no login (JSON com disciplina, horários e alunos) | Uma linha por professor, refeita a cada entrada |
 
-Além das tabelas, duas colunas sustentam o perfil e a avaliação: pessoas.cartao (JSON com o perfil preenchido no app: NADIC, linguagens, interesses, o que a pessoa procura, contato, frase e fundo do crachá) e presencas.saida_em (hora da segunda leitura do QR da sala, no fim da atividade). As duas vieram na migração 0005.
+Além das tabelas, duas colunas sustentam o perfil e a avaliação: pessoas.cartao (JSON com o perfil preenchido no app: NADIC, linguagens, interesses, o que a pessoa procura, contato e frase) e presencas.saida_em (hora da segunda leitura do QR da sala, no fim da atividade). As duas vieram na migração 0005.
 
 ## Distinções que evitam confusão
 

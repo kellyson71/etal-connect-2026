@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tinta } from './datas';
-import { corDeTela } from '@/lib/cor';
+import { corDeAcento, corDeTela } from '@/lib/cor';
 
 export type Lugar = { lat: number; lon: number };
 export type Entradas = { instituicoes: { sigla: string; nome: string; uf: string; sistema: 'suap' | 'sigaa' | 'cafe'; pronta: boolean; padrao: boolean }[]; google: boolean; microsoft: boolean };
 export type Evento = {
   slug: string; nome: string; sigla: string; resumo: string; descricao: string; inicio: string; fim: string; horaInicio: string | null; horaFim: string | null; fuso: string; padrao: boolean;
-  local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; logo: string | null; lugar?: Lugar | null;
+  local: string; cidade: string; modalidade: 'presencial' | 'online' | 'hibrido'; linkOnline: string; cor: string; cor2?: string; logo: string | null; lugar?: Lugar | null;
   situacao: 'rascunho' | 'publicado' | 'encerrado'; fase: 'rascunho' | 'antes' | 'aovivo' | 'depois'; papel: 'dono' | 'organizacao' | 'monitor';
   url: string; urlCaminho: string; link?: 'subdominio' | 'caminho'; dominio: string | null; publicacaoPedidaEm: string | null;
   faltas: { campo: string; texto: string }[]; numeros: { inscritos: number; credenciados: number; atividades: number };
@@ -120,7 +120,8 @@ export function useDados<T>(buscar: () => Promise<T>, deps: unknown[]) {
   return { dados, erro, recarregar, setDados };
 }
 
-export const corVars = (c?: string | null) => ({ '--ev': corDeTela(c), '--ev-tinta': '#ffffff', '--ev-forte': 'color-mix(in oklab, var(--ev) 78%, #141b2b)' }) as CSSProperties;
+/** Sem secundária, vale a principal. */
+export const corVars = (c?: string | null, c2?: string | null) => ({ '--ev': corDeTela(c), '--ev2': c2 ? corDeAcento(c2) : corDeTela(c), '--ev-tinta': '#ffffff', '--ev-forte': 'color-mix(in oklab, var(--ev) 78%, #141b2b)' }) as CSSProperties;
 export const enderecoCurto = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
 /** Ferramentas que ainda moram no painel anterior, abertas já no evento certo. */
 export const ferramenta = (e: Evento, secao: string) => `${EXEMPLO ? '' : e.urlCaminho}admin.html#${secao}`;

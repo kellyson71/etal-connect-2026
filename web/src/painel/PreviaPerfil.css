@@ -11,11 +11,11 @@
   --marca-fundo: color-mix(in srgb, var(--ev) 70%, black);
   --marca-brilho: var(--marca-clara);
   --marca-clara: color-mix(in srgb, var(--ev) 87%, white);
-  --blue: #3a5a9b;
-  --blue-50: #e8eef9;
-  --green: #4f9e22;
-  --green-50: #e6f3dc;
-  --green-ink: #2f6f12;
+  --blue: var(--ev);
+  --blue-50: color-mix(in srgb, var(--ev) 10%, white);
+  --green: var(--ev2);
+  --green-50: color-mix(in srgb, var(--ev2) 13%, white);
+  --green-ink: color-mix(in srgb, var(--ev2) 78%, black);
   --display: var(--font-titulo);
   --ui: var(--font-sans);
   font: 15px/1.4 var(--ui);
@@ -34,7 +34,6 @@
 .previa-perfil .ct-hello h2 { font: 600 22px/1.2 var(--display); letter-spacing: -0.02em; margin: 10px 0 6px; }
 .previa-perfil .ct-hello p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 .previa-perfil .ct-card { position: relative; overflow: hidden; border-radius: 22px; padding: 18px 18px 16px; color: #fff; background: linear-gradient( 140deg, var(--navy) 0%, var(--marca-clara, #2c4785) 55%, color-mix(in srgb, var(--marca-clara, #2c4785) 75%, white) 100% ); box-shadow: 0 22px 40px -26px rgba(20, 41, 90, 0.9); }
-.previa-perfil .ct-glow { position: absolute; right: -50px; top: -60px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(200, 239, 157, 0.35), transparent 70%); pointer-events: none; }
 .previa-perfil .ct-top { position: relative; display: flex; align-items: center; gap: 12px; }
 .previa-perfil .ct-top .av { width: 52px; height: 52px; border-radius: 50%; flex: none; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.55); }
 .previa-perfil .ct-top .av img { width: 100%; height: 100%; object-fit: cover; }
@@ -84,19 +83,19 @@
 .previa-perfil .ct-guiado .ct-hello h2 { font-size: 24px; }
 .previa-perfil .ct-prog { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .previa-perfil .ct-prog-bar { height: 8px; border-radius: 99px; background: var(--bg); overflow: hidden; }
-.previa-perfil .ct-prog-bar i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, var(--green), #7cc63f); }
+.previa-perfil .ct-prog-bar i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, var(--green), color-mix(in srgb, var(--green) 72%, white)); }
 .previa-perfil .ct-prog p { display: flex; flex-direction: column; margin: 0; }
 .previa-perfil .ct-prog b { font: 600 14px var(--display); }
 .previa-perfil .ct-prog small { font-size: 12.5px; color: var(--muted); }
 .previa-perfil .ct-passo {  }
-.previa-perfil .ct-passo h3, .previa-perfil .ct-extra h3 { align-items: flex-start; gap: 10px; }
+.previa-perfil .ct-passo h3 { align-items: flex-start; gap: 10px; }
 .previa-perfil .ct-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue-50); color: var(--navy); font: 700 13px var(--display); }
 .previa-perfil .ct-n .i { width: 14px; height: 14px; }
 .previa-perfil .ct-tt { flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .previa-perfil .ct-tt b { font: 600 15.5px/1.25 var(--display); }
 .previa-perfil .ct-tt small { font: 400 12.5px var(--ui); color: var(--muted); letter-spacing: 0; }
 .previa-perfil .ct-ok { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; opacity: 0; transform: scale(0.4); }
-.previa-perfil .ct-ok .i { width: 13px; height: 13px; stroke-width: 3; }
+.previa-perfil .ct-sec h3 .ct-ok .i { color: #fff; width: 13px; height: 13px; stroke-width: 3; }
 .previa-perfil .ct-passo.feito { border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
 .previa-perfil .ct-passo.feito .ct-n { background: var(--green-50); color: var(--green-ink); }
 .previa-perfil .ct-passo.feito .ct-ok { opacity: 1; transform: none; }
@@ -112,16 +111,5 @@
 .previa-perfil .ct-barra { position: sticky; bottom: 0; padding: 10px 0 24px; text-align: center; background: color-mix(in srgb, var(--bg) 95%, transparent); }
 .previa-perfil .ct-barra b { display: flex; justify-content: center; align-items: center; gap: 8px; height: 52px; border-radius: 16px; color: #fff; background: var(--navy); }
 .previa-perfil .ct-barra small { display: block; margin-top: 10px; color: var(--muted); text-decoration: underline; }
-.previa-perfil .bxt-etal { --cr1: var(--marca-meio); --cr2: var(--marca-fundo); --cr3: var(--marca-brilho); }
-.previa-perfil .bxt-noite { --cr1: #1b1745; --cr2: #07081a; --cr3: #6a3fd1; }
-.previa-perfil .bxt-favo { --cr1: #f2a61c; --cr2: #b45f06; --cr3: #ffd46b; }
-.previa-perfil .bxt-codigo { --cr1: #0f3d2e; --cr2: #04140f; --cr3: #1fbf75; }
-.previa-perfil .bxt-por-do-sol { --cr1: #e8542b; --cr2: #7a1f5c; --cr3: #ffb35c; }
-.previa-perfil .bxt-mata { --cr1: #5f7d2a; --cr2: #2f3d14; --cr3: #c2a35a; }
-.previa-perfil .ct-temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.previa-perfil .ct-tema input { position: absolute; opacity: 0; pointer-events: none; }
-.previa-perfil .ct-tema span { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 8px; border-radius: 14px; border: 2px solid transparent; background: var(--bg); font-size: 12px; font-weight: 600; text-align: center; color: var(--ink-2); }
-.previa-perfil .ct-tema i { display: block; height: 38px; border-radius: 9px; background: radial-gradient(90% 80% at 88% 0%, var(--cr3) 0%, transparent 70%), linear-gradient(165deg, var(--cr1), var(--cr2)); }
-.previa-perfil .ct-tema input:checked + span { border-color: var(--navy); color: var(--ink); transform: translateY(-2px); }
 .previa-perfil .ct-top > div:has(.ct-etiquetas) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
 .previa-perfil .ct-top > div:has(.ct-etiquetas) small { flex-basis: 100%; }

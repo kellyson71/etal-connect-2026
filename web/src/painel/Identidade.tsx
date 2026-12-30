@@ -1,20 +1,9 @@
-/* Cor, logo e endereço: as mesmas peças em "Novo evento" e em Ajustes. */
+/* Logo e endereço: as mesmas peças em "Novo evento" e em Ajustes. */
 import { Check, CircleHelp, Crop, ExternalLink, ImagePlus, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { corDeTela, PALETA } from '@/lib/cor';
 import { cn } from '@/lib/utils';
 import { Marca } from '@/lib/marca';
 import { RecortarLogo } from './RecortarLogo';
-
-export const CORES = PALETA.map((x) => x.cor);
-export function Cores({ cor, mudar, rotulo = 'Cor do evento' }: { cor: string; mudar: (c: string) => void; rotulo?: string }) {
-  return (
-    <div role="radiogroup" aria-label={rotulo} className="flex flex-wrap items-center gap-2.5">
-      {PALETA.map(({ cor: c, nome }) => <button key={c} type="button" role="radio" aria-checked={c === cor} aria-label={nome} title={nome} onClick={() => mudar(c)} style={{ background: c }} className="size-10 rounded-full outline-offset-3 outline-ring transition-transform hover:scale-110 focus-visible:outline-3 aria-checked:shadow-[inset_0_0_0_3px_#fff,0_0_0_3px_#141b2b]" />)}
-      <label title="Outra cor" className="relative grid size-10 cursor-pointer place-items-center overflow-hidden rounded-full bg-[conic-gradient(#e5484d,#f2b705,#30a46c,#2f7dd1,#8e4ec6,#e5484d)] outline-offset-3 outline-ring transition-transform focus-within:outline-3 hover:scale-110"><span className="size-4 rounded-full bg-white" /><input type="color" aria-label="Outra cor" value={cor} onChange={(e) => mudar(corDeTela(e.target.value))} className="absolute inset-0 cursor-pointer opacity-0" /></label>
-    </div>
-  );
-}
 
 // O recorte sai pequeno (512 px): a imagem de origem pode ser grande.
 const LOGO_MAX = 15 * 1024 * 1024;

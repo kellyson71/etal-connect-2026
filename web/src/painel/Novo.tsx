@@ -18,7 +18,8 @@ import { CAMPOS } from '@/lib/formulario';
 import { PAINEL, irPara } from '@/lib/rota';
 import { cn } from '@/lib/utils';
 import { useCorDaPagina } from './App';
-import { CORES, Cores, DominioProprio, EscolherLogo, dominioValido } from './Identidade';
+import { COR_PADRAO, CoresDoEvento, useCoresDaLogo } from './Cores';
+import { DominioProprio, EscolherLogo, dominioValido } from './Identidade';
 import { NomeDoEndereco, useLivre } from './NomeDoEndereco';
 import { Local, type Onde } from './Local';
 import { ABERTO, CelularDeQuemEntra, QuemEntra, type Entra } from './QuemEntra';
@@ -37,8 +38,13 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
   const [onde, setOnde] = useState<Onde>({ local: '', cidade: '', lugar: null });
   const [linkOnline, setLink] = useState('');
   const [entra, setEntra] = useState<Entra>(ABERTO);
-  const [cor, setCor] = useState(/^#[0-9a-f]{6}$/i.test(q.get('cor') || '') ? q.get('cor')! : CORES[0]);
+  const pedida = /^#[0-9a-f]{6}$/i.test(q.get('cor') || '') ? q.get('cor')! : '';
+  const [escolhida, setCor] = useState(pedida);
+  const [cor2, setCor2] = useState('');
   const [logo, setLogo] = useState('');
+  // Enquanto ninguém escolhe, a cor é a da logo; sem logo, a padrão.
+  const daLogo = useCoresDaLogo(logo);
+  const cor = escolhida || daLogo[0]?.cor || COR_PADRAO;
   const [semente, setSemente] = useState('');
   const [slug, setSlug] = useState('');
   const [mexeu, setMexeu] = useState(false);
@@ -69,7 +75,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
     if (logo) try { icone = (await ev.post<{ url: string }>('/org/configuracoes/logo', { dados: logo })).url; } catch { falhou.push('a logo'); }
     const i = entra.instituicao;
     try {
-      await ev.put('/org/configuracoes', { app: { cor, ...(icone ? { icone } : {}) }, login: { ...(i ? { instituicao: i.sigla } : {}), metodos: { instituicao: i?.sistema === 'suap', sigaa: i?.sistema === 'sigaa', cafe: i?.sistema === 'cafe', google: entra.google, microsoft: entra.microsoft, email: entra.email, formulario: entra.formulario } } });
+      await ev.put('/org/configuracoes', { app: { cor, cor2, ...(icone ? { icone } : {}) }, login: { ...(i ? { instituicao: i.sigla } : {}), metodos: { instituicao: i?.sistema === 'suap', sigaa: i?.sistema === 'sigaa', cafe: i?.sistema === 'cafe', google: entra.google, microsoft: entra.microsoft, email: entra.email, formulario: entra.formulario } } });
     } catch { falhou.push('as formas de entrar'); }
     try {
       const f = await ev.get<FormInscricao>('/org/inscricao');
@@ -99,7 +105,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
     <div key="2" className="grid grid-cols-[minmax(0,1fr)] content-start gap-8"><QuemEntra valor={entra} mudar={setEntra} local={modalidade === 'online' ? '' : `${onde.local}, ${onde.cidade}`} /><CelularDeQuemEntra valor={entra} e={doApp} className="mx-auto max-w-80 lg:hidden" /></div>,
     <div key="3" className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
       <EscolherLogo nome={semente || 'Seu evento'} cor={cor} logo={logo} escolher={setLogo} tirar={() => setLogo('')} />
-      <Cores cor={cor} mudar={setCor} />
+      <CoresDoEvento cor={cor} cor2={cor2} mudar={setCor} mudar2={setCor2} daLogo={daLogo} />
       <div><ToggleGroup type="single" value={proprio ? 's' : 'n'} onValueChange={(v) => v && setProprio(v === 's')} aria-label="Endereço na internet" spacing={2} className="mb-3 grid w-full grid-cols-2">{[['n', 'Endereço grátis'], ['s', 'Domínio próprio']].map(([k, t]) => <ToggleGroupItem key={k} value={k} className={cn(caixa, 'h-13 text-base data-[state=on]:bg-ev data-[state=on]:text-ev-tinta')}>{t}</ToggleGroupItem>)}</ToggleGroup>
         {proprio ? <DominioProprio valor={dominio} mudar={setDominio} sugestao={`${(slug || 'seu-evento').replace(/-/g, '').slice(0, 24)}.com.br`} />
           : <NomeDoEndereco valor={slug} mudar={(v) => { setMexeu(true); setSlug(v); }} base={p.dominioBase} livre={livre} className={caixa} />}</div>

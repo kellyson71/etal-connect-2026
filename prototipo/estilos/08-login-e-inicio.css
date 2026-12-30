@@ -9,7 +9,7 @@
   --ink-2: #3d4b6b;
   --muted: #6a7896;
   --line: #e3e8f1;
-  --blue: #3a5a9b;
+  --blue: var(--marca-link, #3a5a9b);
   --navy: var(--marca, #22386f);
   --accent-ink: var(--navy);
   position: relative;
