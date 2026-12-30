@@ -94,7 +94,7 @@ export function Novo({ p, q, Casca }: { p: Plataforma; q: URLSearchParams; Casca
         {([['presencial', 'Presencial', MapPin], ['online', 'On-line', Video], ['hibrido', 'Os dois', Shuffle]] as const).map(([k, x, Ic]) => <ToggleGroupItem key={k} value={k} className={cn(caixa, 'h-15 gap-2 text-base data-[state=on]:bg-ev data-[state=on]:text-ev-tinta [&_svg]:size-5')}><Ic aria-hidden />{x}</ToggleGroupItem>)}
       </ToggleGroup>
       {modalidade !== 'presencial' && <Input type="url" aria-label="Link da transmissão" value={linkOnline} onChange={(x) => setLink(x.target.value)} maxLength={1000} placeholder="Link da transmissão, se já tiver" className={cn(caixa, 'h-15 shrink-0 px-5 text-lg md:text-lg')} />}
-      {modalidade !== 'online' && <Local valor={onde} mudar={(o) => setOnde((x) => ({ ...x, ...o }))} foco={modalidade === 'presencial'} className="min-h-80 flex-1 shadow-sm" />}
+      {modalidade !== 'online' && <Local valor={onde} mudar={(o) => setOnde((x) => ({ ...x, ...o }))} foco={modalidade === 'presencial'} className="min-h-[52dvh] flex-1 shadow-sm lg:min-h-80" />}
     </div>,
     <div key="2" className="grid grid-cols-[minmax(0,1fr)] content-start gap-8"><QuemEntra valor={entra} mudar={setEntra} local={modalidade === 'online' ? '' : `${onde.local}, ${onde.cidade}`} /><CelularDeQuemEntra valor={entra} e={doApp} className="mx-auto max-w-80 lg:hidden" /></div>,
     <div key="3" className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">

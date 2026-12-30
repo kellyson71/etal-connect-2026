@@ -9,6 +9,7 @@ O projeto segue o git flow: `main` tem só versões publicadas, `develop` junta 
 - Página de apresentação e página de inscrição com o crachá preenchido na hora.
 - "Entrar com SUAP" é o botão principal da entrada, com as outras contas embaixo.
 - O botão do SUAP usa a palavra da logo na cor do evento, sem a caixa branca, e a logo do evento não sai mais espremida no app.
+- No "Onde", as sugestões de lugar aparecem na hora: universidades, escolas, teatros, centros de eventos e cidades vêm numa lista do próprio painel. Ruas são procuradas no mapa.
 - Sem disco próprio, como na Vercel, as imagens e os materiais ficam guardados no banco.
 
 ## 0.25.0 (2026-12-09)
