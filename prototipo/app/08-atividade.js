@@ -320,7 +320,7 @@ Screens.activity = ({ id }) => {
       : '';
   return {
     mount: mountThumb(s),
-    html: `${header('', { right: comInscricao(s) || inscrito(s) || (inscDireta() && inscAberta(s)) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
+    html: `${header('', { right: comInscricao(s) || inscrito(s) || (inscDireta() && inscPede(s)) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
       <div class="pad stack detail detalhe-v2">
         <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(icone)}${esc(s.type)}</span>
         <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
@@ -344,7 +344,7 @@ Screens.activity = ({ id }) => {
           ? `<a class="btn ${vagasRestam === 0 ? 'soft' : 'primary'} big" href="${esc(link)}" target="_blank" rel="noopener">${ic('open')}${vagasRestam === 0 ? 'Ver no SUAP' : 'Inscrever-se no SUAP'}</a>`
           : prazo?.k === 'aberta'
             ? botaoFormulario(jogos)
-            : inscApp(s)?.aberta !== false && inscAberta(s)
+            : inscAberta(s) || inscPodeSair(s)
               ? inscBotao(s)
               : `<button class="btn primary big" data-act="scan">${ic('qr')}Registrar presença</button>`
       }</div>`,

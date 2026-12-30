@@ -229,7 +229,7 @@ const temaDe = (x) => TEMAS[x.icon] || null;
 /* Minicurso e oficina têm vaga limitada e a inscrição é feita no SUAP: no app não se salvam. No SUAP a inscrição é por
    atividade (minicurso, palestra, mesa...), feita antes do evento; o servidor acha a pessoa nas listas de inscritos e
    manda essas atividades em S.inscricoes. Sem servidor, os minicursos da agenda de exemplo contam como inscritos. */
-const comInscricao = (x) => tipoDe(x).g === 'mini';
+const comInscricao = (x) => tipoDe(x).g === 'mini' && !inscDireta();
 /* competições com inscrição no próprio app (app/17-inscricao-competicoes.js) também contam */
 const inscrito = (x) =>
   !!x &&

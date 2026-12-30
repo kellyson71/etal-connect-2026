@@ -38,7 +38,6 @@ def test_evento_novo_usa_a_agenda_e_um_toque_inscreve(evento):
     c, (robotica, solda) = evento
     ficha = c.get(ORG + '/inscricao').json()
     assert ficha['modo'] == 'agenda'
-    c.put(ORG + '/inscricao', json={**ficha, 'campos': SEM_CAMPOS})
     bia = pessoa('Bia')
     r = bia.put(EU + robotica, json={})
     assert r.status_code == 200 and r.json()['situacao'] == 'confirmada'
@@ -52,20 +51,42 @@ def test_evento_novo_usa_a_agenda_e_um_toque_inscreve(evento):
     assert caio.get('/e/oficinas/api/pagina').json()['minhaInscricao'] is None
 
 
-def test_o_que_o_evento_pede_so_na_primeira_vez(evento):
+def test_dados_e_vagas_do_evento_nao_param_quem_tem_conta(evento):
     c, (robotica, solda) = evento
     camisa = dict(id='camisa', rotulo='Camiseta', tipo='escolha', opcoes=['P', 'M'], obrigatoria=True)
-    c.put(ORG + '/inscricao', json={'modo': 'agenda', 'campos': {**SEM_CAMPOS, 'telefone': True}, 'perguntas': [camisa]})
+    regra = {'modo': 'agenda', 'campos': {**SEM_CAMPOS, 'telefone': True}, 'perguntas': [camisa], 'vagas': 1, 'aprovacao': True}
+    assert c.put(ORG + '/inscricao', json=regra).json()['vagas'] == 1
+    assert pessoa('Bia').put(EU + robotica, json={}).json()['situacao'] == 'confirmada'
+    caio = pessoa('Caio')
+    assert caio.put(EU + solda, json={}).json()['situacao'] == 'confirmada'
+    assert caio.get('/e/oficinas/api/pagina').json()['inscricao']['situacao'] == 'aberta'
+
+
+def test_quem_e_de_fora_ainda_preenche_o_formulario(evento):
+    c, _ = evento
+    c.put(ORG + '/inscricao', json={'modo': 'agenda', 'campos': {**SEM_CAMPOS, 'telefone': True}})
+    c.put(ORG + '/configuracoes', json={'login': {'metodos': {'instituicao': True, 'formulario': True}}})
+    fora = TestClient(app)
+    assert fora.post('/e/oficinas/api/inscricao/aberta', json={'nome': 'Davi'}).status_code == 422
+    dados = {'nome': 'Davi', 'dados': {'telefone': '(84) 99999-1234'}}
+    assert fora.post('/e/oficinas/api/inscricao/aberta', json=dados).status_code == 200
+
+
+def test_atividade_pode_perguntar_algo_a_mais_e_o_prazo_vale(evento):
+    c, (robotica, solda) = evento
+    pergunta = dict(id='notebook', rotulo='Leva notebook?', tipo='sim_nao', obrigatoria=True)
+    c.put(f'{ORG}/atividades/{robotica}/inscricao', json={'perguntas': [pergunta]})
     bia = pessoa('Bia')
     assert bia.put(EU + robotica, json={}).status_code == 422
-    do_evento = {'dados': {'telefone': '(84) 99999-1234'}, 'respostas': {'camisa': 'M'}}
-    assert bia.put(EU + robotica, json={'evento': do_evento}).status_code == 200
-    assert bia.put(EU + solda, json={}).status_code == 200
+    assert bia.put(EU + robotica, json={'respostas': {'notebook': True}}).status_code == 200
+    c.put(ORG + '/inscricao', json={'modo': 'agenda', 'fecha': '2020-01-01T08:00'})
+    assert bia.put(EU + solda, json={}).status_code == 409
+    assert bia.delete(EU + robotica).status_code == 200
 
 
-def test_prazo_e_aprovacao_do_evento_valem_na_agenda(evento):
+def test_atividade_sem_inscricao_vai_para_a_agenda(evento):
     c, (robotica, _) = evento
-    c.put(ORG + '/inscricao', json={'modo': 'agenda', 'campos': SEM_CAMPOS, 'fecha': '2020-01-01T08:00'})
-    assert pessoa('Bia').put(EU + robotica, json={}).status_code == 409
-    c.put(ORG + '/inscricao', json={'modo': 'agenda', 'campos': SEM_CAMPOS, 'aprovacao': True})
-    assert pessoa('Bia').put(EU + robotica, json={}).json()['situacao'] == 'espera'
+    bia = pessoa('Bia')
+    assert bia.post('/e/oficinas/api/eu/agenda/' + robotica).status_code == 409
+    c.put(f'{ORG}/atividades/{robotica}/inscricao', json={'aberta': False})
+    assert bia.post('/e/oficinas/api/eu/agenda/' + robotica).status_code == 200

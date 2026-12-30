@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { mensagem, type Atividade } from '@/lib/api';
+import { mensagem, type Atividade, temVagaLimitada } from '@/lib/api';
 import { diaDe, dias, hoje, semana, somaDias } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
@@ -123,7 +123,7 @@ export function Grade({ pedeInscricao, previa, selecionada, editando, as, ds, di
           else document.querySelector<HTMLButtonElement>('#nova-atividade')?.focus({ preventScroll: true });
         }} side={cabem === 1 ? 'bottom' : 'right'} align="start" sideOffset={10} collisionPadding={12} onInteractOutside={(x) => { if ((x.target as Element | null)?.closest?.('.grade')) x.preventDefault(); }} aria-label="Nova atividade" className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto w-[23rem] max-w-[calc(100vw-1.5rem)] rounded-3xl p-4 shadow-2xl">
           {r && <Rapida todas={as} r={r} mudar={(d) => setR((x) => x && { ...x, ...d })} salas={salasDe(todas)} fechar={() => setR(null)} detalhes={() => { detalhar(r); setR(null); }}
-            criar={async () => { const n = await ev.post<{ id: string }>('/org/atividades', { titulo: r.titulo.trim(), tipo: r.tipo, palestrante: '', data: r.data, inicio: r.inicio, fim: r.fim, sala: r.sala.trim(), descricao: '', vagas: null }); if (pedeInscricao && r.tipo !== 'Intervalo' && r.tipo !== 'Credenciamento') await ev.put(`/org/atividades/${n.id}/inscricao`, { aberta: true }); ultimo.current = { tipo: r.tipo, sala: r.sala.trim() }; await salvo(); setR(null); }} />}
+            criar={async () => { const n = await ev.post<{ id: string }>('/org/atividades', { titulo: r.titulo.trim(), tipo: r.tipo, palestrante: '', data: r.data, inicio: r.inicio, fim: r.fim, sala: r.sala.trim(), descricao: '', vagas: null }); if (pedeInscricao && temVagaLimitada(r.tipo)) await ev.put(`/org/atividades/${n.id}/inscricao`, { aberta: true }); ultimo.current = { tipo: r.tipo, sala: r.sala.trim() }; await salvo(); setR(null); }} />}
         </PopoverContent></Popover>
     </div>
   );

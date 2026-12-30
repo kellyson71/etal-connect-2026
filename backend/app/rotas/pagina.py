@@ -65,6 +65,13 @@ def _config(e):
     return InscricaoEvento.model_validate(e.inscricao).model_dump(mode='json')
 
 
+def _regras(e):
+    """O que vale na hora de inscrever. Direto no app, quem limita é cada atividade: o evento não tem vagas, fila nem
+    aprovação. O que estava configurado fica guardado para quando a forma de inscrição mudar."""
+    c = _config(e)
+    return c | dict(vagas=None, espera=False, aprovacao=False) if c['modo'] == 'agenda' else c
+
+
 def _ocupadas(db):
     return db.scalar(select(func.count()).select_from(Participacao).where(Participacao.situacao == 'confirmada'))
 
@@ -82,7 +89,7 @@ def pagina(request: Request, db: Session = Depends(sessao)):
     """Mostra evento, prazos, vagas, programação e a inscrição da própria pessoa."""
     e = atual.get()
     p = pessoa_da_sessao(request, db)
-    c = _config(e)
+    c = _regras(e)
     hora = agora()
     ocupadas = _ocupadas(db)
     cheia = bool(c['vagas'] and ocupadas >= c['vagas'])
@@ -125,7 +132,7 @@ def inscrever(n: Pedido, p: Pessoa = Depends(pessoa_atual), db: Session = Depend
 
 def entrar_no_evento(db, e, p, n):
     """Inscreve a pessoa no evento, sob a trava de quem chama. As atividades ficam por conta de quem chama."""
-    c = _config(e)
+    c = _regras(e)
     if e.situacao != 'publicado' or not marca.inscreve_aqui(e):
         raise HTTPException(409, 'Este evento não recebe inscrições pelo app.')
     erro = prazo(c, agora())
@@ -134,8 +141,12 @@ def entrar_no_evento(db, e, p, n):
     parte = db.get(Participacao, p.id, populate_existing=True)
     if parte.situacao in ('confirmada', 'espera'):
         raise HTTPException(409, 'Você já se inscreveu neste evento.')
-    parte.dados = complementos(e, p, n.dados)
-    parte.respostas = validar(c, n.respostas)
+    if c['modo'] == 'agenda' and p.tipo != 'avulsa':
+        # Quem entrou com a conta já trouxe os dados: o formulário é só de quem é de fora.
+        parte.dados, parte.respostas = {}, {}
+    else:
+        parte.dados = complementos(e, p, n.dados)
+        parte.respostas = validar(c, n.respostas)
     cheia = c['vagas'] and _ocupadas(db) >= c['vagas']
     if cheia and not c['espera']:
         raise HTTPException(409, 'As vagas do evento se esgotaram.')
@@ -218,7 +229,7 @@ def _mudar(db, e, parte, destino):
         raise HTTPException(404, 'Inscrição não encontrada neste evento.')
     origem = parte.situacao
     if origem != destino:
-        c = _config(e)
+        c = _regras(e)
         if destino == 'confirmada' and c['vagas'] and _ocupadas(db) >= c['vagas']:
             raise HTTPException(409, 'Não há vaga para confirmar esta inscrição.')
         if destino == 'cancelada':
@@ -253,7 +264,7 @@ def configurar(c: InscricaoEvento, db: Session = Depends(sessao)):
     if c.link or c.modo == 'externa':
         eventos.validar_link(c.link)
     e = travar(db)
-    if c.vagas and c.vagas < _ocupadas(db):
+    if c.modo != 'agenda' and c.vagas and c.vagas < _ocupadas(db):
         raise HTTPException(409, 'Já há mais inscrições confirmadas que o limite informado.')
     dados = c.model_dump(mode='json')
     if 'campos' not in c.model_fields_set:
@@ -261,7 +272,7 @@ def configurar(c: InscricaoEvento, db: Session = Depends(sessao)):
         if 'campos' in e.inscricao:
             dados['campos'] = e.inscricao['campos']
     e.inscricao = dados
-    _promover(db, e.inscricao)
+    _promover(db, _regras(e))
     db.commit()
     return _config(e)
 

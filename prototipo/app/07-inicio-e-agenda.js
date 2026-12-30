@@ -195,7 +195,7 @@ Screens.agenda = () => {
        marcador à direita. O tipo aparece no hexágono colorido (as cores são as dos hexágonos do logo do ETAL), não em
        texto; a legenda das cores são os filtros logo acima. Vagas só aparecem quando acabando ou esgotadas. */
   const bm = (s) =>
-    inscDireta() && inscAberta(s)
+    inscDireta() && inscPede(s)
       ? inscNaAgenda(s)
       : comInscricao(s) || inscrito(s)
         ? ''
@@ -205,7 +205,7 @@ Screens.agenda = () => {
   const selo = (s) => {
     /* minicurso: inscrito no SUAP, ou as vagas preenchidas (discreto) */
     if (inscrito(s)) return `<span class="ses-selo inscrito">${ic('check')}Inscrito</span>`;
-    if (comInscricao(s)) return vagasLinha(s);
+    if (comInscricao(s) || (inscDireta() && inscPede(s))) return vagasLinha(s);
     if (s.emBreve) return '<span class="ses-selo breve">Detalhes em breve</span>';
     /* "agora" já aparece na linha do tempo */ if (!s.seats) return '';
     const n = s.seats - s.taken;
@@ -258,6 +258,7 @@ Screens.agenda = () => {
       <div class="pad stack agenda">
         <div class="days st" style="--i:0;--k:${idx};--n:${D.days.length}"><i class="days-ind"></i>${D.days.map((d) => `<button class="${d.day === day ? 'on' : ''}" data-act="day" data-day="${d.day}">${d.week}<b>${d.day}</b></button>`).join('')}</div>
         <p class="ag-resumo st" ${st(1)}><b>${dia.long ? dia.long.split(',')[0] : dia.week}</b><span>${list.length} ${list.length === 1 ? 'atividade' : 'atividades'}${agora ? ` · <em>${agora} agora</em>` : ''}${meus ? ` · ${meus} ${meus === 1 ? 'sua' : 'suas'}` : ''}</span></p>
+        ${inscAte() ? `<p class="ag-prazo st" ${st(1)}>${ic('clock')}<span>Inscrições até <b>${inscAte()}</b></span></p>` : ''}
         ${lugar ? `<p class="ag-lugar st" ${st(1)}>${ic('map')}<span>Só no <b>${lugar.nome}</b></span><button data-act="agendaLugar" aria-label="Mostrar todos os lugares">${ic('x')}</button></p>` : ''}
         <div class="chips ag-chips st" ${st(1)}>${filters.map(([k, t]) => `<button class="${k === f ? 'on' : ''} f-${tp(k)}" data-act="filter" data-f="${k}">${TIPOS_G.has(k) ? '<i></i>' : ''}${k === 'saved' ? ic('bookmark') : ''}${t}</button>`).join('')}</div>
         <div class="agenda-list ag-trilho" data-swap>

@@ -21,7 +21,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import marca
-from ..dados_inscricao import DadosInscricao, campos
+from ..dados_inscricao import campos
 from ..db import sessao
 from ..formularios import prazo, travar, validar
 from ..modelos import Agenda, Atividade, Inscricao, Participacao, Pessoa
@@ -38,11 +38,6 @@ class Integrante(BaseModel):
     matricula: str = Field(default='', max_length=32)
 
 
-class DoEvento(BaseModel):
-    dados: DadosInscricao = Field(default_factory=DadosInscricao)
-    respostas: dict = Field(default_factory=dict)
-
-
 class Dados(BaseModel):
     curso: str = Field(default='', max_length=60)
     turno: str = Field(default='', max_length=20)
@@ -52,7 +47,6 @@ class Dados(BaseModel):
     contato: str = Field(default='', max_length=120)
     aceite: bool = False
     respostas: dict = Field(default_factory=dict)
-    evento: DoEvento | None = Field(None, description='O que o evento pede na primeira inscrição feita pela agenda.')
 
 
 def config_de(a: Atividade) -> dict:
@@ -169,8 +163,7 @@ def inscrever(atividade_id: str, d: Dados, p: Pessoa = Depends(pessoa_atual), db
     if e.inscricao.get('modo') == 'agenda' and parte.situacao not in ('confirmada', 'espera'):
         # Direto na agenda: a primeira atividade já inscreve no evento.
         from .pagina import Pedido, entrar_no_evento
-        do_evento = d.evento or DoEvento()
-        entrar_no_evento(db, e, p, Pedido(dados=do_evento.dados, respostas=do_evento.respostas))
+        entrar_no_evento(db, e, p, Pedido())
     i, a = reservar(db, p, atividade_id, d)
     db.commit()
     return {**_formato(i, a, p), 'conflitos': conflitos(db, p.id), 'situacao': parte.situacao}

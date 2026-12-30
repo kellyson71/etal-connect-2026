@@ -61,7 +61,7 @@ export function Pagina() {
           : i.situacao === 'antes' ? <Recado t={`A inscrição abre em ${quando(i.abre).replace(', ', ', às ')}`} />
           : i.situacao === 'fechada' ? <Recado t="A inscrição está fechada"><Button asChild variant="outline" className="h-11 bg-white"><a href="./">Ver a programação</a></Button></Recado>
           : i.situacao === 'esgotada' ? <Recado t="As vagas acabaram"><Button asChild variant="outline" className="h-11 bg-white"><a href="./">Ver a programação</a></Button></Recado>
-          : i.modo === 'agenda' && i.comConta && !i.semLogin ? <Recado t="Escolha as atividades na agenda do app">{abrirApp}</Recado>
+          : i.modo === 'agenda' && (eu.dados || (i.comConta && !i.semLogin)) ? <Recado t="Escolha as atividades na agenda do app">{abrirApp}</Recado>
           : <Formulario d={d} eu={eu.dados} reler={async () => { await Promise.all([eu.recarregar(), recarregar()]); }} pronto={async () => { setAcabou(true); await recarregar(); }} />}
       </main>
     </div>

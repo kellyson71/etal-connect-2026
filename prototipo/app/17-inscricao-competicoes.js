@@ -6,43 +6,23 @@
    inscrições por grupo: atividades do mesmo grupo (os dois turnos da competição de programação) aceitam uma só. */
 const INSC_LOCAL = 'etal-inscricoes';
 S.compInsc = {};
-/* Modo "Direto no app": um toque na agenda inscreve na atividade e, na primeira vez, no evento. Vem de /api/pagina. */
+/* Modo "Direto no app": quem entrou já deu os dados na inscrição do evento; aqui só as atividades com vaga limitada,
+   com um toque e até o prazo. Vem de /api/pagina. */
 let inscEvento = null;
 const inscDireta = () => inscEvento?.inscricao.modo === 'agenda';
-const inscNoEvento = () => ['confirmada', 'espera'].includes(inscEvento?.minhaInscricao?.situacao);
-const INSC_DADOS = {
-  email: ['E-mail', 'type="email" autocomplete="email" maxlength="254"'],
-  matricula: ['Matrícula', 'maxlength="40" autocomplete="off"'],
-  curso: ['Curso', 'maxlength="200"'],
-  instituicao: ['Instituição', 'maxlength="200" autocomplete="organization"'],
-  telefone: [
-    'Telefone com DDD',
-    'type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="(84) 99999-9999"',
-  ],
-  idade: ['Idade', 'type="number" inputmode="numeric" min="1" max="120"'],
-  nascimento: ['Data de nascimento', 'type="date" autocomplete="bday"'],
-  nacionalidade: ['Nacionalidade', 'maxlength="80"'],
-  cidade: ['Cidade', 'maxlength="120" autocomplete="address-level2"'],
-  genero: ['Gênero', ['Feminino', 'Masculino', 'Não binário', 'Outro', 'Prefiro não dizer']],
-  escolaridade: [
-    'Escolaridade',
-    ['Ensino fundamental', 'Ensino médio', 'Ensino técnico', 'Ensino superior', 'Pós-graduação'],
-  ],
-};
-/* o que o evento pede e a conta ainda não tem; depois da primeira inscrição, nada */
-const inscFaltam = () =>
-  !inscDireta() || inscNoEvento()
-    ? []
-    : Object.keys(INSC_DADOS).filter((k) => inscEvento.inscricao.campos?.[k] && !inscEvento.meusDados?.[k]);
-const inscPergEvento = () => (inscDireta() && !inscNoEvento() ? inscEvento.inscricao.perguntas || [] : []);
 /* sem nada para responder, o toque já inscreve */
 const inscUmToque = (x) => {
   const c = inscApp(x);
-  return (
-    inscDireta() &&
-    !(c.campos || c.regulamento || c.perguntas?.length || inscFaltam().length || inscPergEvento().length)
-  );
+  return inscDireta() && !(c.campos || c.regulamento || c.perguntas?.length);
 };
+const inscDia = (iso) =>
+  `${+iso.slice(8, 10)} ${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+iso.slice(5, 7) - 1]}`;
+/* "20 fev", enquanto o prazo do evento corre */
+const inscAte = () =>
+  inscDireta() && inscEvento.inscricao.situacao === 'aberta' && inscEvento.inscricao.fecha
+    ? inscDia(inscEvento.inscricao.fecha)
+    : '';
+const inscPede = (x) => !!inscApp(x) && inscApp(x).aberta !== false;
 const inscApp = (x) => (x && x.inscricao && typeof x.inscricao === 'object' ? x.inscricao : null);
 const inscGrupo = (x) => inscApp(x)?.grupo || x.id;
 const inscIrmas = (x) =>
@@ -56,9 +36,7 @@ const inscAberta = (x) =>
   inscApp(x).aberta !== false &&
   !isNow(x) &&
   !acabou(x) &&
-  (!inscDireta() ||
-    ['aberta', 'espera'].includes(inscEvento.inscricao.situacao) ||
-    (inscEvento.inscricao.situacao === 'esgotada' && inscNoEvento()));
+  (!inscDireta() || inscEvento.inscricao.situacao === 'aberta');
 /* vagas que restam (null quando a competição não tem limite); `ocupadas` vem da programação do servidor */
 const inscVagas = (x) => {
   const c = inscApp(x);
@@ -153,12 +131,24 @@ function inscBloco(s) {
   if (inscAberta(s) && inscLotada(s))
     return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>Vagas esgotadas</b><small>Todas as vagas deste horário foram preenchidas.${inscIrmas(s).some((y) => y.id !== s.id && inscAberta(y) && !inscLotada(y)) ? ' Ainda há vagas no outro turno.' : ''}</small></span></div>`;
   if (inscDireta() && inscAberta(s)) return '';
+  if (inscDireta() && !isNow(s) && !acabou(s)) {
+    const c = inscEvento.inscricao;
+    const antes = c.situacao === 'antes';
+    return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${antes ? `Inscrições a partir de ${inscDia(c.abre)}` : 'Inscrições encerradas'}</b>${!antes && c.fecha ? `<small>O prazo foi até ${inscDia(c.fecha)}.</small>` : ''}</span></div>`;
+  }
   return `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${inscAberta(s) ? `Inscrição pelo app${inscVagas(s) != null ? ` · ${inscVagasTxt(s)}` : ''}` : 'Inscrições encerradas'}</b><small>${inscAberta(s) ? 'Nome e matrícula já vêm do seu login. Responda as perguntas e confirme; dá para mudar até a atividade começar.' : 'A atividade já começou.'}</small></span></div>`;
 }
 
 /* Botão de baixo no detalhe: inscrever-se ou ver a inscrição, enquanto as inscrições estão abertas */
+const inscPodeSair = (s) =>
+  inscDireta() &&
+  inscMinha(s)?.activity === s.id &&
+  inscMinha(s).role !== 'integrante' &&
+  !isNow(s) &&
+  !acabou(s) &&
+  (!inscAberta(s) || (inscUmToque(s) && inscIrmas(s).length < 2));
 const inscBotao = (s) =>
-  inscDireta() && inscAberta(s) && inscMinha(s)?.activity === s.id && inscUmToque(s) && inscIrmas(s).length < 2
+  inscPodeSair(s)
     ? `<button class="btn soft big" data-act="insc-cancelar" data-id="${s.id}">Cancelar inscrição</button>`
     : inscDireta() && inscAberta(s) && !inscMinha(s) && !inscLotada(s)
       ? `<button class="btn primary big" data-act="insc-ja" data-id="${s.id}">${ic('check')}Inscrever-se</button>`
@@ -168,11 +158,13 @@ const inscBotao = (s) =>
 
 /* Na agenda: inscrever direto do cartão. Já inscrito aparece no selo. */
 const inscNaAgenda = (s) =>
-  !inscAberta(s) || inscMinha(s)
+  inscMinha(s) || isNow(s) || acabou(s)
     ? ''
-    : inscLotada(s)
-      ? '<span class="insc-ja cheio">Esgotado</span>'
-      : `<button class="insc-ja" data-act="insc-ja" data-id="${s.id}" aria-label="Inscrever-se em ${esc(s.title)}">Inscrever</button>`;
+    : !inscAberta(s)
+      ? `<span class="insc-ja cheio">${inscEvento.inscricao.situacao === 'antes' ? `Abre ${inscDia(inscEvento.inscricao.abre)}` : 'Encerrada'}</span>`
+      : inscLotada(s)
+        ? '<span class="insc-ja cheio">Esgotado</span>'
+        : `<button class="insc-ja" data-act="insc-ja" data-id="${s.id}" aria-label="Inscrever-se em ${esc(s.title)}">Inscrever</button>`;
 
 /* Pergunta do evento ou da atividade, com o mesmo formato que o servidor confere */
 function inscPergunta(p, de) {
@@ -258,17 +250,6 @@ Screens.inscricao = ({ id }) => {
       : '';
   const form = `<form class="insc-form stack" data-form="inscricao" data-id="${s.id}" novalidate>
       ${turnos}
-      ${inscFaltam()
-        .map((k) => {
-          const [rot, a] = INSC_DADOS[k];
-          return Array.isArray(a)
-            ? sel(`ev-${k}`, rot, a, '')
-            : inscCampoTxt(`insc-ev-${k}`, rot, `name="ev-${k}" ${a} required`);
-        })
-        .join('')}
-      ${inscPergEvento()
-        .map((p) => inscPergunta(p, 'evento'))
-        .join('')}
       ${(c.perguntas || []).map((p) => inscPergunta(p, 'ativ')).join('')}
       ${campos.includes('curso') ? sel('curso', 'Curso', c.cursos || [], d.curso || inscCursoSuap(c.cursos || [])) : ''}
       ${campos.includes('turno') ? sel('turno', 'Turno em que você estuda', c.turnos || [], d.turno) : ''}
@@ -330,8 +311,6 @@ function inscRegistrar(s, feita) {
   inscContar(atividade, inscPessoas(feita.data));
   if (antes && antes.activity !== atividade) S.saved.delete(antes.activity);
   S.saved.add(atividade);
-  if (inscEvento && feita.situacao)
-    inscEvento.minhaInscricao = { ...inscEvento.minhaInscricao, situacao: feita.situacao };
 }
 function inscContar(id, delta) {
   const x = byId(id);
@@ -340,14 +319,10 @@ function inscContar(id, delta) {
   c.ocupadas = Math.max(0, (c.ocupadas || 0) + delta);
   if (inscDireta()) x.taken = Math.max(0, (x.taken || 0) + delta);
 }
-const inscAviso = (feita, primeira) =>
-  primeira && feita.situacao === 'espera'
-    ? inscEvento.inscricao.aprovacao
-      ? 'Pedido enviado, a organização vai confirmar'
-      : 'Você está na lista de espera'
-    : feita.conflitos?.some((par) => par.includes(feita.activity))
-      ? 'Inscrito. Há outra atividade neste horário'
-      : 'Inscrição feita';
+const inscAviso = (feita) =>
+  feita.conflitos?.some((par) => par.includes(feita.activity))
+    ? 'Inscrito. Há outra atividade neste horário'
+    : 'Inscrição feita';
 
 ACOES['insc-ja'] = async (el) => {
   const s = byId(el.dataset.id);
@@ -358,13 +333,12 @@ ACOES['insc-ja'] = async (el) => {
   }
   el.dataset.busy = '1';
   el.setAttribute('aria-busy', 'true');
-  const primeira = !inscNoEvento();
   try {
     const feita = await API.put(`/api/eu/inscricoes/${encodeURIComponent(s.id)}`, {});
     inscRegistrar(s, feita);
     medir('inscricao_feita', { competicao: inscGrupo(s), atividade: s.id, modalidade: 'individual' });
     buzz?.([20, 40, 20]);
-    toast(inscAviso(feita, primeira));
+    toast(inscAviso(feita));
   } catch (x) {
     toast(x.message || 'Não foi possível fazer a inscrição.');
     inscCarregar();
@@ -416,14 +390,8 @@ document.addEventListener('submit', async (e) => {
     aceite: !!f.elements.aceite?.checked,
     respostas: inscRespostas(f, inscApp(s).perguntas, 'ativ'),
   };
-  if (inscDireta() && !inscNoEvento())
-    corpo.evento = {
-      dados: Object.fromEntries(inscFaltam().map((k) => [k, v(`ev-${k}`)])),
-      respostas: inscRespostas(f, inscPergEvento(), 'evento'),
-    };
   const grupo = inscGrupo(s);
   const antes = S.compInsc[grupo];
-  const primeira = inscDireta() && !inscNoEvento();
   let feita;
   f.dataset.busy = '1';
   try {
@@ -457,7 +425,7 @@ document.addEventListener('submit', async (e) => {
     modalidade: modalidade || 'individual',
   });
   buzz?.([20, 40, 20]);
-  toast(antes ? 'Inscrição atualizada' : inscAviso(feita, primeira));
+  toast(antes ? 'Inscrição atualizada' : inscAviso(feita));
   ACOES.back();
 });
 
@@ -514,7 +482,7 @@ function inscBanner() {
         <span class="cp-ir">${turnos.length ? 'Inscrever' : ''}</span>
       </button></li>`;
   });
-  return `<section class="competicoes st" ${st(1)} aria-labelledby="cp-tit"><div class="sec"><h2 id="cp-tit">${direta ? 'Inscrições abertas' : 'Competições'}</h2>${direta ? '<button data-act="tab" data-tab="agenda">Ver agenda</button>' : '<span>Inscrição pelo app</span>'}</div><ul class="cp-lista">${linhas.join('')}</ul></section>`;
+  return `<section class="competicoes st" ${st(1)} aria-labelledby="cp-tit"><div class="sec"><h2 id="cp-tit">${direta ? (inscAte() ? `Inscrições até ${inscAte()}` : 'Inscrições abertas') : 'Competições'}</h2>${direta ? '<button data-act="tab" data-tab="agenda">Ver agenda</button>' : '<span>Inscrição pelo app</span>'}</div><ul class="cp-lista">${linhas.join('')}</ul></section>`;
 }
 
 /* Link do site (?inscrever=<id>): depois do login, o formulário abre direto, por cima do início; ao confirmar ou

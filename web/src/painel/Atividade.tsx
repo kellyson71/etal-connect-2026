@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { mensagem, type Atividade } from '@/lib/api';
+import { mensagem, type Atividade, temVagaLimitada } from '@/lib/api';
 import { conta, diaDe, semana } from '@/lib/datas';
 import { grupo } from '@/lib/formulario';
 import { sairPara } from '@/lib/rota';
@@ -113,7 +113,7 @@ type Props = {
   rascunho?: Rascunho;
   ds: string[];
   todas: Atividade[];
-  /** No modo "Direto no app", atividade nova já nasce pedindo inscrição. */
+  /** No modo "Direto no app", minicurso e oficina já nascem pedindo inscrição. */
   pedeInscricao?: boolean;
   fechar: () => void;
   salvo: (dia?: string) => Promise<void>;
@@ -139,7 +139,7 @@ export function Ficha({ previa, mudarDia, a, rascunho: r, ds, todas, pedeInscric
     requisitos: a?.requirements || '',
     aprender: (a?.learn || []).join('\n'),
     materiais: a?.materials || [],
-    aberta: a ? !!a.inscricao?.aberta : !!pedeInscricao,
+    aberta: a ? !!a.inscricao?.aberta : !!pedeInscricao && temVagaLimitada(r?.tipo || 'Palestra'),
     perguntas: a?.inscricao?.perguntas || [],
     escolhidas: outras.filter((x) => a && grupo(x) === grupo(a)).map((x) => x.id),
   }));
@@ -346,7 +346,7 @@ export function Ficha({ previa, mudarDia, a, rascunho: r, ds, todas, pedeInscric
             <div className={cn('grid gap-3', ds.length > 1 && 'grid-cols-[minmax(0,1fr)_7.5rem]')}>
               <div className="min-w-0">
                 <span className={rotulo}>Tipo</span>
-                <TipoAtividade todas={todas} valor={f.tipo} mudar={(v) => setF((x) => ({ ...x, tipo: v, ...(!a && pedeInscricao ? { aberta: v !== 'Intervalo' && v !== 'Credenciamento' } : {}) }))} />
+                <TipoAtividade todas={todas} valor={f.tipo} mudar={(v) => setF((x) => ({ ...x, tipo: v, ...(!a && pedeInscricao ? { aberta: temVagaLimitada(v) } : {}) }))} />
               </div>
               {ds.length > 1 && (
                 <div>

@@ -113,7 +113,7 @@ def salvar(atividade_id: str, p: Pessoa = Depends(pessoa_atual), db: Session = D
     """Salva uma atividade na agenda. Minicurso e oficina não: a inscrição neles é feita no SUAP."""
     e = travar(db)
     a = db.get(Atividade, atividade_id) or _404()
-    if not e.padrao and 'inscricao' in a.extra:
+    if not e.padrao and (a.extra.get('inscricao') or {}).get('aberta', 'inscricao' in a.extra):
         raise HTTPException(409, 'Faça a inscrição desta atividade pelo formulário.')
     if e.padrao and a.tipo in COM_INSCRICAO:
         raise HTTPException(409, 'A inscrição neste minicurso é feita no SUAP.')
