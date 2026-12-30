@@ -162,28 +162,42 @@ function abrirPerfilPendente() {
   return true;
 }
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
+  if (p !== D.person && c.publish === false) c = {};
   const av = p.photo
     ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
-  const nadic = !GRUPO
+  const nadic = !nadicOriginal
     ? ''
     : c.nadic === 'bolsista'
       ? `Bolsista do ${GRUPO.sigla}`
       : c.nadic === 'ex'
         ? `Ex-bolsista do ${GRUPO.sigla}`
         : '';
-  const tags = [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
+  const detalhes = detalhesDoCartao(c);
+  const tags = detalhes.tags.slice(0, 3);
+  const nome = `<b class="cr-nome">${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>
+    <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>`;
+  const etiquetas = nadic
+    ? `<span class="cr-nadic"><img src="${esc(GRUPO.logo)}" alt="">${esc(nadic)}</span>${detalhes.etiquetas}`
+    : detalhes.etiquetas;
+  const rodape = legenda ? `<small class="cr-leg">${legenda}</small>` : '';
+  if (arteDoCracha) {
+    return `<div class="cracha cr-proprio"><div class="cr-arte">
+      <img class="cr-fundo" src="${arteDoCracha}" alt="">
+      <span class="bx-photo">${av}</span>
+      <div class="cr-identidade">${nome}</div>
+      <span class="cr-qr">${qrHtml || ic('contact')}</span>
+    </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
+  }
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
       <i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span><i class="bx-holo"></i></div>
+      <div class="bx-head"><span class="bx-ed">${esc(INST.curto || '')}</span><span class="bx-brand">${mark('mark')}<b>${esc(M.app.palavra)}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
-        <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
-        <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
-        ${nadic ? `<span class="cr-nadic"><img src="${GRUPO.logo}" alt="">${nadic}</span>` : ''}
+        ${nome}${etiquetas}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}
         ${qrHtml ? `<span class="cr-qr">${qrHtml}</span>` : ''}
-        ${legenda ? `<small class="cr-leg">${legenda}</small>` : ''}
+        ${rodape}
       </div>
       <div class="cr-pe"><span>${isGuest(p) ? 'Visitante' : 'Participante'}</span><span>${periodoEvento()}</span></div>
     </div>`;
@@ -327,7 +341,7 @@ function pessoaConteudo(p, extra = {}) {
         .sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
-  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
+  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: arteDoCracha && !priv ? qrPerfil({ ...p, serverId: p.id }) : '' })}</div>
       ${priv ? '' : cardPreview(c, p, { own: false, taught: false })}
       ${
         priv

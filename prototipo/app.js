@@ -824,16 +824,47 @@ const linkLine = (p = D.person) =>
    têm lugar próprio no cartão; as perguntas que o evento cria ficam em `respostas`. */
 const PERFIL = M.perfil || { pedir: true, titulo: 'Monte seu perfil', texto: '', perguntas: [] };
 const CARD_PROPRIAS = ['areas', 'langs', 'open', 'nadic', 'contato', 'bio'];
-const CARD_PERGUNTAS = PERFIL.perguntas.filter((q) => q.id !== 'nadic' || GRUPO);
+const CARD_PERGUNTAS = PERFIL.perguntas.filter((q) => q.id !== 'nadic' || GRUPO || q.etiquetas?.length);
 const CARD_NOVAS = CARD_PERGUNTAS.filter((q) => !CARD_PROPRIAS.includes(q.id));
 const cardTem = (id) => CARD_PERGUNTAS.some((q) => q.id === id);
 /* Bolsista do NADIC: a logo do NADIC ao lado do nome (cartão, crachá, Início e publicações). */
 const nadicSelo = (bolsista) =>
   bolsista && GRUPO
-    ? `<img class="nadic-selo" src="${GRUPO.logo}" alt="Bolsista do ${GRUPO.sigla}" title="Bolsista do ${GRUPO.sigla}">`
+    ? `<img class="nadic-selo" src="${esc(GRUPO.logo)}" alt="Bolsista do ${esc(GRUPO.sigla)}" title="Bolsista do ${esc(GRUPO.sigla)}">`
     : '';
 const souBolsista = () => !!GRUPO && cardGet()?.nadic === 'bolsista';
 const CARD_NADIC = ['bolsista', 'ex', 'nao'];
+const nadicOriginal = !!GRUPO && !CARD_PERGUNTAS.find((q) => q.id === 'nadic')?.etiquetas?.length;
+const imagemDoEvento = (src) => (/^\/api\/marca\/logo\/[a-f0-9]{32}$/.test(src) ? esc(assetUrl(src)) : '');
+const arteDoCracha = imagemDoEvento(M.cracha?.arte);
+function etiquetaDoCartao(e) {
+  const cor = /^#[a-f0-9]{6}$/i.test(e.cor) ? e.cor : '#22386f';
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(cor.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const tinta = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
+  const logo = imagemDoEvento(e.logo);
+  return `<span class="ct-etiqueta" style="background:${cor};color:${tinta}">${logo ? `<img src="${logo}" alt="">` : ''}${esc(e.texto)}</span>`;
+}
+/* A resposta continua no formulário e no progresso. Só sai da lista de detalhes. */
+function detalhesDoCartao(c) {
+  const selos = [];
+  const restantes = new Map();
+  for (const q of CARD_PERGUNTAS) {
+    let v = CARD_PROPRIAS.includes(q.id) ? c[q.id] : c.respostas?.[q.id];
+    if (q.id === 'nadic') v = q.opcoes[CARD_NADIC.indexOf(v)];
+    const separar = (valor) => {
+      const e = q.etiquetas?.find((x) => x.opcao === valor);
+      if (e) selos.push(etiquetaDoCartao(e));
+      return !e;
+    };
+    restantes.set(q.id, Array.isArray(v) ? v.filter(separar) : separar(v) ? v : undefined);
+  }
+  const lista = (id) => restantes.get(id) ?? c[id] ?? [];
+  const etiquetas = selos.length ? `<span class="ct-etiquetas">${selos.join('')}</span>` : '';
+  return { etiquetas, restantes, tags: [...lista('langs'), ...lista('areas')], aberto: lista('open') };
+}
 const cardKey = (id) => `etal-cartao:${id}`;
 const cardGet = (id = D.person.id) => {
   try {
@@ -917,23 +948,23 @@ function taughtActivityCard(person) {
 function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true } = {}) {
   const priv = !own && c.publish === false;
   if (priv) c = {};
-  const nadic = !GRUPO ? '' : c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
-  const tags = [...(c.langs || []), ...(c.areas || [])];
+  const nadic = !nadicOriginal ? '' : c.nadic === 'bolsista' ? 'Bolsista' : c.nadic === 'ex' ? 'Ex-bolsista' : '';
+  const { etiquetas, restantes, tags, aberto } = detalhesDoCartao(c);
   const rows = [
     ['phone', c.phone],
     ['mail', c.email],
     ['link', c.link],
   ].filter(([, v]) => v);
-  const extras = CARD_NOVAS.filter((q) => cardTemResposta(c.respostas?.[q.id])).map((q) => {
-    const v = c.respostas[q.id];
+  const extras = CARD_NOVAS.filter((q) => cardTemResposta(restantes.get(q.id))).map((q) => {
+    const v = restantes.get(q.id);
     return [q.rotulo, v === true ? 'Sim' : v === false ? 'Não' : Array.isArray(v) ? v.join(', ') : v];
   });
-  const nada = !extras.length && !c.bio && !tags.length && !c.open?.length && !rows.length && !nadic;
+  const nada = !extras.length && !c.bio && !tags.length && !aberto.length && !rows.length && !nadic && !etiquetas;
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
-      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b><small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${GRUPO.logo}" alt="${GRUPO.sigla}">${nadic}</span>` : ''}</div>
-      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${EVT}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
+      <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>${etiquetas}<small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${esc(GRUPO.logo)}" alt="${esc(GRUPO.sigla)}">${nadic}</span>` : ''}</div>
+      <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${esc(EVT)}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
         priv
           ? vazio('eye', 'Perfil privado', 'Esta pessoa preferiu não mostrar os detalhes')
@@ -955,12 +986,23 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
             ? '<div class="ct-tags empty"><span>Seus interesses aparecem aqui</span></div>'
             : ''
       }
-      ${c.open?.length ? `<p class="ct-open">${ic('flag')}Aberto a ${esc(c.open.join(', ').replace(/, ([^,]*)$/, ' e $1'))}</p>` : ''}
+      ${aberto.length ? `<p class="ct-open">${ic('flag')}Aberto a ${esc(aberto.join(', ').replace(/, ([^,]*)$/, ' e $1'))}</p>` : ''}
       ${extras.length ? `<dl class="ct-extras">${extras.map(([t, v]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${rows.length ? `<ul class="ct-rows">${rows.map(([i, v]) => `<li>${ic(i)}<span>${esc(v)}</span></li>`).join('')}</ul>` : `<p class="ct-none">${ic('contact')}${own ? 'Nenhum contato adicionado' : 'Sem contato público'}</p>`}`
       }
       ${taught ? taughtActivityCard(p) : ''}
       ${own && c.publish === false ? `<span class="ct-hidden">${ic('eye')}Oculto</span>` : ''}</div>`;
+}
+/* Os autores do mural chegam com o identificador público p<número>, sem o cartão. */
+async function cartaoDoAutor(page, id) {
+  if (!API || !/^p[0-9]+$/.test(id) || !CARD_PERGUNTAS.some((q) => q.etiquetas?.length)) return;
+  try {
+    const p = await API.get(`/api/pessoas/${id.slice(1)}`);
+    const anterior = $('.social-card .ct-card', page);
+    if (anterior) anterior.outerHTML = cardPreview(p.card || {}, p, { own: false });
+  } catch (_) {
+    /* Sem conexão, mantém o nome e a foto da publicação. */
+  }
 }
 /* Perfil público de outra pessoa: dados de exemplo da comunidade ou colegas de teste. */
 const otherProfile = (id) => (window.DATA.demoProfiles || {})[id] || D.peers.find((x) => x.id === id) || null;
@@ -986,7 +1028,7 @@ function cardRead(f) {
     areas: c.areas || [],
     open: c.open || [],
     bio: c.bio || '',
-    tema: t('tema', 20),
+    tema: arteDoCracha ? c.tema || '' : t('tema', 20),
     respostas: {},
   };
   if (cardTem('contato')) Object.assign(lido, { phone: t('phone', 20), email: t('email', 80), link: t('link', 80) });
@@ -1376,6 +1418,7 @@ Screens.communityPerson = ({ id }) => {
   const card = own ? cardGet() || {} : prof?.card || {};
   const who = own ? D.person : { ...person, ...(prof || {}), name: person.name, photo: person.photo };
   return {
+    mount: own ? undefined : (page) => cartaoDoAutor(page, person.id),
     html: `${header(own ? 'Seu perfil' : 'Participante')}<div class="pad social-card">${cardPreview(card, who, { own })}<div class="social-card-acts">${own ? `<button class="btn soft" data-go="cartao">${ic('pencil')}Editar perfil</button>` : communityPode() ? `<button class="btn soft" data-act="community-mention-person" data-id="${esc(person.id)}">${ic('contact')}Marcar na publicação</button>` : ''}</div></div><div class="community-feed">${posts.map((p) => communityPost(p, v)).join('') || communityEmpty('Ainda não há publicações.')}</div>`,
   };
 };
@@ -4975,28 +5018,42 @@ function abrirPerfilPendente() {
   return true;
 }
 function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p), legenda = '' } = {}) {
+  if (p !== D.person && c.publish === false) c = {};
   const av = p.photo
     ? `<span class="bx-av"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
     : `<span class="bx-av ini">${esc(p.initials || '?')}</span>`;
-  const nadic = !GRUPO
+  const nadic = !nadicOriginal
     ? ''
     : c.nadic === 'bolsista'
       ? `Bolsista do ${GRUPO.sigla}`
       : c.nadic === 'ex'
         ? `Ex-bolsista do ${GRUPO.sigla}`
         : '';
-  const tags = [...(c.areas || []), ...(c.langs || [])].slice(0, 3);
+  const detalhes = detalhesDoCartao(c);
+  const tags = detalhes.tags.slice(0, 3);
+  const nome = `<b class="cr-nome">${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>
+    <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>`;
+  const etiquetas = nadic
+    ? `<span class="cr-nadic"><img src="${esc(GRUPO.logo)}" alt="">${esc(nadic)}</span>${detalhes.etiquetas}`
+    : detalhes.etiquetas;
+  const rodape = legenda ? `<small class="cr-leg">${legenda}</small>` : '';
+  if (arteDoCracha) {
+    return `<div class="cracha cr-proprio"><div class="cr-arte">
+      <img class="cr-fundo" src="${arteDoCracha}" alt="">
+      <span class="bx-photo">${av}</span>
+      <div class="cr-identidade">${nome}</div>
+      <span class="cr-qr">${qrHtml || ic('contact')}</span>
+    </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
+  }
   return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
       <i class="bx-slot"></i>
-      <div class="bx-head"><span class="bx-ed">${INST.curto}</span><span class="bx-brand">${mark('mark')}<b>${M.app.palavra}</b></span><i class="bx-holo"></i></div>
+      <div class="bx-head"><span class="bx-ed">${esc(INST.curto || '')}</span><span class="bx-brand">${mark('mark')}<b>${esc(M.app.palavra)}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
       <div class="cr-body">
-        <b class="cr-nome">${esc(p.name)}${nadicSelo(c.nadic === 'bolsista')}</b>
-        <span class="cr-sub">${esc(p.course || p.role || (isGuest(p) ? 'Visitante' : ''))}</span>
-        ${nadic ? `<span class="cr-nadic"><img src="${GRUPO.logo}" alt="">${nadic}</span>` : ''}
+        ${nome}${etiquetas}
         ${tags.length ? `<span class="cr-tags">${tags.map((x) => `<i>${esc(x)}</i>`).join('')}</span>` : ''}
         ${qrHtml ? `<span class="cr-qr">${qrHtml}</span>` : ''}
-        ${legenda ? `<small class="cr-leg">${legenda}</small>` : ''}
+        ${rodape}
       </div>
       <div class="cr-pe"><span>${isGuest(p) ? 'Visitante' : 'Participante'}</span><span>${periodoEvento()}</span></div>
     </div>`;
@@ -5140,7 +5197,7 @@ function pessoaConteudo(p, extra = {}) {
         .sort(emOrdem)
     : [];
   const nada = !fez.length && !viu.length && !outras.length && !deu.length && !camps.length;
-  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: '' })}</div>
+  return `<div class="ps-cracha">${crachaGrande(p, priv ? {} : c, { qrHtml: arteDoCracha && !priv ? qrPerfil({ ...p, serverId: p.id }) : '' })}</div>
       ${priv ? '' : cardPreview(c, p, { own: false, taught: false })}
       ${
         priv
@@ -5257,12 +5314,12 @@ const ctProg = (c) => {
       contato: 'Deixe um jeito de falarem com você',
       bio: 'Uma frase sobre você e pronto',
     }[falta?.[0]] || CARD_PERGUNTAS.find((q) => q.id === falta?.[0])?.rotulo;
-  return `<div class="ct-prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><p><b>${p === 100 ? 'Perfil completo!' : `${p}% completo`}</b><small>${p === 100 ? 'Seu crachá está com a sua cara.' : esc(prox)}</small></p>`;
+  return `<div class="ct-prog-bar" role="progressbar" aria-label="Perfil completo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><p><b>${p === 100 ? 'Perfil completo!' : `${p}% completo`}</b><small>${p === 100 ? 'Seu crachá está com a sua cara.' : esc(prox)}</small></p>`;
 };
 /* O corpo de cada pergunta. As do evento usam o prefixo r- para não se misturar com as de origem. */
 const ctCorpo = (q, c) => {
   if (q.id === 'nadic')
-    return `<div class="ct-seg ct-seg-big">${CARD_NADIC.map((v, i) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' ? `<img src="${GRUPO.logo}" alt="">` : ''}${esc(q.opcoes[i] || v)}</span></label>`).join('')}</div>`;
+    return `<div class="ct-seg ct-seg-big">${CARD_NADIC.map((v, i) => `<label><input type="radio" name="nadic" value="${v}" ${c.nadic === v ? 'checked' : ''}><span>${v === 'bolsista' && GRUPO?.logo ? `<img src="${esc(GRUPO.logo)}" alt="">` : ''}${esc(q.opcoes[i] || v)}</span></label>`).join('')}</div>`;
   if (q.id === 'contato')
     return `<label class="ct-field">${ic('phone')}<input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="WhatsApp ou telefone" value="${esc(c.phone || '')}" autocomplete="tel"></label>
           <label class="ct-field">${ic('mail')}<input name="email" type="email" maxlength="80" placeholder="E-mail" value="${esc(c.email || '')}" autocomplete="email"></label>
@@ -5297,7 +5354,7 @@ const ctCorpo = (q, c) => {
 Screens.cartao = (pp = {}) => {
   const c = cardGet() || { publish: true, email: D.person.email || '', nadic: '', langs: [], areas: [], open: [] };
   const intro = !!pp.intro;
-  const temas = `<div class="ct-temas">${CRACHA_TEMAS.map(([v, t]) => `<label class="ct-tema"><input type="radio" name="tema" value="${v}" ${(c.tema || '') === v ? 'checked' : ''}><span class="bxt-${v || 'etal'}"><i></i>${t}</span></label>`).join('')}</div>`;
+  const temas = `<div class="ct-temas">${CRACHA_TEMAS.map(([v, t]) => `<label class="ct-tema"><input type="radio" name="tema" value="${v}" ${(c.tema || '') === v ? 'checked' : ''}><span class="bxt-${v || 'etal'}"><i></i>${esc(t)}</span></label>`).join('')}</div>`;
   return {
     html: `${header(intro ? '' : 'Editar perfil')}
       <form class="ct-form pad ct-guiado" id="ct-form" data-form="cartao" novalidate>
@@ -5306,7 +5363,7 @@ Screens.cartao = (pp = {}) => {
         <div class="ct-prog st" ${st(1)}>${ctProg(c)}</div>
         ${intro ? '' : `<div class="st" ${st(2)}>${cartaoEu()}</div>`}
         ${CARD_PERGUNTAS.map((q, i) => ctPasso(i + 1, q.id, q.rotulo, q.ajuda, ctCorpo(q, c), c)).join('')}
-        <section class="ct-sec ct-extra st"><h3><span class="ct-n">${ic('id')}</span><span class="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>${temas}</section>
+        ${arteDoCracha ? '' : `<section class="ct-sec ct-extra st"><h3><span class="ct-n">${ic('id')}</span><span class="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>${temas}</section>`}
         <label class="ct-switch st"><span><b>Perfil visível</b><small>Para quem buscar seu nome ou ler seu QR</small></span><input type="checkbox" name="publish" ${c.publish !== false ? 'checked' : ''}><i></i></label>
       </form>
       <div class="cta-bar ct-barra ${intro ? 'intro' : ''}"><button class="btn primary big" type="submit" form="ct-form">${ic('check')}Salvar perfil</button>${intro ? '<button class="ct-depois" type="button" data-act="cartao-pular">Agora não</button>' : ''}</div>`,
@@ -5386,7 +5443,7 @@ Screens.credential = () => {
   return {
     html: `${header('Credencial')}
       <div class="pad stack cred">
-        <section class="cred-cracha st ${ok ? '' : 'pending'}" ${st(0)}>${crachaGrande(D.person, cardGet() || {}, { qrHtml: `${qrPerfil()}${ok ? '' : `<span class="qr-lock">${ic('lock')}</span>`}`, legenda: ok ? `${ic('check')}Credenciado às ${S.credAt} · ${esc(D.person.id)}` : `Credenciamento pendente · ${esc(D.person.id)}` })}</section>
+        <section class="cred-cracha st ${ok ? '' : 'pending'}" ${st(0)}>${crachaGrande(D.person, cardGet() || {}, { qrHtml: `${qrPerfil()}${ok ? '' : `<span class="qr-lock">${ic('lock')}</span>`}`, legenda: ok ? `${ic('check')}Credenciado às ${esc(S.credAt)} · ${esc(D.person.id)}` : `Credenciamento pendente · ${esc(D.person.id)}` })}</section>
         ${
           ok
             ? `<p class="note st" ${st(1)}>Mostre este código quando a organização pedir.</p>`

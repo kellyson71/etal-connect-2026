@@ -145,19 +145,28 @@ function rotaEvento(slug, c, m, b, q) {
     return CV[slug].at(-1);
   }
   if (c.startsWith('/org/convites/')) { CV[slug] = CV[slug].filter((x) => String(x.id) !== id); return {}; }
+  if (c === '/marca') return { ajustes: { cracha: cfgDe(slug).cracha } };
+  if (c === '/org/perfil') return { preencheram: 0 };
   if (c === '/org/configuracoes') {
+    const perfil = { pedir: true, titulo: 'Monte seu perfil', texto: '', perguntas: [
+      { id: 'areas', tipo: 'varias', rotulo: 'O que te interessa?', ajuda: 'Toque em quantos quiser', obrigatoria: false, opcoes: ['Palestras', 'Oficinas', 'Pesquisa', 'Tecnologia', 'Cultura', 'Esportes'] },
+      { id: 'contato', tipo: 'contato', rotulo: 'Como falar com você', ajuda: '', obrigatoria: false, opcoes: [] },
+    ] };
     const g = cfgDe(slug);
     if (m === 'PUT') {
       Object.assign(g.metodos, b.login?.metodos);
       Object.assign(g.modulos, b.modulos);
       Object.assign(g.app, b.app);
+      if ('cracha' in b) g.cracha = b.cracha;
+      if (b.perfil) g.perfil = b.perfil;
       if (b.app?.icone) e.logo = b.app.icone;
     }
-    return { ajustes: { app: g.app, login: { metodos: g.metodos }, modulos: g.modulos }, emUso: { app: g.app, login: { metodos: g.metodos }, modulos: g.modulos } };
+    const ajustes = { app: g.app, login: { metodos: g.metodos }, modulos: g.modulos, perfil: g.perfil || perfil, cracha: g.cracha };
+    return { arquivo: { perfil }, ajustes, emUso: ajustes };
   }
   if (c === '/org/credenciais') return ['suap', 'sigaa', 'cafe', 'google', 'microsoft'].map((provedor) => ({ provedor, configurada: false, clientId: null, atualizadaEm: null, retorno: `https://connect.exemplo.br/api/auth/externo/${provedor}/volta` }));
   if (c.startsWith('/org/credenciais/')) return {};
-  if (c === '/org/configuracoes/logo') return { url: b.dados };
+  if (c === '/org/configuracoes/logo' || c === '/org/configuracoes/imagem') return { url: b.dados };
   if (c === '/org/integracoes')
     return [
       { id: 'suap', nome: 'SUAP', situacao: 'pronta', detalhe: 'Quem é do IFRN entra com a própria conta.', quemResolve: 'servidor' },

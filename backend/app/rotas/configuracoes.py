@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from .. import arquivos, marca
 from ..db import sessao
 from ..formularios import travar
-from ..perfil import Perfil
+from ..perfil import IMAGEM_ENVIADA, Perfil
 from ..modelos import Arquivo, Credencial, Evento, Pessoa
 from ..evento_atual import atual, evento_id
 from ..seguranca import agora, organizacao
@@ -90,7 +90,12 @@ class Suap(_Base):
     evento: int | None = Field(None, gt=0, le=2_147_483_647)
 
 
+class Cracha(_Base):
+    arte: str | None = Field(None, pattern=IMAGEM_ENVIADA)
+
+
 class Ajustes(_Base):
+    cracha: Cracha | None = None
     suap: Suap | None = None
     app: App | None = None
     login: Login | None = None
@@ -112,6 +117,7 @@ def _resumo(m: dict) -> dict:
     return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'icone')},
             'login': {'metodos': marca.PADRAO_METODOS | m['login'].get('metodos', {}), 'instituicao': m['login'].get('instituicao')},
             'modulos': {'mapa': True, 'campeonatos': True, 'publicacoes': True, 'avaliacoes': True, 'suap': True} | m.get('modulos', {}),
+            'cracha': m.get('cracha', {}),
             'visual': {'horizonte': m.get('visual', {}).get('horizonte')},
             'perfil': m.get('perfil') or marca.PERFIL}
 
@@ -152,7 +158,9 @@ def logo(fid: str, db: Session = Depends(sessao)):
 def ler(db: Session = Depends(sessao)):
     """A marca do arquivo, os ajustes salvos e o resultado, campo a campo."""
     c = db.get(Evento, evento_id())
-    return {'arquivo': _resumo(marca.base() if c.padrao else marca.do_evento(c)), 'ajustes': c.ajustes if c else {}, 'emUso': _resumo(marca.marca()),
+    # O painel devolve estes campos no PUT. O ponto no mapa pertence à edição do evento.
+    ajustes = {k: v for k, v in c.ajustes.items() if k != 'lugar'}
+    return {'arquivo': _resumo(marca.base() if c.padrao else marca.do_evento(c)), 'ajustes': ajustes, 'emUso': _resumo(marca.marca()),
             'atualizadoEm': c.atualizado_em.isoformat() if c else None}
 
 
@@ -160,7 +168,7 @@ def ler(db: Session = Depends(sessao)):
 def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(sessao)):
     """Troca os ajustes inteiros (o que não vier volta ao valor do arquivo). Vale na hora para a API e no app na
     próxima vez que ele abrir."""
-    dados = _vazios_fora(a.model_dump())
+    dados = _vazios_fora(a.model_dump(exclude_none=True))
     c = travar(db)
     if c.ajustes.get('login', {}).get('instituicao') != dados.get('login', {}).get('instituicao'):
         credencial = db.get(Credencial, 'suap')
@@ -168,6 +176,8 @@ def salvar(a: Ajustes, eu: Pessoa = Depends(organizacao), db: Session = Depends(
             db.delete(credencial)
     if 'suap' not in a.model_fields_set and 'suap' in c.ajustes:
         dados['suap'] = c.ajustes['suap']
+    if 'cracha' not in a.model_fields_set and 'cracha' in c.ajustes:
+        dados['cracha'] = c.ajustes['cracha']
     if 'perfil' not in a.model_fields_set and 'perfil' in c.ajustes:  # o painel anterior não conhece esta parte
         dados['perfil'] = c.ajustes['perfil']
     if 'lugar' in c.ajustes:  # o ponto no mapa é dos dados do evento, não desta tela
