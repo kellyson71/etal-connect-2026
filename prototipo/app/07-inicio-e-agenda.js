@@ -147,7 +147,11 @@ Screens.home = () => {
             <i></i>`
                 : ''
             }
-            <div><small>Em parceria com</small><span><a href="${D.ifrnUrl}" target="_blank" rel="noopener" aria-label="${INST.nome}, abre em nova aba" class="made-ifrn">${INST.sigla}</a><button data-go="etal" aria-label="O que é o ${EVT}">${mark('mark xs')}<b>${M.app.palavra}</b></button></span></div>
+            ${
+              INST.site
+                ? `<div><small>Em parceria com</small><span><a href="${INST.site}" target="_blank" rel="noopener" aria-label="${INST.nome}, abre em nova aba" class="made-ifrn">${INST.sigla}</a><button data-go="etal" aria-label="O que é o ${EVT}">${mark('mark xs')}<b>${M.app.palavra}</b></button></span></div>`
+                : ''
+            }
           </footer>
         </div>`,
   };

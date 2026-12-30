@@ -299,3 +299,19 @@ def test_nome_curto_nao_corta_palavra():
     assert _curto('Feira de Troca de Livros') == 'Feira de Troca'
     assert _curto('Robótica na Escola') == 'Robótica na Escola'
     assert _curto('Otorrinolaringologicamente') == 'Otorrinolaringologic'
+
+
+def test_evento_que_passou_nao_oferece_inscricao_nem_herda_o_ifrn(app_cliente):
+    from datetime import date, timedelta
+
+    from app.db import SessionLocal
+    from app.modelos import Evento
+    hoje = date.today()
+    with SessionLocal() as db:
+        for slug, dia in (('passou', hoje - timedelta(days=2)), ('hoje', hoje)):
+            db.add(Evento(slug=slug, nome=slug, sigla=slug, inicio=dia, fim=dia, cidade='Natal', situacao='publicado', ajustes={}, inscricao={'modo': 'app'}))
+        db.commit()
+    assert app_cliente.get('/e/passou/api/pagina').json()['inscricao']['situacao'] == 'encerrado'
+    assert app_cliente.get('/e/hoje/api/pagina').json()['inscricao']['situacao'] == 'aberta'
+    inst = app_cliente.get('/e/hoje/api/marca').json()['ajustes']['instituicao']
+    assert inst['curto'] == 'Natal' and inst['site'] == ''

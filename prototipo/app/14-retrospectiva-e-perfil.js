@@ -120,7 +120,7 @@ Screens.mais = () => ({
           <li data-go="etal">${ic('info')}<span>O que é o ${EVT}</span>${ic('chev', 'i chev')}</li>
           <li data-go="sobre">${ic('list')}<span>Sobre o aplicativo</span>${ic('chev', 'i chev')}</li>
           ${GRUPO ? `<li data-go="nadic">${ic('info')}<span>Sobre o ${GRUPO.sigla}</span>${ic('chev', 'i chev')}</li>` : ''}
-          <li data-act="link" data-url="${D.ifrnUrl}">${ic('open')}<span>${INST.curto.replace(' · ', ' ')}</span></li>
+          ${INST.site ? `<li data-act="link" data-url="${INST.site}">${ic('open')}<span>${INST.curto.replace(' · ', ' ')}</span></li>` : ''}
         </ul>
         <a class="dev-credito st" ${st(6)} href="https://github.com/kellyson71" target="_blank" rel="noopener"><img src="${esc(assetUrl('assets/credito/kellyson71.jpg'))}" alt="" loading="lazy"><span><small>Desenvolvido por</small><b>Kellyson Raphael</b><em>${ic('github')}kellyson71</em></span>${ic('open', 'i dc-ir')}</a>
       </div>`,
