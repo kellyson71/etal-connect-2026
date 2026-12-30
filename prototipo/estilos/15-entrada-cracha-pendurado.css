@@ -506,11 +506,20 @@
   font: 700 14px var(--display);
 }
 .lx-or {
-  margin: 12px 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
+}
+.lx-or::before,
+.lx-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #d5dce8;
 }
 .lx-done {
   display: none;
