@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ptBR } from 'react-day-picker/locale';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import Counter from '@/components/bits/Counter';
+import TimeWheel from '@/components/bits/TimeWheel';
 import { AnimatedCircularProgressBar } from '@/components/bits/AnimatedCircularProgressBar';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -86,14 +88,11 @@ export function Periodo({ inicio, fim, mudar, className }: { inicio: string; fim
   );
 }
 
-const HORAS = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
-/** Hora em 24h: dá para digitar (830 vira 08:30) ou escolher na lista. */
 export function Hora({ valor, mudar, rotulo, className, vazio = '--:--' }: { valor: string; mudar: (v: string) => void; rotulo: string; className?: string; vazio?: string }) {
   const [texto, setTexto] = useState(valor);
   const [aberto, setAberto] = useState(false);
-  const lista = useRef<HTMLDivElement>(null);
+  const [escolha, setEscolha] = useState('');
   useEffect(() => setTexto(valor), [valor]);
-  useEffect(() => { if (aberto) requestAnimationFrame(() => lista.current?.querySelector(`[data-h="${(valor || '08:00').slice(0, 2)}:00"]`)?.scrollIntoView({ block: 'start' })); }, [aberto, valor]);
   const fechar = () => {
     const n = texto.replace(/\D/g, '');
     if (!n) { if (valor) mudar(''); return; }
@@ -102,12 +101,21 @@ export function Hora({ valor, mudar, rotulo, className, vazio = '--:--' }: { val
     const v = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; setTexto(v); if (v !== valor) mudar(v);
   };
   return (
-    <Popover open={aberto} onOpenChange={setAberto}>
+    <Popover open={aberto} onOpenChange={(v) => {
+      if (v) {
+        const h = valor || '08:00';
+        setEscolha(h.slice(0, 3) + String(Math.min(55, Math.round(+h.slice(3) / 5) * 5)).padStart(2, '0'));
+      }
+      setAberto(v);
+    }}>
       <div className={cn('flex h-11 items-center rounded-lg border border-input bg-white focus-within:outline-3 focus-within:outline-ring', className)}>
         <input aria-label={rotulo} inputMode="numeric" autoComplete="off" maxLength={5} value={texto} placeholder={vazio} onChange={(x) => setTexto(x.target.value.replace(/[^\d:h]/g, ''))} onBlur={fechar} onKeyDown={(x) => { if (x.key === 'Enter') { x.preventDefault(); fechar(); } }} className="h-full w-0 min-w-0 flex-1 bg-transparent pl-3 text-base tabular-nums outline-none" />
         <PopoverTrigger asChild><button type="button" aria-label={`Escolher: ${rotulo.toLowerCase()}`} className="grid h-full w-10 shrink-0 place-items-center rounded-lg text-muted-foreground outline-ring focus-visible:outline-3"><Clock aria-hidden className="size-4.5" /></button></PopoverTrigger>
       </div>
-      <PopoverContent align="end" className="w-44 rounded-2xl p-1.5"><div ref={lista} className="relative grid max-h-60 grid-cols-2 gap-1 overflow-y-auto">{HORAS.map((h) => <button key={h} type="button" data-h={h} aria-pressed={h === valor} onClick={() => { mudar(h); setAberto(false); }} className="h-10 rounded-xl text-base tabular-nums outline-ring hover:bg-secondary focus-visible:outline-3 focus-visible:-outline-offset-3 aria-pressed:bg-ev aria-pressed:font-semibold aria-pressed:text-ev-tinta">{h}</button>)}</div></PopoverContent>
+      <PopoverContent align="end" collisionPadding={12} aria-label={rotulo} className="w-fit rounded-3xl bg-white p-2">
+        <TimeWheel value={escolha} onChange={setEscolha} ariaLabel={rotulo} format="24h" minuteStep={5} surfaceColor="#fff" selectionColor="color-mix(in srgb, var(--ev) 18%, white)" inkColor="var(--foreground)" className="shadow-none! [&_[role=spinbutton]]:focus-visible:outline-ring!" />
+        <Button type="button" className="mt-2 h-10 w-full rounded-full" onClick={() => { mudar(escolha); setTexto(escolha); setAberto(false); }}>Confirmar</Button>
+      </PopoverContent>
     </Popover>
   );
 }
@@ -133,14 +141,21 @@ export function Dia({ valor, mudar, rotulo, hora, className }: { valor: string; 
 
 /** Vagas: sem limite por padrão; ligando, dá para ajustar no toque ou digitar. */
 export function Vagas({ valor, mudar, rotulo = 'Vagas no evento', max = 1000000 }: { valor: number | null; mudar: (v: number | null) => void; rotulo?: string; max?: number }) {
+  const [digitando, setDigitando] = useState(false);
+  const visor = useRef<HTMLButtonElement>(null);
+  const editar = () => { if (valor === null) mudar(Math.min(max, 100)); setDigitando(true); };
   const passo = (valor ?? 0) >= 200 ? 50 : (valor ?? 0) >= 50 ? 10 : 5;
   const bt = 'grid size-9 shrink-0 place-items-center rounded-full bg-secondary outline-ring transition-transform active:scale-90 focus-visible:outline-3 disabled:opacity-40';
   return (
     <div role="group" aria-label={rotulo} className="flex h-11 items-center gap-1 rounded-lg border border-input bg-white px-1">
-      {valor === null ? <button type="button" onClick={() => mudar(100)} className="flex h-full flex-1 items-center gap-2.5 rounded-lg px-2 text-left outline-ring focus-visible:outline-3"><SemLimite aria-hidden className="size-5 text-muted-foreground" />Sem limite</button> : <>
+      {valor === null ? <button type="button" ref={visor} onClick={editar} className="flex h-full flex-1 items-center gap-2.5 rounded-lg px-2 text-left outline-ring focus-visible:outline-3"><SemLimite aria-hidden className="size-5 text-muted-foreground" />Sem limite</button> : <>
         <button type="button" aria-label="Menos vagas" className={bt} disabled={valor <= 1} onClick={() => mudar(Math.max(1, valor - passo))}><Minus className="size-4" /></button>
-        <input aria-label="Quantidade de vagas" inputMode="numeric" value={valor || ''} onChange={(x) => mudar(Math.min(max, Number(x.target.value.replace(/\D/g, '')) || 0))} className="h-full w-0 min-w-0 flex-1 bg-transparent text-center font-titulo text-lg font-semibold tabular-nums outline-none" />
-        <button type="button" aria-label="Mais vagas" className={bt} onClick={() => mudar(Math.min(max, valor + passo))}><Plus className="size-4" /></button>
+        {digitando ?
+          <input autoFocus onFocus={(e) => e.currentTarget.select()} onBlur={() => { if (!valor) mudar(null); setDigitando(false); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); requestAnimationFrame(() => visor.current?.focus()); } }} aria-label="Quantidade de vagas" inputMode="numeric" value={valor || ''} onChange={(x) => mudar(Math.min(max, Number(x.target.value.replace(/\D/g, '')) || 0))} className="h-9 w-0 min-w-0 flex-1 rounded-lg bg-transparent text-center font-titulo text-lg font-semibold tabular-nums outline-2 outline-ring" />
+          : <button type="button" ref={visor} onClick={editar} aria-label={`Editar quantidade de vagas, ${valor}`} className="grid h-9 min-w-0 flex-1 place-items-center rounded-lg font-titulo font-semibold outline-ring hover:bg-secondary focus-visible:outline-3">
+            <span aria-live="polite" aria-atomic="true"><Counter value={valor} locale="pt-BR" format={{ useGrouping: false }} fontSize={valor >= 10000 ? 15 : 18} intro={false} duration={0.32} /></span>
+          </button>}
+        <button type="button" aria-label="Mais vagas" disabled={valor >= max} className={bt} onClick={() => mudar(Math.min(max, valor + passo))}><Plus className="size-4" /></button>
         <button type="button" aria-label="Sem limite" title="Sem limite" className={cn(bt, 'bg-transparent text-muted-foreground')} onClick={() => mudar(null)}><SemLimite className="size-5" /></button></>}
     </div>
   );

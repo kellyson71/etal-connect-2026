@@ -82,17 +82,24 @@ function rotaEvento(slug, c, m, b, q) {
     else MINHA[slug] = { situacao: I[slug].aprovacao ? 'espera' : 'confirmada', respostas: b.respostas, atividades: b.atividades, inscritoEm: new Date().toISOString(), conflitos: [] };
     return MINHA[slug] || {};
   }
-  if (c === '/org/atividades' && m === 'POST') {
-    const n = at(slugDe(b.titulo) + '-' + Math.random().toString(36).slice(2, 6), b.titulo, b.tipo, b.data, b.inicio, b.fim, b.sala, b.palestrante, b.vagas, 0, { description: b.descricao });
-    as.push(n);
-    return n;
-  }
-  if (c.startsWith('/org/atividades/')) {
+  if (c === '/org/configuracoes/imagem') return { url: b.dados };
+  if (c === '/org/atividades' || c.startsWith('/org/atividades/')) {
     const [, , , aid, sub] = c.split('/');
-    const a = as.find((x) => x.id === aid) || erro(404, 'Atividade não encontrada.');
-    if (sub === 'inscricao') a.inscricao = b;
-    else if (m === 'DELETE') as.splice(as.indexOf(a), 1);
-    else Object.assign(a, { title: b.titulo, type: b.tipo, date: b.data, time: b.inicio, end: b.fim, room: b.sala, speaker: b.palestrante, seats: b.vagas, description: b.descricao });
+    const a = aid ? as.find((x) => x.id === aid) || erro(404, 'Atividade não encontrada.')
+      : at(slugDe(b.titulo) + '-' + Math.random().toString(36).slice(2, 6), b.titulo, b.tipo, b.data, b.inicio, b.fim, b.sala, b.palestrante, b.vagas, 0);
+    if (!aid) as.push(a);
+    if (sub === 'inscricao') a.inscricao = { ...a.inscricao, ...b };
+    else if (sub === 'arquivos') {
+      const file = Math.random().toString(36).slice(2);
+      const kind = b.type.startsWith('image/') ? 'imagem' : b.type.includes('zip') ? 'zip' : b.type === 'text/plain' ? 'texto' : b.type === 'application/pdf' ? 'pdf' : 'slides';
+      (a.materials ||= []).push({ file, kind, mime: b.type, name: q.get('nome'), url: URL.createObjectURL(b) });
+    } else if (m === 'DELETE') as.splice(as.indexOf(a), 1);
+    else {
+      const campos = { titulo: 'title', tipo: 'type', data: 'date', inicio: 'time', fim: 'end', sala: 'room', palestrante: 'speaker', vagas: 'seats', descricao: 'description', papel: 'role', capa: 'cover', fotoPalestrante: 'speakerPhoto', aprender: 'learn', requisitos: 'requirements' };
+      for (const [k, v] of Object.entries(campos)) if (k in b) a[v] = b[k];
+      if (b.convidados) a.guests = b.convidados.map(({ nome, papel, foto }) => ({ name: nome, role: papel, speakerPhoto: foto }));
+      if (b.materiais) a.materials = b.materiais.map(({ nome, tipo, url, arquivo, mime, detalhe }) => ({ name: nome, kind: tipo, url, file: arquivo, mime, meta: detalhe }));
+    }
     return a;
   }
   if (c === '/org/inscricao') return m === 'PUT' ? (I[slug] = b) : I[slug];

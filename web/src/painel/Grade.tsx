@@ -14,14 +14,15 @@ import { diaDe, dias, hoje, semana, somaDias } from '@/lib/datas';
 import { cn } from '@/lib/utils';
 import { useEvento } from './App';
 import { Hora } from './pecas';
-import { TIPOS, choca, min, tom, vagas } from './Programacao';
+import { tom, TipoAtividade } from './TipoAtividade';
+import { choca, min, vagas } from './Programacao';
 import './grade.css';
 
 export type Rascunho = { titulo: string; tipo: string; data: string; inicio: string; fim: string; sala: string };
 const hora = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const doDia = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
 const daHora = (d: Date) => hora(d.getHours() * 60 + d.getMinutes());
-const corpo = (a: Atividade) => ({ titulo: a.title, tipo: a.type, palestrante: a.speaker || '', data: a.date, inicio: a.time, fim: a.end, sala: a.room || '', descricao: a.description || '', vagas: a.seats ?? null });
+const corpo = (a: Atividade) => ({ data: a.date, inicio: a.time, fim: a.end });
 /** As salas já usadas e, quando são numeradas, a próxima da sequência. */
 export function salasDe(as: Atividade[]) {
   const usadas = [...new Set(as.map((a) => a.room?.trim() || '').filter(Boolean))];
@@ -30,13 +31,13 @@ export function salasDe(as: Atividade[]) {
   return [...usadas, ...[...maior].map(([nome, n]) => `${nome}${n + 1}`)];
 }
 
-function Rapida({ r, mudar, salas, criar, detalhes, fechar }: { r: Rascunho; mudar: (d: Partial<Rascunho>) => void; salas: string[]; criar: () => Promise<void>; detalhes: () => void; fechar: () => void }) {
+function Rapida({ todas, r, mudar, salas, criar, detalhes, fechar }: { todas: Atividade[]; r: Rascunho; mudar: (d: Partial<Rascunho>) => void; salas: string[]; criar: () => Promise<void>; detalhes: () => void; fechar: () => void }) {
   const [erro, setErro] = useState('');
   const [indo, setIndo] = useState(false);
   const enviar = async (x: FormEvent) => {
     x.preventDefault(); x.stopPropagation(); if (indo) return;
     if (r.titulo.trim().length < 2) return setErro('Dê um nome.');
-    if (r.fim <= r.inicio) return setErro('O fim precisa ser depois do começo.');
+    if (!r.inicio || !r.fim || r.fim <= r.inicio) return setErro('O fim precisa ser depois do começo.');
     setIndo(true); setErro('');
     try { await criar(); } catch (y) { setErro(mensagem(y)); setIndo(false); }
   };
@@ -44,9 +45,9 @@ function Rapida({ r, mudar, salas, criar, detalhes, fechar }: { r: Rascunho; mud
   const sugeridas = salas.filter((s) => s.toLowerCase() !== b && (!b || s.toLowerCase().includes(b) || salas.some((y) => y.toLowerCase() === b))).slice(0, 5);
   return (
     <form onSubmit={enviar} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
-      <div className="flex items-center gap-1"><input autoFocus aria-label="Nome da atividade" placeholder="Nome da atividade" value={r.titulo} maxLength={300} onChange={(x) => mudar({ titulo: x.target.value })} className="h-11 min-w-0 flex-1 bg-transparent px-1 font-titulo text-xl font-semibold outline-none placeholder:text-muted-foreground" /><button type="button" aria-label="Fechar" onClick={fechar} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:bg-secondary focus-visible:outline-3"><X className="size-4.5" /></button></div>
-      <div role="radiogroup" aria-label="Tipo" className="flex flex-wrap gap-1.5">{TIPOS.map((t) => <button key={t} type="button" role="radio" aria-checked={r.tipo === t} onClick={() => mudar({ tipo: t })} style={r.tipo === t ? { background: tom(t) } : undefined} className={cn('flex h-8 items-center gap-1.5 rounded-full px-3 text-sm outline-ring transition-colors focus-visible:outline-3', r.tipo === t ? 'font-semibold text-white' : 'bg-secondary/70 hover:bg-secondary')}>{r.tipo !== t && <span aria-hidden style={{ background: tom(t) }} className="size-2 rounded-full" />}{t}</button>)}</div>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2"><Hora rotulo="Começa" valor={r.inicio} mudar={(inicio) => inicio && mudar({ inicio })} /><ArrowRight aria-hidden className="size-4 text-muted-foreground" /><Hora rotulo="Termina" valor={r.fim} mudar={(fim) => fim && mudar({ fim })} /></div>
+      <div className="flex items-center gap-1"><input autoFocus aria-label="Nome da atividade" placeholder="Nome da atividade" value={r.titulo} maxLength={300} onChange={(x) => mudar({ titulo: x.target.value })} className="h-11 min-w-0 flex-1 bg-transparent px-1 font-titulo text-xl font-semibold rounded-lg outline-ring focus-visible:outline-3 placeholder:text-muted-foreground" /><button type="button" aria-label="Fechar" onClick={fechar} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:bg-secondary focus-visible:outline-3"><X className="size-4.5" /></button></div>
+      <TipoAtividade todas={todas} valor={r.tipo} mudar={(tipo) => mudar({ tipo })} />
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2"><Hora rotulo="Começa" valor={r.inicio} mudar={(inicio) => mudar({ inicio })} /><ArrowRight aria-hidden className="size-4 text-muted-foreground" /><Hora rotulo="Termina" valor={r.fim} mudar={(fim) => mudar({ fim })} /></div>
       <div><label className="flex h-11 items-center gap-2.5 rounded-lg border border-input px-3 focus-within:outline-3 focus-within:outline-ring"><MapPin aria-hidden className="size-4.5 shrink-0 text-muted-foreground" /><input aria-label="Sala" placeholder="Sala 1, Auditório…" value={r.sala} maxLength={120} onChange={(x) => mudar({ sala: x.target.value })} className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" /></label>
         {sugeridas.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{sugeridas.map((s) => <button key={s} type="button" onClick={() => mudar({ sala: s })} className="h-8 max-w-full truncate rounded-full bg-secondary/70 px-3 text-sm outline-ring hover:bg-secondary focus-visible:outline-3">{s}</button>)}</div>}</div>
       <p role="alert" className="font-medium text-destructive empty:hidden">{erro}</p>
@@ -56,7 +57,7 @@ function Rapida({ r, mudar, salas, criar, detalhes, fechar }: { r: Rascunho; mud
 }
 
 const larg = () => (innerWidth < 640 ? 1 : innerWidth < 1100 ? 3 : 5);
-export function Grade({ as, ds, dia, abrir, detalhar, salvo, nova }: { as: Atividade[]; ds: string[]; dia: string; abrir: (a: Atividade) => void; detalhar: (r: Rascunho) => void; salvo: () => Promise<void>; nova: number }) {
+export function Grade({ previa, selecionada, editando, as, ds, dia, abrir, detalhar, salvo, nova }: { previa: Rascunho | null; selecionada?: string; editando: boolean; as: Atividade[]; ds: string[]; dia: string; abrir: (a: Atividade) => void; detalhar: (r: Rascunho) => void; salvo: () => Promise<void>; nova: number }) {
   const { evento: e, ev } = useEvento();
   const cal = useRef<FullCalendar>(null);
   const [cabem, setCabem] = useState(larg);
@@ -65,16 +66,19 @@ export function Grade({ as, ds, dia, abrir, detalhar, salvo, nova }: { as: Ativi
   const ultimo = useRef({ tipo: 'Palestra', sala: '' });
   useEffect(() => { const f = () => setCabem(larg()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
   const total = dias(ds[0], ds.at(-1)!) + 1;
-  const n = Math.min(cabem, total);
+  const n = Math.min(editando ? 2 : cabem, total);
   const comeco = total <= n ? ds[0] : dias(dia, ds.at(-1)!) + 1 < n ? somaDias(ds.at(-1)!, 1 - n) : dia;
   useEffect(() => { queueMicrotask(() => cal.current?.getApi().changeView('dias', comeco)); }, [comeco, n]);
+  useEffect(() => { queueMicrotask(() => cal.current?.getApi().updateSize()); if (editando) setR(null); }, [editando]);
   const todas = useMemo(() => as.map((a) => ({ ...a, ...movidas[a.id] })), [as, movidas]);
-  const cedo = Math.min(7, ...todas.map((a) => Math.floor(min(a.time) / 60)), e.horaInicio ? +e.horaInicio.slice(0, 2) : 7);
-  const tarde = Math.max(22, ...todas.map((a) => Math.ceil(min(a.end) / 60)));
+  const ativo = editando ? previa : r;
+  const marca = ativo?.inicio && ativo.fim > ativo.inicio ? ativo : null;
+  const cedo = Math.min(7, marca ? Math.floor(min(marca.inicio) / 60) : 7, ...todas.map((a) => Math.floor(min(a.time) / 60)), e.horaInicio ? +e.horaInicio.slice(0, 2) : 7);
+  const tarde = Math.max(22, marca ? Math.ceil(min(marca.fim) / 60) : 22, ...todas.map((a) => Math.ceil(min(a.end) / 60)));
   const primeira = [...todas].sort((a, b) => a.time.localeCompare(b.time))[0]?.time || e.horaInicio || '08:00';
-  const rascunho = (data: string, inicio: string, fim?: string) => setR((x) => ({ titulo: x?.titulo || '', ...ultimo.current, ...(x ? { tipo: x.tipo, sala: x.sala } : {}), data, inicio, fim: fim || hora(Math.min(24 * 60 - 1, min(inicio) + 60)) }));
+  const rascunho = (data: string, inicio: string, fim?: string) => !editando && setR((x) => ({ titulo: x?.titulo || '', ...ultimo.current, ...(x ? { tipo: x.tipo, sala: x.sala } : {}), data, inicio, fim: fim || hora(Math.min(24 * 60 - 1, min(inicio) + 60)) }));
   // "Nova atividade": já abre no primeiro horário livre do dia.
-  useEffect(() => { if (!nova) return; const d = todas.filter((a) => a.date === comeco).sort((a, b) => a.end.localeCompare(b.end)).at(-1); const t = setTimeout(() => rascunho(comeco, d && d.end < '22:00' ? d.end : primeira), 60); return () => clearTimeout(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [nova]);
+  useEffect(() => { if (!nova) return; const d = todas.filter((a) => a.date === dia).sort((a, b) => a.end.localeCompare(b.end)).at(-1); const t = setTimeout(() => rascunho(dia, d && d.end < '22:00' ? d.end : primeira), 60); return () => clearTimeout(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [nova]);
   const mover = async (a: Atividade, ini: Date, fim: Date, voltar: () => void) => {
     const novo = { date: doDia(ini), time: daHora(ini), end: daHora(fim) };
     if (novo.end <= novo.time) { voltar(); return; }
@@ -83,15 +87,27 @@ export function Grade({ as, ds, dia, abrir, detalhar, salvo, nova }: { as: Ativi
     try { await gravar({ ...a, ...novo }); toast.success(`${novo.time} a ${novo.end}`, { action: { label: 'Desfazer', onClick: () => gravar(a).catch((x) => toast.error(mensagem(x))) } }); }
     catch (x) { voltar(); toast.error(mensagem(x)); } finally { setMovidas(({ [a.id]: _, ...m }) => m); }
   };
-  const eventos = [...todas.map((a) => ({ id: a.id, title: a.title, start: `${a.date}T${a.time}`, end: `${a.date}T${a.end}`, backgroundColor: tom(a.type), extendedProps: { a, choque: todas.some((b) => choca(a, b)) } })),
-    ...(r ? [{ id: 'rascunho', title: r.titulo || 'Nova atividade', start: `${r.data}T${r.inicio}`, end: `${r.data}T${r.fim > r.inicio ? r.fim : hora(min(r.inicio) + 30)}`, backgroundColor: tom(r.tipo), classNames: ['rascunho'], editable: true, extendedProps: {} }] : [])];
+  useEffect(() => {
+    if (!editando || !previa?.inicio) return;
+    const horaAlvo = hora(Math.max(0, min(previa.inicio) - 90));
+    const frame = requestAnimationFrame(() => cal.current?.getApi().scrollToTime(horaAlvo));
+    return () => cancelAnimationFrame(frame);
+  }, [editando, previa?.inicio, previa?.data, selecionada]);
+  const eventos = todas.filter(a => !marca || a.id !== selecionada).map(a => ({
+    id: a.id, title: a.title, start: `${a.date}T${a.time}`, end: `${a.date}T${a.end}`, backgroundColor: tom(a.type),
+    extendedProps: { a, choque: todas.some(b => choca(a, b)) },
+  }));
+  const destaque = marca ? [{
+    id: 'rascunho', title: marca.titulo || 'Nova atividade', start: `${marca.data}T${marca.inicio}`, end: `${marca.data}T${marca.fim}`,
+    backgroundColor: tom(marca.tipo), classNames: ['rascunho'], editable: !editando, interactive: false,
+  }] : [];
   const ancora = useRef({ getBoundingClientRect: () => { const b = document.querySelector('.grade .rascunho')?.getBoundingClientRect(); return b ? new DOMRect(b.x, b.y, Math.min(b.width, innerWidth * 0.4), b.height) : new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0); } });
   return (
-    <div className="grade placa overflow-hidden p-2 sm:p-4">
+    <div className="grade placa overflow-hidden p-2 sm:p-4" data-editando={editando}>
       <FullCalendar ref={cal} plugins={[timeGridPlugin, interactionPlugin]} locale={ptBr} views={{ dias: { type: 'timeGrid', duration: { days: n } } }} initialView="dias" initialDate={comeco} key={n}
-        headerToolbar={false} allDaySlot={false} nowIndicator height="max(30rem, calc(100dvh - 15rem))" slotMinTime={`${String(cedo).padStart(2, '0')}:00`} slotMaxTime={`${tarde}:00`} slotDuration="00:30" snapDuration="00:15" scrollTime={hora(Math.max(0, min(primeira) - 30))} scrollTimeReset={false}
+        headerToolbar={false} allDaySlot={false} nowIndicator height={editando ? ds.length > 2 ? 'max(23rem, calc(100dvh - 21.25rem))' : 'max(28rem, calc(100dvh - 16rem))' : 'max(30rem, calc(100dvh - 15rem))'} slotMinTime={`${String(cedo).padStart(2, '0')}:00`} slotMaxTime={`${tarde}:00`} slotDuration="00:30" snapDuration="00:15" scrollTime={hora(Math.max(0, min(primeira) - 30))} scrollTimeReset={false}
         slotLabelInterval="01:00" slotLabelContent={(x) => `${x.date.getHours()}h`} eventMinHeight={34} slotEventOverlap={false}
-        selectable selectMinDistance={6} selectLongPressDelay={260} eventLongPressDelay={260} unselectAuto selectMirror editable
+        selectable={!editando} selectMinDistance={6} selectLongPressDelay={260} eventLongPressDelay={260} unselectAuto selectMirror editable={!editando}
         selectAllow={(x) => doDia(x.start) === doDia(new Date(+x.end - 1))}
         dateClick={(x) => { const s = daHora(x.date); rascunho(doDia(x.date), hora(Math.floor(min(s) / 30) * 30)); }}
         select={(x) => { rascunho(doDia(x.start), daHora(x.start), daHora(x.end)); cal.current?.getApi().unselect(); }}
@@ -100,10 +116,13 @@ export function Grade({ as, ds, dia, abrir, detalhar, salvo, nova }: { as: Ativi
         eventResize={(x) => { const s = x.event.start!, f = x.event.end!; if (x.event.extendedProps.a) mover(x.event.extendedProps.a, s, f, x.revert); else rascunho(doDia(s), daHora(s), daHora(f)); }}
         dayHeaderContent={(x) => { const i = doDia(x.date); return <span className={cn('flex flex-col items-center py-1.5', (i < e.inicio || i > e.fim) && 'text-[#8a4b00]')}><span className="text-sm font-normal text-muted-foreground">{semana(i)}</span><b className={cn('grid size-10 place-items-center rounded-full font-titulo text-2xl font-semibold', i === hoje() && 'bg-foreground text-background')}>{diaDe(i)}</b></span>; }}
         eventContent={(x) => { const a = x.event.extendedProps.a as Atividade | undefined; const curto = +(x.event.end || 0) - +x.event.start! <= 30 * 6e4; return <div className="h-full overflow-hidden px-2 py-1 leading-tight"><b className={cn('text-sm font-semibold', curto ? 'line-clamp-1' : 'line-clamp-2')}>{x.event.extendedProps.choque && <TriangleAlert aria-label="Mesma sala no mesmo horário" className="mr-1 inline size-3.5" />}{x.event.title}</b>{!curto && <span className="mt-0.5 block truncate text-[13px]">{x.timeText.replace(' - ', ' às ')}{a?.room ? `, ${a.room}` : ''}{a && vagas(a) ? `, ${vagas(a)}` : ''}</span>}</div>; }}
-        events={eventos} />
+        events={[...eventos, ...destaque]} />
       <Popover open={!!r} onOpenChange={(v) => { if (!v) setR(null); }}><PopoverAnchor virtualRef={ancora} />
-        <PopoverContent side={cabem === 1 ? 'bottom' : 'right'} align="start" sideOffset={10} collisionPadding={12} onInteractOutside={(x) => { if ((x.target as Element | null)?.closest?.('.grade')) x.preventDefault(); }} className="w-[23rem] max-w-[calc(100vw-1.5rem)] rounded-3xl p-4 shadow-2xl">
-          {r && <Rapida r={r} mudar={(d) => setR((x) => x && { ...x, ...d })} salas={salasDe(todas)} fechar={() => setR(null)} detalhes={() => { detalhar(r); setR(null); }}
+        <PopoverContent onCloseAutoFocus={x => {
+          if (editando) x.preventDefault();
+          else document.querySelector<HTMLButtonElement>('#nova-atividade')?.focus({ preventScroll: true });
+        }} side={cabem === 1 ? 'bottom' : 'right'} align="start" sideOffset={10} collisionPadding={12} onInteractOutside={(x) => { if ((x.target as Element | null)?.closest?.('.grade')) x.preventDefault(); }} aria-label="Nova atividade" className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto w-[23rem] max-w-[calc(100vw-1.5rem)] rounded-3xl p-4 shadow-2xl">
+          {r && <Rapida todas={as} r={r} mudar={(d) => setR((x) => x && { ...x, ...d })} salas={salasDe(todas)} fechar={() => setR(null)} detalhes={() => { detalhar(r); setR(null); }}
             criar={async () => { await ev.post('/org/atividades', { titulo: r.titulo.trim(), tipo: r.tipo, palestrante: '', data: r.data, inicio: r.inicio, fim: r.fim, sala: r.sala.trim(), descricao: '', vagas: null }); ultimo.current = { tipo: r.tipo, sala: r.sala.trim() }; await salvo(); setR(null); }} />}
         </PopoverContent></Popover>
     </div>

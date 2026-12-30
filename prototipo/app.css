@@ -11323,6 +11323,20 @@ html.passeio-cheio .statusbar {
   color: var(--bg, #fff);
 }
 
+.detalhe-v2 .foto-atividade {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 22px;
+}
+.detalhe-v2 :is(.roda, .passos-aula, .levar, .title-lg, .desc, .teacher) {
+  overflow-wrap: anywhere;
+}
+.detalhe-v2 .levar li {
+  border-radius: 14px;
+}
+
 /* ===== estilos/22-qr-por-tipo-e-campeonato.css ===== */
 /* estilos/22-qr-por-tipo-e-campeonato.css · leitura por tipo, convite para instalar e campeonato (terceira versão).
    Parte do app.css, montado na ordem dos números (scripts/app/montar-app.mjs): a ordem importa, porque

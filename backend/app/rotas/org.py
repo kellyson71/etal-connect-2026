@@ -11,13 +11,13 @@ import secrets
 import unicodedata
 from urllib.parse import unquote
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 import segno
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, Response
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,8 @@ from ..evento_atual import PADRAO, evento_id, prefixo
 from ..modelos import Participacao
 from ..modelos import Agenda, Arquivo, Atividade, Avaliacao, Aviso, Configuracao, MembroEquipe, NumeroSala, Pessoa, Presenca, Publicacao
 from ..seguranca import agora, equipe_do_dia, papel_na_equipe, janela_qr, organizacao, publica, qr_agora, token_qr
+
+from .configuracoes import IMAGEM
 
 rota = APIRouter(prefix='/api/org', tags=['organização'], dependencies=[Depends(organizacao)])
 
@@ -91,6 +93,16 @@ class Material(BaseModel):
     mime: str | None = Field(default=None, max_length=100)
 
 
+Foto = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2048, pattern=r'^$|' + IMAGEM)]
+Assunto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class Convidado(BaseModel):
+    nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    papel: str = Field('', max_length=200)
+    foto: Foto = ''
+
+
 class AtividadeEdicao(BaseModel):
     """Campos que a organização pode mudar; os ausentes ficam como estão."""
     titulo: str | None = Field(default=None, min_length=2, max_length=300)
@@ -105,6 +117,10 @@ class AtividadeEdicao(BaseModel):
     palestrante: str | None = Field(default=None, max_length=200)
     papel: str | None = Field(default=None, max_length=200)
     descricao: str | None = Field(default=None, max_length=4000)
+    fotoPalestrante: Foto | None = None
+    capa: Foto | None = None
+    convidados: list[Convidado] | None = Field(None, max_length=30)
+    aprender: list[Assunto] | None = Field(None, max_length=50)
     requisitos: str | None = Field(default=None, max_length=1000)
     vagas: int | None = Field(default=None, ge=1, le=5000)
     materiais: list[Material] | None = Field(default=None, max_length=30)
@@ -133,12 +149,25 @@ def _aplicar(a: Atividade, dados: dict):
     if not a.curto:
         a.curto = a.titulo[:120]
     extra = dict(a.extra or {})
+    for campo, chave in (('fotoPalestrante', 'speakerPhoto'), ('capa', 'cover')):
+        if campo in dados:
+            if dados[campo]:
+                extra[chave] = dados[campo]
+            else:
+                extra.pop(chave, None)
+    if 'convidados' in dados:
+        extra['guests'] = [
+            {'name': c['nome'], 'role': c.get('papel', '').strip(), 'initials': _iniciais(c['nome']), 'speakerPhoto': c.get('foto', '')}
+            for c in dados['convidados'] or []
+        ]
+    if 'aprender' in dados:
+        extra['learn'] = dados['aprender'] or []
     if 'requisitos' in dados:
         extra['requirements'] = (dados['requisitos'] or '').strip()
     if 'materiais' in dados and dados['materiais'] is not None:
-        extra['materials'] = [{'kind': m['tipo'], 'name': m['nome'].strip(), 'url': (f"/api/arquivos/{m['arquivo']}" if m.get('arquivo') else m.get('url') or None),
+        extra['materials'] = [{'kind': m.get('tipo', 'pdf'), 'name': m['nome'].strip(), 'url': (f"/api/arquivos/{m['arquivo']}" if m.get('arquivo') else m.get('url') or None),
                                **({'file': m['arquivo'], 'mime': m.get('mime')} if m.get('arquivo') else {}),
-                               'meta': m.get('detalhe') or {'pdf': 'PDF', 'link': 'Link', 'zip': 'Arquivo ZIP', 'imagem': 'Imagem', 'slides': 'Slides', 'texto': 'Texto'}[m['tipo']]} for m in dados['materiais']]
+                               'meta': m.get('detalhe') or {'pdf': 'PDF', 'link': 'Link', 'zip': 'Arquivo ZIP', 'imagem': 'Imagem', 'slides': 'Slides', 'texto': 'Texto'}[m.get('tipo', 'pdf')]} for m in dados['materiais']]
     if 'palestrante' in dados:
         partes = (dados['palestrante'] or '').split()
         if partes:

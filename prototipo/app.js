@@ -2873,7 +2873,7 @@ const semMapa = (x) => !MOD.mapa || (!x.place && x.zone == null);
 const thumb = (x, i) =>
   semMapa(x)
     ? ''
-    : `<button class="mapthumb st" ${st(i)} ${mapAct(x)} aria-label="Ver ${x.room} no mapa"><canvas class="thumb3d"></canvas><span>Ver no mapa ${ic('arrow')}</span></button>`;
+    : `<button class="mapthumb st" ${st(i)} ${mapAct(x)} aria-label="Ver ${esc(x.room || 'local')} no mapa"><canvas class="thumb3d"></canvas><span>Ver no mapa ${ic('arrow')}</span></button>`;
 const mountThumb = (x) => (page) => {
   const cv = $('canvas.thumb3d', page);
   if (!cv) return;
@@ -2889,7 +2889,7 @@ const mountThumb = (x) => (page) => {
 const capaTema = (s) => {
   const tm = temaDe(s);
   if (!tm) return '';
-  return `<div class="capa-tema capa-${s.icon} st" ${st(2)}><span class="ct-hex" aria-hidden="true">${ic(s.icon)}</span><span class="ct-tx"><small>${tm.rot}</small>${s.emBreve ? '<b>Detalhes em breve</b>' : ''}<code class="ct-tela" aria-hidden="true">${tm.tela.map((l) => `<span>${l}</span>`).join('')}</code></span></div>`;
+  return `<div class="capa-tema capa-${s.icon} st" ${st(2)}><span class="ct-hex" aria-hidden="true">${ic(s.icon)}</span><span class="ct-tx"><small>${tm.rot}</small>${s.emBreve ? '<b>Detalhes em breve</b>' : ''}<code class="ct-tela" aria-hidden="true">${tm.tela.map((l) => `<span>${esc(l)}</span>`).join('')}</code></span></div>`;
 };
 
 /* O que a pessoa ministra (cada um ministra uma atividade): a foto escolhida para ela e os dados completos. */
@@ -2902,7 +2902,7 @@ function taughtShow(x) {
         <div class="mc-photo">${x.speakerPhoto ? `<img src="${esc(assetUrl(x.speakerPhoto))}" alt="${esc(x.speaker)}">` : spAv(x, true)}<span class="mc-kind">${ic(iconeDe(x))}${esc(x.type)}</span></div>
         <div class="mc-body"><h3>${esc(x.title)}</h3>
           <ul class="mc-meta"><li>${ic('cal')}${d.long} · ${x.time} às ${x.end}</li><li>${ic('pin')}${esc(whereOf(x))}</li>${vagas !== null ? `<li>${ic('users')}${vagas} de ${x.seats} vagas</li>` : x.seats ? `<li>${ic('users')}${x.seats} vagas</li>` : ''}</ul>
-          <p class="mc-desc">${esc(x.description)}</p>
+          ${x.description ? `<p class="mc-desc">${esc(x.description)}</p>` : ''}
           ${req.length ? `<h4>Pré-requisitos</h4><ul class="mc-req">${req.map((r) => `<li>${ic('check')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
           ${x.learn?.length ? `<h4>O que você vai fazer</h4><ol class="mc-learn">${x.learn.map((l, i) => `<li><b>${i + 1}</b><span>${esc(l)}</span></li>`).join('')}</ol>` : ''}
           <div class="mc-acts"><button class="btn primary" ${goOf(x)}>Ver ${esc(x.type.toLowerCase())}</button>${semMapa(x) ? '' : `<button class="btn soft" ${mapAct(x)}>${ic('route')}Como chegar</button>`}</div>
@@ -2924,6 +2924,7 @@ Screens.speakers = () => {
 };
 Screens.speaker = ({ id }) => {
   const base = byId(id);
+  if (!base.speaker && !base.speakerShort) return Screens.activity({ id });
   if (base.speakerId) {
     const own = base.speakerId === String(D.person.id);
     const profile = own
@@ -2944,18 +2945,18 @@ Screens.speaker = ({ id }) => {
       html: `${header('Ministrante')}<div class="pad stack speaker"><div class="sp-card st" ${st(0)}>${cardPreview(extra, person, { own, taught: false })}<span class="sp-badge">${ic('mic')}Palestrante</span></div>${taughtShow(base)}</div>`,
     };
   }
-  const list = D.sessions.filter((x) => x.speakerShort === base.speakerShort);
+  const list = D.sessions.filter((x) => (x.speakerShort || x.speaker) === (base.speakerShort || base.speaker));
   return {
     html: `${header('')}<div class="pad stack speaker">
-        ${base.self ? `<div class="sp-card st" ${st(0)}>${cardPreview(cardGet() || { publish: true }, D.person)}<span class="sp-badge">${ic('mic')}Palestrante</span></div>` : `<section class="sp-hero st" ${st(0)}>${spAv(base, true)}<h1>${base.speaker}</h1><p>${base.role}</p></section>`}
+        ${base.self ? `<div class="sp-card st" ${st(0)}>${cardPreview(cardGet() || { publish: true }, D.person)}<span class="sp-badge">${ic('mic')}Palestrante</span></div>` : `<section class="sp-hero st" ${st(0)}>${spAv(base, true)}<h1>${esc(base.speaker || base.speakerShort)}</h1>${base.role ? `<p>${esc(base.role)}</p>` : ''}</section>`}
         <h2 class="h st" ${st(1)}>${list.length === 1 ? 'Atividade' : 'Atividades'} no ${EVT}</h2>
-        <ul class="splist st" ${st(2)}>${list.map((x) => `<li ${goOf(x)}><span class="date"><small>${dayOf(x.day).week}</small><b>${x.day}</b></span><span><b>${x.short}</b><small>${x.type}</small><em>${x.time} às ${x.end} · ${x.room}</em></span>${ic('chev', 'i chev')}</li>`).join('')}</ul>
+        <ul class="splist st" ${st(2)}>${list.map((x) => `<li ${goOf(x)}><span class="date"><small>${dayOf(x.day).week}</small><b>${x.day}</b></span><span><b>${x.short}</b><small>${x.type}</small><em>${x.time} às ${x.end}${x.room ? ` · ${esc(x.room)}` : ''}</em></span>${ic('chev', 'i chev')}</li>`).join('')}</ul>
         ${
-          list.some((x) => x.learn.length)
+          list.some((x) => x.learn?.length)
             ? `<h2 class="h st" ${st(3)}>Assuntos</h2><ul class="learn st" ${st(4)}>${list
-                .flatMap((x) => x.learn)
+                .flatMap((x) => x.learn || [])
                 .slice(0, 5)
-                .map((l) => `<li>${ic('check')}<span>${l}</span></li>`)
+                .map((l) => `<li>${ic('check')}<span>${esc(l)}</span></li>`)
                 .join('')}</ul>`
             : ''
         }
@@ -2968,15 +2969,60 @@ Screens.activity = ({ id }) => {
   const s = byId(id);
   const here = S.present[id];
   const d = dayOf(s.day);
+  const t = Object.hasOwn(TIPOS, s.type) ? tipoDe(s) : tipoDe({ type: '' });
+  const icone = t.k === 'out' ? t.icon : iconeDe(s);
+  const capa = s.cover
+    ? `<img class="foto-atividade st" ${st(2)} src="${esc(assetUrl(s.cover))}" alt="" onerror="this.remove()">`
+    : t.k === 'out'
+      ? ''
+      : capaTema(s);
+  const sobre = s.description
+    ? `<section class="sobre st" ${st(6)}><h2 class="h">Sobre</h2><p class="desc clamp" data-act="lermais">${esc(s.description)}</p></section>`
+    : '';
+  const assuntos = (s.learn || []).filter(Boolean);
+  const levar = s.requirements ? s.requirements.split(/\n/).filter(Boolean) : s.prerequisites || [];
+  const extra = [
+    assuntos.length
+      ? `<section class="st" ${st(7)}><h2 class="h">O que vai ter</h2><ol class="passos-aula">${assuntos.map((l) => `<li>${esc(l)}</li>`).join('')}</ol></section>`
+      : '',
+    levar.length
+      ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'O que levar')}</h2><ul>${levar.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>`
+      : '',
+  ].join('');
+  const nome = s.speakerShort || s.speaker;
+  const mesa = t.g === 'mesa';
+  const pessoas = mesa ? pessoasDe({ ...s, speakerShort: nome }) : (s.guests || []).filter((p) => p.name);
+  const principal =
+    nome && !mesa
+      ? `<button class="teacher ${t.g === 'pal' ? 'quem-fala' : ''} st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, t.g === 'pal')}<span><b>${esc(nome)}</b>${s.role ? `<small>${esc(s.role)}</small>` : ''}</span>${ic('chev', 'i card-chev')}</button>`
+      : '';
+  const quem =
+    principal +
+    (pessoas.length
+      ? `<section class="roda ${mesa ? '' : 'convidados'} st" ${st(2)}>${mesa ? '<h2 class="h">Quem conversa</h2>' : ''}<ul>${pessoas
+          .map(
+            (p) =>
+              `<li>${spAv(p)}<span><b>${esc(p.name)}</b>${p.role ? `<small class="clamp" data-act="lermais">${esc(p.role)}</small>` : ''}</span></li>`,
+          )
+          .join('')}</ul></section>`
+      : '');
+  const materiais = s.materials || [];
+  const lista =
+    here && materiais.length
+      ? `<section class="st" ${st(4)}><h2 class="h">Materiais</h2></section><ul class="mats">${materiais.map(materialRow).join('')}</ul>`
+      : '';
+  const bloqueio = materiais.length
+    ? `<p class="locked st" ${st(9)}>${ic('lock')}${materiais.length} ${materiais.length === 1 ? 'material' : 'materiais'} depois da presença</p>`
+    : '';
   if (s.simple) {
     return {
       mount: mountThumb(s),
-      html: `${header('')}<div class="pad stack detail">
-          <span class="kind st" ${st(0)}>${s.type}</span>
-          <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
-          <ul class="info st" ${st(2)}><li>${ic('cal')}${d.long} · ${s.time} às ${s.end}</li><li>${ic('pin')}${whereOf(s)}</li></ul>
+      html: `${header('')}<div class="pad stack detail detalhe-v2">
+          <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(icone)}${esc(s.type)}</span>
+          <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
+          <ul class="info st" ${st(2)}><li>${ic('cal')}${d.long} · ${s.time} às ${s.end}</li>${s.room ? `<li>${ic('pin')}${esc(whereOf(s))}</li>` : ''}</ul>
           ${thumb(s, 3)}
-          <p class="desc st" ${st(4)}>${s.description}</p>
+          ${capa}${quem}${sobre}${extra}${here ? lista : bloqueio}
         </div>
         ${semMapa(s) ? '' : `<div class="cta-bar"><button class="btn primary big" ${mapAct(s)}>${ic('route')}Como chegar</button></div>`}`,
     };
@@ -2984,41 +3030,20 @@ Screens.activity = ({ id }) => {
   if (here) {
     return {
       html: `${header('', { right: `<button class="iconbtn" data-act="share" data-id="${id}" aria-label="Enviar para o computador">${ic('laptop')}</button>` })}
-        <div class="pad stack class-open">
-          <div class="co-head st" ${st(0)}><span class="tag ok">${ic('check')}${S.left[id] ? `Das ${here} às ${S.left[id]}` : `Presença às ${here}`}</span><span class="kind">${s.type} · ${s.room}</span></div>
-          <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
-          <div class="co-rapido st" ${st(1)}><button data-act="rolar" data-alvo=".mats">${ic('file')}Materiais${s.materials?.length ? ` <em>${s.materials.length}</em>` : ''}</button><button data-act="ask" data-id="${id}">${ic('chat')}Perguntar</button><button data-act="${S.left[id] ? 'avaliar' : 'rolar'}" data-id="${id}" data-alvo=".rate-lock">${ic('star')}${notaDe(id) ? `${notaDe(id)}/5` : 'Avaliar'}</button></div>
-          <button class="teacher st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, true)}<span><b>${s.speakerShort}</b><small>${s.role}</small></span><span class="time"><b>${s.time}–${s.end}</b><small>${d.week}, ${diaMes(s.day)}</small></span></button>
+        <div class="pad stack class-open detalhe-v2">
+          <div class="co-head st" ${st(0)}><span class="tag ok">${ic('check')}${S.left[id] ? `Das ${here} às ${S.left[id]}` : `Presença às ${here}`}</span><span class="kind">${ic(icone)}${esc(s.type)}${s.room ? ` · ${esc(s.room)}` : ''}</span></div>
+          <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
+          ${capa}
+          <div class="co-rapido st" ${st(1)}>${materiais.length ? `<button data-act="rolar" data-alvo=".mats">${ic('file')}Materiais <em>${materiais.length}</em></button>` : ''}<button data-act="ask" data-id="${id}">${ic('chat')}Perguntar</button><button data-act="${S.left[id] ? 'avaliar' : 'rolar'}" data-id="${id}" data-alvo=".rate-lock">${ic('star')}${notaDe(id) ? `${notaDe(id)}/5` : 'Avaliar'}</button></div>
+          ${quem}
           <button class="sendpc st" ${st(3)} data-act="share" data-id="${id}"><span class="sp-ic">${ic('laptop')}</span><span><b>Abrir no computador</b><small>${esc(linkAtividade(id))}</small></span>${ic('chev')}</button>
-          <section class="st" ${st(4)}><h2 class="h">Materiais</h2></section>
-          <ul class="mats">${s.materials.map(materialRow).join('')}</ul>
-          <section class="block st" ${st(10)}><h2 class="h">Nesta aula</h2><ul class="learn">${s.learn.map((l) => `<li>${ic('check')}<span>${l}</span></li>`).join('')}</ul></section>
-          <section class="block st" ${st(11)}><h2 class="h">Leve para a sala</h2><p class="desc">${s.requirements}</p></section>
+          ${lista}${sobre}${extra}
           <section class="block st" ${st(12)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>
           <div class="st" ${st(13)}>${rateBlock(id)}</div>
         </div>`,
     };
   }
-  /* bloco de cada tipo: palestra destaca quem fala; mesa mostra a roda de conversa; minicurso e oficina, o que se faz e o que levar */
-  /* Detalhe no padrão "bater o olho": tipo e título; quem; dois blocos grandes (quando e vagas); o mapa com a sala como
-       cartão (tocar leva até lá); o lembrete numa linha só. Os textos (sobre, o que se faz, o que levar, perguntas) vêm
-       depois, curtos, e a descrição abre com "Ler mais". */
-  const t = tipoDe(s);
   const lembrete = S.reminders.has(id);
-  /* cada pessoa com a apresentação dela (três linhas; o toque mostra o resto) */
-  const roda = (ps, cls = '') =>
-    `<section class="roda ${cls} st" ${st(2)}><ul>${ps
-      .map(
-        (p) =>
-          `<li>${spAv(p)}<span><b>${esc(p.name)}</b>${p.role ? `<small class="clamp" data-act="lermais">${esc(p.role)}</small>` : ''}</span></li>`,
-      )
-      .join('')}</ul></section>`;
-  const quem =
-    t.g === 'mesa'
-      ? roda(pessoasDe(s))
-      : s.speakerShort
-        ? `<button class="teacher ${t.g === 'pal' ? 'quem-fala' : ''} st" ${st(2)} data-go="speaker" data-id="${id}">${spAv(s, t.g === 'pal')}<span><b>${s.speakerShort}</b><small>${s.role}</small></span>${ic('chev', 'i card-chev')}</button>${s.guests?.length ? roda(s.guests, 'convidados') : ''}`
-        : '';
   const vagasRestam = s.seats && contagemReal(s) ? Math.max(0, s.seats - (s.taken || 0)) : null;
   const blocos = `<div class="glance st" ${st(3)}>
         <div class="gl-quando"><small>${d.week} · ${diaMes(s.day)}</small><b>${s.time}</b><span>até ${s.end}${duracao(s) ? ` · ${duracao(s)}` : ''}</span></div>
@@ -3026,29 +3051,24 @@ Screens.activity = ({ id }) => {
         ${vagasRestam == null ? '' : `<div class="gl-vagas ${vagasRestam === 0 ? 'cheio' : vagasRestam <= 5 ? 'pouca' : ''}"><small>Vagas</small><b>${vagasRestam === 0 ? 'Esgotado' : vagasRestam}</b>${vagasRestam ? `<span>de ${s.seats}</span>` : ''}${seatBar(s)}</div>`}
       </div>`;
   /* minicurso: a inscrição é no SUAP (vaga limitada); o app mostra se a pessoa já está inscrita ou leva até lá */
-  const link = linkInscricao(s);
-  const inscricao = inscApp(s)
-    ? inscBloco(s)
-    : inscrito(s)
-      ? `<div class="inscricao ok st" ${st(3)}>${ic('check')}<span><b>Inscrição feita</b><small>Você se inscreveu pelo SUAP. Chegue no horário para registrar a presença.</small></span></div>`
-      : !comInscricao(s)
-        ? ''
-        : `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${vagasRestam === 0 ? 'Vagas esgotadas' : 'Inscrição pelo SUAP'}</b><small>${vagasRestam === 0 ? 'Confira no SUAP se abriu alguma vaga.' : 'Vagas limitadas: a inscrição é feita no SUAP, pelo botão abaixo. Cada pessoa se inscreve em um minicurso só.'}</small></span></div>`;
-  const lugar = semMapa(s)
-    ? `<div class="lugar sem-mapa st" ${st(4)}><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : 'Ainda sem marcação no mapa'}</small></span></div>`
-    : `<button class="lugar st" ${st(4)} ${mapAct(s)} aria-label="Ver ${s.room} no mapa"><canvas class="thumb3d"></canvas><span class="lg-tx"><b>${s.room}</b><small>${s.notebook ? 'Leve seu próprio notebook' : Number.isInteger(s.floor) ? floorOf(s.floor).label : ''}</small></span><span class="lg-ir">${ic('route')}Como chegar</span></button>`;
+  const link = inscApp(s) ? '' : linkInscricao(s);
+  const inscricao =
+    inscApp(s)?.aberta === false
+      ? ''
+      : inscApp(s)
+        ? inscBloco(s)
+        : inscrito(s)
+          ? `<div class="inscricao ok st" ${st(3)}>${ic('check')}<span><b>Inscrição feita</b><small>Você se inscreveu pelo SUAP. Chegue no horário para registrar a presença.</small></span></div>`
+          : !comInscricao(s)
+            ? ''
+            : `<div class="inscricao st" ${st(3)}>${ic('id')}<span><b>${vagasRestam === 0 ? 'Vagas esgotadas' : 'Inscrição pelo SUAP'}</b><small>${vagasRestam === 0 ? 'Confira no SUAP se abriu alguma vaga.' : 'Vagas limitadas: a inscrição é feita no SUAP, pelo botão abaixo. Cada pessoa se inscreve em um minicurso só.'}</small></span></div>`;
+  const lugar =
+    semMapa(s) && !s.room && !s.notebook
+      ? ''
+      : semMapa(s)
+        ? `<div class="lugar sem-mapa st" ${st(4)}><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : 'Ainda sem marcação no mapa'}</small></span></div>`
+        : `<button class="lugar st" ${st(4)} ${mapAct(s)} aria-label="Ver ${esc(s.room || 'local')} no mapa"><canvas class="thumb3d"></canvas><span class="lg-tx"><b>${esc(s.room || 'Local a confirmar')}</b><small>${s.notebook ? 'Leve seu próprio notebook' : Number.isInteger(s.floor) ? floorOf(s.floor).label : ''}</small></span><span class="lg-ir">${ic('route')}Como chegar</span></button>`;
   const lembrar = `<button class="remindrow st ${lembrete ? 'on' : ''}" ${st(5)} data-act="remind" data-id="${id}" aria-pressed="${lembrete}">${ic('alarm')}<span>${lembrete ? `Lembrete às ${hhmm(toMin(s.time) - LEAD)}` : `Lembrar ${LEAD} min antes`}</span><i class="switch"></i></button>`;
-  const fonte = '';
-  const sobre = s.description
-    ? `<section class="sobre st" ${st(6)}><h2 class="h">Sobre</h2><p class="desc clamp" data-act="lermais">${s.description}</p></section>`
-    : '';
-  /* "Notebook com Node.js instalado e conhecimentos básicos de JavaScript." vira dois itens */
-  const leva =
-    s.prerequisites ||
-    (s.requirements || '')
-      .replace(/\.$/, '')
-      .split(/,\s*|\s+e\s+(?=[a-zà-ú]+\s)/i)
-      .filter(Boolean);
   /* competição de jogos sem chave publicada: os jogos do ano (tela Campeonatos) e a inscrição pelo formulário */
   const jogos = t.g === 'camp' && !s.tournament && s.type === 'Campeonato' ? jogosAno() : null;
   const prazo = jogos && prazoJogos(jogos);
@@ -3062,40 +3082,37 @@ Screens.activity = ({ id }) => {
           '',
         )}</div><p class="jg-sub">${prazo.t}. A vaga é pedida no formulário dos jogos, à parte do SUAP.</p></section>`
     : '';
-  const extra =
-    t.g === 'mini'
-      ? `${s.learn?.length ? `<section class="st" ${st(7)}><h2 class="h">O que você vai fazer</h2><ol class="passos-aula">${s.learn.map((l) => `<li>${l}</li>`).join('')}</ol></section>` : ''}${leva.length ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'Leve para a sala')}</h2><ul>${leva.map((l) => `<li>${l.charAt(0).toUpperCase() + l.slice(1)}</li>`).join('')}</ul></section>` : ''}`
-      : t.g === 'camp' && (s.learn?.length || leva.length)
-        ? `${s.learn?.length ? `<section class="st" ${st(7)}><h2 class="h">Como funciona</h2><ol class="passos-aula">${s.learn.map((l) => `<li>${l}</li>`).join('')}</ol></section>` : ''}${leva.length ? `<section class="levar st" ${st(8)}><h2 class="h">${ic('laptop')}${esc(s.requirementsTitle || 'Leve')}</h2><ul>${leva.map((l) => `<li>${l.charAt(0).toUpperCase() + l.slice(1)}</li>`).join('')}</ul></section>` : ''}`
-        : t.g === 'pal' || t.g === 'mesa'
-          ? `<section class="block st" ${st(7)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>`
-          : '';
+  const perguntas =
+    t.g === 'pal' || t.g === 'mesa'
+      ? `<section class="block st" ${st(7)}><div class="sec"><h2>Perguntas</h2><button data-act="ask" data-id="${id}">Perguntar</button></div>${questionsOf(id)}</section>`
+      : '';
   return {
     mount: mountThumb(s),
     html: `${header('', { right: comInscricao(s) || inscrito(s) ? '' : `<button class="iconbtn bm ${S.saved.has(id) ? 'on' : ''}" data-act="save" data-id="${id}" aria-label="${S.saved.has(id) ? 'Remover da agenda' : 'Salvar na agenda'}">${ic('bookmark')}</button>` })}
       <div class="pad stack detail detalhe-v2">
-        <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(iconeDe(s))}${s.type}</span>
-        <h1 class="title-lg st" ${st(1)}>${s.title}</h1>
-        ${capaTema(s)}
+        <span class="kind kind-tp tp-${t.k} st" ${st(0)}>${ic(icone)}${esc(s.type)}</span>
+        <h1 class="title-lg st" ${st(1)}>${esc(s.title)}</h1>
+        ${capa}
         ${API && pendenteDe(id) ? `<p class="leitura-pendente st" ${st(1)}>${ic('qr')}<span><b>Leitura guardada, ainda sem valer.</b> O app envia a presença quando a internet voltar.</span></p>` : ''}
-        ${t.g === 'mesa' ? '' : quem}
+        ${mesa ? '' : quem}
         ${blocos}
         ${inscricao}
         ${lugar}
-        ${t.g === 'mesa' ? quem.replace('<ul>', '<h2 class="h">Quem conversa</h2><ul>') : ''}
+        ${mesa ? quem : ''}
         ${lembrar}
         ${DEMO && lembrete ? `<button class="remindtest st" ${st(5)} data-act="remindtest" data-id="${id}">${ic('bell')}Ver como o lembrete chega</button>` : ''}
-        ${fonte}${sobre}
+        ${sobre}
         ${blocoJogos}
         ${extra}
-        ${s.materials.length ? `<p class="locked st" ${st(9)}>${ic('lock')}${s.materials.length} ${s.materials.length === 1 ? 'material' : 'materiais'} depois da presença</p>` : ''}
+        ${perguntas}
+        ${bloqueio}
       </div>
       <div class="cta-bar">${
         comInscricao(s) && !inscrito(s) && link
           ? `<a class="btn ${vagasRestam === 0 ? 'soft' : 'primary'} big" href="${esc(link)}" target="_blank" rel="noopener">${ic('open')}${vagasRestam === 0 ? 'Ver no SUAP' : 'Inscrever-se no SUAP'}</a>`
           : prazo?.k === 'aberta'
             ? botaoFormulario(jogos)
-            : inscAberta(s)
+            : inscApp(s)?.aberta !== false && inscAberta(s)
               ? inscBotao(s)
               : `<button class="btn primary big" data-act="scan">${ic('qr')}Registrar presença</button>`
       }</div>`,

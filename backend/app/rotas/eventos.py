@@ -315,13 +315,18 @@ def duplicar(slug: str, n: Copia, p: Pessoa = Depends(pessoa_atual), db: Session
     intervalo = n.inicio - origem.inicio
     with no_evento(origem):
         atividades = list(db.scalars(select(Atividade)))
-        logo = origem.ajustes.get('app', {}).get('icone', '')
-        imagem = None
-        if re.fullmatch(r'/api/marca/logo/[a-f0-9]{32}', logo):
-            fid = logo.rsplit('/', 1)[1]
-            caminho = arquivos.caminho(fid)
-            if caminho.exists() and not db.get(Arquivo, fid):
-                imagem = caminho.read_bytes()
+        urls = {origem.ajustes.get('app', {}).get('icone')}
+        for a in atividades:
+            extra = a.extra or {}
+            urls.update((extra.get('cover'), extra.get('speakerPhoto')))
+            urls.update(c.get('speakerPhoto') for c in extra.get('guests') or [])
+        imagens = {}
+        for url in urls:
+            if re.fullmatch(r'/api/marca/logo/[a-f0-9]{32}', url or ''):
+                fid = url.rsplit('/', 1)[1]
+                caminho = arquivos.caminho(fid)
+                if caminho.is_file() and not db.get(Arquivo, fid):
+                    imagens[fid] = caminho
     try:
         fim = origem.fim + intervalo
         datas = [a.data + intervalo for a in atividades]
@@ -332,8 +337,8 @@ def duplicar(slug: str, n: Copia, p: Pessoa = Depends(pessoa_atual), db: Session
         for chave in ('sigla', 'resumo', 'descricao', 'hora_inicio', 'hora_fim', 'fuso', 'local', 'cidade', 'modalidade', 'link_online'):
             setattr(e, chave, getattr(origem, chave))
         e.ajustes = {k: deepcopy(v) for k, v in origem.ajustes.items() if k in ('app', 'login', 'modulos', 'visual', 'lugar')}
-        if imagem:
-            arquivos.gravar(logo.rsplit('/', 1)[1], imagem)
+        for fid, caminho in imagens.items():
+            arquivos.gravar(fid, caminho.read_bytes())
         e.inscricao = deepcopy(origem.inscricao)
         if origem.padrao and e.inscricao.get('link') == marca.base()['evento'].get('inscricao'):
             e.inscricao.update(modo='app', link='')

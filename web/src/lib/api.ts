@@ -12,7 +12,11 @@ export type Evento = {
   faltas: { campo: string; texto: string }[]; numeros: { inscritos: number; credenciados: number; atividades: number };
 };
 export type Pergunta = { id: string; rotulo: string; ajuda: string; tipo: string; obrigatoria: boolean; opcoes: string[] };
+export type Material = { kind: string; name: string; url?: string | null; meta?: string; file?: string; mime?: string };
 export type Atividade = {
+  role?: string | null; speakerPhoto?: string; cover?: string; learn?: string[]; requirements?: string;
+  guests?: { name: string; role?: string; initials?: string; speakerPhoto?: string }[];
+  materials?: Material[];
   id: string; title: string; short: string; type: string; date: string; time: string; end: string; room: string | null; speaker: string | null;
   seats?: number | null; taken: number; description: string | null;
   inscricao?: { aberta?: boolean; vagas?: number | null; ocupadas?: number; grupo?: string | null; perguntas?: Pergunta[] } | null;
@@ -60,8 +64,8 @@ async function pedir<T>(caminho: string, metodo = 'GET', corpo?: unknown): Promi
   try {
     r = await fetch(base + caminho, {
       method: metodo, credentials: 'include',
-      headers: corpo === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      headers: corpo === undefined || corpo instanceof Blob ? {} : { 'Content-Type': 'application/json' },
+      body: corpo instanceof Blob ? corpo : corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
     throw new ErroApi('Sem conexão com o servidor. O que você digitou continua aqui.', 0);
