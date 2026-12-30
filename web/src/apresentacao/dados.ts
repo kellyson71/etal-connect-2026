@@ -6,9 +6,9 @@ export const imagem = (nome: string) => `${import.meta.env.BASE_URL}apresentacao
 
 /* Eventos de tipos bem diferentes; o crachá e a página trocam de cor junto. */
 export const EVENTOS = [
-  { nome: 'ETAL', logo: imagem('etal.webp'), data: '26 a 28 nov', cor: '#23397a', cores: ['#2c4899', '#142453'], fita: '#58a82a', onde: 'IFRN · Pau dos Ferros' },
-  { nome: 'Go!RN', logo: imagem('gorn.svg'), data: '18 e 19 set', cor: '#a3155f', cores: ['#fb37a2', '#fbc752'], fita: '#17111c', onde: 'Centro de Convenções de Natal' },
-  { nome: 'ECOP', logo: imagem('ecop.webp'), data: '18 a 20 mai', cor: '#4a1fd6', cores: ['#6316ef', '#169fee'], fita: '#0f1b4d', onde: 'UFERSA · Pau dos Ferros' },
+  { nome: 'ETAL', conta: 'suap', logo: imagem('etal.webp'), data: '26 a 28 nov', cor: '#23397a', cores: ['#2c4899', '#142453'], fita: '#58a82a', onde: 'IFRN · Pau dos Ferros' },
+  { nome: 'Go!RN', conta: 'microsoft', logo: imagem('gorn.svg'), data: '18 e 19 set', cor: '#a3155f', cores: ['#fb37a2', '#fbc752'], fita: '#17111c', onde: 'Centro de Convenções de Natal' },
+  { nome: 'ECOP', conta: 'sigaa', logo: imagem('ecop.webp'), data: '18 a 20 mai', cor: '#4a1fd6', cores: ['#6316ef', '#169fee'], fita: '#0f1b4d', onde: 'UFERSA · Pau dos Ferros' },
 ] as const;
 
 /* Quem deu minicurso no ETAL, com foto autorizada para a divulgação. Instituição, e-mail e matrícula são de exemplo. */

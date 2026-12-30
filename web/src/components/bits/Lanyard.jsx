@@ -1032,7 +1032,7 @@ const Lanyard = ({
 
       // Mudança nossa: quem usa o crachá pode girá-lo trocando o número em `virar`.
       const girar = applied.virar !== undefined && s.virar !== applied.virar;
-      if (applied.verso !== undefined && s.verso !== applied.verso) {
+      if (s.verso !== (applied.verso ?? false)) {
         const up = scratch.a.set(0, 1, 0).applyQuaternion(sim.body.quaternion);
         sim.turn = s.verso ? Math.PI : 0;
         sim.body.angular.addScaledVector(up, FLIP_SPIN * (s.verso ? 1 : -1));

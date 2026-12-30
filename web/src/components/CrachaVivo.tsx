@@ -160,7 +160,7 @@ export function CrachaVivo({ arte: crua, virar = 0, lados, className, ...p }: { 
     let vale = true;
     const pintar = () => { if (vale && lados) {
       const pinta = a.soQr ? desenharVerso : desenharFrente;
-      if (usou.current) face.current = !face.current;
+      if (vivo && usou.current) face.current = !face.current;
       usou.current = true;
       pinta(face.current ? telas.verso : telas.frente, a);
       setV((x) => ({ frente: x.frente + 1, verso: x.verso + 1 })); setVirado(face.current);
