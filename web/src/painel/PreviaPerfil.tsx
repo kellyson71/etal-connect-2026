@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Check, ChevronLeft, Contact, IdCard, Link2, Lock, Mail, Phone } from 'lucide-react';
+import { Check, ChevronLeft, Contact, Link2, Lock, Mail, Phone } from 'lucide-react';
 import { Iphone } from '@/components/ui/iphone';
 import { corVars, fotoDaConta, type Etiqueta, type Pergunta } from '@/lib/api';
 import { corDeTela } from '@/lib/cor';
@@ -36,7 +36,7 @@ function Resposta({ q, valores }: { q: Pergunta; valores: string[] }) {
 }
 
 export type Selecao = { id: string; opcao: string };
-export function PreviaPerfil({ p, escolha, suap, arte }: { p: PerfilDoApp; escolha: Selecao | null; suap: boolean; arte: boolean }) {
+export function PreviaPerfil({ p, escolha, suap }: { p: PerfilDoApp; escolha: Selecao | null; suap: boolean }) {
   const { evento, eu } = useEvento();
   const rolo = useRef<HTMLDivElement>(null);
   // O cartão de quem está no painel, como ela mesma vai se ver no app.
@@ -62,11 +62,11 @@ export function PreviaPerfil({ p, escolha, suap, arte }: { p: PerfilDoApp; escol
   const selos = JSON.stringify(etiquetas);
   useEffect(() => { rolo.current?.scrollTo(0, 0); }, [selos]);
   return <Iphone className="drop-shadow-xl">
-    <div ref={rolo} className="previa-perfil focus-visible:outline-4 focus-visible:-outline-offset-4" style={corVars(evento.cor)} tabIndex={0} role="region" aria-label="Prévia do perfil no celular">
+    <div ref={rolo} className="previa-perfil focus-visible:outline-4 focus-visible:-outline-offset-4" style={corVars(evento.cor, evento.cor2)} tabIndex={0} role="region" aria-label="Prévia do perfil no celular">
       <ChevronLeft aria-hidden className="mb-2 size-6" />
       <div className="ct-form ct-guiado">
         <div className="ct-hello"><small>Leva 1 minuto</small><h2>{p.titulo || 'Monte seu perfil'}</h2>{p.texto && <p>{p.texto}</p>}</div>
-        <div className="ct-preview"><div className="ct-card"><i className="ct-glow" />
+        <div className="ct-preview"><div className="ct-card">
           <div className="ct-top">
             <span className={foto ? 'av has-photo' : 'av'}>{foto ? <img src={foto} alt="" /> : iniciais}</span>
             <div><b>{nome}{bolsista && <img className="nadic-selo" src={nadic} alt="Bolsista do NADIC" />}</b>
@@ -86,11 +86,6 @@ export function PreviaPerfil({ p, escolha, suap, arte }: { p: PerfilDoApp; escol
           <span className="sr-only">{q.opcoes.map((o) => valores.includes(o) ? o + ' selecionado' : o).join(', ')}</span>
           <div inert className="contents"><Resposta q={q} valores={valores} /></div>
         </section>)}
-        {!arte && <section className="ct-sec ct-extra">
-          <h3><span className="ct-n"><IdCard aria-hidden className="i" /></span><span className="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>
-          <div className="ct-temas" inert>{[['etal',evento.sigla],['noite','Noite'],['favo','Favo'],['codigo','Código'],['por-do-sol','Pôr do sol'],['mata','Caatinga']].map(([id,t]) =>
-            <label className="ct-tema" key={id}><input type="radio" readOnly checked={id === 'etal'} /><span className={`bxt-${id}`}><i />{t}</span></label>)}</div>
-        </section>}
         <div className="ct-switch" inert><span><b>Perfil visível</b><small>Para quem buscar seu nome ou ler seu QR</small></span><input type="checkbox" disabled checked /><i /></div>
       </div>
       <div className="ct-barra"><b><Check aria-hidden size={20} />Salvar perfil</b><small>Agora não</small></div>

@@ -16,7 +16,7 @@
   overflow: visible;
 }
 .hx-bg {
-  fill: #4f9e22;
+  fill: var(--green);
   transform-origin: center;
   transform-box: fill-box;
   animation: hxPop 0.6s var(--spring) 0.1s both;
@@ -93,7 +93,7 @@
   }
 }
 .hx-badge.muted .hx-bg {
-  fill: #3a5a9b;
+  fill: var(--marca-link, #3a5a9b);
   filter: drop-shadow(0 8px 14px rgba(34, 56, 111, 0.3));
 }
 .hx-badge.muted .hx-ring,
@@ -211,8 +211,8 @@
   gap: 4px;
   padding: 5px 9px;
   border-radius: 99px;
-  background: #e6f3dc;
-  color: #2f6f12;
+  background: var(--green-50);
+  color: var(--green-ink);
   font-size: 12px;
   font-weight: 700;
 }
@@ -419,7 +419,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #4f9e22;
+  background: var(--green);
   border: 3px solid var(--card);
   color: #fff;
   animation: pop 0.4s var(--spring) 0.45s both;
@@ -785,7 +785,7 @@
   transform: scale(0.9);
 }
 .spot.first > span {
-  background: #4f9e22;
+  background: var(--green);
   animation: spotCall 1.8s ease-in-out infinite;
 }
 @keyframes spotCall {

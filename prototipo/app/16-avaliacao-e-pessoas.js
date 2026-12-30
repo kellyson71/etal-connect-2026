@@ -217,7 +217,7 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p),
       ${qr ? `<span class="cr-qr" style="${lugarNoCracha(qr)}">${qrHtml || ic('contact')}</span>` : ''}
     </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
   }
-  return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
+  return `<div class="cracha">
       <i class="bx-slot"></i>
       <div class="bx-head"><span class="bx-ed">${esc(INST.curto || '')}</span><span class="bx-brand">${mark('mark')}<b>${esc(M.app.palavra)}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>

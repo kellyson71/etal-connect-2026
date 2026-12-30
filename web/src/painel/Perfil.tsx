@@ -81,7 +81,7 @@ function Editor({ g, recarregar }: { g: Config; recarregar: () => Promise<void> 
         <Perguntas titulo="Perguntas" lista={f.perguntas} mudar={(perguntas) => p({ perguntas: perguntas.map(conferirEtiquetas) })} doPerfil prontas={prontas} />
         {!!n?.preencheram && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5"><span>{conta(n.preencheram, 'pessoa preencheu', 'pessoas preencheram')}</span><Button asChild variant="outline" className="h-11 rounded-full bg-white px-5"><a href={EXEMPLO ? '#' : ev.url('/org/perfil.csv')}><Download />Baixar respostas</a></Button></div>}
       </Salvar>
-      <aside aria-label="Como fica no app" className="mx-auto w-full max-w-[min(350px,39dvh)] max-lg:row-start-1 lg:sticky lg:top-22"><PreviaPerfil p={f} escolha={escolha} suap={!!g.emUso.login?.metodos?.instituicao} arte={!!g.ajustes.cracha?.arte} /></aside>
+      <aside aria-label="Como fica no app" className="mx-auto w-full max-w-[min(350px,39dvh)] max-lg:row-start-1 lg:sticky lg:top-22"><PreviaPerfil p={f} escolha={escolha} suap={!!g.emUso.login?.metodos?.instituicao} /></aside>
     </div>
   </>;
 }

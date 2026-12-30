@@ -112,16 +112,6 @@
   filter: grayscale(0.9);
   opacity: 0.7;
 }
-.ct-glow {
-  position: absolute;
-  right: -50px;
-  top: -60px;
-  width: 180px;
-  height: 180px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(200, 239, 157, 0.35), transparent 70%);
-  pointer-events: none;
-}
 .ct-top {
   position: relative;
   display: flex;
@@ -218,10 +208,15 @@
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
+.ct-tags.empty {
+  flex-direction: row;
+  padding: 0;
+  color: inherit;
+}
 .ct-tags.empty span {
   background: none;
   border-style: dashed;
-  opacity: 0.65;
+  opacity: 0.8;
 }
 .ct-open {
   position: relative;
@@ -230,7 +225,7 @@
   gap: 6px;
   margin: 10px 0 0;
   font-size: 12px;
-  color: #c8ef9d;
+  color: color-mix(in srgb, var(--green) 30%, white);
 }
 .ct-open .i {
   width: 13px;

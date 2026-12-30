@@ -259,7 +259,7 @@ class Cartao(BaseModel):
     areas: list[str] = Field(default_factory=list, max_length=40)
     open: list[str] = Field(default_factory=list, max_length=40)
     bio: str = Field(default='', max_length=140)
-    tema: str = Field(default='', max_length=20, description='Fundo do crachá escolhido no app.')
+    tema: str = Field(default='', max_length=20, description='Sem uso. Aceito para não recusar versões antigas do app.')
     respostas: dict | None = Field(default=None, max_length=20, description='Perguntas que o evento criou, pelo identificador.')
 
 

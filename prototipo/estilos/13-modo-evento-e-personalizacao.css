@@ -467,7 +467,7 @@ html[data-badge='degrade'] .cu-badge {
   isolation: isolate;
   border-radius: calc(24px * var(--rk, 1));
   padding: 18px;
-  background: #3a5a9b;
+  background: var(--marca-link, #3a5a9b);
   color: #fff;
 }
 .ab-hero img {

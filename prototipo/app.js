@@ -954,15 +954,6 @@ const CARD_PARTES = CARD_PERGUNTAS.map((q) => [
 ]);
 const cardProgresso = (c) =>
   CARD_PARTES.length ? Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100) : 100;
-/* Fundos do crachá: o participante escolhe um e ele aparece quando mostra o crachá a alguém. */
-const CRACHA_TEMAS = [
-  ['', EVT],
-  ['noite', 'Noite'],
-  ['favo', 'Favo'],
-  ['codigo', 'Código'],
-  ['por-do-sol', 'Pôr do sol'],
-  ['mata', 'Caatinga'],
-];
 const personAv = (p) =>
   p.photo
     ? `<span class="av has-photo"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
@@ -996,7 +987,7 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
   const nada = !extras.length && !c.bio && !tags.length && !aberto.length && !rows.length && !nadic && !etiquetas;
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
-  return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
+  return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}">
       <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>${etiquetas}<small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${esc(GRUPO.logo)}" alt="${esc(GRUPO.sigla)}">${nadic}</span>` : ''}</div>
       <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${esc(EVT)}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
@@ -1062,7 +1053,6 @@ function cardRead(f) {
     areas: c.areas || [],
     open: c.open || [],
     bio: c.bio || '',
-    tema: arteDoCracha ? c.tema || '' : t('tema', 20),
     respostas: {},
   };
   if (cardTem('contato')) Object.assign(lido, { phone: t('phone', 20), email: t('email', 80), link: t('link', 80) });
@@ -5135,7 +5125,7 @@ function crachaGrande(p = D.person, c = cardGet() || {}, { qrHtml = qrPerfil(p),
       ${qr ? `<span class="cr-qr" style="${lugarNoCracha(qr)}">${qrHtml || ic('contact')}</span>` : ''}
     </div>${etiquetas || rodape ? `<div class="cr-dados">${etiquetas}${rodape}</div>` : ''}</div>`;
   }
-  return `<div class="cracha bxt-${esc(c.tema || 'etal')}">
+  return `<div class="cracha">
       <i class="bx-slot"></i>
       <div class="bx-head"><span class="bx-ed">${esc(INST.curto || '')}</span><span class="bx-brand">${mark('mark')}<b>${esc(M.app.palavra)}</b></span><i class="bx-holo"></i></div>
       <span class="bx-photo">${av}</span>
@@ -5444,7 +5434,6 @@ const ctCorpo = (q, c) => {
 Screens.cartao = (pp = {}) => {
   const c = cardGet() || { publish: true, email: D.person.email || '', nadic: '', langs: [], areas: [], open: [] };
   const intro = !!pp.intro;
-  const temas = `<div class="ct-temas">${CRACHA_TEMAS.map(([v, t]) => `<label class="ct-tema"><input type="radio" name="tema" value="${v}" ${(c.tema || '') === v ? 'checked' : ''}><span class="bxt-${v || 'etal'}"><i></i>${esc(t)}</span></label>`).join('')}</div>`;
   return {
     html: `${header(intro ? '' : 'Editar perfil')}
       <form class="ct-form pad ct-guiado" id="ct-form" data-form="cartao" novalidate>
@@ -5453,7 +5442,6 @@ Screens.cartao = (pp = {}) => {
         <div class="ct-prog st" ${st(1)}>${ctProg(c)}</div>
         ${intro ? '' : `<div class="st" ${st(2)}>${cartaoEu()}</div>`}
         ${CARD_PERGUNTAS.map((q, i) => ctPasso(i + 1, q.id, q.rotulo, q.ajuda, ctCorpo(q, c), c)).join('')}
-        ${arteDoCracha ? '' : `<section class="ct-sec ct-extra st"><h3><span class="ct-n">${ic('id')}</span><span class="ct-tt"><b>Fundo do crachá</b><small>Aparece quando você mostra o crachá</small></span></h3>${temas}</section>`}
         <label class="ct-switch st"><span><b>Perfil visível</b><small>Para quem buscar seu nome ou ler seu QR</small></span><input type="checkbox" name="publish" ${c.publish !== false ? 'checked' : ''}><i></i></label>
       </form>
       <div class="cta-bar ct-barra ${intro ? 'intro' : ''}"><button class="btn primary big" type="submit" form="ct-form">${ic('check')}Salvar perfil</button>${intro ? '<button class="ct-depois" type="button" data-act="cartao-pular">Agora não</button>' : ''}</div>`,
@@ -6482,7 +6470,7 @@ Overlays.scan = (mode = 'ler') => {
           : ''
       }
       <div class="myqr" aria-hidden="${mode !== 'meu'}">
-        <div class="myqr-cracha">${crachaGrande(D.person, cardGet() || {}, { legenda: 'Mostre para um colega ler e trocar contato' })}<div class="myqr-acts"><button class="btn soft sm" data-act="closeov" data-then="cartao">${ic('pencil')}Mudar fundo</button><button class="btn soft sm" data-act="closeov" data-then="pessoas">${ic('search')}Encontrar alguém</button></div></div>
+        <div class="myqr-cracha">${crachaGrande(D.person, cardGet() || {}, { legenda: 'Mostre para um colega ler e trocar contato' })}<div class="myqr-acts"><button class="btn soft sm" data-act="closeov" data-then="cartao">${ic('pencil')}Editar perfil</button><button class="btn soft sm" data-act="closeov" data-then="pessoas">${ic('search')}Encontrar alguém</button></div></div>
       </div>
     </div>`;
 };

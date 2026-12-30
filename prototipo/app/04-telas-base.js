@@ -139,15 +139,6 @@ const CARD_PARTES = CARD_PERGUNTAS.map((q) => [
 ]);
 const cardProgresso = (c) =>
   CARD_PARTES.length ? Math.round((CARD_PARTES.filter(([, f]) => f(c)).length / CARD_PARTES.length) * 100) : 100;
-/* Fundos do crachá: o participante escolhe um e ele aparece quando mostra o crachá a alguém. */
-const CRACHA_TEMAS = [
-  ['', EVT],
-  ['noite', 'Noite'],
-  ['favo', 'Favo'],
-  ['codigo', 'Código'],
-  ['por-do-sol', 'Pôr do sol'],
-  ['mata', 'Caatinga'],
-];
 const personAv = (p) =>
   p.photo
     ? `<span class="av has-photo"><img src="${esc(assetUrl(p.photo))}" alt=""></span>`
@@ -181,7 +172,7 @@ function cardPreview(c = {}, p = D.person, { own = p === D.person, taught = true
   const nada = !extras.length && !c.bio && !tags.length && !aberto.length && !rows.length && !nadic && !etiquetas;
   const vazio = (i, t, sub) =>
     `<div class="ct-empty">${ic(i)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
-  return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}"><i class="ct-glow"></i>
+  return `<div class="ct-card${!own && c.publish === false ? ' off' : ''}">
       <div class="ct-top">${personAv(p)}<div><b>${esc(p.name)}${nadicSelo(nadicOriginal && c.nadic === 'bolsista')}</b>${etiquetas}<small>${esc(p.course || p.role || '')}</small></div>${nadic ? `<span class="ct-nadic"><img src="${esc(GRUPO.logo)}" alt="${esc(GRUPO.sigla)}">${nadic}</span>` : ''}</div>
       <p class="ct-real">${ic('lock')}${p.source === 'speaker' ? `Ministrante do ${esc(EVT)}` : officialName(p) !== p.name ? esc(officialName(p)) : isGuest(p) ? 'Cadastro de visitante confirmado' : 'Nome confirmado pelo SUAP'}</p>
       ${
@@ -247,7 +238,6 @@ function cardRead(f) {
     areas: c.areas || [],
     open: c.open || [],
     bio: c.bio || '',
-    tema: arteDoCracha ? c.tema || '' : t('tema', 20),
     respostas: {},
   };
   if (cardTem('contato')) Object.assign(lido, { phone: t('phone', 20), email: t('email', 80), link: t('link', 80) });

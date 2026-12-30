@@ -72,7 +72,24 @@
       '--marca-tinta-noite': hsl2hex(h, 1, 0.88),
       '--marca-grafico-1': hsl2hex(h, Math.min(s, 0.6), Math.min(l + 0.2, 0.55)),
       '--marca-grafico-1-noite': hsl2hex(h, 0.7, 0.75),
+      '--marca-link': cor.toLowerCase(),
+      '--marca-suave': hsl2hex(h, Math.min(s, 0.6), 0.94),
+      '--marca-link-noite': hsl2hex(h, Math.min(s, 0.7), 0.75),
+      '--marca-suave-noite': hsl2hex(h, Math.min(s, 0.45), 0.25),
       '--marca-grafico-2': h >= 70 && h <= 175 ? '#b36b14' : '#4f9a22',
+    };
+  };
+  /* A secundária marca o que está feito, ligado ou acontecendo agora. */
+  const tons2 = (cor) => {
+    const [h, s, l] = hex2hsl(cor.toLowerCase());
+    return {
+      '--marca-2': cor.toLowerCase(),
+      '--marca-2-sobre': '#ffffff',
+      '--marca-2-fundo': hsl2hex(h, Math.min(s, 0.6), 0.93),
+      '--marca-2-tinta': hsl2hex(h, s, Math.min(l, 0.27)),
+      '--marca-2-noite': hsl2hex(h, Math.min(s, 0.6), Math.min(l + 0.2, 0.55)),
+      '--marca-2-fundo-noite': hsl2hex(h, Math.min(s, 0.45), 0.2),
+      '--marca-2-tinta-noite': hsl2hex(h, Math.min(s, 0.8), 0.8),
     };
   };
   /* a marca do arquivo, antes dos ajustes: é o "padrão" da tela de configurações */
@@ -93,9 +110,13 @@
     M.evento.logo = M.app.icone;
   }
   const corNova = aj.app?.cor && /^#[0-9a-f]{6}$/i.test(aj.app.cor) ? aj.app.cor : null;
-  if (corNova) {
+  /* Sem secundária escolhida, vale a principal: um evento novo não herda o verde do ETAL. */
+  const hexa = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
+  const cor2 = [M.app.cor2, M.app.cor].find(hexa);
+  const cor2Nova = cor2 && cor2 !== window.MARCA_BASE.app.cor2 ? cor2 : null;
+  if (corNova || cor2Nova) {
     /* outra cor: os tons do perfil deixam de valer, como na montagem */
-    const v = tons(corNova);
+    const v = { ...(corNova ? tons(corNova) : {}), ...(cor2Nova ? tons2(cor2Nova) : {}) };
     const st = document.createElement('style');
     st.id = 'marca-ajustes';
     /* html:root ganha do :root fixo que a montagem escreve mais abaixo na página */
@@ -103,7 +124,7 @@
       .map(([k, x]) => `${k}:${x}`)
       .join(';')}}`;
     document.head.appendChild(st);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', corNova);
+    if (corNova) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', corNova);
   }
   if (aj.app?.nome && nomeAntigo && document.title.includes(nomeAntigo))
     document.title = document.title.replace(nomeAntigo, aj.app.nome);

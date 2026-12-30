@@ -18,7 +18,7 @@ import { useVoo } from '@/lib/voo';
 import { useCorDaPagina } from './App';
 import { Salvar } from './Ajustes';
 import { Credenciais, Logo, type Credencial } from './Entrada';
-import { Cores } from './Identidade';
+import { Cores } from './Cores';
 import { Abrindo, Campo, Falhou, entrada } from './pecas';
 
 const NOMES: Record<string, string> = { suap: 'SUAP', sigaa: 'SIGAA', cafe: 'CAFe', google: 'Google', microsoft: 'Microsoft' };

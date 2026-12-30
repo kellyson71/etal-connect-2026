@@ -140,7 +140,7 @@
   height: 30px;
   padding: 6px;
   border-radius: 50%;
-  background: #4f9e22;
+  background: var(--green);
   color: #fff;
   flex: none;
 }

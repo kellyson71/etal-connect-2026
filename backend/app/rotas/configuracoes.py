@@ -45,6 +45,7 @@ class App(_Base):
     palavra: str | None = Field(default=None, min_length=1, max_length=20, description='Palavra em destaque no topo.')
     complemento: str | None = Field(default=None, max_length=20, description='Palavra ao lado, mais leve.')
     cor: str | None = Field(default=None, pattern=COR, description='Cor principal, #rrggbb.')
+    cor2: str | None = Field(default=None, pattern=r'^(#[0-9a-fA-F]{6})?$', description='Cor secundária, #rrggbb. Vazia: acompanha a principal.')
     icone: str | None = Field(default=None, pattern=IMAGEM, description='Logo do app (aba, topo dos painéis).')
 
     @field_validator('nome', 'curto', 'palavra', 'complemento')
@@ -148,7 +149,7 @@ def _vazios_fora(d):
 def _resumo(m: dict) -> dict:
     """O que a tela de configurações mostra, da marca em uso."""
     a = m['app']
-    return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'icone')},
+    return {'app': {k: a.get(k) for k in ('nome', 'curto', 'palavra', 'complemento', 'cor', 'cor2', 'icone')},
             'login': {'metodos': marca.PADRAO_METODOS | m['login'].get('metodos', {}), 'instituicao': m['login'].get('instituicao')},
             'modulos': {'mapa': True, 'campeonatos': True, 'publicacoes': True, 'avaliacoes': True, 'suap': True} | m.get('modulos', {}),
             'cracha': m.get('cracha', {}),

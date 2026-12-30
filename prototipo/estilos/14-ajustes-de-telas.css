@@ -604,8 +604,8 @@ button.teacher {
   margin-top: 1px;
 }
 .fromsuap.guest {
-  background: #e6f3dc;
-  color: #2f6f12;
+  background: var(--green-50);
+  color: var(--green-ink);
 }
 
 /* ---- lembretes, instalação e sem internet ---- */
